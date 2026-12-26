@@ -1,0 +1,8 @@
+namespace bloodrtc
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let size = rtp_sender_header_len(5, 0)
+    let delay = update_playout_delay(0, 20.0)
+    let max_ms = (delay & 0xFFF) * 10
+    std.sys.Stdio.write_out("bloodrtc demo: RTP header with playout delay = $size bytes, max delay at 20 ms RTT = $max_ms ms\n")?
+}

@@ -1,0 +1,5 @@
+Package {
+    name: "bloodrtc"
+    version: "0.1.0"
+    entry: "bloodrtc.main"
+}

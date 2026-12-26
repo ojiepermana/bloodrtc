@@ -1,0 +1,50 @@
+namespace bloodrtc
+
+// Adapted from TailRTC src/rtp_rtcp.c (Lewis Orton), AGPL-3.0.
+priv fn valid_ext_id(id: u8) -> bool {
+    id >= 1 && id <= 14
+}
+
+pub fn rtp_sender_header_len(playout_id: u8, twcc_id: u8) -> u64 {
+    let body: u64 = 0
+    if valid_ext_id(playout_id) { body = body + 4 }
+    if valid_ext_id(twcc_id) { body = body + 3 }
+    if body == 0 { return 12 }
+    // Four-byte extension header followed by whole 32-bit words.
+    16 + ((body + 3) / 4) * 4
+}
+
+pub fn pack_playout_delay(min_10ms: u32, max_10ms: u32) -> u32 {
+    ((min_10ms & 0xFFF) << 12) | (max_10ms & 0xFFF)
+}
+
+pub fn update_playout_delay(current: u32, rtt_ms: f64) -> u32 {
+    if !(rtt_ms > 0.0) { return current }
+    if rtt_ms < 3.0 { return pack_playout_delay(0, 0) }
+    if rtt_ms < 15.0 { return pack_playout_delay(0, 2) }
+    if rtt_ms >= 20.0 { return pack_playout_delay(0, 10) }
+    // Keep the previous bounds between 15 and 20 ms.
+    current
+}
+
+test "RTP extension IDs and word padding" {
+    assert rtp_sender_header_len(0, 0) == 12
+    assert rtp_sender_header_len(15, 255) == 12
+    assert rtp_sender_header_len(1, 0) == 20
+    assert rtp_sender_header_len(0, 14) == 20
+    assert rtp_sender_header_len(1, 14) == 24
+}
+
+test "playout bounds use 12 bits each" {
+    assert pack_playout_delay(0x1123, 0x2456) == 0x123456
+}
+
+test "RTT thresholds preserve previous delay in the transition range" {
+    let previous = pack_playout_delay(1, 8)
+    assert update_playout_delay(previous, 0.0) == previous
+    assert update_playout_delay(previous, 2.9) == 0
+    assert update_playout_delay(previous, 3.0) == 2
+    assert update_playout_delay(previous, 15.0) == previous
+    assert update_playout_delay(previous, 19.9) == previous
+    assert update_playout_delay(previous, 20.0) == 10
+}
