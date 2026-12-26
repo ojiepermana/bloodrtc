@@ -40,3 +40,11 @@ Semua perintah di bawah keluar dengan kode 0. Arsip sumber diperiksa dengan SHA-
 | `blood build --release -o .blood/rtc-demo` dan `blood build bloodrtc.probe.main --release -o .blood/rtc-probe-release` | Kedua biner berhasil dibangun. Demo tetap menghasilkan 20 byte dan 100 ms. |
 
 Pemanggil menjalankan `poll` atau `poll_with` secara berkala. Browser memulai ICE, sesi mempertahankan satu sumber terverifikasi, dan encoder menyertakan SPS/PPS pada keyframe. Pengujian selanjutnya untuk perluasan ICE, audio, kompatibilitas dan pemulihan media tetap berada dalam scope masing-masing.
+
+## Perbaikan setelah ulasan pertama
+
+Subagent Developer `dev02` memakai GPT-6.3 Astra dengan penalaran tinggi. Ia mengerjakan dua temuan baru dari `127a178`. [BUG-001](bugs/BUG-001.md) memuat reproduksi dan perbaikan perakitan pesan di `e20f49d`. [BUG-002](bugs/BUG-002.md) mencatat celah cakupan izin aktif. Regresi untuk keduanya ada di `fad9936`.
+
+Koordinator mengulangi semua pemeriksaan lokal di atas dengan dependensi yang sama. Kedua pengujian Blood menjalankan 17 tes masing-masing, seluruhnya lulus tanpa cache. Pemeriksaan C, `blood check`, `blood lint`, kedua build rilis, demo, dan `node --check scripts/browser-ipv4.mjs` keluar dengan kode 0.
+
+`node scripts/browser-ipv4.mjs` lulus dalam 16 skenario pada percobaan `6f41d749-a263-4c27-886e-2e4f83f39f1f`. Dua ukuran teks, 245.760 dan 262.144 byte, menghasilkan masing-masing satu input utuh dan pesan pendek sesudahnya, dengan dua balasan berurutan. Pada jalur aktif, penolakan 403 yang sah dan lima pembaruan tanpa jawaban menghasilkan tepat satu peristiwa putus per kasus, masing-masing `ConsentRevoked` dan `ConsentExpired`. Pengamatan UDP mencatat nol kiriman aplikasi dini atau terlambat. Keempat skenario tambahan juga berhasil mengikat ulang port.
