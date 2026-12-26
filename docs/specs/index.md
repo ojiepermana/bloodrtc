@@ -1,12 +1,12 @@
 # Spesifikasi bloodrtc
 
-**Tahap 3 · 26 Desember 2026 · Proposed**
+**Tahap 3 · 26 Desember 2026 · 1 Accepted, 24 Proposed**
 
 [Scope rilis pertama](../scope/index.md) · [Peta kajian](../plan/README.md) · [API TailRTC acuan](../../tailrtc/include/tailrtc.h)
 
 Mulai dari [0002. Video dan input dalam satu sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4.md). Tujuan pertama adalah melihat dua gambar berbeda di browser, menerima input, membalasnya dan melepaskan port. Spesifikasi berikutnya memperluas sesi yang sama. Pemeriksaan alamat dan identitas di 0004 dan 0005 berlaku sejak sesi pertama.
 
-Ada **25 usulan fitur** dengan nomor dan nama berkas yang mengikuti scope. [0001](../scope/0001-demo-header-rtp-dan-jeda-pemutaran.md) tetap demo Blood yang sudah ada. Tidak ada spesifikasi baru untuk demo itu. Status `Proposed` menunjukkan kontrak untuk ditinjau. Belum ada pekerjaan porting, bukti browser, atau klaim dukungan platform dari tahap ini.
+Ada **25 spesifikasi fitur** dengan nomor dan nama berkas yang mengikuti scope. [0001](../scope/0001-demo-header-rtp-dan-jeda-pemutaran.md) tetap demo Blood yang sudah ada. Tidak ada spesifikasi baru untuk demo itu. Status `Proposed` menunjukkan kontrak untuk ditinjau. Spesifikasi 0002 berstatus `Accepted` setelah [pengujian Chromium lokal](../scope/0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md) pada loopback dan alamat LAN di satu komputer.
 
 ## Peta spesifikasi
 
@@ -95,6 +95,6 @@ Pada beberapa kesalahan sekaligus, periksa penutupan lebih dulu, kemudian validi
 
 ## Bukti yang masih dibutuhkan
 
-[Plan 05](../plan/05-pengujian.md) mencatat dua program C pernah lulus lokal, `test_sdp` dan `test_bwe`. Enam target lain ditelaah dari kode. Tiga tes demo Blood hanya memeriksa perhitungan. Seluruh skenario dalam spesifikasi merupakan rencana pemeriksaan.
+[Plan 05](../plan/05-pengujian.md) mencatat dua program C pernah lulus lokal, `test_sdp` dan `test_bwe`. Enam target lain ditelaah dari kode. Tiga tes demo Blood hanya memeriksa perhitungan. Skenario 0002 sudah dijalankan. Bukti untuk spesifikasi 0003 sampai 0026 masih perlu dikumpulkan.
 
 Untuk hasil mendatang, pisahkan uji nilai dan waktu buatan, pengamatan soket dengan peer terkendali, sesi browser nyata dan pengukuran kinerja. Gunakan `run_id` lokal untuk memasangkan bukti tanpa mencatat kunci atau isi pengguna. Pekerjaan yang ditunda dan batas di luar produk tetap mengikuti [indeks scope](../scope/index.md).

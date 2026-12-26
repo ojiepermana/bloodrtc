@@ -1,4 +1,4 @@
-# 0002. Video dan input dalam satu sesi IPv4 · in-progress
+# 0002. Video dan input dalam satu sesi IPv4 · done
 
 [Indeks scope](index.md) · Sesi dan transport · Fase 1. Sesi pertama
 
@@ -16,7 +16,7 @@ Aplikasi memasok alamat lokal dan deskripsi sesi (SDP) yang ditawarkan browser. 
 * [x] Verifikasi · `/check verify Video dan input dalam satu sesi IPv4`
 * [x] Uji · `/test Video dan input dalam satu sesi IPv4`
 
-[Spesifikasi 0002](../specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md)
+[Spesifikasi 0002](../specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md) · [API sesi](../../session.blood) · [Ulasan](0002-video-dan-input-dalam-satu-sesi-ipv4/review-report.md) · [Hasil uji](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md)
 
 ## Batas sesi
 

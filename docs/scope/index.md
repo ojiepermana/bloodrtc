@@ -22,14 +22,14 @@
 
 Urutan ini mencakup **satu demo yang sudah ada dan 25 fitur baru dalam sembilan fase**. Fase menunjukkan urutan perluasan kemampuan dalam satu rilis. IPv4 adalah titik awal. Dukungan IPv6, migrasi dan filter Tailscale tetap bagian dari rilis pertama.
 
-Setiap judul membuka scope dan daftar tahapannya. Untuk **0002 sampai 0026**, tahap `/architect` sudah dicentang dan [25 spesifikasi](../specs/index.md) berstatus `Proposed`. Tahap `/develop`, `/check verify` dan `/test` masih kosong. Porting belum dimulai.
+Setiap judul membuka scope dan daftar tahapannya. **0002** sudah lulus verifikasi, ulasan independen dan [pengujian lokal](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md). [Spesifikasi](../specs/index.md) pertama berstatus `Accepted`. Untuk **0003 sampai 0026**, tahap `/architect` sudah dicentang dan 24 spesifikasi berstatus `Proposed`.
 
 Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih kosong dan hanya berlaku untuk pengembangan lanjutan.
 
 | ID | Scope | Fase | Status |
 |---|---|---|---|
 | 0001 | [Demo header RTP dan jeda pemutaran](0001-demo-header-rtp-dan-jeda-pemutaran.md) | Dasar | existing |
-| 0002 | [Video dan input dalam satu sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4.md) | 1. Sesi pertama | in-progress |
+| 0002 | [Video dan input dalam satu sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4.md) | 1. Sesi pertama | done |
 | 0003 | [Jawaban SDP untuk beberapa bagian media](0003-jawaban-sdp-untuk-beberapa-bagian-media.md) | 2. Kendali sesi | in-progress |
 | 0004 | [Pemilihan peer dan persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice.md) | 2. Kendali sesi | in-progress |
 | 0005 | [Identitas peer dan proteksi transport](0005-identitas-peer-dan-proteksi-transport.md) | 2. Kendali sesi | in-progress |
@@ -57,7 +57,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 
 ## Ringkasan per area
 
-**[Sesi dan transport](0001-demo-header-rtp-dan-jeda-pemutaran.md)** · 0001 sampai 0006 · 1 existing, 5 in-progress
+**[Sesi dan transport](0001-demo-header-rtp-dan-jeda-pemutaran.md)** · 0001 sampai 0006 · 1 existing, 1 done, 4 in-progress
 
 Plan 01 memisahkan demo dari mesin sesi. Plan 02 dan 06 menunjukkan bahwa jawaban SDP, alamat aktif, koneksi terlindungi dan kesiapan kanal terjadi pada waktu berbeda. Karena itu jalur pertama mencakup satu sesi nyata sampai penutupan. Fase kedua memperluas kondisi yang ditangani jalur tersebut.
 

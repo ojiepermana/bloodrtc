@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: In Progress
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0002](../scope/0002-video-dan-input-dalam-satu-sesi-ipv4.md) · Beta
 
