@@ -9,11 +9,11 @@ Aplikasi memasok alamat lokal dan deskripsi sesi (SDP) yang ditawarkan browser. 
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Video dan input dalam satu sesi IPv4`
-* [ ] Kembangkan · `/develop Video dan input dalam satu sesi IPv4`
-    * [ ] Tampilkan video H.264 lewat satu sesi IPv4 setelah alamat dan identitas peer terverifikasi. (AC-1, AC-2, AC-3)
-    * [ ] Terima input dari browser dan kirim balasan melalui kanal yang sama. (AC-4)
-    * [ ] Dukung video tanpa kanal, tolak identitas yang salah dan lepaskan port setelah sesi ditutup di loopback maupun LAN. (AC-2, AC-3, AC-5)
-* [ ] Verifikasi · `/check verify Video dan input dalam satu sesi IPv4`
+* [x] Kembangkan · `/develop Video dan input dalam satu sesi IPv4`
+    * [x] Tampilkan video H.264 lewat satu sesi IPv4 setelah alamat dan identitas peer terverifikasi. (AC-1, AC-2, AC-3)
+    * [x] Terima input dari browser dan kirim balasan melalui kanal yang sama. (AC-4)
+    * [x] Dukung video tanpa kanal, tolak identitas yang salah dan lepaskan port setelah sesi ditutup di loopback maupun LAN. (AC-2, AC-3, AC-5)
+* [x] Verifikasi · `/check verify Video dan input dalam satu sesi IPv4`
 * [ ] Uji · `/test Video dan input dalam satu sesi IPv4`
 
 [Spesifikasi 0002](../specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md)
