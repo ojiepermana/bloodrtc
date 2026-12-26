@@ -342,10 +342,10 @@
     "semantic_hash": "af148c094e796dfb43bf19014c719ab8"
   },
   "README.md": {
-    "mtime": 1798288064.361164,
-    "seen": 1798292167.368984,
-    "ast_hash": "5b38fa92449cc231edd4752707467d79",
-    "semantic_hash": "5b38fa92449cc231edd4752707467d79"
+    "mtime": 1798292577.1418095,
+    "seen": 1798293734.7986612,
+    "ast_hash": "afa11b987dee84788d76cec3b211a63e",
+    "semantic_hash": "afa11b987dee84788d76cec3b211a63e"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -438,10 +438,10 @@
     "semantic_hash": "346fc3c3224d213ac83d5c1ef7986622"
   },
   "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
-    "mtime": 1798291116.5169935,
-    "seen": 1798292167.368989,
-    "ast_hash": "e26436d004404bf593f4e45d1c7f85fd",
-    "semantic_hash": "e26436d004404bf593f4e45d1c7f85fd"
+    "mtime": 1798293562.5714376,
+    "seen": 1798293734.798662,
+    "ast_hash": "119bb5b9acae1d0c4512be06be97ca66",
+    "semantic_hash": "119bb5b9acae1d0c4512be06be97ca66"
   },
   "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media.md": {
     "mtime": 1798291097.6923592,
@@ -588,16 +588,16 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798291097.69347,
-    "seen": 1798292167.3689961,
-    "ast_hash": "aeb15748f47ca1ca41dde8c1e6aed199",
-    "semantic_hash": "aeb15748f47ca1ca41dde8c1e6aed199"
+    "mtime": 1798293562.5715475,
+    "seen": 1798293734.79867,
+    "ast_hash": "80d07a4d50412d6f2adf321fc0201def",
+    "semantic_hash": "80d07a4d50412d6f2adf321fc0201def"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
-    "mtime": 1798292090.2517257,
-    "seen": 1798292167.3689961,
-    "ast_hash": "58afca77257d8b636c74cedd6213ad7d",
-    "semantic_hash": "58afca77257d8b636c74cedd6213ad7d"
+    "mtime": 1798293562.571839,
+    "seen": 1798293734.798671,
+    "ast_hash": "2c16f39ceab2ae6f8ab310d41eff6066",
+    "semantic_hash": "2c16f39ceab2ae6f8ab310d41eff6066"
   },
   "docs/specs/0003-jawaban-sdp-untuk-beberapa-bagian-media.md": {
     "mtime": 1798290583.5156298,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798290567.6774166,
-    "seen": 1798292167.369003,
-    "ast_hash": "889f44946f6c8971ad053730fb0a8ebd",
-    "semantic_hash": "889f44946f6c8971ad053730fb0a8ebd"
+    "mtime": 1798293562.5720584,
+    "seen": 1798293734.798671,
+    "ast_hash": "4090e24bf106e7222ae1bb25141e021a",
+    "semantic_hash": "4090e24bf106e7222ae1bb25141e021a"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -760,5 +760,125 @@
     "seen": 1798292167.369003,
     "ast_hash": "09c6e11955434c3674262bb57d04e1cb",
     "semantic_hash": "09c6e11955434c3674262bb57d04e1cb"
+  },
+  ".gitignore": {
+    "mtime": 1798292288.4110475,
+    "seen": 1798293734.79866,
+    "ast_hash": "f7e76bdc75c32ebbcf7eee33a3fc1b58",
+    "semantic_hash": "f7e76bdc75c32ebbcf7eee33a3fc1b58"
+  },
+  "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4/bugs/BUG-001.md": {
+    "mtime": 1798293255.9805775,
+    "seen": 1798293734.798662,
+    "ast_hash": "849731f20c4ea28e334435c5a20346a1",
+    "semantic_hash": "849731f20c4ea28e334435c5a20346a1"
+  },
+  "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4/bugs/BUG-002.md": {
+    "mtime": 1798293255.9832537,
+    "seen": 1798293734.798663,
+    "ast_hash": "db1bf5465c420b70caa528f077bd625b",
+    "semantic_hash": "db1bf5465c420b70caa528f077bd625b"
+  },
+  "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4/development-report.md": {
+    "mtime": 1798293286.4302216,
+    "seen": 1798293734.798663,
+    "ast_hash": "dece8ee30a5a303ff82571c53baac7d8",
+    "semantic_hash": "dece8ee30a5a303ff82571c53baac7d8"
+  },
+  "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4/final-report.md": {
+    "mtime": 1798293626.3638287,
+    "seen": 1798293734.7986639,
+    "ast_hash": "b1a965e005154afd30ff4d43d70a0cef",
+    "semantic_hash": "b1a965e005154afd30ff4d43d70a0cef"
+  },
+  "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4/review-report.md": {
+    "mtime": 1798293599.6876147,
+    "seen": 1798293734.798669,
+    "ast_hash": "642dc64ecb3cccf89cca9f9960c066e1",
+    "semantic_hash": "642dc64ecb3cccf89cca9f9960c066e1"
+  },
+  "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md": {
+    "mtime": 1798293521.0290887,
+    "seen": 1798293734.798669,
+    "ast_hash": "894af978f3aa154dc11edc87b34947e1",
+    "semantic_hash": "894af978f3aa154dc11edc87b34947e1"
+  },
+  "ice.blood": {
+    "mtime": 1798292556.599019,
+    "seen": 1798293734.798671,
+    "ast_hash": "d20810740415fd1b78ddfa966edcd92e",
+    "semantic_hash": "d20810740415fd1b78ddfa966edcd92e"
+  },
+  "native/sctp.c": {
+    "mtime": 1798292997.6139073,
+    "seen": 1798293734.798672,
+    "ast_hash": "a8541ebb822a7123688ca7e5809f9423",
+    "semantic_hash": "a8541ebb822a7123688ca7e5809f9423"
+  },
+  "native/transport.c": {
+    "mtime": 1798292189.5773108,
+    "seen": 1798293734.798672,
+    "ast_hash": "d7abb4f9adbd75e9f8367fb9869e9cb2",
+    "semantic_hash": "d7abb4f9adbd75e9f8367fb9869e9cb2"
+  },
+  "package.blood": {
+    "mtime": 1798292222.5338116,
+    "seen": 1798293734.798672,
+    "ast_hash": "0764b0f72858f8e3497b29692751ce67",
+    "semantic_hash": "0764b0f72858f8e3497b29692751ce67"
+  },
+  "probe.blood": {
+    "mtime": 1798293019.9753118,
+    "seen": 1798293734.798673,
+    "ast_hash": "92c07536ec5d3c6de4e5623444c4c864",
+    "semantic_hash": "92c07536ec5d3c6de4e5623444c4c864"
+  },
+  "scripts/browser-ipv4.mjs": {
+    "mtime": 1798293118.5938945,
+    "seen": 1798293734.798673,
+    "ast_hash": "b80b1fda50fc4fe1b2c36dacbe1f2338",
+    "semantic_hash": "b80b1fda50fc4fe1b2c36dacbe1f2338"
+  },
+  "scripts/prepare-rtc.sh": {
+    "mtime": 1798292273.8388917,
+    "seen": 1798293734.798673,
+    "ast_hash": "776252077970d49f7bc0a928d7b644b5",
+    "semantic_hash": "776252077970d49f7bc0a928d7b644b5"
+  },
+  "sdp.blood": {
+    "mtime": 1798292556.599124,
+    "seen": 1798293734.7986739,
+    "ast_hash": "165fc77384e1534d323074fbddc93819",
+    "semantic_hash": "165fc77384e1534d323074fbddc93819"
+  },
+  "session.blood": {
+    "mtime": 1798292997.6148145,
+    "seen": 1798293734.7986739,
+    "ast_hash": "fad2de210232149690a4355b7c654643",
+    "semantic_hash": "fad2de210232149690a4355b7c654643"
+  },
+  "session_tests.blood": {
+    "mtime": 1798293118.5702224,
+    "seen": 1798293734.7986739,
+    "ast_hash": "6393fbd1c85f0b7377363db895e4257a",
+    "semantic_hash": "6393fbd1c85f0b7377363db895e4257a"
+  },
+  "test-preferences.json": {
+    "mtime": 1798292229.2144263,
+    "seen": 1798293734.798675,
+    "ast_hash": "ff31cb3a61af5512fe707879ede0e2bd",
+    "semantic_hash": "ff31cb3a61af5512fe707879ede0e2bd"
+  },
+  "transport.blood": {
+    "mtime": 1798292997.614382,
+    "seen": 1798293734.798675,
+    "ast_hash": "35f4d1911ddd3cc2bd1d4904641860d5",
+    "semantic_hash": "35f4d1911ddd3cc2bd1d4904641860d5"
+  },
+  "video.blood": {
+    "mtime": 1798292556.5988967,
+    "seen": 1798293734.798676,
+    "ast_hash": "72cf1a7542605572a3419025aeb00df1",
+    "semantic_hash": "72cf1a7542605572a3419025aeb00df1"
   }
 }
