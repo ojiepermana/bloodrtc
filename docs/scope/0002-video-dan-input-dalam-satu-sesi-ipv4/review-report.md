@@ -36,3 +36,26 @@ Pengujian Chromium memperlihatkan dua gambar berurutan, satu balasan teks dan pe
 ## Cakupan pengujian
 
 `blood check` dan `blood test` lulus dengan 14 tes, termasuk lima hasil dari cache. `node scripts/browser-ipv4.mjs` lulus dalam 12 skenario, termasuk loopback, LAN pada komputer yang sama, dua peran DTLS, sidik salah dan penutupan dari callback. Percobaan tambahan memakai variasi Playwright di memori dengan probe yang sama. Kondisi pesan besar dan berakhirnya izin belum menjadi regresi otomatis.
+
+# Tinjauan ulang main, 2026-12-26
+
+**Peninjau** GPT-6.2 Sol (penulis GPT-6.3 Astra)
+
+**Cakupan** 21 berkas pada `main` terhadap `origin/main`, dari `11d537f` sampai `96f461a`. Pemeriksaan ulang berfokus pada perubahan setelah `127a178`.
+
+**Putusan** Approve
+
+## Ringkasan
+
+Kedua temuan Major pada ulasan pertama selesai. Chromium menerima balasan berurutan untuk pesan besar dan pesan pendek berikutnya pada kanal yang sama. Saat izin ICE dicabut atau kedaluwarsa, sesi berhenti dengan alasan yang tepat dan port langsung bisa dipakai kembali.
+
+## Kekuatan
+
+- [BUG-001](bugs/BUG-001.md) selesai untuk AC-4. `native/sctp.c:178` meneruskan penanda akhir pesan. `session.blood:219` merakit potongan sampai 262.144 byte, memeriksa SID dan PPID, serta membuang sisa pesan yang ditolak sampai akhir. Pada ukuran 245.760 dan 262.144 byte, probe memeriksa setiap byte dan mencatat satu pembukaan kanal serta tepat dua pesan per skenario. Browser memeriksa isi dan urutan kedua balasan.
+- [BUG-002](bugs/BUG-002.md) selesai untuk AC-2 dan AC-5. `session_tests.blood:214` dan `session_tests.blood:255` menguji batas 29.999 dan 30.000 ms, respons terlambat, penolakan dari sumber yang salah, autentikasi keliru, serta pengosongan antrean sebelum pengiriman. Pada percobaan UDP, 403 sah menghasilkan satu `ConsentRevoked`. Enam pembaruan tanpa jawaban menghasilkan satu `ConsentExpired`. Kedua kasus mencatat nol datagram aplikasi dini maupun terlambat. Probe menolak kiriman dan poll berikutnya. Pengikatan ulang port berhasil saat proses pengirim masih hidup.
+
+## Cakupan pengujian
+
+`blood check` lulus. `BLOOD_NO_VERDICT_CACHE=1 blood test` dan `BLOOD_NO_VERDICT_CACHE=1 blood test --engine native --release` masing-masing meluluskan 17 tes. Uji di `session_tests.blood:199` juga memeriksa pemulihan setelah batas ukuran terlewati atau identitas potongan berganti.
+
+`node scripts/browser-ipv4.mjs` keluar dengan kode 0 untuk 16 skenario Chromium dalam percobaan `a490df69-a4b5-4ab6-9daa-234bff4c3b57`. Keempat regresi tambahan lulus di loopback. Pengujian LAN menggunakan antarmuka IPv4 pada komputer yang sama.
