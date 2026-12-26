@@ -3,7 +3,10 @@
 namespace bloodrtc.probe
 
 @derive(std.Json)
-priv struct Input { address: str, offer: str, a: str, b: str, close_on_connect: bool }
+priv struct Input {
+    address: str, offer: str, a: str, b: str, close_on_connect: bool,
+    large: u64 = 0, consent_loss: bool = false
+}
 
 priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let bytes = std.bytes.Bytes.new()
@@ -43,7 +46,8 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
         probe_deferred(mut session)?
         std.sys.Stdio.write_out("DEFERRED\n")?
     }
-    while !input.close_on_connect && bloodrtc.Rtc.now() - begin < 14000 {
+    let timeout = if input.consent_loss { 40000u64 } else { 14000u64 }
+    while !input.close_on_connect && bloodrtc.Rtc.now() - begin < timeout {
         let event = bloodrtc.poll(mut session, 10)?
         let state = bloodrtc.phase(session)
         if state != last {
@@ -70,9 +74,17 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                     std.sys.Stdio.write_out("OPEN\n")?
                 },
                 .Message(bytes) => {
-                    if !std.bytes.eq(bytes, "ping:17") { fail .WrongState }
+                    if inputs == 0 && input.large != 0 {
+                        if bytes.len() != input.large { fail .WrongState }
+                        for i in 0..bytes.len() {
+                            if bytes[i] != "0123456789abcdef".byte(i % 16) { fail .WrongState }
+                        }
+                        bloodrtc.send_text(mut session, "pong:${bytes.len()}")?
+                    } else {
+                        if !std.bytes.eq(bytes, "ping:17") { fail .WrongState }
+                        bloodrtc.send_text(mut session, "pong:17")?
+                    }
                     inputs += 1
-                    bloodrtc.send_text(mut session, "pong:17")?
                     std.sys.Stdio.write_out("INPUT $inputs\n")?
                 },
                 .Disconnected(reason) => {
@@ -87,7 +99,14 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
             std.sys.Stdio.write_out("B $count\n")?
             frames += 1
         }
-        if connected != 0 && bloodrtc.Rtc.now() - connected >= 2600 { break }
+        if !input.consent_loss && connected != 0 && bloodrtc.Rtc.now() - connected >= 2600 { break }
+    }
+    if input.consent_loss {
+        if bloodrtc.phase(session) != .Closed ||
+            !((try bloodrtc.send_video(mut session, blue)) is .Err(.Closed)) ||
+            !((try bloodrtc.send_text(mut session, "late")) is .Err(.Closed)) ||
+            !((try bloodrtc.poll(mut session, 0)) is .Err(.Closed)) { fail .WrongState }
+        std.sys.Stdio.write_out("STOPPED\n")?
     }
     if bloodrtc.close(mut session) != .Complete || bloodrtc.close(mut session) != .Complete { fail .WrongState }
     let after = try bloodrtc.send_video(mut session, blue)

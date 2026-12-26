@@ -7,7 +7,8 @@ import { createRequire } from 'node:module'
 import { networkInterfaces } from 'node:os'
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { randomUUID } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
+import { crc32 } from 'node:zlib'
 
 const tools = resolve('.blood/rtc-tools')
 process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(tools, 'browsers')
@@ -28,8 +29,8 @@ function check(ok, reason) {
   if (!ok) throw new Error(reason)
 }
 
-async function offer(page, app) {
-  return page.evaluate(async app => {
+async function offer(page, app, large) {
+  return page.evaluate(async ({app, large}) => {
     const pc = new RTCPeerConnection({iceServers: []})
     const video = document.createElement('video')
     video.muted = true
@@ -57,8 +58,18 @@ async function offer(page, app) {
     t.setCodecPreferences([codec])
     if (app) {
       const input = pc.createDataChannel('input')
-      input.onopen = () => { observed.opens++; input.send('ping:17') }
-      input.onmessage = e => { observed.messages++; observed.reply = e.data === 'pong:17' }
+      const expected = large ? ['pong:' + large, 'pong:17'] : ['pong:17']
+      input.onopen = () => {
+        observed.opens++
+        if (large) {
+          input.send('0123456789abcdef'.repeat(large / 16))
+          setTimeout(() => input.send('ping:17'), 250)
+        } else input.send('ping:17')
+      }
+      input.onmessage = e => {
+        observed.reply = (!observed.messages || observed.reply) && e.data === expected[observed.messages]
+        observed.messages++
+      }
       window.rtc.input = input
     }
     const desc = await pc.createOffer()
@@ -67,7 +78,7 @@ async function offer(page, app) {
       .replace(new RegExp('^(a=(?:rtpmap|rtcp-fb|fmtp):)' + pt + ' ', 'gm'), '$196 ')
     await pc.setLocalDescription(desc)
     return desc.sdp
-  }, app)
+  }, {app, large})
 }
 
 async function rebind(port, child) {
@@ -81,14 +92,32 @@ async function rebind(port, child) {
   }
 }
 
-// AC-2. Forward DTLS immediately but delay consent on a local UDP hop.
-// The browser's own STUN answers are forwarded unchanged after three retries.
-async function observeConsent(senderPort, mismatch) {
+// Use the live transaction ID and the browser's short term ICE credential.
+function forbidden(success, password) {
+  const packet = Buffer.alloc(60)
+  success.copy(packet, 0, 0, 20)
+  packet.writeUInt16BE(0x0111, 0)
+  packet.writeUInt16BE(32, 2) // length through MESSAGE-INTEGRITY
+  packet.writeUInt32BE(0x00090004, 20)
+  packet.writeUInt32BE(0x00000403, 24)
+  packet.writeUInt32BE(0x00080014, 28)
+  createHmac('sha1', password).update(packet.subarray(0, 28)).digest().copy(packet, 32)
+  packet.writeUInt16BE(40, 2)
+  packet.writeUInt32BE(0x80280004, 52)
+  packet.writeUInt32BE((crc32(packet.subarray(0, 52)) ^ 0x5354554e) >>> 0, 56)
+  return packet
+}
+
+// AC-2. Forward DTLS and inbound checks throughout. Delay initial consent,
+// then optionally withhold renewals or replace one with a signed 403.
+async function observeConsent(senderPort, mode, password) {
+  const mismatch = mode === 'mismatch'
   const socket = createSocket('udp4')
   const ip = '127.0.0.1'
   socket.bind(0, ip)
   await once(socket, 'listening')
   let receiver, withheld = 0, handshake = false, consent = false, early = 0, media = 0
+  let grantedAt, stoppedAt, renewals = 0, late = 0, revoked = false
   socket.on('message', (datagram, source) => {
     if (source.port !== senderPort) {
       receiver ??= source.port
@@ -98,31 +127,47 @@ async function observeConsent(senderPort, mismatch) {
           withheld++
           return
         }
+        if (consent && (mode === 'expire' || mode === 'revoke')) {
+          renewals++
+          if (mode === 'revoke' && !revoked) {
+            revoked = true
+            socket.send(forbidden(datagram, password), senderPort, ip)
+          }
+          return
+        }
         consent = true
+        grantedAt = performance.now()
       }
       socket.send(datagram, senderPort, ip)
       return
     }
     const rtp = datagram[0] >= 128 && datagram[0] <= 191
     if (rtp) media++
-    if (!consent || mismatch) {
-      if (rtp) early++
-      // A single datagram can hold multiple DTLS 1.2 records.
-      for (let at = 0; at + 13 <= datagram.length && datagram[at] >= 20 && datagram[at] <= 63;) {
-        if (datagram[at] === 22) handshake = true
-        if (datagram[at] === 23) early++
-        at += 13 + datagram.readUInt16BE(at + 11)
-      }
+    let application = rtp
+    // A single datagram can hold multiple DTLS 1.2 records.
+    for (let at = 0; at + 13 <= datagram.length && datagram[at] >= 20 && datagram[at] <= 63;) {
+      if (datagram[at] === 22) handshake = true
+      if (datagram[at] === 23) application = true
+      at += 13 + datagram.readUInt16BE(at + 11)
     }
+    if (application && (!consent || mismatch)) early++
+    if (application && (revoked || (mode === 'expire' && performance.now() - grantedAt >= 30000))) late++
     if (receiver) socket.send(datagram, receiver, ip)
   })
   return {
     port: socket.address().port,
+    stopped() { stoppedAt = performance.now() },
     close: () => socket.close(),
     verify() {
       check(handshake && early === 0, 'application output before consent and identity')
       check(mismatch ? media === 0 : withheld === 3 && consent && media > 0, 'consent probe incomplete')
-      console.log('wire withheld=' + withheld, 'early=' + early, 'media=' + media)
+      if (mode === 'expire') {
+        const elapsed = stoppedAt - grantedAt
+        check(renewals > 0 && elapsed >= 29999 && elapsed < 32000, 'wrong consent lifetime ' + elapsed)
+      }
+      if (mode === 'revoke') check(revoked && renewals === 1, '403 did not terminate the active path')
+      check(late === 0, 'application output after consent loss')
+      console.log('wire withheld=' + withheld, 'early=' + early, 'media=' + media, 'renewals=' + renewals, 'late=' + late)
     }
   }
 }
@@ -131,10 +176,12 @@ async function scenario(browser, network, address, mode, inspect = false) {
   const page = await browser.newPage()
   const app = mode !== 'video'
   const bad = mode === 'mismatch'
+  const large = mode === 'partial' ? 245760 : mode === 'limit' ? 262144 : 0
+  const consentLoss = mode === 'expire' || mode === 'revoke'
   const label = network + '/' + mode
   let child, wire
   try {
-    let sdp = await offer(page, app)
+    let sdp = await offer(page, app, large)
     // The browser allows either DTLS role. Narrow the offer sent to Blood
     // to force coverage of the local client role as well as the default server.
     if (mode === 'active') sdp = sdp.replaceAll('a=setup:actpass', 'a=setup:passive')
@@ -144,9 +191,9 @@ async function scenario(browser, network, address, mode, inspect = false) {
     }
     child = spawn(exe, [], {stdio: ['pipe', 'pipe', 'inherit']})
     const done = once(child, 'exit')
-    const timeout = setTimeout(() => child.kill(), 18000)
+    const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, close_on_connect: mode === 'callback'}) + '\n')
+    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, close_on_connect: mode === 'callback', large, consent_loss: consentLoss}) + '\n')
     const lines = createInterface({input: child.stdout})
     let port, rebound = false
     const events = []
@@ -159,11 +206,13 @@ async function scenario(browser, network, address, mode, inspect = false) {
           answer.includes('a=rtpmap:96 H264/90000') && answer.includes('packetization-mode=1') &&
           answer.includes(' ' + address + ' ' + port + ' typ host') &&
           answer.includes('m=application ' + port + ' UDP/DTLS/SCTP') === app, 'incorrect negotiated transport')
-        if (inspect) wire = await observeConsent(port, bad)
+        if (app) check(answer.includes('a=max-message-size:262144\r\n'), 'incorrect receive limit')
+        if (inspect) wire = await observeConsent(port, mode, sdp.match(/^a=ice-pwd:(\S+)/m)[1])
         const remote = wire ? answer.replaceAll(' ' + port + ' ', ' ' + wire.port + ' ') : answer
         await page.evaluate(sdp => window.rtc.pc.setRemoteDescription({type: 'answer', sdp}), remote)
       } else {
         events.push(line)
+        if (line === 'STOPPED') wire.stopped()
         if (line.startsWith('CLOSED ')) {
           await rebind(port, child)
           rebound = true
@@ -199,9 +248,15 @@ async function scenario(browser, network, address, mode, inspect = false) {
       check(events.includes('EARLY BeforeOpen') && events.filter(x => x === 'CONNECTED').length === 1 && result.reverse &&
         result.remote === address && result.port === (wire?.port ?? port), 'wrong candidate or consent ' + diagnostics)
       check(result.pixels.join('') === 'AB' && result.decoded >= 2, 'missing frames ' + diagnostics)
+      if (consentLoss) {
+        const reason = mode === 'expire' ? 'ConsentExpired' : 'ConsentRevoked'
+        check(events.includes('STOPPED') && events.filter(x => x.startsWith('DISCONNECTED ')).length === 1 &&
+          events.includes('DISCONNECTED DisconnectReason.' + reason), 'wrong termination ' + diagnostics)
+      }
+      const messages = large ? 2 : Number(app)
       check(events.filter(x => x === 'OPEN').length === Number(app) &&
-        events.includes('CLOSED 2 ' + Number(app)) && result.opens === Number(app) &&
-        result.messages === Number(app) && result.reply === app, 'data channel mismatch ' + diagnostics)
+        events.includes('CLOSED 2 ' + messages) && result.opens === Number(app) &&
+        result.messages === messages && result.reply === app, 'data channel mismatch ' + diagnostics)
     }
     console.log('PASS', diagnostics, 'port-rebound=true')
   } finally {
@@ -217,11 +272,13 @@ check(lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
 try {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  for (const mode of ['partial', 'limit']) await scenario(browser, 'loopback', '127.0.0.1', mode)
   for (const [network, address] of [['loopback', '127.0.0.1'], ['LAN', lan]]) {
     for (const mode of ['callback', 'input', 'video', 'mismatch', 'active']) await scenario(browser, network, address, mode)
   }
   await scenario(browser, 'delayed-consent', '127.0.0.1', 'input', true)
   await scenario(browser, 'wire', '127.0.0.1', 'mismatch', true)
+  for (const mode of ['revoke', 'expire']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
 } finally {
   await browser.close()
 }

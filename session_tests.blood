@@ -195,3 +195,97 @@ test "AC-2 distinct sessions issue fresh credentials and certificates" {
         }
     }
 }
+
+test "AC-4 rejected partial messages are drained through EOR before the next input" {
+    let part = PartialMessage {}
+    let full = Vec.filled<u8>(262144, 65)
+    assert assemble(mut part, 0, 51, full, false) is .None
+    assert assemble(mut part, 0, 51, "x", false) is .None
+    assert part.bytes.is_empty()
+    assert assemble(mut part, 0, 51, "tail", true) is .None
+    assert assemble(mut part, 0, 51, "a", false) is .None
+    assert assemble(mut part, 2, 51, "b", true) is .None
+    assert assemble(mut part, 0, 51, "a", false) is .None
+    assert assemble(mut part, 0, 53, "b", true) is .None
+    let ping = assemble(mut part, 0, 51, "ping:17", true) ?? []
+    assert std.bytes.eq(ping, "ping:17")
+}
+
+test "AC-2 active consent expires at 30000 ms before a late success or queued send" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let _ = answer(mut s, input_offer(), [ipv4("127.0.0.1")?])?
+        let endpoint = (0x7f000001u64 << 16) | peer.port.to_u64()
+        let local = (0x7f000001u64 << 16) | s.port.to_u64()
+        s.phase = .Connected
+        s.protected = true
+        s.ice.active = endpoint
+        let id = Vec.filled<u8>(12, 1)
+        let granted = 1000u64
+        respond(peer.transport, local, s.remote.password, id)?
+        s.ice.pending.push(Check { id, sent: granted - 10, endpoint })
+        let source = 0u64
+        let reply = Vec.filled<u8>(256, 0)
+        let n = Rtc.recv(s.transport, mut reply, mut source, 100)
+        assert n > 0 && source == endpoint
+        binding_packet(mut s, source, reply.view_of()[..n.to_u64()], granted)?
+        assert s.ice.confirmed && s.ice.deadline == granted + 30000
+        deadlines(s, granted + 29999)?
+        assert (try deadlines(s, granted + 30000)) is .Err(.ConsentExpired)
+
+        // Move the deadline to this poll. A live transaction's signed reply
+        // and a queued outgoing packet are both ready when the poll starts.
+        let now = Rtc.now()
+        s.ice.deadline = now
+        s.ice.pending.push(Check { id: Vec.filled<u8>(12, 2), sent: now, endpoint })
+        respond(peer.transport, local, s.remote.password, s.ice.pending[1].id)?
+        s.video_queue.push([128u8, 96])
+        assert poll(mut s, 0)? is .Some(.Disconnected(.ConsentExpired))
+        assert phase(s) == .Closed && s.video_queue.is_empty()
+        assert s.ice.deadline == now && s.ice.pending[1].endpoint == endpoint
+        assert (try poll(mut s, 0)) is .Err(.Closed)
+        assert (try send_text(mut s, "late")) is .Err(.Closed)
+        assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 10) == 0
+    }
+}
+
+test "AC-2 only the authenticated active peer can revoke consent before queued output" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let _ = answer(mut s, input_offer(), [ipv4("127.0.0.1")?])?
+        let endpoint = (0x7f000001u64 << 16) | peer.port.to_u64()
+        let local = (0x7f000001u64 << 16) | s.port.to_u64()
+        let now = Rtc.now()
+        s.phase = .Connected
+        s.protected = true
+        s.ice.active = endpoint
+        s.ice.confirmed = true
+        s.ice.deadline = now + 30000
+        let id = Vec.filled<u8>(12, 3)
+        let error = stun_header(0x0111, id)
+        error.push_u32_be(0x00090004)
+        error.push_u32_be(0x00000403)
+        let forged = stun_header(0x0111, id)
+        forged.push_bytes(error.view_of()[20..])
+        sign_binding(mut forged, peer.local.password)?
+        sign_binding(mut error, s.remote.password)?
+        s.ice.pending.push(Check { id, sent: now, endpoint })
+        binding_packet(mut s, endpoint, forged, now)?
+        binding_packet(mut s, local, error, now)?
+        assert s.ice.pending[0].endpoint == endpoint
+
+        s.video_queue.push([128u8, 96])
+        assert Rtc.send(peer.transport, local, error) == 1
+        assert poll(mut s, 25)? is .Some(.Disconnected(.ConsentRevoked))
+        assert phase(s) == .Closed && s.video_queue.is_empty()
+        assert (try poll(mut s, 0)) is .Err(.Closed)
+        let source = 0u64
+        assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 10) == 0
+    }
+}
