@@ -77,7 +77,7 @@ pub linear struct Session {
     priv channel: Option<u16> = .None
     priv incoming: Vec<u8> = Vec.filled<u8>(65536, 0)
     priv outgoing: Vec<u8> = Vec.filled<u8>(16384, 0)
-    priv payload: Vec<u8> = []
+    priv partial: PartialMessage = PartialMessage {}
     priv control_sources: Vec<u32> = []
     priv video_queue: Vec<Vec<u8>> = []
     priv video_head: u64 = 0
@@ -137,7 +137,7 @@ priv fn finish(mut s: Session, reason: DisconnectReason) -> Event needs { Rtc } 
     s.transport = Native { raw: 0 }
     s.local = Identity {}
     s.remote = Identity {}
-    s.payload.truncate_zeroize(0)
+    s.partial.bytes.truncate_zeroize(0)
     s.video_queue.clear()
     s.phase = .Closed
     event
@@ -207,25 +207,49 @@ priv fn opened(mut s: Session, sid: u16, bytes: [u8]) -> Option<Event> needs { R
     .Some(.ChannelOpened("input"))
 }
 
+// usrsctp delivers noninterleaved fragments. Drain a rejected record through
+// EOR so its suffix cannot be delivered as the next input.
+priv struct PartialMessage {
+    sid: u16 = 0
+    ppid: u32 = 0
+    bytes: Vec<u8> = []
+    discard: bool = false
+}
+
+priv fn assemble(mut part: PartialMessage, sid: u16, ppid: u32, data: [u8], end: bool) -> Option<Vec<u8>> {
+    if part.bytes.is_empty() {
+        part.sid = sid
+        part.ppid = ppid
+    }
+    if part.discard || part.sid != sid || part.ppid != ppid || data.len() > 262144 - part.bytes.len() {
+        part.bytes.truncate_zeroize(0)
+        part.discard = !end
+        return .None
+    }
+    part.bytes.push_bytes(data)
+    if !end { return .None }
+    .Some(std.mem.take(mut part.bytes))
+}
+
 priv fn next_message(mut s: Session) -> Option<Event> needs { Rtc } {
     let sid = 0u16
     let ppid = 0u32
-    let n = Rtc.message(s.association, mut s.payload, mut sid, mut ppid)
+    let eor = 0i32
+    let n = Rtc.message(s.association, mut s.incoming, mut sid, mut ppid, mut eor)
     if n < 0 {
         Rtc.shutdown(s.association)
         s.association = Native { raw: 0 }
         s.channel = .None
+        s.partial.bytes.truncate_zeroize(0)
         return .None
     }
     if n == 0 { return .None }
-    let bytes = s.payload.view_of()[..n.to_u64()]
-    if ppid == 50 {
-        let open = bytes.to_vec()
-        return opened(mut s, sid, open)
-    }
+    let data = s.incoming.view_of()[..n.to_u64()]
+    let .Some(bytes) = assemble(mut s.partial, sid, ppid, data, eor != 0) else { return .None }
+    if ppid == 50 { return opened(mut s, sid, bytes) }
     let .Some(selected) = s.channel else { return .None }
     if sid != selected { return .None }
-    if ppid == 51 && std.bytes.is_valid_utf8_range(bytes, 0, bytes.len()) { return .Some(.Message(bytes.to_vec())) }
+    if ppid == 51 && std.bytes.is_valid_utf8_range(bytes, 0, bytes.len()) { return .Some(.Message(bytes)) }
     if ppid == 56 && bytes.len() == 1 && bytes[0] == 0 { return .Some(.Message([])) }
     .None
 }
@@ -285,7 +309,6 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         if s.negotiated.has_application {
             let .Some(a) = Rtc.associate(s.sctp_port, s.client) else { fail .Io }
             s.association = a
-            s.payload = Vec.filled<u8>(262144, 0)
         }
         s.phase = .Connected
         return .Some(.Connected)

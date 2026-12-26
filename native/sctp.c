@@ -72,10 +72,12 @@ void brtc_sctp_free(Association *a) {
 
 static int configure(struct socket *s) {
     int one = 1;
+    int interleave = 0; // Deliver one record through MSG_EOR before starting another.
     struct linger abortive = {1, 0};
     return usrsctp_set_non_blocking(s, 1) == 0 &&
         usrsctp_setsockopt(s, SOL_SOCKET, SO_LINGER, &abortive, sizeof(abortive)) == 0 &&
         usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_NODELAY, &one, sizeof(one)) == 0 &&
+        usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_FRAGMENT_INTERLEAVE, &interleave, sizeof(interleave)) == 0 &&
         usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_RECVRCVINFO, &one, sizeof(one)) == 0;
 }
 
@@ -151,7 +153,8 @@ int32_t brtc_sctp_packet(Association *a, uint8_t *out, size_t cap) {
     return n;
 }
 
-int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap, uint16_t *sid, uint32_t *ppid) {
+int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap,
+                       uint16_t *sid, uint32_t *ppid, int32_t *eor) {
     pthread_mutex_lock(&lock);
     int n = 0;
     if (a->listener) {
@@ -167,11 +170,12 @@ int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap, uint16_t *sid, 
     int flags = 0;
     n = (int)usrsctp_recvv(a->socket, out, cap, NULL, NULL, &info, &len, &type, &flags);
     if (n < 0 && (errno == EWOULDBLOCK || errno == ENOTCONN)) n = 0;
-    else if (n <= 0 || !(flags & MSG_EOR) || (flags & MSG_NOTIFICATION) ||
+    else if (n <= 0 || (flags & MSG_NOTIFICATION) ||
              type != SCTP_RECVV_RCVINFO) n = -1;
     else {
         *sid = info.rcv_sid;
         *ppid = ntohl(info.rcv_ppid);
+        *eor = (flags & MSG_EOR) != 0;
     }
 done:
     pthread_mutex_unlock(&lock);
