@@ -6,7 +6,28 @@
 >
 > [Lewis Orton](https://lewiso.com/about) mengembangkan TailRTC sebagai bagian dari [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote). Proyek bloodrtc mengacu pada [kode sumber TailRTC di commit `1ee59df1`](https://github.com/LewisOrton/tailremote/tree/1ee59df171ee3bb47fc11d02872c69a93b304280/tailrtc) yang dirilis dengan lisensi [GNU AGPL-3.0](LICENSE).
 
-**Status saat ini — perencanaan.** Langkah pertama adalah mempelajari kode dan pengujian TailRTC untuk menyusun rencana. Cakupan fitur dan spesifikasi Blood belum ditetapkan. Pekerjaan implementasi dilanjutkan setelah ketiga tahap dokumentasi selesai.
+**Sesi pertama.** [Scope 0002](docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4.md) menghubungkan satu pengirim Blood dengan satu browser melalui IPv4. Pengirim menerima penawaran SDP, mengirim H.264 dan dapat membalas pesan pada kanal `input` melalui port UDP yang sama. Audio, pemulihan paket dan perluasan platform mengikuti [urutan pengembangan](docs/scope/index.md).
+
+## Menjalankan sesi IPv4
+
+Lingkungan uji awal memakai macOS arm64 dengan Blood 0.0.23, Command Line Tools, Perl, `curl`, `shasum` dan `uv`. [Skrip penyiapan](scripts/prepare-rtc.sh) memeriksa SHA-256 arsip sumber dan membangun OpenSSL 3.5.10, libSRTP 2.8.3 dan usrsctp 0.9.5.0 di `.rtc-deps/`. Lisensi masing-masing ikut disimpan di `.rtc-deps/licenses/`. Jalankan dari akar repositori.
+
+```sh
+./scripts/prepare-rtc.sh
+blood check
+blood test
+```
+
+Uji browser memerlukan Node.js, npm dan antarmuka LAN IPv4 aktif. Opsi `--browser` menyiapkan Playwright, Chromium dan FFmpeg secara lokal. Uji menggunakan dua gambar sintetis dan tidak menangkap layar.
+
+```sh
+./scripts/prepare-rtc.sh --browser
+node scripts/browser-ipv4.mjs
+```
+
+[Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Tunggu `ChannelOpened("input")` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
+
+Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Pada jalur ini, browser memulai pemeriksaan ICE dan sesi mempertahankan alamat peer yang terpilih. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
 
 ## Urutan kerja
 
@@ -32,17 +53,7 @@ Folder [tailrtc/](tailrtc/) menyimpan salinan kode C dari commit tersebut. Salin
 
 ## Prototipe Blood
 
-[rtp_rtcp.blood](rtp_rtcp.blood) mengadaptasi perhitungan panjang header RTP dan batas jeda pemutaran dari [`src/rtp_rtcp.c` karya Lewis Orton](tailrtc/src/rtp_rtcp.c#L23). [main.blood](main.blood) menjalankan demo kecil dari fungsi tersebut. Prototipe ini belum dapat membuka sesi WebRTC atau mengirim media. API dan hasil pengujiannya belum menetapkan cakupan bloodrtc.
-
-Untuk memeriksa prototipe dari direktori `library/rtc` dengan Blood 0.0.23, jalankan perintah berikut.
-
-```sh
-blood check
-blood test
-blood run
-```
-
-Perintah tersebut hanya memeriksa dan menjalankan kode Blood. Pengujian C memiliki [petunjuk tersendiri](tailrtc/README.md).
+[rtp_rtcp.blood](rtp_rtcp.blood) mengadaptasi perhitungan panjang header RTP dan batas jeda pemutaran dari [`src/rtp_rtcp.c` karya Lewis Orton](tailrtc/src/rtp_rtcp.c#L23). Setelah menyiapkan pustaka native, jalankan `blood run` untuk mencoba [demo perhitungan](main.blood) tanpa membuka sesi jaringan. Pengujian C memiliki [petunjuk tersendiri](tailrtc/README.md).
 
 ## Lisensi dan atribusi
 

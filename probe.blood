@@ -1,0 +1,127 @@
+// Private pipe protocol for the browser test. Only the pipe carries SDP.
+// No desktop actions, logging of offers, or network signaling.
+namespace bloodrtc.probe
+
+@derive(std.Json)
+priv struct Input { address: str, offer: str, a: str, b: str, close_on_connect: bool }
+
+priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.bytes.Bytes.new()
+    while bytes.len() < 1048576 {
+        if std.sys.Stdio.read_in(mut bytes)? == 0 { break }
+        if bytes.view_of()[bytes.len() - 1] == 10 { break }
+    }
+    bytes.to_str()?
+}
+
+priv fn early(mut session: bloodrtc.Session, frame: bloodrtc.VideoFrame) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
+    let v = try bloodrtc.send_video(mut session, frame)
+    let t = try bloodrtc.send_text(mut session, "early")
+    if !(v is .Err(.NotReady)) || !(t is .Err(.NotReady)) { fail .WrongState }
+}
+
+priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let a = std.enc.hex_decode_vec(input.a)?
+    let b = std.enc.hex_decode_vec(input.b)?
+    let red = bloodrtc.VideoFrame { data: a, timestamp_90khz: 90000, keyframe: true }
+    let blue = bloodrtc.VideoFrame { data: b, timestamp_90khz: 93000, keyframe: true }
+    let session = bloodrtc.create(bloodrtc.Config {}, .None)?
+    defer bloodrtc.release(move session)
+    early(mut session, red)?
+    let address = bloodrtc.ipv4(input.address)?
+    let port = bloodrtc.local_port(session)?
+    let result = bloodrtc.answer(mut session, input.offer, [address])?
+    early(mut session, red)?
+    std.sys.Stdio.write_out("BOUND $port\nSDP ${std.enc.hex_str(result.sdp)}\n")?
+    let begin = bloodrtc.Rtc.now()
+    let connected = 0u64
+    let frames = 0u32
+    let inputs = 0u32
+    let last = bloodrtc.phase(session)
+    std.sys.Stdio.write_out("EARLY Bound Checking\n")?
+    if input.close_on_connect {
+        probe_deferred(mut session)?
+        std.sys.Stdio.write_out("DEFERRED\n")?
+    }
+    while !input.close_on_connect && bloodrtc.Rtc.now() - begin < 14000 {
+        let event = bloodrtc.poll(mut session, 10)?
+        let state = bloodrtc.phase(session)
+        if state != last {
+            std.sys.Stdio.write_out("STATE $state\n")?
+            last = state
+            if state == .Securing {
+                early(mut session, red)?
+                std.sys.Stdio.write_out("EARLY Securing\n")?
+            }
+        }
+        if event is .Some(e) {
+            match e {
+                .Connected => {
+                    let sent = try bloodrtc.send_text(mut session, "early")
+                    if !(sent is .Err(.NotReady)) { fail .WrongState }
+                    connected = bloodrtc.Rtc.now()
+                    std.sys.Stdio.write_out("CONNECTED\nEARLY BeforeOpen\n")?
+                    let count = bloodrtc.send_video(mut session, red)?
+                    std.sys.Stdio.write_out("A $count\n")?
+                    frames += 1
+                },
+                .ChannelOpened(label) => {
+                    if label != "input" { fail .WrongState }
+                    std.sys.Stdio.write_out("OPEN\n")?
+                },
+                .Message(bytes) => {
+                    if !std.bytes.eq(bytes, "ping:17") { fail .WrongState }
+                    inputs += 1
+                    bloodrtc.send_text(mut session, "pong:17")?
+                    std.sys.Stdio.write_out("INPUT $inputs\n")?
+                },
+                .Disconnected(reason) => {
+                    std.sys.Stdio.write_out("DISCONNECTED $reason\n")?
+                    break
+                },
+                _ => {}
+            }
+        }
+        if connected != 0 && frames == 1 && bloodrtc.Rtc.now() - connected >= 800 {
+            let count = bloodrtc.send_video(mut session, blue)?
+            std.sys.Stdio.write_out("B $count\n")?
+            frames += 1
+        }
+        if connected != 0 && bloodrtc.Rtc.now() - connected >= 2600 { break }
+    }
+    if bloodrtc.close(mut session) != .Complete || bloodrtc.close(mut session) != .Complete { fail .WrongState }
+    let after = try bloodrtc.send_video(mut session, blue)
+    if !(after is .Err(.Closed)) { fail .WrongState }
+    std.sys.Stdio.write_out("CLOSED $frames $inputs\n")?
+    // Keep this process alive until the harness has rebound the exact port.
+    let _ = line()?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bloodrtc.Rtc } {
+        try {
+            let input = std.json.decode<Input>(line()?)?
+            run(input)?
+            0
+        } catch {
+            bloodrtc.RtcError.InvalidOffer => { std.sys.Stdio.eprintln("invalid offer"); 1 },
+            bloodrtc.RtcError.NoVideo => { std.sys.Stdio.eprintln("no video"); 1 },
+            bloodrtc.RtcError.WrongState => { std.sys.Stdio.eprintln("wrong state"); 1 },
+            _ => { std.sys.Stdio.eprintln("probe failed"); 1 }
+        }
+    }
+}
+
+priv fn probe_deferred(mut session: bloodrtc.Session) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
+    let begin = bloodrtc.Rtc.now()
+    while bloodrtc.Rtc.now() - begin < 14000 {
+        let deferred = false
+        let closed = false
+        bloodrtc.poll_with(mut session, 10) { mut owner, event =>
+            if event is .Connected { deferred = bloodrtc.close(mut owner) == .Deferred }
+            if event is .Disconnected(.LocalClose) { closed = bloodrtc.close(mut owner) == .Deferred }
+        }?
+        if deferred && closed && bloodrtc.phase(session) == .Closed { return }
+    }
+    fail .WrongState
+}

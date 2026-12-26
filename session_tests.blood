@@ -1,0 +1,197 @@
+namespace bloodrtc
+
+test "AC-1 default configuration requests H.264 at the specified MTU and bitrate limits" {
+    let c = Config {}
+    assert c.preferred_codec == .H264
+    assert !c.prefer_h265_main10
+    assert !c.tailscale_only
+    assert c.mtu == 1200
+    assert c.min_bps == 300000
+    assert c.max_bps == 25000000
+}
+
+test "AC-1 and AC-5 a second session keeps its own socket when the first closes twice" {
+    provide { Rtc } {
+        let first = create(Config {}, .None)?
+        defer release(move first)
+        let second = create(Config {}, .None)?
+        defer release(move second)
+        let a = local_port(first)?
+        let b = local_port(second)?
+        assert a > 0 && b > 0 && a != b
+        assert phase(first) == .Bound
+        assert close(mut first) == .Complete
+        assert close(mut first) == .Complete
+        assert phase(first) == .Closed
+        assert (try local_port(first)) is .Err(.Closed)
+        assert local_port(second)? == b
+        assert phase(second) == .Bound
+    }
+}
+
+test "AC-1 creation rejects inverted bitrate limits" {
+    provide { Rtc } {
+        let rejected = try {
+            let s = create(Config { min_bps: 2, max_bps: 1 }, .None)?
+            release(move s)
+            false
+        } catch {
+            RtcError.InvalidConfig => true,
+            err => { fail err }
+        }
+        assert rejected
+    }
+}
+
+priv fn video_offer() -> str {
+    let s = "v=0\r\no=- 17 1 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n"
+    s.push("a=ice-ufrag:peer\r\na=ice-pwd:ABCDEFGHIJKLMNOPQRSTUVWXYZ\r\n")
+    s.push("a=fingerprint:sha-256 00:01:02:03:04:05:06:07:08:09:0A:0B:0C:0D:0E:0F:10:11:12:13:14:15:16:17:18:19:1A:1B:1C:1D:1E:1F\r\n")
+    s.push("a=setup:actpass\r\n")
+    s.push("m=video 9 UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 0.0.0.0\r\n")
+    s.push("a=mid:v\r\na=recvonly\r\na=rtcp-mux\r\na=rtpmap:96 H264/90000\r\n")
+    s.push("a=fmtp:96 packetization-mode=1;profile-level-id=42e01f\r\n")
+    s
+}
+
+priv fn input_offer() -> str {
+    let s = video_offer().replace("a=setup:actpass", "a=setup:actpass\r\na=group:BUNDLE v d")
+    s.push("m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\n")
+    s.push("a=mid:d\r\na=sctp-port:5000\r\na=max-message-size:1024\r\n")
+    s
+}
+
+test "AC-1 and AC-4 video and input share one candidate at the bound address and port" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let port = local_port(s)?
+        let result = answer(mut s, input_offer(), [ipv4("127.0.0.1")?])?
+        assert phase(s) == .Checking
+        assert result.sdp.contains("m=video $port UDP/TLS/RTP/SAVPF 96\r\n")
+        assert result.sdp.contains("m=application $port UDP/DTLS/SCTP webrtc-datachannel\r\n")
+        assert result.sdp.contains(" 127.0.0.1 $port typ host\r\n")
+        assert result.sdp.split("a=candidate:").len() == 2
+        assert result.sdp.contains("a=rtcp-mux\r\n")
+        assert result.sdp.contains("a=setup:passive\r\n")
+        assert result.sdp.contains("a=sendonly\r\n")
+        assert result.negotiated.video.enabled
+        assert result.negotiated.video.pt == 96
+        assert result.negotiated.video.profile_level_id == "42e01f"
+        assert result.negotiated.video.fmtp.contains("packetization-mode=1")
+        assert result.negotiated.has_application
+        assert result.negotiated.peer_max_message_size is .Some(1024)
+        assert (try answer(mut s, "", [])) is .Err(.WrongState)
+    }
+}
+
+test "AC-1 and AC-3 video without a channel uses the offered payload type and direction" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = video_offer().replace("96", "110").replace("recvonly", "sendonly")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert a.negotiated.video.pt == 110
+        assert !a.negotiated.video.enabled
+        assert a.sdp.contains("a=inactive\r\n")
+        assert a.sdp.contains("a=rtpmap:110 H264/90000\r\n")
+        assert !a.sdp.contains("m=application")
+        assert !a.negotiated.has_application
+        assert a.negotiated.peer_max_message_size is .None
+    }
+}
+
+test "AC-1 and AC-2 rejected offers keep the session bound and allow a corrected offer" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let offer = video_offer()
+        assert (try answer(mut s, offer, [])) is .Err(.NoAddress)
+        assert (try answer(mut s, offer.replace("mode=1", "mode=0"), ip)) is .Err(.NoVideo)
+        assert (try answer(mut s, offer.replace("a=rtcp-mux\r\n", ""), ip)) is .Err(.InvalidOffer)
+        assert (try answer(mut s, offer.replace("00:01:", ""), ip)) is .Err(.InvalidOffer)
+        assert (try answer(mut s, offer.replace("actpass", "holdconn"), ip)) is .Err(.InvalidOffer)
+        assert (try answer(mut s, offer.replace("a=ice-ufrag:peer\r\n", ""), ip)) is .Err(.InvalidOffer)
+        assert phase(s) == .Bound
+        let a = answer(mut s, offer, ip)?
+        assert a.negotiated.video.enabled
+        assert !a.negotiated.has_application
+    }
+}
+
+test "AC-2 one shared transport rejects a conflicting peer identity" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let offer = input_offer().replace("a=mid:d", "a=mid:d\r\na=ice-ufrag:other")
+        assert (try answer(mut s, offer, ip)) is .Err(.InvalidOffer)
+        assert phase(s) == .Bound
+    }
+}
+
+test "AC-1 unsupported addresses are rejected before signaling" {
+    for ip in ["", "::1", "127.0.0", "127.0.0.256", "0.0.0.0", "224.0.0.1", "127.0.0.1\r\na=inactive"] {
+        assert (try ipv4(ip)) is .Err(.NoAddress)
+    }
+}
+
+test "AC-2 and AC-4 an SDP answer grants neither video nor channel readiness" {
+    provide { Rtc } {
+        let session = create(Config {}, .None)?
+        defer release(move session)
+        let data: Vec<u8> = [0, 0, 0, 1, 0x41, 0x80]
+        let frame = VideoFrame { data, timestamp_90khz: 90000 }
+        assert (try poll(mut session, 0)) is .Err(.WrongState)
+        assert (try send_video(mut session, frame)) is .Err(.NotReady)
+        assert (try send_text(mut session, "early")) is .Err(.NotReady)
+        let _ = answer(mut session, input_offer(), [ipv4("127.0.0.1")?])?
+        assert poll(mut session, 0)? is .None
+        assert (try send_video(mut session, frame)) is .Err(.NotReady)
+        assert (try send_text(mut session, "early")) is .Err(.NotReady)
+        assert phase(session) == .Checking
+        assert close(mut session) == .Complete
+        assert (try send_text(mut session, "late")) is .Err(.Closed)
+        assert (try send_video(mut session, frame)) is .Err(.Closed)
+        assert (try poll(mut session, 0)) is .Err(.Closed)
+    }
+}
+
+test "AC-2 validation rejects invalid video and overlong UTF-8 messages before readiness" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = input_offer().replace("max-message-size:1024", "max-message-size:4")
+        let _ = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert (try send_text(mut s, "éé")) is .Err(.NotReady)
+        assert (try send_text(mut s, "ééa")) is .Err(.TooLarge)
+        let bytes: Vec<u8> = [0, 0, 0, 3, 0x65, 0x00]
+        let invalid = VideoFrame { data: bytes, timestamp_90khz: 93000, format: .Avcc }
+        assert (try send_video(mut s, invalid)) is .Err(.InvalidFrame)
+        let wrong = VideoFrame { data: bytes, timestamp_90khz: 93000, codec: .H265 }
+        assert (try send_video(mut s, wrong)) is .Err(.CodecMismatch)
+    }
+}
+
+test "AC-2 distinct sessions issue fresh credentials and certificates" {
+    provide { Rtc } {
+        let a = create(Config {}, .None)?
+        defer release(move a)
+        let b = create(Config {}, .None)?
+        defer release(move b)
+        let ips = [ipv4("127.0.0.1")?]
+        let first = answer(mut a, video_offer(), ips)?
+        let second = answer(mut b, video_offer(), ips)?
+        for prefix in ["a=ice-ufrag:", "a=ice-pwd:", "a=fingerprint:sha-256 "] {
+            let issued = false
+            for line in first.sdp.lines() {
+                if line.starts_with(prefix) {
+                    issued = true
+                    assert !second.sdp.contains(line)
+                }
+            }
+            assert issued
+        }
+    }
+}
