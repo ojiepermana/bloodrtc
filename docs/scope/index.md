@@ -1,0 +1,100 @@
+# Scope bloodrtc
+
+**Tahap 2, cakupan rilis pertama.** bloodrtc adalah pustaka Blood untuk pengembang aplikasi desktop. Aplikasi Anda memasok video dan audio yang sudah dikodekan. Mesin mengirim media ke satu browser dan membawa pesan dua arah untuk kendali desktop.
+
+**Batas rilis.** Seluruh kemampuan publik TailRTC pada acuan `1ee59df1` masuk satu rilis. Kesetaraan dinilai dari perilaku yang dialami aplikasi dan peer, yaitu pihak di ujung lain koneksi. API mengikuti Blood. Bentuk fungsi, nomor kesalahan, susunan struktur dan kompatibilitas biner C (ABI) tidak menjadi target.
+
+**Build approach:** Tracer Bullet (mulai dari satu sesi IPv4 yang menampilkan video dan mengembalikan input, lalu perluas jalur yang sama).
+
+**Workflow:** Beta (verifikasi dan pengujian tiap fitur). Fitur bertanda GA mendapat ulasan independen dan dokumentasi tambahan karena mengatur identitas peer atau membatasi akses.
+
+## Apa yang masuk rilis
+
+| Area | Cakupan | Batas tanggung jawab |
+|---|---|---|
+| Sesi | Penjawab SDP, satu transport UDP, identitas peer, pemberitahuan, statistik dan penutupan | Aplikasi membawa SDP lewat jalur signaling yang dipercaya. |
+| Media | Kirim H.264, H.265 termasuk Main10, Opus, jam bersama, perbaikan kehilangan dan adaptasi bitrate | Aplikasi menangkap layar dan suara serta mengendalikan encoder. |
+| Data | DataChannel dua arah untuk teks dan biner | Aplikasi menafsirkan input dan mengizinkan tindakan pada desktop. |
+| Jaringan | Loopback dan LAN langsung, IPv4, IPv6, migrasi alamat dan filter Tailscale opsional | Aplikasi dan sistem menyediakan alamat serta akses jaringan. |
+| Kompatibilitas | Pengirim macOS, Linux dan Windows. Penerima Chrome, Firefox dan Safari desktop sesuai ketersediaan | Target ini memerlukan sesi browser nyata. Hasil pengujian acuan belum membuktikannya. |
+
+## Urutan scope
+
+Urutan ini mencakup **satu demo yang sudah ada dan 25 fitur baru dalam sembilan fase**. Fase menunjukkan urutan perluasan kemampuan dalam satu rilis. IPv4 adalah titik awal. Dukungan IPv6, migrasi dan filter Tailscale tetap bagian dari rilis pertama.
+
+Setiap judul membuka scope dan daftar tahapannya. Untuk **0002 sampai 0026**, tahap `/architect` sudah dicentang dan [25 spesifikasi](../specs/index.md) berstatus `Proposed`. Tahap `/develop`, `/check verify` dan `/test` masih kosong. Porting belum dimulai.
+
+Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih kosong dan hanya berlaku untuk pengembangan lanjutan.
+
+| ID | Scope | Fase | Status |
+|---|---|---|---|
+| 0001 | [Demo header RTP dan jeda pemutaran](0001-demo-header-rtp-dan-jeda-pemutaran.md) | Dasar | existing |
+| 0002 | [Video dan input dalam satu sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4.md) | 1. Sesi pertama | in-progress |
+| 0003 | [Jawaban SDP untuk beberapa bagian media](0003-jawaban-sdp-untuk-beberapa-bagian-media.md) | 2. Kendali sesi | in-progress |
+| 0004 | [Pemilihan peer dan persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice.md) | 2. Kendali sesi | in-progress |
+| 0005 | [Identitas peer dan proteksi transport](0005-identitas-peer-dan-proteksi-transport.md) | 2. Kendali sesi | in-progress |
+| 0006 | [Penutupan dan kegagalan sesi](0006-penutupan-dan-kegagalan-sesi.md) | 2. Kendali sesi | in-progress |
+| 0007 | [Pengiriman H.264](0007-pengiriman-h264.md) | 3. Video | in-progress |
+| 0008 | [Pengiriman H.265 dan Main10](0008-pengiriman-h265-dan-main10.md) | 3. Video | in-progress |
+| 0009 | [Laporan RTCP dan permintaan keyframe](0009-laporan-rtcp-dan-permintaan-keyframe.md) | 4. Pemulihan video | in-progress |
+| 0010 | [Pengiriman ulang melalui RTX](0010-pengiriman-ulang-melalui-rtx.md) | 4. Pemulihan video | in-progress |
+| 0011 | [Antrean dan pengaturan laju video](0011-antrean-dan-pengaturan-laju-video.md) | 4. Pemulihan video | in-progress |
+| 0012 | [Estimasi bandwidth dan batas bitrate](0012-estimasi-bandwidth-dan-batas-bitrate.md) | 4. Pemulihan video | in-progress |
+| 0013 | [Pengiriman Opus](0013-pengiriman-opus.md) | 5. Audio | in-progress |
+| 0014 | [Jam media dan jeda pemutaran](0014-jam-media-dan-jeda-pemutaran.md) | 5. Audio | in-progress |
+| 0015 | [Pembukaan dan pemilihan kanal](0015-pembukaan-dan-pemilihan-kanal.md) | 6. Pesan | in-progress |
+| 0016 | [Pesan teks dan biner](0016-pesan-teks-dan-biner.md) | 6. Pesan | in-progress |
+| 0017 | [Pemulihan dan urutan pesan](0017-pemulihan-dan-urutan-pesan.md) | 6. Pesan | in-progress |
+| 0018 | [IPv6 dan operasi dua keluarga alamat](0018-ipv6-dan-operasi-dua-keluarga-alamat.md) | 7. Jaringan | in-progress |
+| 0019 | [Migrasi alamat peer](0019-migrasi-alamat-peer.md) | 7. Jaringan | in-progress |
+| 0020 | [Pembatasan alamat Tailscale](0020-pembatasan-alamat-tailscale.md) | 7. Jaringan | in-progress |
+| 0021 | [Renegosiasi dalam sesi aktif](0021-renegosiasi-dalam-sesi-aktif.md) | 8. Sesi terpadu | in-progress |
+| 0022 | [Pengiriman serentak saat jaringan sibuk](0022-pengiriman-serentak-saat-jaringan-sibuk.md) | 8. Sesi terpadu | in-progress |
+| 0023 | [Statistik sesi untuk aplikasi](0023-statistik-sesi-untuk-aplikasi.md) | 8. Sesi terpadu | in-progress |
+| 0024 | [Pengirim pada tiga sistem operasi](0024-pengirim-pada-tiga-sistem-operasi.md) | 9. Kompatibilitas | in-progress |
+| 0025 | [Interoperabilitas browser desktop](0025-interoperabilitas-browser-desktop.md) | 9. Kompatibilitas | in-progress |
+| 0026 | [Pengukuran kinerja sesi](0026-pengukuran-kinerja-sesi.md) | 9. Kompatibilitas | in-progress |
+
+## Ringkasan per area
+
+**[Sesi dan transport](0001-demo-header-rtp-dan-jeda-pemutaran.md)** · 0001 sampai 0006 · 1 existing, 5 in-progress
+
+Plan 01 memisahkan demo dari mesin sesi. Plan 02 dan 06 menunjukkan bahwa jawaban SDP, alamat aktif, koneksi terlindungi dan kesiapan kanal terjadi pada waktu berbeda. Karena itu jalur pertama mencakup satu sesi nyata sampai penutupan. Fase kedua memperluas kondisi yang ditangani jalur tersebut.
+
+**[Media dan umpan balik](0007-pengiriman-h264.md)** · 0007 sampai 0014 · 8 in-progress
+
+Plan 03 menunjukkan bahwa pilihan saat negosiasi mengubah jumlah paket, beban antrean dan cara memperbaiki kehilangan. Urutannya mengikuti satu frame dari aplikasi sampai penerima, lalu menambahkan audio yang berbagi jam dan jaringan dengan video.
+
+**[DataChannel](0015-pembukaan-dan-pemilihan-kanal.md)** · 0015 sampai 0017 · 3 in-progress
+
+Plan 04 membedakan saat pesan diterima antrean, diserahkan ke transport dan dikonfirmasi peer. Ketiganya penting saat input singkat bersaing dengan satu pesan besar. Plan 06 juga mencatat bahwa contoh internal belum membuktikan semua jalur publik, terutama pengiriman biner.
+
+**[Jangkauan jaringan](0018-ipv6-dan-operasi-dua-keluarga-alamat.md)** · 0018 sampai 0020 · 3 in-progress
+
+Plan 02 dan 05 membedakan alamat yang diumumkan, alamat yang sedang diperiksa dan tujuan pengiriman aktual. Dukungan IPv4 pada fase pertama menjadi dasar untuk membandingkan perpindahan jalur dan kebijakan alamat pada fase ini.
+
+**[Integrasi dan kompatibilitas](0021-renegosiasi-dalam-sesi-aktif.md)** · 0021 sampai 0026 · 6 in-progress
+
+Plan 05 dan 06 menunjukkan celah antara pengujian komponen dan pemakaian nyata. Misalnya, pengujian audio hanya memperlihatkan pertukaran pesan sebelum renegosiasi. Kemampuan bertukar pesan sesudah perubahan itu juga masuk target rilis.
+
+## Deferred
+
+Empat perluasan berikut ditunda. Semuanya melampaui kemampuan publik yang ditunjukkan dalam plan. Tidak ada jadwal rilis untuk perluasan ini.
+
+* **Kandidat yang datang belakangan.** Penambahan kandidat satu per satu melalui signaling dan resolusi nama lokal mDNS menambah jalur masukan di luar pertukaran SDP awal.
+* **Renegosiasi umum.** Penggantian identitas video atau codec, memulai ulang ICE dan menambah asosiasi SCTP baru berbeda dari perubahan audio pada sesi yang ada.
+* **Kendali kanal oleh aplikasi.** Pemilihan aliran bebas, batas umur atau jumlah percobaan kirim per pesan, dan fragmen beberapa pesan yang saling berselang memerlukan cakupan lebih luas.
+* **Jaminan kinerja numerik.** Sasaran latensi, laju frame, kapasitas sesi serentak dan konsumsi sumber daya memerlukan pengukuran yang dapat dibandingkan.
+
+## Di luar produk
+
+* Aplikasi desktop, layanan signaling, akun, otorisasi pengguna, distribusi paket aplikasi, penerapan input dan sinkronisasi papan klip.
+* Penerimaan dan pemutaran media dari browser di sisi pengirim, pemrosesan mikrofon, codec tambahan, konferensi banyak pihak, simulcast, SVC dan relay TURN.
+* Penggantian langsung pustaka C lewat ABI, penyalinan pilihan dependensi atau susunan utas C, serta janji tanpa alokasi atau tanpa penyalinan data. Salinan TailRTC tetap menjadi acuan dengan atribusi dan lisensi asal.
+
+## Legend
+
+* `existing` menandai kemampuan yang sudah ada. Fitur baru berawal dari `planned` dan masuk `in-progress` saat rancangan tersedia. `done` berarti selesai dan `dropped` berarti dikeluarkan dari rilis dengan riwayat tetap tercatat.
+* **Rancang (spec)** dicentang saat spesifikasi sudah ditulis dan ditautkan. Kontrak `Proposed` masih dapat ditinjau. Kotak kosong pertama menunjukkan langkah berikutnya.
+* **Done when** merangkum hasil yang dapat diamati. Di bawah **Kembangkan**, setiap langkah merujuk kriteria penerimaan (AC) dalam spesifikasi yang sama. Rincian pekerjaan ada di bagian **Build plan**.
+* Beta mencakup `/check verify` dan `/test` untuk tiap fitur. GA pada 0005 dan 0020 menambahkan `/check review` dan `/document`. Ulasan rancangan dan pengujian demo tidak mencentang pemeriksaan implementasi fitur.

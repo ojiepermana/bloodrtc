@@ -1,0 +1,20 @@
+# 0013. Pengiriman Opus · in-progress
+
+[Indeks scope](index.md) · Media dan umpan balik · Fase 5. Audio
+
+Audio opsional memakai paket Opus hasil encoding hingga 1.200 byte dan waktu RTP 48 kHz. Negosiasi `opus/48000/2` membedakan izin kirim dari pilihan stereo. Audio punya antrean prioritas sendiri.
+
+**Done when:** Peer yang menerima audio mendapatkan isi dan waktu Opus sesuai kesepakatan meski laju video dibatasi. Sesi video tetap berjalan saat audio tidak ditawarkan, tidak cocok atau dinonaktifkan.
+
+## Tahapan
+
+* [x] Rancang (spec) · `/architect Pengiriman Opus`
+* [ ] Kembangkan · `/develop Pengiriman Opus`
+    * [ ] Kirim Opus sesuai negosiasi saat video tertahan dan pertahankan video saat audio nonaktif. (AC-1, AC-3)
+    * [ ] Bedakan ukuran tidak sah dari antrean penuh. Lepaskan slot setelah setiap percobaan kirim. (AC-2, AC-4)
+* [ ] Verifikasi · `/check verify Pengiriman Opus`
+* [ ] Uji · `/test Pengiriman Opus`
+
+[Spesifikasi 0013](../specs/0013-pengiriman-opus.md)
+
+[Sebelumnya 0012. Estimasi bandwidth dan batas bitrate](0012-estimasi-bandwidth-dan-batas-bitrate.md) · [Berikutnya 0014. Jam media dan jeda pemutaran](0014-jam-media-dan-jeda-pemutaran.md)
