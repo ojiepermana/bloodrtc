@@ -1,0 +1,1034 @@
+[
+  [
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_sha1_clone",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_sha1_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L188",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_sha1_clone",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_sha1_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L188",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_sha256_clone",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_sha256_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L256",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_sha256_clone",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_sha256_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L256",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecp_check_pub_priv",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_ecp_keypair",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L518",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecp_check_pub_priv",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_ecp_keypair",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L518",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecdh_compute_shared",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L553",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecdh_compute_shared",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L553",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecdsa_sign",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L592",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecdsa_sign",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L592",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecdsa_sign",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L592",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecdsa_verify",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L663",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_apple_alt_mbedtls_ecdsa_verify",
+      "target": "tailrtc_src_apple_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/apple_alt.c",
+      "source_location": "L663",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_sha1_clone",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_sha1_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L434",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_sha1_clone",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_sha1_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L434",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_sha256_clone",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_sha256_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L481",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_sha256_clone",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_sha256_context",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L481",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecp_check_pub_priv",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_ecp_keypair",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L635",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecp_check_pub_priv",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_ecp_keypair",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L635",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecdh_compute_shared",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L673",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecdh_compute_shared",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L673",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecdsa_sign",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L720",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecdsa_sign",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L720",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecdsa_sign",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L720",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecdsa_verify",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L757",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_cng_alt_mbedtls_ecdsa_verify",
+      "target": "tailrtc_src_cng_alt_c_mbedtls_mpi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/cng_alt.c",
+      "source_location": "L757",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_group_copy",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_group",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L117",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_group_copy",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_group",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L117",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_copy",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_point",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L137",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_copy",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_point",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L137",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_point_cmp",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_point",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L166",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_point_cmp",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_point",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L166",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_mul",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_point",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L344",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_crypto_ecp_p256_alt_mbedtls_ecp_mul",
+      "target": "tailrtc_src_crypto_ecp_p256_alt_c_mbedtls_ecp_point",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/crypto/ecp_p256_alt.c",
+      "source_location": "L344",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc",
+      "target": "tailrtc_src_tailrtc_tailrtc_now_ms",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc.c",
+      "source_location": "L49",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc",
+      "target": "tailrtc_src_tailrtc_tailrtc_now_ms",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc.c",
+      "source_location": "L79",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc",
+      "target": "tailrtc_src_tailrtc_tailrtc_now_us",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc.c",
+      "source_location": "L58",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc",
+      "target": "tailrtc_src_tailrtc_tailrtc_now_us",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc.c",
+      "source_location": "L86",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc",
+      "target": "tailrtc_src_tailrtc_tailrtc_now_unix_us",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc.c",
+      "source_location": "L67",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc",
+      "target": "tailrtc_src_tailrtc_tailrtc_now_unix_us",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc.c",
+      "source_location": "L93",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_init",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L30",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_init",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L80",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_init",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L30",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_init",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L80",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_destroy",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L31",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_destroy",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L81",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_destroy",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L31",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_destroy",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L81",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_lock",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L32",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_lock",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L82",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_lock",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L32",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_lock",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L82",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_unlock",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L33",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_mutex_unlock",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L83",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_unlock",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L33",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_mutex_unlock",
+      "target": "tailrtc_mutex_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L83",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_once_trampoline",
+      "target": "pvoid",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L37",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_once_trampoline",
+      "target": "pvoid",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L37",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_once",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L45",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_once",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L92",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_once",
+      "target": "tailrtc_once_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L45",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_once",
+      "target": "tailrtc_once_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L92",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_sendto",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L50",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_sendto",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L94",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_sendto",
+      "target": "tailrtc_src_tailrtc_platform_h_tailrtc_sock_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L50",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_sendto",
+      "target": "tailrtc_src_tailrtc_platform_h_tailrtc_sock_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L94",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_sendto",
+      "target": "tailrtc_src_tailrtc_platform_h_socklen_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L50",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_sendto",
+      "target": "tailrtc_src_tailrtc_platform_h_socklen_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L94",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_recvfrom",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L55",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_recvfrom",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L99",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_recvfrom",
+      "target": "tailrtc_src_tailrtc_platform_h_tailrtc_sock_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L55",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_recvfrom",
+      "target": "tailrtc_src_tailrtc_platform_h_tailrtc_sock_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L99",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_recvfrom",
+      "target": "tailrtc_src_tailrtc_platform_h_socklen_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L55",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_recvfrom",
+      "target": "tailrtc_src_tailrtc_platform_h_socklen_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L99",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_setsockopt",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L63",
+      "weight": 1.0,
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform",
+      "target": "tailrtc_src_tailrtc_platform_tailrtc_setsockopt",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L104",
+      "weight": 1.0,
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_setsockopt",
+      "target": "tailrtc_src_tailrtc_platform_h_tailrtc_sock_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L63",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_setsockopt",
+      "target": "tailrtc_src_tailrtc_platform_h_tailrtc_sock_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L104",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_setsockopt",
+      "target": "tailrtc_src_tailrtc_platform_h_socklen_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L63",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_src_tailrtc_platform_tailrtc_setsockopt",
+      "target": "tailrtc_src_tailrtc_platform_h_socklen_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/src/tailrtc_platform.h",
+      "source_location": "L104",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_tests_sctp_support_pump_wires",
+      "target": "tailrtc_tests_sctp_support_h_tailrtc_sctp_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/sctp/support.h",
+      "source_location": "L140",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_tests_sctp_support_pump_wires",
+      "target": "tailrtc_tests_sctp_support_h_tailrtc_sctp_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/sctp/support.h",
+      "source_location": "L140",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_tests_sctp_support_pump_wires",
+      "target": "wire_queue_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/sctp/support.h",
+      "source_location": "L140",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_tests_sctp_support_pump_wires",
+      "target": "wire_queue_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/sctp/support.h",
+      "source_location": "L140",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_tests_test_dtls_srtp_run_dtls_handshake",
+      "target": "tailrtc_tests_test_dtls_srtp_c_tailrtc_srtp_keys_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/test_dtls_srtp.c",
+      "source_location": "L76",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_tests_test_dtls_srtp_run_dtls_handshake",
+      "target": "tailrtc_tests_test_dtls_srtp_c_tailrtc_srtp_keys_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/test_dtls_srtp.c",
+      "source_location": "L76",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ],
+  [
+    {
+      "source": "tailrtc_tests_test_dtls_srtp_test_srtp_rfc3711_edge_cases",
+      "target": "tailrtc_tests_test_dtls_srtp_c_tailrtc_srtp_keys_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/test_dtls_srtp.c",
+      "source_location": "L541",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    },
+    {
+      "source": "tailrtc_tests_test_dtls_srtp_test_srtp_rfc3711_edge_cases",
+      "target": "tailrtc_tests_test_dtls_srtp_c_tailrtc_srtp_keys_t",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "source_file": "tailrtc/tests/test_dtls_srtp.c",
+      "source_location": "L541",
+      "weight": 1.0,
+      "context": "parameter_type",
+      "_origin": "ast"
+    }
+  ]
+]
