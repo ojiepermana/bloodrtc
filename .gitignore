@@ -1,4 +1,5 @@
 .blood/
+/.rtc-deps/
 *.exe
 *.dll
 *.pdb

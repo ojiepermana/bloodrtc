@@ -1,0 +1,9 @@
+{
+  "tool": "blood test",
+  "gate": null,
+  "additionalTools": [],
+  "e2eTool": "playwright",
+  "testDir": ".",
+  "filePattern": "*_tests.blood",
+  "packageManager": "blood"
+}
