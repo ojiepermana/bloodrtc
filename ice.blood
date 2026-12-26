@@ -1,0 +1,166 @@
+namespace bloodrtc
+
+// This first transport pins one authenticated source for its lifetime.
+// A new endpoint requires a new session, never an implicit migration.
+priv struct Check { id: Vec<u8>, sent: u64, endpoint: u64 }
+priv struct Ice {
+    tie: u64
+    active: u64 = 0
+    nominated: bool = false
+    confirmed: bool = false
+    deadline: u64 = 0
+    handshake_until: u64 = 0
+    next_check: u64 = 0
+    rtt_ms: u64 = 0
+    pending: Vec<Check> = []
+}
+
+priv fn stun_header(kind: u16, id: [u8]) -> std.bytes.Bytes {
+    let b = std.bytes.Bytes.new()
+    b.push_u16_be(kind)
+    b.push_u16_be(0)
+    b.push_u32_be(0x2112a442)
+    b.push_bytes(id)
+    b
+}
+
+// RFC 8489 uses different length fields for integrity and fingerprint.
+priv fn sign_binding(mut b: std.bytes.Bytes, password: str) needs { Rtc } fails { DisconnectReason } {
+    b.put_u16_be(2, (b.len() + 4).to_u16())
+    let digest = Vec.filled<u8>(20, 0)
+    if Rtc.hmac(password, b, mut digest) != 1 { fail .Protection }
+    b.push_u32_be(0x00080014)
+    b.push_bytes(digest)
+    b.put_u16_be(2, (b.len() - 12).to_u16())
+    let crc = Rtc.crc32(b) ^ 0x5354554e
+    b.push_u32_be(0x80280004)
+    b.push_u32_be(crc)
+}
+
+priv fn respond(n: Native, endpoint: u64, password: str, id: [u8]) needs { Rtc } fails { DisconnectReason } {
+    let b = stun_header(0x0101, id)
+    b.push_u32_be(0x00200008)
+    b.push_u16_be(1)
+    b.push_u16_be(endpoint.to_u16() ^ 0x2112)
+    b.push_u32_be((endpoint >> 16).to_u32() ^ 0x2112a442)
+    sign_binding(mut b, password)?
+    if Rtc.send(n, endpoint, b) < 0 { fail .Io }
+}
+
+priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
+    if s.ice.active == 0 || now < s.ice.next_check { return }
+    let id = Vec.filled<u8>(12, 0)
+    if Rtc.random(mut id) != 1 { fail .Protection }
+    let username = "${s.remote.ufrag}:${s.local.ufrag}"
+    let b = stun_header(1, id)
+    b.push_u16_be(6)
+    b.push_u16_be(username.len().to_u16())
+    b.push_str(username)
+    while b.len() % 4 != 0 { b.push_byte(0) }
+    b.push_u32_be(0x00240004)
+    b.push_u32_be(0x6effffff)
+    b.push_u32_be(0x80290008)
+    b.push_u64_be(s.ice.tie)
+    sign_binding(mut b, s.remote.password)?
+    let sent = Rtc.send(s.transport, s.ice.active, b)
+    if sent < 0 { fail .Io }
+    s.ice.next_check = now + 250
+    if sent == 0 { return }
+    if s.ice.confirmed {
+        s.ice.next_check = now + 4000 + std.bytes.load_u16_be(id, 0).to_u64() % 2001
+    }
+    if s.ice.pending.len() == 128 { s.ice.pending = s.ice.pending.slice(1, 128) }
+    s.ice.pending.push(Check { id, sent: now, endpoint: s.ice.active })
+}
+
+@derive(Copy)
+priv struct Binding {
+    nominated: bool = false
+    mapped: bool = false
+    code: u16 = 0
+}
+
+priv fn authenticated(data: [u8], password: str, username: str) -> Option<Binding> needs { Rtc } {
+    let n = data.len()
+    if n < 52 || n % 4 != 0 || std.bytes.load_u16_be(data, 2).to_u64() != n - 20 ||
+        std.bytes.load_u32_be(data, 4) != 0x2112a442 { return .None }
+    let mi = n - 32
+    if std.bytes.load_u32_be(data, mi) != 0x00080014 || std.bytes.load_u32_be(data, n - 8) != 0x80280004 ||
+        (Rtc.crc32(data[..n - 8]) ^ 0x5354554e) != std.bytes.load_u32_be(data, n - 4) { return .None }
+    let signed = data[..mi].to_vec()
+    signed.put_u16_be(2, (mi + 4).to_u16())
+    let digest = Vec.filled<u8>(20, 0)
+    if Rtc.hmac(password, signed, mut digest) != 1 || Rtc.equal(digest, data[mi + 4..mi + 24]) != 1 { return .None }
+
+    let at = 20u64
+    let binding = Binding {}
+    let named = false
+    let controlling = false
+    let priority = false
+    while at < mi {
+        let attr = std.bytes.load_u16_be(data, at)
+        let len = std.bytes.load_u16_be(data, at + 2).to_u64()
+        at += 4
+        if at + len > mi { return .None }
+        if attr == 6 {
+            if named || !std.bytes.eq(data[at..at + len], username) { return .None }
+            named = true
+        } else if attr == 0x0025 {
+            if len != 0 || binding.nominated { return .None }
+            binding.nominated = true
+        } else if attr == 0x802a {
+            if len != 8 || controlling { return .None }
+            controlling = true
+        } else if attr == 0x0024 {
+            if len != 4 || priority { return .None }
+            priority = true
+        } else if attr == 0x0020 {
+            if len != 8 || binding.mapped || std.bytes.load_u16_be(data, at) != 1 { return .None }
+            binding.mapped = true
+        } else if attr == 9 {
+            if len < 4 || binding.code != 0 || data[at + 2] < 3 || data[at + 2] > 6 ||
+                data[at + 3] > 99 { return .None }
+            binding.code = data[at + 2].to_u16() * 100 + data[at + 3].to_u16()
+        } else if attr < 0x8000 || attr == 0x8028 || attr == 0x8029 { return .None }
+        at += ((len + 3) / 4) * 4
+    }
+    if !username.is_empty() && (!named || !controlling || !priority) { return .None }
+    .Some(binding)
+}
+
+priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) needs { Rtc } fails { DisconnectReason } {
+    if packet.len() < 20 || endpoint == 0 || (s.ice.active != 0 && endpoint != s.ice.active) { return }
+    let kind = std.bytes.load_u16_be(packet, 0)
+    let id = packet[8..20]
+    if kind == 1 {
+        let username = "${s.local.ufrag}:${s.remote.ufrag}"
+        let .Some(request) = authenticated(packet, s.local.password, username) else { return }
+        if request.code != 0 || request.mapped { return }
+        respond(s.transport, endpoint, s.local.password, id)?
+        if s.ice.active == 0 {
+            s.ice.active = endpoint
+            s.ice.deadline = now + 30000
+            s.ice.handshake_until = now + 30000
+            s.phase = .Securing
+        }
+        if request.nominated { s.ice.nominated = true }
+        return
+    }
+    if kind != 0x0101 && kind != 0x0111 { return }
+    for tx in mut s.ice.pending {
+        if tx.endpoint != endpoint || now >= tx.sent + 30000 || !std.bytes.eq(tx.id, id) { continue }
+        let .Some(reply) = authenticated(packet, s.remote.password, "") else { return }
+        if kind == 0x0111 {
+            if reply.mapped || reply.code == 0 { return }
+            tx.endpoint = 0
+            if reply.code == 403 { fail .ConsentRevoked }
+        } else if reply.mapped && reply.code == 0 {
+            tx.endpoint = 0
+            s.ice.confirmed = true
+            s.ice.rtt_ms = now - tx.sent
+            s.ice.deadline = now + 30000
+            s.ice.next_check = now + 4000 + std.bytes.load_u16_be(id, 0).to_u64() % 2001
+        }
+        return
+    }
+}

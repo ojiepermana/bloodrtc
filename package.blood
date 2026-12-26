@@ -2,4 +2,13 @@ Package {
     name: "bloodrtc"
     version: "0.1.0"
     entry: "bloodrtc.main"
+    ffi: Ffi {
+        symbols: ["brtc_*"]
+        common: Link {
+            c_sources: ["native/transport.c", "native/sctp.c"]
+            include_dirs: [".rtc-deps/include"]
+            lib_dirs: [".rtc-deps/lib"]
+            libs: ["usrsctp", "srtp2", "ssl", "crypto", "z"]
+        }
+    }
 }

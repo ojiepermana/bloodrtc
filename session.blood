@@ -1,0 +1,343 @@
+namespace bloodrtc
+
+@derive(Copy, Eq, Show)
+pub enum RtcError {
+    InvalidConfig, InvalidOffer, NoVideo, NoAddress, WrongState, AnswerFailed,
+    InvalidFrame, CodecMismatch, FrameTooLarge, TooLarge, QueueFull, Disabled,
+    NotReady, Closed, Io, Protection
+}
+@derive(Copy, Eq, Show)
+pub enum Phase { Bound, Checking, Securing, Connected, Closing, Closed }
+@derive(Copy, Eq, Show)
+pub enum DisconnectReason {
+    LocalClose, PeerClosed, ConsentRevoked, ConsentExpired, IdentityMismatch,
+    HandshakeTimeout, Protection, Io
+}
+@derive(Copy, Eq, Show)
+pub enum CloseResult { Complete, Deferred }
+@derive(Copy, Eq, Show)
+pub enum VideoCodec { H264, H265 }
+@derive(Copy)
+pub struct Config {
+    preferred_codec: VideoCodec = .H264
+    prefer_h265_main10: bool = false
+    mtu: u16 = 1200
+    min_bps: u32 = 300000
+    max_bps: u32 = 25000000
+    tailscale_only: bool = false
+}
+
+pub enum Event {
+    Connected, Disconnected(DisconnectReason), ChannelOpened(str), Message(Vec<u8>),
+    RequestKeyframe, TargetBitrate(u32)
+}
+
+pub struct Video {
+    codec: VideoCodec = .H264
+    enabled: bool = false
+    mid: str = ""
+    pt: u8 = 0
+    fmtp: str = ""
+    profile_level_id: str = ""
+}
+
+pub struct Negotiated {
+    video: Video = Video {}
+    audio_enabled: bool = false
+    has_application: bool = false
+    peer_max_message_size: Option<u32> = .None
+}
+
+pub struct Answer { sdp: str, negotiated: Negotiated }
+
+priv struct Identity {
+    ufrag: str = ""
+    password: str = ""
+    digest: Vec<u8> = []
+}
+
+pub linear struct Session {
+    priv transport: Native
+    priv config: Config
+    priv port: u16
+    priv local: Identity
+    priv remote: Identity = Identity {}
+    priv phase: Phase = .Bound
+    priv in_callback: bool = false
+    priv observe: Option<fn(Event) -> ()>
+    priv negotiated: Negotiated = Negotiated {}
+    priv client: i32 = 0
+    priv protected: bool = false
+    priv ssrc: u32
+    priv sequence: u16
+    priv origin: u64
+    priv ice: Ice
+    priv sctp_port: u16 = 0
+    priv association: Native = Native { raw: 0 }
+    priv channel: Option<u16> = .None
+    priv incoming: Vec<u8> = Vec.filled<u8>(65536, 0)
+    priv outgoing: Vec<u8> = Vec.filled<u8>(16384, 0)
+    priv payload: Vec<u8> = []
+    priv control_sources: Vec<u32> = []
+    priv video_queue: Vec<Vec<u8>> = []
+    priv video_head: u64 = 0
+}
+
+/// Poll and send on one owner. Always defer release(move session), even
+/// when calling close earlier to wait for the UDP port to be released.
+pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs { Rtc } fails { RtcError } {
+    if config.preferred_codec != .H264 || config.prefer_h265_main10 || config.tailscale_only ||
+        (config.mtu != 0 && config.mtu <= 40) || config.min_bps == 0 || config.max_bps < config.min_bps {
+        fail .InvalidConfig
+    }
+    let .Some(transport) = Rtc.bind_udp() else { fail .Io }
+    let port = Rtc.local_port(transport)
+    let seed = Vec.filled<u8>(48, 0)
+    let digest = Vec.filled<u8>(32, 0)
+    if Rtc.random(mut seed) != 1 || Rtc.identity(transport, mut digest) != 1 {
+        Rtc.release(transport)
+        fail .Protection
+    }
+    let local = Identity {
+        ufrag: std.enc.hex_str(seed.view_of()[0..6]),
+        password: std.enc.hex_str(seed.view_of()[6..26]), digest
+    }
+    let reader = std.bytes.Reader.new(seed.view_of()[26..])
+    let origin = ((reader.u64_be() ?? 0) & 0x7fffffffffffffff) | 1
+    let ssrc = (reader.u32_be() ?? 0) | 1
+    let sequence = reader.u16_be() ?? 0
+    let ice = Ice { tie: reader.u64_be() ?? 0 }
+    Session { transport, port, local, config, observe, origin, ssrc, sequence, ice }
+}
+
+pub fn phase(s: Session) -> Phase { s.phase }
+
+priv fn live(s: Session) fails { RtcError } {
+    if s.phase is .Closed | .Closing { fail .Closed }
+}
+
+pub fn local_port(s: Session) -> u16 fails { RtcError } {
+    live(s)?
+    s.port
+}
+
+priv fn notify(s: Session, event: Event) {
+    if s.observe is .Some(f) { f(event) }
+}
+
+priv fn finish(mut s: Session, reason: DisconnectReason) -> Event needs { Rtc } {
+    let started = s.phase != .Bound
+    s.phase = .Closing
+    let event = Event.Disconnected(reason)
+    if started { notify(s, event) }
+    s.observe = .None
+    if s.association.raw != 0 { Rtc.shutdown(s.association) }
+    Rtc.release(s.transport)
+    s.association = Native { raw: 0 }
+    s.transport = Native { raw: 0 }
+    s.local = Identity {}
+    s.remote = Identity {}
+    s.payload.truncate_zeroize(0)
+    s.video_queue.clear()
+    s.phase = .Closed
+    event
+}
+
+pub fn close(mut s: Session) -> CloseResult needs { Rtc } {
+    if s.in_callback {
+        if s.phase != .Closed { s.phase = .Closing }
+        return .Deferred
+    }
+    if s.phase == .Closing { return .Deferred }
+    if s.phase != .Closed { let _ = finish(mut s, .LocalClose) }
+    .Complete
+}
+
+pub fn release(move s: Session) needs { Rtc } {
+    let _ = close(mut s)
+    let Session { .. } = move s
+}
+
+priv fn deadlines(s: Session, now: u64) fails { DisconnectReason } {
+    if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until { fail .HandshakeTimeout }
+    if s.ice.active != 0 && now >= s.ice.deadline { fail .ConsentExpired }
+}
+
+priv fn ready(mut s: Session) needs { Rtc } fails { RtcError } {
+    if s.phase != .Connected { fail .NotReady }
+    if Rtc.now() >= s.ice.deadline {
+        let _ = finish(mut s, .ConsentExpired)
+        fail .Closed
+    }
+}
+
+priv fn flush_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    while true {
+        let count = Rtc.drain(s.transport, mut s.outgoing)
+        if count < 0 { fail .Protection }
+        if count == 0 { break }
+        deadlines(s, Rtc.now())?
+        if Rtc.send(s.transport, s.ice.active, s.outgoing.view_of()[..count.to_u64()]) < 0 { fail .Io }
+    }
+}
+
+priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    let status = Rtc.handshake(s.transport)
+    if status == -3 { fail .IdentityMismatch }
+    if status < 0 { fail .Protection }
+    if status == 1 {
+        let peer = Vec.filled<u8>(32, 0)
+        if Rtc.peer(s.transport, mut peer) != 1 || Rtc.equal(s.remote.digest, peer) != 1 { fail .IdentityMismatch }
+        if Rtc.install(s.transport) != 1 { fail .Protection }
+        s.protected = true
+    }
+    flush_dtls(mut s)?
+}
+
+priv fn opened(mut s: Session, sid: u16, bytes: [u8]) -> Option<Event> needs { Rtc } {
+    if s.channel.is_some() || sid >= 64 || sid % 2 != s.client.to_u16() || bytes.len() < 12 ||
+        bytes[0] != 3 || (bytes[1] & 127) > 2 { return .None }
+    if (bytes[1] & 127) == 0 && std.bytes.load_u32_be(bytes, 4) != 0 { return .None }
+    let label_end = 12 + std.bytes.load_u16_be(bytes, 8).to_u64()
+    let end = label_end + std.bytes.load_u16_be(bytes, 10).to_u64()
+    if end != bytes.len() || !std.bytes.eq(bytes[12..label_end], "input") ||
+        !std.bytes.is_valid_utf8_range(bytes, label_end, end) { return .None }
+    if Rtc.enqueue(s.association, sid, 50, [2u8]) != 1 { return .None }
+    s.channel = .Some(sid)
+    .Some(.ChannelOpened("input"))
+}
+
+priv fn next_message(mut s: Session) -> Option<Event> needs { Rtc } {
+    let sid = 0u16
+    let ppid = 0u32
+    let n = Rtc.message(s.association, mut s.payload, mut sid, mut ppid)
+    if n < 0 {
+        Rtc.shutdown(s.association)
+        s.association = Native { raw: 0 }
+        s.channel = .None
+        return .None
+    }
+    if n == 0 { return .None }
+    let bytes = s.payload.view_of()[..n.to_u64()]
+    if ppid == 50 {
+        let open = bytes.to_vec()
+        return opened(mut s, sid, open)
+    }
+    let .Some(selected) = s.channel else { return .None }
+    if sid != selected { return .None }
+    if ppid == 51 && std.bytes.is_valid_utf8_range(bytes, 0, bytes.len()) { return .Some(.Message(bytes.to_vec())) }
+    if ppid == 56 && bytes.len() == 1 && bytes[0] == 0 { return .Some(.Message([])) }
+    .None
+}
+
+priv fn receive_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    while true {
+        let count = Rtc.read(s.transport, mut s.incoming)
+        if count == -2 { fail .PeerClosed }
+        if count < 0 { fail .Protection }
+        if count == 0 { break }
+        if s.association.raw != 0 && count >= 12 {
+            let data = s.incoming.view_of()[..count.to_u64()]
+            if std.bytes.load_u16_be(data, 0) == s.sctp_port && std.bytes.load_u16_be(data, 2) == s.sctp_port {
+                Rtc.ingest(s.association, data)
+            }
+        }
+    }
+}
+
+priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { DisconnectReason } {
+    deadlines(s, Rtc.now())?
+    let source = 0u64
+    let count = Rtc.recv(s.transport, mut s.incoming, mut source, std.num.min(wait_ms, 25))
+    let now = Rtc.now()
+    deadlines(s, now)?
+    if count < 0 { fail .Io }
+    if count > 0 {
+        let first = s.incoming[0]
+        let n = count.to_u64()
+        if first <= 3 {
+            let packet = s.incoming.slice(0, n)
+            binding_packet(mut s, source, packet, now)?
+        } else if source == s.ice.active && source != 0 {
+            if first >= 20 && first <= 63 && n >= 13 {
+                // Do not buffer unauthorised application records while waiting
+                // for a successful reverse check.
+                if (!s.protected || s.ice.confirmed) && Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 {
+                    fail .Protection
+                }
+            } else if s.phase == .Connected && first >= 128 && first <= 191 && n >= 22 &&
+                s.incoming[1] >= 192 && s.incoming[1] <= 223 {
+                let sender = std.bytes.load_u32_be(s.incoming, 4)
+                let known = s.control_sources.contains(sender)
+                if (known || s.control_sources.len() < 16) &&
+                    Rtc.control(s.transport, mut s.incoming.slice_mut(0, n)) == 1 && !known {
+                    s.control_sources.push(sender)
+                }
+            }
+        }
+    }
+    if s.phase == .Checking { return .None }
+    reverse_check(mut s, now)?
+    if !s.protected { secure(mut s)? }
+    if !s.protected || !s.ice.confirmed { return .None }
+    deadlines(s, Rtc.now())?
+    if s.phase == .Securing {
+        if s.negotiated.has_application {
+            let .Some(a) = Rtc.associate(s.sctp_port, s.client) else { fail .Io }
+            s.association = a
+            s.payload = Vec.filled<u8>(262144, 0)
+        }
+        s.phase = .Connected
+        return .Some(.Connected)
+    }
+    receive_dtls(mut s)?
+    let event: Option<Event> = .None
+    if s.association.raw != 0 { event = next_message(mut s) }
+    while s.association.raw != 0 {
+        let len = Rtc.packet(s.association, mut s.incoming)
+        if len < 0 { fail .Io }
+        if len == 0 { break }
+        if Rtc.write(s.transport, s.incoming.view_of()[..len.to_u64()]) != 1 { fail .Protection }
+    }
+    flush_dtls(mut s)?
+    flush_video(mut s)?
+    event
+}
+
+/// Drive the single I/O owner regularly, including while idle. Waits at most
+/// 25 ms. Notifications go to the optional observer and are returned owned.
+pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
+    live(s)?
+    if s.phase == .Bound || s.in_callback { fail .WrongState }
+    let event = try { step(mut s, wait_ms)? } catch {
+        reason => { return .Some(finish(mut s, reason)) }
+    }
+    if event is .Some(e) { notify(s, e) }
+    event
+}
+
+pub fn send_text(mut s: Session, message: str) needs { Rtc } fails { RtcError } {
+    live(s)?
+    let limit = s.negotiated.peer_max_message_size ?? 262144
+    if message.len() > limit.to_u64() { fail .TooLarge }
+    ready(mut s)?
+    let .Some(sid) = s.channel else { fail .NotReady }
+    let sent = if message.is_empty() { Rtc.enqueue(s.association, sid, 56, [0u8]) }
+        else { Rtc.enqueue(s.association, sid, 51, message) }
+    if sent != 1 { fail .QueueFull }
+}
+
+/// The closure variant lends the owner during a notification. A close
+/// request there defers resource release until the callback returns.
+pub fn poll_with(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) needs { Rtc } fails { RtcError } {
+    let .Some(event) = poll(mut s, wait_ms)? else { return }
+    s.in_callback = true
+    handle(mut s, event)
+    s.in_callback = false
+    if s.phase == .Closing {
+        let last = finish(mut s, .LocalClose)
+        s.in_callback = true
+        handle(mut s, last)
+        s.in_callback = false
+    }
+}

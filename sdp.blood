@@ -1,0 +1,256 @@
+namespace bloodrtc
+
+@derive(Copy, Eq)
+pub struct IpAddress { priv bits: u32 }
+
+pub fn ipv4(text: str) -> IpAddress fails { RtcError } {
+    let pieces = text.split(".")
+    if pieces.len() != 4 { fail .NoAddress }
+    let bits = 0u32
+    for piece in pieces {
+        let n = std.num.parse_u64(piece) ?? 256
+        if n > 255 || "$n" != piece { fail .NoAddress }
+        bits = (bits << 8) | n.to_u32()
+    }
+    if bits >> 24 == 0 || bits >> 24 >= 224 { fail .NoAddress }
+    IpAddress { bits }
+}
+
+priv fn dotted(ip: IpAddress) -> str {
+    let v = ip.bits
+    "${v >> 24}.${(v >> 16) & 255}.${(v >> 8) & 255}.${v & 255}"
+}
+
+priv struct Section {
+    media: Vec<str> = []
+    lines: Vec<str> = []
+    mid: str = ""
+    port: u16 = 0
+}
+
+priv fn attribute(part: Section, prefix: str) -> str fails { RtcError } {
+    let found = ""
+    for line in part.lines {
+        if line.starts_with(prefix) {
+            let value = line[prefix.len()..].trim()
+            if value.is_empty() || (!found.is_empty() && found != value) { fail .InvalidOffer }
+            found = value
+        }
+    }
+    found
+}
+
+priv fn effective(session: Section, part: Section, name: str) -> str fails { RtcError } {
+    let value = attribute(part, name)?
+    if !value.is_empty() { return value }
+    attribute(session, name)?
+}
+
+priv fn parse_sections(offer: str) -> Vec<Section> fails { RtcError } {
+    if offer.len() > 131072 { fail .InvalidOffer }
+    let parts: Vec<Section> = [Section {}]
+    let seen = Set.new<str>()
+    for line in offer.lines() {
+        if line.len() > 1023 { fail .InvalidOffer }
+        for c in line.chars() {
+            if c < 32 || c == 127 { fail .InvalidOffer }
+        }
+        if line.starts_with("m=") {
+            let media = line[2..].clone().split(" ")
+            if parts.len() >= 9 || media.len() < 4 { fail .InvalidOffer }
+            let port = std.num.parse_u64(media[1]) ?? 65536
+            if port > 65535 { fail .InvalidOffer }
+            parts.push(Section { media, port: port.to_u16() })
+        } else if line.starts_with("a=") {
+            let i = parts.len() - 1
+            if line.starts_with("a=mid:") {
+                let mid = line[6..].clone()
+                if i == 0 || mid.is_empty() || mid.len() > 31 || mid.contains(" ") ||
+                    !parts[i].mid.is_empty() || !seen.insert(mid.clone()) { fail .InvalidOffer }
+                parts[i].mid = mid
+            }
+            parts[i].lines.push(line.clone())
+        }
+    }
+    parts
+}
+
+priv fn fingerprint(digest: [u8]) -> str {
+    let text = ""
+    for i in 0..digest.len() {
+        if i > 0 { text.push(":") }
+        text.push(std.enc.hex_str_in(digest[i..i + 1], .Upper))
+    }
+    text
+}
+
+priv fn credentials(session: Section, part: Section) -> (Identity, i32) fails { RtcError } {
+    let ufrag = effective(session, part, "a=ice-ufrag:")?
+    let password = effective(session, part, "a=ice-pwd:")?
+    if ufrag.len() < 4 || password.len() < 22 || ufrag.len() > 256 || password.len() > 256 { fail .InvalidOffer }
+    for c in std.bytes.of_str("$ufrag$password") {
+        if !std.text.is_ascii_alnum(c) && c != 43 && c != 47 { fail .InvalidOffer }
+    }
+    let setup = effective(session, part, "a=setup:")?
+    if setup != "active" && setup != "passive" && setup != "actpass" { fail .InvalidOffer }
+    let client = if setup == "passive" { 1i32 } else { 0i32 }
+    let fp = std.text.ascii_upper_str(effective(session, part, "a=fingerprint:")?)
+    if !fp.starts_with("SHA-256 ") || fp.len() != 103 { fail .InvalidOffer }
+    let digest = std.enc.hex_decode_vec(fp[8..].clone().replace(":", "")) ?? []
+    if digest.len() != 32 || fingerprint(digest) != fp[8..] { fail .InvalidOffer }
+    (Identity { ufrag, password, digest }, client)
+}
+
+priv fn video_choice(session: Section, part: Section) -> Video fails { RtcError } {
+    let choice = Video {}
+    let score = -1i32
+    for i in 3..part.media.len() {
+        let pt = std.num.parse_u64(part.media[i]) ?? 128
+        if pt > 127 || (pt >= 64 && pt <= 95) { continue }
+        let codec = attribute(part, "a=rtpmap:$pt ")?
+        if !std.text.eq_ignore_ascii_case(codec, "H264/90000") { continue }
+        let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
+        let profile = "42e01f"
+        let explicit = false
+        let mode = false
+        for field in fmtp.split(";") {
+            let item = field.trim()
+            if item == "packetization-mode=1" { mode = true }
+            else if item.starts_with("packetization-mode=") { mode = false; break }
+            if item.starts_with("profile-level-id=") {
+                if explicit { fail .InvalidOffer }
+                explicit = true
+                profile = item[17..].clone()
+            }
+        }
+        if !mode || profile.len() != 6 || !std.enc.is_lower_hex(profile) { continue }
+        let rank = if !explicit { 0i32 }
+            else if profile.starts_with("6400") || profile.starts_with("640c") { 500 }
+            else if profile.starts_with("4d00") || profile.starts_with("4d40") { 300 }
+            else if profile.starts_with("42e0") { 200 } else { 100 }
+        let encoded = std.enc.hex_decode_vec(profile) ?? []
+        if encoded.len() != 3 { continue }
+        let total = if explicit { rank + encoded[2].to_i32() } else { 0 }
+        if total < score || (total == score && pt >= choice.pt.to_u64()) { continue }
+        score = total
+        let params = "packetization-mode=1;profile-level-id=$profile"
+        if fmtp.contains("level-asymmetry-allowed=1") { params.push(";level-asymmetry-allowed=1") }
+        choice = Video { pt: pt.to_u8(), profile_level_id: profile, fmtp: params, mid: part.mid.clone() }
+    }
+    if score == -1 { fail .NoVideo }
+    if !part.lines.contains("a=rtcp-mux") { fail .InvalidOffer }
+    let enabled = true
+    for lines in [session.lines.clone(), part.lines.clone()] {
+        let count = 0u32
+        for line in lines {
+            if line == "a=recvonly" || line == "a=sendrecv" || line == "a=sendonly" || line == "a=inactive" {
+                enabled = line == "a=recvonly" || line == "a=sendrecv"
+                count += 1
+            }
+        }
+        if count > 1 { fail .InvalidOffer }
+    }
+    choice.enabled = enabled
+    if choice.mid.is_empty() { choice.mid = "0" }
+    choice
+}
+
+priv fn active(part: Section, group: Vec<str>) -> bool {
+    part.port > 0 || (part.lines.contains("a=bundle-only") && group.contains(part.mid))
+}
+
+priv fn bundle(parts: Vec<Section>) -> Vec<str> fails { RtcError } {
+    let line = attribute(parts[0], "a=group:BUNDLE ")?
+    if line.is_empty() { return [] }
+    let group = line.split(" ")
+    let seen = Set.new<str>()
+    for mid in group {
+        let exists = false
+        for part in parts {
+            if part.mid == mid { exists = true }
+        }
+        if mid.is_empty() || !exists || !seen.insert(mid.clone()) { fail .InvalidOffer }
+    }
+    group
+}
+
+pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer needs { Rtc } fails { RtcError } {
+    live(s)?
+    if s.phase != .Bound { fail .WrongState }
+    if local_ips.len() == 0 || local_ips.len() > 16 { fail .NoAddress }
+    let parts = parse_sections(offer)?
+    let group = bundle(parts)?
+    let vi = 0u64
+    let ai = 0u64
+    for i in 1..parts.len() {
+        let part = parts[i]
+        if !active(part, group) { continue }
+        if vi == 0 && part.media[0] == "video" && part.media[2] == "UDP/TLS/RTP/SAVPF" { vi = i }
+        if ai == 0 && part.media[0] == "application" && part.media[2] == "UDP/DTLS/SCTP" &&
+            part.media[3] == "webrtc-datachannel" && group.contains(part.mid) { ai = i }
+    }
+    if vi == 0 { fail .NoVideo }
+    if parts.len() > 2 && parts[vi].mid.is_empty() { fail .InvalidOffer }
+    if !group.contains(parts[vi].mid) { ai = 0 }
+    let video = video_choice(parts[0], parts[vi])?
+    let (remote, client) = credentials(parts[0], parts[vi])?
+    let sctp = 0u16
+    let limit: Option<u32> = .None
+    if ai != 0 {
+        let (other, role) = credentials(parts[0], parts[ai])?
+        if role != client || other.digest != remote.digest || other.ufrag != remote.ufrag ||
+            other.password != remote.password { fail .InvalidOffer }
+        let service = attribute(parts[ai], "a=sctp-port:")?
+        let port = if service.is_empty() { 5000u64 } else { std.num.parse_u64(service) ?? 0 }
+        if port == 0 || port > 65535 { fail .InvalidOffer }
+        sctp = port.to_u16()
+        let size = attribute(parts[ai], "a=max-message-size:")?
+        let max = if size.is_empty() { 65536u64 } else {
+            try { std.num.parse_u64(size)? } catch { _ => { fail .InvalidOffer } }
+        }
+        limit = .Some(if max > 262144 || max == 0 { 262144 } else { max.to_u32() })
+    }
+    let ip = dotted(local_ips[0])
+    let sdp = "v=0\r\no=- ${s.origin} 2 IN IP4 $ip\r\ns=-\r\nt=0 0\r\n"
+    let mids: Vec<str> = []
+    for mid in group {
+        if mid == video.mid || (ai != 0 && mid == parts[ai].mid) { mids.push(mid.clone()) }
+    }
+    if !mids.is_empty() { sdp.push("a=group:BUNDLE ${std.text.join(mids, " ")}\r\n") }
+    sdp.push("a=msid-semantic: WMS bloodrtc\r\n")
+    let role = if client == 1 { "active" } else { "passive" }
+    let security = "a=ice-ufrag:${s.local.ufrag}\r\na=ice-pwd:${s.local.password}\r\na=fingerprint:sha-256 ${fingerprint(s.local.digest)}\r\na=setup:$role\r\n"
+    for i in 1..parts.len() {
+        let p = parts[i]
+        if i != vi && i != ai {
+            sdp.push("m=${p.media[0]} 0 ${p.media[2]} ${p.media[3]}\r\nc=IN IP4 0.0.0.0\r\n")
+            if !p.mid.is_empty() { sdp.push("a=mid:${p.mid}\r\n") }
+            continue
+        }
+        let mid: view str = if i == vi { video.mid } else { p.mid }
+        if i == vi { sdp.push("m=video ${s.port} UDP/TLS/RTP/SAVPF ${video.pt}\r\n") }
+        else { sdp.push("m=application ${s.port} UDP/DTLS/SCTP webrtc-datachannel\r\n") }
+        sdp.push("c=IN IP4 $ip\r\na=mid:$mid\r\n$security")
+        if mids.is_empty() || mids[0] == mid {
+            for k in 0..local_ips.len() {
+                sdp.push("a=candidate:${k + 1} 1 udp ${2130706431 - k} ${dotted(local_ips[k])} ${s.port} typ host\r\n")
+            }
+            sdp.push("a=end-of-candidates\r\n")
+        }
+        if i == vi {
+            let direction = if video.enabled { "sendonly" } else { "inactive" }
+            sdp.push("a=$direction\r\na=rtcp-mux\r\na=rtpmap:${video.pt} H264/90000\r\na=fmtp:${video.pt} ${video.fmtp}\r\n")
+            if video.enabled { sdp.push("a=msid:bloodrtc video\r\na=ssrc:${s.ssrc} cname:bloodrtc\r\na=ssrc:${s.ssrc} msid:bloodrtc video\r\n") }
+        } else {
+            sdp.push("a=sctp-port:$sctp\r\na=max-message-size:262144\r\n")
+        }
+    }
+    let negotiated = Negotiated { video, has_application: ai != 0, peer_max_message_size: limit }
+    s.remote = remote
+    s.client = client
+    s.sctp_port = sctp
+    s.negotiated = negotiated.clone()
+    Rtc.role(s.transport, client)
+    s.phase = .Checking
+    Answer { sdp, negotiated }
+}
