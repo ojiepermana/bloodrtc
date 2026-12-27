@@ -30,3 +30,13 @@ Sesi memproyeksikan dua jam RTP dari satu waktu tangkap dan menyediakan jalur ca
 Saya menjalankan `BLOOD_NO_VERDICT_CACHE=1 blood test -k 0014` dengan 3 dari 3 tes lulus dan `scripts/video-test.sh` dengan 15 dari 15 tes lulus. `git diff --check origin/main..HEAD` lulus. [Laporan pengembangan](development-report.md) memuat hasil pengujian Main10 dan rangkaian lengkap.
 
 - [x] Ulasan independen AC-1 sampai AC-4 selesai. Temuan minor dapat ditindaklanjuti setelah integrasi.
+
+## Ulasan akhir perbaikan BUG-001
+
+**Putusan akhir** Approve (PASS). Sol meninjau empat berkas pada `2826e45..9faf42a` dan menelusuri integrasi RTT pada `0f26ef7..9faf42a`. Temuan minor awal sudah selesai. Semua tingkat keparahan mencatat nol temuan terbuka.
+
+Di `ice.blood:313`, hanya pengukuran positif yang mengganti RTT dan menghapus sampel RR. Balasan sah dalam milidetik yang sama tetap memperpanjang persetujuan 30 detik. Dengan begitu, `session.blood:211` masih menyediakan RTT positif terakhir untuk pemulihan di `bitrate.blood:89`.
+
+Tes di `media_clock_tests.blood:73` memeriksa bahwa ICE 12 ms menggantikan RR 60 ms. Saat antrean 40 ms reda dan pembaruan ICE menghasilkan nol, RTT tetap 12 ms. Setelah lebih dari tiga detik, batas turun dari 14 menjadi 2 unit. [Catatan regresi](bugs/BUG-001.md) mencatat kegagalan sebelum perbaikan dan hasil lulus sesudahnya. [Verifikasi pengembang](development-report.md) mencatat 113 tes Blood dan 16 tes penerima lulus. Saya memeriksa alur tersebut dan `git diff --check 0f26ef7..9faf42a` lulus.
+
+- [x] Ulasan independen perbaikan BUG-001 dan integrasi AC-4 lulus.
