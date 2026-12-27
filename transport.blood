@@ -1,12 +1,12 @@
 namespace bloodrtc
 
-// Handles never cross the package boundary. Every operation is serialized
-// by the exclusive borrow of the linear Session.
+// Only the linear Session can access the native pointers. Other threads use
+// a nonreusable numeric close token, never a borrowed pointer into Session.
 @repr(transparent)
 @derive(Copy)
 priv struct Native { priv raw: u64 }
 
-pub extern service Rtc {
+pub shareable extern service Rtc {
     fn now() -> u64 = "brtc_now"
     priv fn ntp() -> u64 = "brtc_ntp"
     priv fn bind_udp() -> Option<Native> = "brtc_bind"
@@ -20,7 +20,13 @@ pub extern service Rtc {
     priv fn equal(a: [u8], b: [u8]) -> i32 = "brtc_equal"
 
     priv fn identity(n: Native, mut digest: [u8]) -> i32 = "brtc_identity"
-    priv fn role(n: Native, client: i32) = "brtc_role"
+    priv fn role(n: Native, client: i32) -> i32 = "brtc_role"
+    priv fn start(n: Native) -> u64 = "brtc_start"
+    priv fn stop(n: Native) -> i32 = "brtc_stop"
+    priv fn stopping(n: Native) -> i32 = "brtc_stopping"
+    priv fn close_wait(token: u64) -> i32 = "brtc_close_wait"
+    priv fn enter_callback(n: Native, terminal: i32) -> i32 = "brtc_enter_callback"
+    priv fn leave_callback(n: Native) = "brtc_leave_callback"
     priv fn feed(n: Native, data: [u8]) -> i32 = "brtc_feed"
     priv fn drain(n: Native, mut data: [u8]) -> i32 = "brtc_drain"
     priv fn handshake(n: Native) -> i32 = "brtc_handshake"

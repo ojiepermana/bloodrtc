@@ -73,6 +73,8 @@ pub linear struct Session {
     priv local: Identity
     priv remote: Identity = Identity {}
     priv phase: Phase = .Bound
+    priv close_token: u64 = 0
+    priv closing_reason: Option<DisconnectReason> = .None
     priv in_callback: bool = false
     priv pending_disconnect: Option<Event> = .None
     priv observe: Option<fn(Event) -> ()>
@@ -138,7 +140,10 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
         sequence, audio_sequence, twcc_sequence, ice }
 }
 
-pub fn phase(s: Session) -> Phase { s.phase }
+pub fn phase(s: Session) -> Phase needs { Rtc } {
+    if s.phase != .Closed && Rtc.stopping(s.transport) != 0 { return .Closing }
+    s.phase
+}
 
 @derive(Copy)
 pub struct SessionStats {
@@ -156,12 +161,13 @@ pub struct SessionStats {
 
 /// Snapshot at the last I/O step. A selected path may still be awaiting
 /// reverse verification or DTLS. Deadlines use the monotonic Rtc.now clock.
-pub fn stats(s: Session) -> SessionStats {
+pub fn stats(s: Session) -> SessionStats needs { Rtc } {
+    let state = phase(s)
     let selected = s.ice.active != 0
-    let live_path = selected && s.phase != .Closing && s.phase != .Closed
-    let connected = s.phase == .Connected
+    let live_path = selected && state != .Closing && state != .Closed
+    let connected = state == .Connected
     SessionStats {
-        phase: s.phase, ice_connected: selected, nominated: s.ice.nominated,
+        phase: state, ice_connected: selected, nominated: s.ice.nominated,
         confirmed: live_path && s.ice.confirmed,
         consent_until: if live_path { .Some(s.ice.deadline) } else { .None },
         rtt_ms: if s.ice.confirmed { .Some(s.ice.rtt_ms.to_f64()) } else { .None },
@@ -171,29 +177,67 @@ pub fn stats(s: Session) -> SessionStats {
     }
 }
 
-priv fn live(s: Session) fails { RtcError } {
-    if s.phase is .Closed | .Closing { fail .Closed }
+priv fn live(s: Session) needs { Rtc } fails { RtcError } {
+    if phase(s) is .Closed | .Closing { fail .Closed }
 }
 
-pub fn local_port(s: Session) -> u16 fails { RtcError } {
+pub fn local_port(s: Session) -> u16 needs { Rtc } fails { RtcError } {
     live(s)?
     s.port
 }
 
-priv fn notify(s: Session, event: Event) {
-    if s.observe is .Some(f) { f(event) }
+/// A copyable token for other threads. Obtain it after answer and keep driving
+/// poll on the owner until shutdown. The owner itself uses close(mut session).
+@derive(Copy)
+pub struct CloseHandle { priv token: u64 }
+
+pub fn close_handle(s: Session) -> CloseHandle fails { RtcError } {
+    if s.phase == .Bound { fail .WrongState }
+    if s.phase == .Closed { fail .Closed }
+    CloseHandle { token: s.close_token }
 }
 
-priv fn finish(mut s: Session, reason: DisconnectReason) -> Event needs { Rtc } {
-    let started = s.phase != .Bound
+/// Wait for the I/O owner to finish callbacks and release its resources.
+/// Calling from that session's callback requests closure without waiting.
+pub fn CloseHandle.close(h: CloseHandle) -> CloseResult needs { Rtc } {
+    if Rtc.close_wait(h.token) == 0 { return .Deferred }
+    .Complete
+}
+
+// A concurrent handle can request only LocalClose. The native transition
+// orders it with the first failure recorded by the exclusive owner.
+priv fn request_close(mut s: Session, reason: DisconnectReason) needs { Rtc } {
+    if s.closing_reason.is_some() { return }
+    let first = Rtc.stop(s.transport) != 0
+    s.closing_reason = .Some(if first { reason } else { DisconnectReason.LocalClose })
     s.phase = .Closing
-    let event = Event.Disconnected(reason)
-    if started { notify(s, event) }
+}
+
+priv fn notify(mut s: Session, event: Event, handle: (mut Session, Event) -> ()) needs { Rtc } {
+    let terminal = if event is .Disconnected(_) { 1i32 } else { 0i32 }
+    if s.observe is .Some(f) {
+        if Rtc.enter_callback(s.transport, terminal) == 0 { return }
+        s.in_callback = true
+        f(event)
+        s.in_callback = false
+        Rtc.leave_callback(s.transport)
+    }
+    if Rtc.enter_callback(s.transport, terminal) == 0 { return }
+    s.in_callback = true
+    handle(mut s, event)
+    s.in_callback = false
+    Rtc.leave_callback(s.transport)
+}
+
+// Only the owner reaches this point, and never while lending the session.
+priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, Event) -> ()) -> Event needs { Rtc } {
+    let started = s.phase != .Bound
+    request_close(mut s, reason)
+    let event = Event.Disconnected(s.closing_reason ?? reason)
+    if started { notify(mut s, event, handle) }
     s.observe = .None
     if s.association.raw != 0 { Rtc.shutdown(s.association) }
-    Rtc.release(s.transport)
     s.association = Native { raw: 0 }
-    s.transport = Native { raw: 0 }
     s.protected = false
     s.local = Identity {}
     s.remote = Identity {}
@@ -204,17 +248,23 @@ priv fn finish(mut s: Session, reason: DisconnectReason) -> Event needs { Rtc } 
     s.video_queue.clear()
     s.video_head = 0
     s.channel = .None
+    let transport = s.transport
+    s.transport = Native { raw: 0 }
     s.phase = .Closed
+    // Removing the token is the final action. It wakes every external waiter.
+    Rtc.release(transport)
     event
 }
 
+priv fn ignore_event(mut _s: Session, _event: Event) {}
+
 pub fn close(mut s: Session) -> CloseResult needs { Rtc } {
     if s.in_callback {
-        if s.phase != .Closed { s.phase = .Closing }
+        request_close(mut s, .LocalClose)
         return .Deferred
     }
-    if s.phase == .Closing { return .Deferred }
-    if s.phase != .Closed { let _ = finish(mut s, .LocalClose) }
+    if s.phase != .Closed { let _ = finish(mut s, .LocalClose, ignore_event) }
+    s.pending_disconnect = .None
     .Complete
 }
 
@@ -223,7 +273,8 @@ pub fn release(move s: Session) needs { Rtc } {
     let Session { .. } = move s
 }
 
-priv fn deadlines(s: Session, now: u64) fails { DisconnectReason } {
+priv fn deadlines(s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
+    if phase(s) is .Closing | .Closed { fail .LocalClose }
     // A successful candidate check can start both clocks together. Once
     // confirmed, a stalled handshake owns the earlier or equal deadline.
     if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until &&
@@ -235,7 +286,11 @@ priv fn deadlines(s: Session, now: u64) fails { DisconnectReason } {
 // A send can fail outside poll. Notify the observer and release resources
 // immediately, retaining one terminal event for the I/O owner.
 priv fn send_failed(mut s: Session, reason: DisconnectReason) needs { Rtc } {
-    let last = finish(mut s, reason)
+    if s.in_callback {
+        request_close(mut s, reason)
+        return
+    }
+    let last = finish(mut s, reason, ignore_event)
     s.pending_disconnect = .Some(last)
 }
 
@@ -407,20 +462,32 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     event
 }
 
-/// Drive the single I/O owner regularly, including while idle. Waits at most
-/// 25 ms. Notifications go to the optional observer and are returned owned.
-/// If a send closed the session, return that final event once before Closed.
-pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
-    if !s.in_callback && s.pending_disconnect.is_some() {
-        return std.mem.replace(mut s.pending_disconnect, .None)
-    }
-    live(s)?
+// Both poll APIs use the same callback sequence. A close or send failure
+// during a callback becomes terminal only after that callback has returned.
+priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) -> Option<Event>
+    needs { Rtc } fails { RtcError } {
+    if s.phase is .Closed | .Closing { fail .Closed }
     if s.phase == .Bound || s.in_callback { fail .WrongState }
     let event = try { step(mut s, wait_ms)? } catch {
-        reason => { return .Some(finish(mut s, reason)) }
+        reason => { return .Some(finish(mut s, reason, handle)) }
     }
-    if event is .Some(e) { notify(s, e) }
+    if event is .Some(e) {
+        if e is .Connected {
+            let target = std.num.min(s.config.max_bps, std.num.max(s.config.min_bps, 4000000u32))
+            notify(mut s, .TargetBitrate(target), handle)
+        }
+        if phase(s) != .Closing { notify(mut s, e, handle) }
+    }
+    if phase(s) == .Closing { return .Some(finish(mut s, .LocalClose, handle)) }
     event
+}
+
+/// Drive the single I/O owner regularly, including while idle. Waits at most
+/// 25 ms. The initial bitrate is a callback before the owned Connected event.
+/// If a send closed the session, return that final event once before Closed.
+pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
+    if s.pending_disconnect.is_some() { return std.mem.replace(mut s.pending_disconnect, .None) }
+    dispatch(mut s, wait_ms, ignore_event)?
 }
 
 pub fn send_text(mut s: Session, message: str) needs { Rtc } fails { RtcError } {
@@ -434,21 +501,8 @@ pub fn send_text(mut s: Session, message: str) needs { Rtc } fails { RtcError } 
     if sent != 1 { fail .QueueFull }
 }
 
-/// The closure variant lends the owner during a notification. A close
-/// request there defers resource release until the callback returns.
+/// Lend the owner for each callback, including the terminal event before
+/// cleanup. A close request there defers release until the callback returns.
 pub fn poll_with(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) needs { Rtc } fails { RtcError } {
-    let .Some(event) = poll(mut s, wait_ms)? else { return }
-    s.in_callback = true
-    handle(mut s, event)
-    s.in_callback = false
-    let terminal: Option<Event> = if s.phase == .Closing {
-        .Some(finish(mut s, .LocalClose))
-    } else {
-        std.mem.replace(mut s.pending_disconnect, .None)
-    }
-    if terminal is .Some(last) {
-        s.in_callback = true
-        handle(mut s, last)
-        s.in_callback = false
-    }
+    let _ = dispatch(mut s, wait_ms, handle)?
 }

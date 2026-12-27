@@ -1,10 +1,12 @@
-// Opaque provider state. Only the session owner calls these operations.
+// Only the session owner uses provider pointers. Other threads may request
+// shutdown and wait for completion through brtc_close_wait(token).
 // UDP endpoints cross the ABI as host-order (IPv4 << 16) | port.
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,15 +26,94 @@ typedef struct {
     uint64_t seen;
 } ControlSource;
 
-typedef struct {
+typedef struct Transport {
     int fd;
+    int wake[2];
     uint16_t port;
+    uint64_t token;
+    struct Transport *next;
+    atomic_int stopping;
+    int in_callback;
+    pthread_t callback_thread;
     SSL *ssl;
     srtp_t tx, rx;
     uint32_t senders[MAX_SOURCES];
     ControlSource receivers[MAX_SOURCES];
     size_t sender_count, receiver_count;
 } Transport;
+
+// The registry protects token lookup and callback admission, never a callback
+// or a blocking socket operation. Waiters look up the token again on wake, so
+// none can retain an address after the I/O owner frees it.
+static pthread_mutex_t lifecycle = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t released = PTHREAD_COND_INITIALIZER;
+static Transport *running;
+static uint64_t next_token;
+
+uint64_t brtc_start(Transport *t) {
+    struct pollfd p[] = {{.fd = t->fd, .events = POLLIN},
+                         {.fd = t->wake[0], .events = POLLIN}};
+    int n;
+    do { n = poll(p, 2, 0); } while (n < 0 && errno == EINTR);
+    if (n < 0 || ((p[0].revents | p[1].revents) & (POLLERR | POLLHUP | POLLNVAL)))
+        return 0;
+    pthread_mutex_lock(&lifecycle);
+    uint64_t token = 0;
+    if (!t->token && next_token != UINT64_MAX) {
+        token = t->token = ++next_token;
+        t->next = running;
+        running = t;
+    }
+    pthread_mutex_unlock(&lifecycle);
+    return token;
+}
+
+int32_t brtc_stopping(Transport *t) { return atomic_load(&t->stopping); }
+
+int32_t brtc_stop(Transport *t) {
+    pthread_mutex_lock(&lifecycle);
+    int first = !atomic_exchange(&t->stopping, 1);
+    pthread_mutex_unlock(&lifecycle);
+    return first;
+}
+
+int32_t brtc_close_wait(uint64_t token) {
+    pthread_mutex_lock(&lifecycle);
+    for (;;) {
+        Transport *t = running;
+        while (t && t->token != token) t = t->next;
+        if (!t) break;
+        if (!atomic_exchange(&t->stopping, 1)) {
+            // Only the first request writes. The pipe stays open until
+            // removal under this same lock, including both ends.
+            while (write(t->wake[1], "x", 1) < 0 && errno == EINTR) {}
+        }
+        if (t->in_callback && pthread_equal(t->callback_thread, pthread_self())) {
+            pthread_mutex_unlock(&lifecycle);
+            return 0;
+        }
+        pthread_cond_wait(&released, &lifecycle);
+    }
+    pthread_mutex_unlock(&lifecycle);
+    return 1;
+}
+
+int32_t brtc_enter_callback(Transport *t, int32_t terminal) {
+    pthread_mutex_lock(&lifecycle);
+    int admitted = terminal || !brtc_stopping(t);
+    if (admitted) {
+        t->callback_thread = pthread_self();
+        t->in_callback = 1;
+    }
+    pthread_mutex_unlock(&lifecycle);
+    return admitted;
+}
+
+void brtc_leave_callback(Transport *t) {
+    pthread_mutex_lock(&lifecycle);
+    t->in_callback = 0;
+    pthread_mutex_unlock(&lifecycle);
+}
 
 uint64_t brtc_now(void) {
     struct timespec t;
@@ -53,19 +134,37 @@ void brtc_free(Transport *t) {
     if (t->rx) srtp_dealloc(t->rx);
     SSL_free(t->ssl);
     if (t->fd >= 0) close(t->fd);
+    pthread_mutex_lock(&lifecycle);
+    if (t->wake[0] >= 0) close(t->wake[0]);
+    if (t->wake[1] >= 0) close(t->wake[1]);
+    int started = t->token != 0;
+    if (started) {
+        Transport **link = &running;
+        while (*link != t) link = &(*link)->next;
+        *link = t->next;
+    }
     free(t);
+    if (started) pthread_cond_broadcast(&released);
+    pthread_mutex_unlock(&lifecycle);
+}
+
+static int nonblocking(int fd) {
+    return fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 &&
+           fcntl(fd, F_SETFL, O_NONBLOCK) == 0;
 }
 
 Transport *brtc_bind(void) {
     Transport *t = calloc(1, sizeof(*t));
     if (!t) return NULL;
+    t->wake[0] = t->wake[1] = -1;
+    atomic_init(&t->stopping, 0);
     struct sockaddr_in a = {.sin_family = AF_INET};
     socklen_t size = sizeof(a);
     t->fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (t->fd < 0 || fcntl(t->fd, F_SETFD, FD_CLOEXEC) < 0 ||
-        fcntl(t->fd, F_SETFL, O_NONBLOCK) < 0 ||
+    if (t->fd < 0 || !nonblocking(t->fd) ||
         bind(t->fd, (struct sockaddr *)&a, size) ||
-        getsockname(t->fd, (struct sockaddr *)&a, &size)) {
+        getsockname(t->fd, (struct sockaddr *)&a, &size) ||
+        pipe(t->wake) || !nonblocking(t->wake[0]) || !nonblocking(t->wake[1])) {
         brtc_free(t);
         return NULL;
     }
@@ -76,9 +175,12 @@ Transport *brtc_bind(void) {
 uint16_t brtc_port(Transport *t) { return t->port; }
 
 int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uint32_t ms) {
-    struct pollfd p = {.fd = t->fd, .events = POLLIN};
-    int ready = poll(&p, 1, ms);
+    struct pollfd p[] = {{.fd = t->fd, .events = POLLIN},
+                         {.fd = t->wake[0], .events = POLLIN}};
+    int ready = poll(p, 2, ms);
     if (ready <= 0) return ready < 0 && errno != EINTR ? -1 : 0;
+    if (brtc_stopping(t)) return 0;
+    if (p[1].revents || (p[0].revents & (POLLERR | POLLHUP | POLLNVAL))) return -1;
     struct sockaddr_in a;
     socklen_t len = sizeof(a);
     ssize_t n = recvfrom(t->fd, data, cap, 0, (struct sockaddr *)&a, &len);
@@ -92,8 +194,15 @@ int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
         .sin_family = AF_INET, .sin_port = htons((uint16_t)dest),
         .sin_addr.s_addr = htonl((uint32_t)(dest >> 16))
     };
+    pthread_mutex_lock(&lifecycle);
+    if (brtc_stopping(t)) {
+        pthread_mutex_unlock(&lifecycle);
+        return -1;
+    }
     ssize_t r = sendto(t->fd, data, n, 0, (struct sockaddr *)&a, sizeof(a));
-    if (r < 0 && (errno == EAGAIN || errno == ENOBUFS || errno == EINTR)) return 0;
+    int transient = r < 0 && (errno == EAGAIN || errno == ENOBUFS || errno == EINTR);
+    pthread_mutex_unlock(&lifecycle);
+    if (transient) return 0;
     return r == (ssize_t)n ? 1 : -1;
 }
 
@@ -167,9 +276,16 @@ int32_t brtc_identity(Transport *t, uint8_t *out, size_t cap) {
     return ok;
 }
 
-void brtc_role(Transport *t, int32_t client) {
+static pthread_once_t once = PTHREAD_ONCE_INIT;
+static int initialized;
+static void init_srtp(void) { initialized = srtp_init() == srtp_err_status_ok; }
+
+int32_t brtc_role(Transport *t, int32_t client) {
+    pthread_once(&once, init_srtp);
+    if (!initialized || !t->ssl || SSL_check_private_key(t->ssl) != 1) return 0;
     if (client) SSL_set_connect_state(t->ssl);
     else SSL_set_accept_state(t->ssl);
+    return 1;
 }
 
 int32_t brtc_feed(Transport *t, const uint8_t *data, size_t n) {
@@ -229,10 +345,6 @@ int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
     ERR_clear_error();
     return SSL_write(t->ssl, data, (int)n) == (int)n;
 }
-
-static pthread_once_t once = PTHREAD_ONCE_INIT;
-static int initialized;
-static void init_srtp(void) { initialized = srtp_init() == srtp_err_status_ok; }
 
 static int context(srtp_t *dst, int outbound, uint8_t *key) {
     srtp_policy_t p = {0};

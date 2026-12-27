@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: In Progress
 
 [Indeks spesifikasi](index.md) · [Scope 0006](../scope/0006-penutupan-dan-kegagalan-sesi.md) · Beta
 

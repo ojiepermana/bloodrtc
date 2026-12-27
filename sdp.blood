@@ -274,13 +274,23 @@ pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer need
         }
     }
     let sdp = render_answer(s, parts, selected, client, local_ips)?
-    // All fallible work precedes publication, including the native DTLS role.
+    // Rendering can be retried on the same port. Once provider setup begins,
+    // failure closes the still Bound session without any active event.
+    if Rtc.role(s.transport, client) != 1 {
+        let _ = close(mut s)
+        fail .Protection
+    }
+    let token = Rtc.start(s.transport)
+    if token == 0 {
+        let _ = close(mut s)
+        fail .Io
+    }
+    s.close_token = token
     s.remote = remote
     s.ice.candidates = candidates
     s.client = client
     s.sctp_port = selected.sctp
     s.negotiated = selected.negotiated.clone()
-    Rtc.role(s.transport, client)
     s.phase = .Checking
     Answer { sdp, negotiated: selected.negotiated }
 }
