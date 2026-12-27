@@ -8,7 +8,13 @@ Package {
             c_sources: ["native/transport.c", "native/sctp.c"]
             include_dirs: [".rtc-deps/include"]
             lib_dirs: [".rtc-deps/lib"]
-            libs: ["usrsctp", "srtp2", "ssl", "crypto", "z"]
+        }
+        macos: Link { libs: ["usrsctp", "srtp2", "ssl", "crypto", "z"] }
+        linux: Link { libs: ["usrsctp", "srtp2", "ssl", "crypto", "z"] }
+        windows: Link {
+            c_flags: ["-D_WIN32_WINNT=0x0A00"]
+            libs: ["usrsctp", "srtp2", "libssl", "libcrypto", "libzs",
+                   "iphlpapi", "crypt32", "advapi32", "user32", "gdi32", "onecore"]
         }
     }
 }

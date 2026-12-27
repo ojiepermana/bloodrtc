@@ -5,17 +5,25 @@
 #ifdef __APPLE__
 #include <mach/mach_time.h>
 #endif
-#include <arpa/inet.h>
+#include "platform.h"
 #include <errno.h>
+#include <limits.h>
+#ifdef _WIN32
+#include <mstcpip.h>
+// Some MinGW headers omit this Winsock control (see tailrtc/src/tailrtc.c).
+#ifndef SIO_UDP_CONNRESET
+#define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
+#endif
+#else
 #include <fcntl.h>
 #include <poll.h>
-#include <pthread.h>
+#include <unistd.h>
+#endif
 #include <stdatomic.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#include <unistd.h>
 #include <openssl/err.h>
 #include <openssl/rand.h>
 #include <openssl/ssl.h>
@@ -32,15 +40,22 @@ typedef struct {
 } ControlSource;
 
 typedef struct Transport {
+#ifdef _WIN32
+    SOCKET fd;
+    WSAEVENT network;
+    HANDLE wake;
+    DWORD callback_thread;
+#else
     int fd;
     int wake[2];
+    pthread_t callback_thread;
+#endif
     uint16_t port;
     int dual;
     uint64_t token;
     struct Transport *next;
     atomic_int stopping;
     int in_callback;
-    pthread_t callback_thread;
     SSL *ssl;
     srtp_t tx, rx;
     uint32_t senders[MAX_SOURCES];
@@ -51,26 +66,32 @@ typedef struct Transport {
 // The registry protects token lookup and callback admission, never a callback
 // or a blocking socket operation. Waiters look up the token again on wake, so
 // none can retain an address after the I/O owner frees it.
-static pthread_mutex_t lifecycle = PTHREAD_MUTEX_INITIALIZER;
+static BrtcMutex lifecycle = BRTC_MUTEX_INIT;
+#ifdef _WIN32
+static CONDITION_VARIABLE released = CONDITION_VARIABLE_INIT;
+#else
 static pthread_cond_t released = PTHREAD_COND_INITIALIZER;
+#endif
 static Transport *running;
 static uint64_t next_token;
 
 uint64_t brtc_start(Transport *t) {
+#ifndef _WIN32
     struct pollfd p[] = {{.fd = t->fd, .events = POLLIN},
                          {.fd = t->wake[0], .events = POLLIN}};
     int n;
     do { n = poll(p, 2, 0); } while (n < 0 && errno == EINTR);
     if (n < 0 || ((p[0].revents | p[1].revents) & (POLLERR | POLLHUP | POLLNVAL)))
         return 0;
-    pthread_mutex_lock(&lifecycle);
+#endif
+    brtc_lock(&lifecycle);
     uint64_t token = 0;
     if (!t->token && next_token != UINT64_MAX) {
         token = t->token = ++next_token;
         t->next = running;
         running = t;
     }
-    pthread_mutex_unlock(&lifecycle);
+    brtc_unlock(&lifecycle);
     return token;
 }
 
@@ -99,67 +120,87 @@ static Transport *lookup(uint64_t token) {
 }
 
 static int callback_thread(Transport *t) {
+#ifdef _WIN32
+    return t->in_callback && t->callback_thread == GetCurrentThreadId();
+#else
     return t->in_callback && pthread_equal(t->callback_thread, pthread_self());
+#endif
 }
 
 // Never allow a synchronous producer to wait for its own callback.
 int32_t brtc_worker(uint64_t token) {
-    pthread_mutex_lock(&lifecycle);
+    brtc_lock(&lifecycle);
     Transport *t = lookup(token);
     int status = !t || brtc_stopping(t) ? -1 : !callback_thread(t);
-    pthread_mutex_unlock(&lifecycle);
+    brtc_unlock(&lifecycle);
     return status;
 }
 
 static void signal_owner(Transport *t) {
+#ifdef _WIN32
+    SetEvent(t->wake);
+#else
     // A full nonblocking pipe already guarantees a wakeup.
     while (write(t->wake[1], "x", 1) < 0 && errno == EINTR) {}
+#endif
 }
 
 void brtc_wake(uint64_t token) {
-    pthread_mutex_lock(&lifecycle);
+    brtc_lock(&lifecycle);
     Transport *t = lookup(token);
     if (t && !brtc_stopping(t)) signal_owner(t);
-    pthread_mutex_unlock(&lifecycle);
+    brtc_unlock(&lifecycle);
 }
 
 int32_t brtc_close_wait(uint64_t token) {
-    pthread_mutex_lock(&lifecycle);
+    brtc_lock(&lifecycle);
     for (;;) {
         Transport *t = lookup(token);
         if (!t) break;
         if (claim_stop(t, STOP_REQUESTED) == STOP_NONE) signal_owner(t);
         if (callback_thread(t)) {
-            pthread_mutex_unlock(&lifecycle);
+            brtc_unlock(&lifecycle);
             return 0;
         }
+#ifdef _WIN32
+        SleepConditionVariableSRW(&released, &lifecycle, INFINITE, 0);
+#else
         pthread_cond_wait(&released, &lifecycle);
+#endif
     }
-    pthread_mutex_unlock(&lifecycle);
+    brtc_unlock(&lifecycle);
     return 1;
 }
 
 int32_t brtc_enter_callback(Transport *t, int32_t terminal) {
-    pthread_mutex_lock(&lifecycle);
+    brtc_lock(&lifecycle);
     int admitted = terminal || !brtc_stopping(t);
     if (admitted) {
+#ifdef _WIN32
+        t->callback_thread = GetCurrentThreadId();
+#else
         t->callback_thread = pthread_self();
+#endif
         t->in_callback = 1;
     }
-    pthread_mutex_unlock(&lifecycle);
+    brtc_unlock(&lifecycle);
     return admitted;
 }
 
 void brtc_leave_callback(Transport *t) {
-    pthread_mutex_lock(&lifecycle);
+    brtc_lock(&lifecycle);
     t->in_callback = 0;
-    pthread_mutex_unlock(&lifecycle);
+    brtc_unlock(&lifecycle);
 }
 
 // Consent age includes suspend. Keep the capture clock and public deadlines
 // in their original domain. Zero means the age cannot be established.
 uint64_t brtc_elapsed_ms(void) {
-#ifdef __APPLE__
+#ifdef _WIN32
+    ULONGLONG ticks;
+    QueryInterruptTime(&ticks);
+    return ticks / 10000;
+#elif defined(__APPLE__)
     mach_timebase_info_data_t scale;
     if (mach_timebase_info(&scale) != KERN_SUCCESS || !scale.denom) return 0;
     return (uint64_t)((__uint128_t)mach_continuous_time() * scale.numer / scale.denom / 1000000);
@@ -173,19 +214,36 @@ uint64_t brtc_elapsed_ms(void) {
 }
 
 uint64_t brtc_media_now_ns(void) {
+#ifdef _WIN32
+    LARGE_INTEGER ticks, frequency;
+    if (!QueryPerformanceFrequency(&frequency) || !QueryPerformanceCounter(&ticks)) return 0;
+    uint64_t hz = (uint64_t)frequency.QuadPart, count = (uint64_t)ticks.QuadPart;
+    return count / hz * 1000000000ULL + count % hz * 1000000000ULL / hz;
+#else
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
+#endif
 }
 
 uint64_t brtc_now_us(void) { return brtc_media_now_ns() / 1000; }
 uint64_t brtc_now(void) { return brtc_now_us() / 1000; }
 
 uint64_t brtc_ntp(void) {
+#ifdef _WIN32
+    FILETIME stamp;
+    GetSystemTimePreciseAsFileTime(&stamp);
+    uint64_t ticks = ((uint64_t)stamp.dwHighDateTime << 32) | stamp.dwLowDateTime;
+    // FILETIME counts 100 ns ticks since 1601, NTP seconds start in 1900.
+    uint64_t seconds = ticks / 10000000 - 9435484800ULL;
+    uint64_t micros = ticks % 10000000 / 10;
+#else
     struct timespec t;
     if (clock_gettime(CLOCK_REALTIME, &t)) return 0;
     uint64_t micros = (uint64_t)t.tv_nsec / 1000;
-    return (((uint64_t)t.tv_sec + 2208988800ULL) << 32) |
+    uint64_t seconds = (uint64_t)t.tv_sec + 2208988800ULL;
+#endif
+    return (seconds << 32) |
            ((micros << 32) / 1000000);
 }
 
@@ -194,10 +252,18 @@ void brtc_free(Transport *t) {
     if (t->tx) srtp_dealloc(t->tx);
     if (t->rx) srtp_dealloc(t->rx);
     SSL_free(t->ssl);
+#ifdef _WIN32
+    if (t->fd != INVALID_SOCKET) closesocket(t->fd);
+    if (t->network) WSACloseEvent(t->network);
+    WSACleanup();
+    brtc_lock(&lifecycle);
+    if (t->wake) CloseHandle(t->wake);
+#else
     if (t->fd >= 0) close(t->fd);
-    pthread_mutex_lock(&lifecycle);
+    brtc_lock(&lifecycle);
     if (t->wake[0] >= 0) close(t->wake[0]);
     if (t->wake[1] >= 0) close(t->wake[1]);
+#endif
     int started = t->token != 0;
     if (started) {
         Transport **link = &running;
@@ -205,14 +271,29 @@ void brtc_free(Transport *t) {
         *link = t->next;
     }
     free(t);
+#ifdef _WIN32
+    if (started) WakeAllConditionVariable(&released);
+#else
     if (started) pthread_cond_broadcast(&released);
-    pthread_mutex_unlock(&lifecycle);
+#endif
+    brtc_unlock(&lifecycle);
 }
 
+#ifdef _WIN32
+static int nonblocking(SOCKET fd) {
+    u_long on = 1;
+    BOOL reset = FALSE;
+    DWORD bytes;
+    // A peer's ICMP port-unreachable must not poison the shared UDP socket.
+    return ioctlsocket(fd, FIONBIO, &on) == 0 &&
+           WSAIoctl(fd, SIO_UDP_CONNRESET, &reset, sizeof(reset), NULL, 0, &bytes, NULL, NULL) == 0;
+}
+#else
 static int nonblocking(int fd) {
     return fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 &&
            fcntl(fd, F_SETFL, O_NONBLOCK) == 0;
 }
+#endif
 
 typedef struct {
     uint32_t a, b, c, bits;
@@ -257,8 +338,13 @@ int32_t brtc_format6(const IpAddress *ip, uint8_t *out, size_t cap) {
 }
 
 static int bind_family(Transport *t, int family) {
+#ifdef _WIN32
+    SOCKET fd = WSASocketW(family, SOCK_DGRAM, 0, NULL, 0, WSA_FLAG_NO_HANDLE_INHERIT);
+    if (fd == INVALID_SOCKET) return 0;
+#else
     int fd = socket(family, SOCK_DGRAM, 0);
     if (fd < 0) return 0;
+#endif
     struct sockaddr_in v4 = {.sin_family = AF_INET};
     struct sockaddr_in6 v6 = {.sin6_family = AF_INET6};
     int dual = family == AF_INET6;
@@ -266,9 +352,13 @@ static int bind_family(Transport *t, int family) {
     socklen_t size = dual ? sizeof(v6) : sizeof(v4);
     int off = 0;
     if (!nonblocking(fd) ||
-        (dual && setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &off, sizeof(off))) ||
+        (dual && setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, (const char *)&off, sizeof(off))) ||
         bind(fd, addr, size) || getsockname(fd, addr, &size)) {
+#ifdef _WIN32
+        closesocket(fd);
+#else
         close(fd);
+#endif
         return 0;
     }
     t->fd = fd;
@@ -280,10 +370,20 @@ static int bind_family(Transport *t, int family) {
 Transport *brtc_bind(void) {
     Transport *t = calloc(1, sizeof(*t));
     if (!t) return NULL;
-    t->fd = t->wake[0] = t->wake[1] = -1;
     atomic_init(&t->stopping, STOP_NONE);
+#ifdef _WIN32
+    WSADATA data;
+    if (WSAStartup(MAKEWORD(2, 2), &data)) { free(t); return NULL; }
+    t->fd = INVALID_SOCKET;
+    t->network = WSACreateEvent();
+    t->wake = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (!t->network || !t->wake || (!bind_family(t, AF_INET6) && !bind_family(t, AF_INET)) ||
+        WSAEventSelect(t->fd, t->network, FD_READ | FD_WRITE)) {
+#else
+    t->fd = t->wake[0] = t->wake[1] = -1;
     if ((!bind_family(t, AF_INET6) && !bind_family(t, AF_INET)) ||
         pipe(t->wake) || !nonblocking(t->wake[0]) || !nonblocking(t->wake[1])) {
+#endif
         brtc_free(t);
         return NULL;
     }
@@ -295,6 +395,30 @@ int32_t brtc_dual(Transport *t) { return t->dual; }
 
 static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source,
                        uint32_t ms, int32_t *writable) {
+#ifdef _WIN32
+    HANDLE events[] = {t->wake, t->network};
+    if (writable) *writable = 0;
+    const uint64_t until = brtc_now() + ms;
+    for (;;) {
+        DWORD ready = WaitForMultipleObjects(2, events, FALSE, ms);
+        if (ready == WAIT_TIMEOUT || ready == WAIT_OBJECT_0 || brtc_stopping(t)) return 0;
+        WSANETWORKEVENTS io;
+        if (ready != WAIT_OBJECT_0 + 1 || WSAEnumNetworkEvents(t->fd, t->network, &io))
+            return io_failure(t);
+        if (io.lNetworkEvents & FD_WRITE) {
+            if (io.iErrorCode[FD_WRITE_BIT]) return io_failure(t);
+            if (writable) *writable = 1;
+        }
+        if (io.lNetworkEvents & FD_READ) {
+            if (io.iErrorCode[FD_READ_BIT]) return io_failure(t);
+            break;
+        }
+        // The initial FD_WRITE can arrive while only a read is requested.
+        uint64_t now = brtc_now();
+        if ((writable && *writable) || now >= until) return 0;
+        ms = (uint32_t)(until - now);
+    }
+#else
     struct pollfd p[] = {{.fd = t->fd, .events = POLLIN | (writable ? POLLOUT : 0)},
                          {.fd = t->wake[0], .events = POLLIN}};
     if (writable) *writable = 0;
@@ -318,10 +442,20 @@ static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source
     }
     if (writable) *writable = !!(p[0].revents & POLLOUT);
     if (!(p[0].revents & POLLIN)) return 0;
+#endif
     struct sockaddr_storage a;
     socklen_t len = sizeof(a);
+#ifdef _WIN32
+    if (cap > INT_MAX) return io_failure(t);
+    int n = recvfrom(t->fd, (char *)data, (int)cap, 0, (struct sockaddr *)&a, &len);
+    if (n == SOCKET_ERROR) {
+        int e = WSAGetLastError();
+        return e == WSAEWOULDBLOCK || e == WSAEINTR || e == WSAEMSGSIZE ? 0 : io_failure(t);
+    }
+#else
     ssize_t n = recvfrom(t->fd, data, cap, 0, (struct sockaddr *)&a, &len);
     if (n < 0) return errno == EAGAIN || errno == EINTR ? 0 : io_failure(t);
+#endif
     if (a.ss_family == AF_INET6) {
         const struct sockaddr_in6 *v6 = (const struct sockaddr_in6 *)&a;
         *source = (Endpoint){normalize(v6->sin6_addr), ntohs(v6->sin6_port)};
@@ -343,6 +477,7 @@ int32_t brtc_recv_writable(Transport *t, uint8_t *data, size_t cap, Endpoint *so
 
 static int32_t send_datagram(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n,
                              int fatal) {
+    if (n > INT_MAX) return -1;
     struct sockaddr_in v4 = {.sin_family = AF_INET, .sin_port = htons(dest->port)};
     struct sockaddr_in6 v6 = {.sin6_family = AF_INET6, .sin6_port = htons(dest->port)};
     if (t->dual) v6.sin6_addr = as_ipv6(dest->ip);
@@ -350,11 +485,21 @@ static int32_t send_datagram(Transport *t, const Endpoint *dest, const uint8_t *
     else v4.sin_addr.s_addr = htonl(dest->ip.bits);
     const struct sockaddr *addr = t->dual ? (const struct sockaddr *)&v6 : (const struct sockaddr *)&v4;
     socklen_t size = t->dual ? sizeof(v6) : sizeof(v4);
-    pthread_mutex_lock(&lifecycle);
+    brtc_lock(&lifecycle);
     if (brtc_stopping(t)) {
-        pthread_mutex_unlock(&lifecycle);
+        brtc_unlock(&lifecycle);
         return -1;
     }
+#ifdef _WIN32
+    int r = sendto(t->fd, (const char *)data, (int)n, 0, addr, size);
+    int error = r == SOCKET_ERROR ? WSAGetLastError() : 0;
+    int result;
+    if (r >= 0 && (size_t)r == n) result = 1;
+    else if (error == WSAEINTR) result = 3;
+    else if (error == WSAENOBUFS) result = 2;
+    else if (error == WSAEWOULDBLOCK) result = 0;
+    else result = (fatal || error == WSAENOTSOCK) ? io_failure(t) : -1;
+#else
     ssize_t r = sendto(t->fd, data, n, 0, addr, size);
     int error = r < 0 ? errno : 0;
     int result;
@@ -363,7 +508,8 @@ static int32_t send_datagram(Transport *t, const Endpoint *dest, const uint8_t *
     else if (error == ENOBUFS) result = 2;
     else if (error == EAGAIN || error == EWOULDBLOCK) result = 0;
     else result = (fatal || error == EBADF || error == ENOTSOCK) ? io_failure(t) : -1;
-    pthread_mutex_unlock(&lifecycle);
+#endif
+    brtc_unlock(&lifecycle);
     return result;
 }
 
@@ -471,12 +617,23 @@ int32_t brtc_identity(Transport *t, uint8_t *out, size_t cap) {
     return ok;
 }
 
-static pthread_once_t once = PTHREAD_ONCE_INIT;
 static int initialized;
+#ifdef _WIN32
+static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
+static BOOL CALLBACK init_srtp(PINIT_ONCE state, PVOID arg, PVOID *ctx) {
+    (void)state; (void)arg; (void)ctx;
+    initialized = srtp_init() == srtp_err_status_ok;
+    return TRUE;
+}
+static void ensure_srtp(void) { InitOnceExecuteOnce(&once, init_srtp, NULL, NULL); }
+#else
+static pthread_once_t once = PTHREAD_ONCE_INIT;
 static void init_srtp(void) { initialized = srtp_init() == srtp_err_status_ok; }
+static void ensure_srtp(void) { pthread_once(&once, init_srtp); }
+#endif
 
 int32_t brtc_role(Transport *t, int32_t client) {
-    pthread_once(&once, init_srtp);
+    ensure_srtp();
     if (!initialized || !t->ssl || SSL_check_private_key(t->ssl) != 1) return 0;
     if (client) SSL_set_connect_state(t->ssl);
     else SSL_set_accept_state(t->ssl);
@@ -602,7 +759,7 @@ int32_t brtc_install(Transport *t) {
         !SSL_get0_peer_certificate(t->ssl)) return 0;
     const SRTP_PROTECTION_PROFILE *p = SSL_get_selected_srtp_profile(t->ssl);
     if (!p || p->id != SRTP_AES128_CM_SHA1_80) return 0;
-    pthread_once(&once, init_srtp);
+    ensure_srtp();
     const char label[] = "EXTRACTOR-dtls_srtp";
     uint8_t material[60], keys[2][30];
     srtp_t tx = NULL, rx = NULL;

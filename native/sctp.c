@@ -2,12 +2,14 @@
 // the same tags and initial TSNs, with one recovery clock per association.
 // No UDP encapsulation, timer thread, or callback into Blood. AF_CONN
 // addresses are non-reused tokens so a late output cannot touch freed state.
-#include <arpa/inet.h>
+#include "platform.h"
 #include <errno.h>
-#include <pthread.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#if defined(_WIN32) && !defined(_MSC_VER)
+#define SCTP_STDINT_INCLUDE <stdint.h>
+#endif
 #include <usrsctp.h>
 
 extern uint64_t brtc_now(void);
@@ -69,7 +71,7 @@ typedef struct Association {
     unsigned pending_ack;
 } Association;
 
-static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+static BrtcMutex lock = BRTC_MUTEX_INIT;
 static Association *all;
 static uintptr_t token;
 static uint64_t last_ms;
@@ -208,9 +210,9 @@ static void dispose(Association *a) {
 
 void brtc_sctp_free(Association *a) {
     if (!a) return;
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     dispose(a);
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
 }
 
 static int configure(struct socket *s) {
@@ -232,7 +234,7 @@ Association *brtc_sctp_new(uint16_t port, int32_t client) {
     if (!port) return NULL;
     Association *a = calloc(1, sizeof(*a));
     if (!a) return NULL;
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     if (!token) {
         usrsctp_init_nothreads(0, output, NULL);
         usrsctp_sysctl_set_sctp_ecn_enable(0);
@@ -278,11 +280,11 @@ Association *brtc_sctp_new(uint16_t port, int32_t client) {
         a->listener = s;
         a->socket = NULL;
     }
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return a;
 fail:
     dispose(a);
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return NULL;
 }
 
@@ -656,9 +658,9 @@ static void forward_tsn(Association *a, const uint8_t *d, unsigned len) {
 
 void brtc_sctp_interactive(Association *a, uint16_t sid) {
     if (sid >= 64) return;
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     a->interactive |= UINT64_C(1) << sid;
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
 }
 
 // Positive means established, with that many usable bidirectional streams.
@@ -691,9 +693,9 @@ static int streams(Association *a) {
 }
 
 int32_t brtc_sctp_streams(Association *a) {
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     int count = streams(a);
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return count;
 }
 
@@ -748,7 +750,7 @@ void brtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
     checksum(control, n);
     if (memcmp(control + 8, data + 8, 4)) return;
 
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     advance_timers();
     if (data[12] == SCTP_INITIATION || data[12] == SCTP_INITIATION_ACK) {
         int ack = data[12] == SCTP_INITIATION_ACK;
@@ -795,13 +797,13 @@ void brtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
         }
     }
 done:
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
 }
 
 // Even when the send window is full, sleep only until the next ACK or
 // retransmission. A peer response will wake the ordinary socket poll.
 uint32_t brtc_sctp_wait(Association *a, uint64_t now, uint32_t limit) {
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     uint64_t due = a->sack_due;
     if (!due || (a->t3 && a->t3 < due)) due = a->t3;
     if (a->head || a->ready) limit = 0;
@@ -809,12 +811,12 @@ uint32_t brtc_sctp_wait(Association *a, uint64_t now, uint32_t limit) {
         if (due <= now) limit = 0;
         else if (due - now < limit) limit = (uint32_t)(due - now);
     }
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return limit;
 }
 
 int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     advance_timers();
     if (a->established) {
         if (a->sack_due && last_ms >= a->sack_due) send_sack(a);
@@ -826,13 +828,13 @@ int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
     // Timers advanced on another session may append control before DTLS
     // accepts this DATA. Commit exactly the kind of record we prepared.
     a->prepared_data = !p && n > 0;
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return n;
 }
 
 // The session owner calls this before its next input or timer turn.
 void brtc_sctp_accepted(Association *a) {
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     Packet *p = a->head;
     if (a->prepared_data) {
         a->prepared_data = 0;
@@ -845,7 +847,7 @@ void brtc_sctp_accepted(Association *a) {
         a->queued -= p->len;
         free(p);
     }
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
 }
 
 // A pull consumer which accepts each record synchronously.
@@ -857,7 +859,7 @@ int32_t brtc_sctp_packet(Association *a, uint8_t *out, size_t cap) {
 
 int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap,
                        uint16_t *sid, uint32_t *ppid, int32_t *eor) {
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     int n = 0;
     if (a->listener && (n = streams(a)) <= 0) goto done;
     Message *m = a->ready;
@@ -888,7 +890,7 @@ int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap,
         else n = -1;
     }
 done:
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return n;
 }
 
@@ -896,7 +898,7 @@ int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
                        const uint8_t *data, size_t n) {
     if (!n || n > DATA_SLOTS * DATA_BYTES || sid >= 64) return 0;
     unsigned slots = (unsigned)((n + DATA_BYTES - 1) / DATA_BYTES);
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     int accepted = a->established && sid < a->stream_count &&
         !(a->resetting & (UINT64_C(1) << sid)) && a->next_tsn - a->base + slots <= DATA_SLOTS;
     if (accepted) {
@@ -917,7 +919,7 @@ int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
             n -= bytes;
         }
     }
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return accepted;
 }
 
@@ -925,7 +927,7 @@ int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
 // retires the start of a record. Gap ACKs can still be revoked.
 int32_t brtc_sctp_exceeds(Association *a, uint32_t limit) {
     int exceeds = 0;
-    pthread_mutex_lock(&lock);
+    brtc_lock(&lock);
     for (uint32_t tsn = a->base; tsn != a->next_tsn; ++tsn) {
         const Fragment *f = &a->tx[tsn % DATA_SLOTS];
         if ((f->ppid == 51 || f->ppid == 53) && f->record_size > limit) {
@@ -933,6 +935,6 @@ int32_t brtc_sctp_exceeds(Association *a, uint32_t limit) {
             break;
         }
     }
-    pthread_mutex_unlock(&lock);
+    brtc_unlock(&lock);
     return exceeds;
 }
