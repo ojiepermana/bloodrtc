@@ -10,7 +10,7 @@ import {resolve} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import assert from 'node:assert/strict'
 
-import {classify} from './desktop-evidence.mjs'
+import {TrialLog} from './desktop-evidence.mjs'
 
 const cell = process.argv[2]
 process.env.PLAYWRIGHT_BROWSERS_PATH = resolve('.blood/rtc-tools/browsers')
@@ -55,19 +55,24 @@ function features(sdp) {
     stereo:/[ ;]stereo=1/.test(audio), limit:sdp.match(/a=max-message-size:(\d+)/)?.[1] ?? null}
 }
 const token = '/'+randomUUID()+'/'
-let child, lines, port, record, browser, timer, origin, count = 0
-async function read(prefix) {
-  const {value} = await lines.next()
-  if (!value?.startsWith(prefix)) throw new Error('missing '+prefix)
-  return value.slice(prefix.length)
-}
+let child, lines, port, browser, timer, origin
+const log = new TrialLog({cell, version, os, arch:process.arch, blood, network},
+  run => console.log(JSON.stringify(run)))
+const read = prefix => log.read(lines,prefix)
 async function exchange(action, data) {
+  const record = log.active
+  if (action === 'start') return {id:record.id}
   if (action === 'offer') {
     const {offer, phase, profile, id} = data
+    assert(id === record.id && phase === record.negotiation.length + 1 && profile === record.profile)
+    record.phase = phase
+    record.last = 'offer'
     if (phase === 1) {
-      assert(!child && profile === [0,1,2,2][count])
-      record = {cell, h264Only:count === 3, version, id, os, arch:process.arch, blood, network, date:new Date().toISOString(), profile, negotiation:[], sender:[]}
+      assert(!child)
       child = spawn('.blood/desktop', [], {stdio:['pipe','pipe','inherit']})
+      const failed = () => { log.fail('probe pipe'); finish(1) }
+      child.once('error',failed)
+      child.stdin.once('error',failed)
       lines = createInterface({input:child.stdout})[Symbol.asyncIterator]()
       child.stdin.write(JSON.stringify({offer,profile,id,address})+'\n')
       port = Number(await read('BOUND '))
@@ -100,24 +105,19 @@ async function exchange(action, data) {
     child.stdin.end('ok\n')
     assert.equal((await done)[0],0)
     child = null
+    record.last = 'rebound'
     record.rebindMs = Math.ceil(performance.now()-begin)
     return {}
   }
   if (action === 'result') {
     const {phases,channel,connection,elapsed} = data
-    const run = {...record,phases,channel,connection,elapsed}
-    try {
-      console.log(JSON.stringify({...run, result:classify(run)}))
-    } catch (error) {
-      console.log(JSON.stringify({...run,result:'Fail',stage:'evidence'}))
-      throw error
-    }
-    count++
-    if (count === 4) setTimeout(()=>finish(0),300)
+    log.pass({phases,channel,connection,elapsed})
+    if (!log.active) setTimeout(()=>finish(0),300)
     return {}
   }
   if (action === 'failure') {
-    console.log(JSON.stringify({...record, result:'Fail', stage:data.stage, phase:record?.negotiation.length}))
+    const stages = ['gather','channel','reply','content','pictures','tone','close','sender','codec','decode','playback']
+    log.fail(stages.includes(data.stage) ? data.stage : 'browser', data.phase)
     setTimeout(()=>finish(1),300)
     return {}
   }
@@ -143,7 +143,7 @@ const server = createServer(async (req,res)=>{
     const result = await exchange(action,JSON.parse(body))
     res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(result))
   } catch (error) {
-    console.error(action,error.name)
+    log.fail(['offer','close','result'].includes(action) ? action : 'request')
     res.writeHead(500).end()
     finish(1)
   }
@@ -160,7 +160,7 @@ server.listen(0,'127.0.0.1')
 await once(server,'listening')
 origin = new URL('http://127.0.0.1:'+server.address().port)
 const url = origin.origin + token
-timer = setTimeout(()=>{ console.error('timeout'); finish(1) },120000)
+timer = setTimeout(()=>{ log.fail('timeout'); finish(1) },120000)
 if (cell === 'M1') {
   const instance = await chromium.launch({headless:false,executablePath:app+'/Contents/MacOS/Google Chrome for Testing'})
   browser = {kill:()=>instance.close()}

@@ -14,6 +14,10 @@ export function classify(run) {
   for (const list of [run.phases,run.sender,run.negotiation]) assert.equal(list.length,3)
   const first = run.negotiation[0]
   const [codec,pt,pid] = first.answer.codecs[0]
+  if (codec === 'H265') {
+    assert([null,'1','2'].includes(pid))
+    assert.equal(run.source,pid === '2' ? 'HEVC Main10' : 'HEVC Main')
+  } else assert.equal(run.source,'H264 baseline')
   const offered = first.offer.codecs.some(([name,,p]) => name === 'H265' && p === String(run.profile))
   if (run.h264Only) {
     assert.equal(run.profile,2)
@@ -28,7 +32,8 @@ export function classify(run) {
   let video = 0, audio = 0
   for (let i = 0; i < 3; i++) {
     const {offer,answer} = run.negotiation[i]
-    assert(offer.codecs.some(([name,n])=>name === codec && n === pt))
+    assert(offer.codecs.some(([name,n,profile]) =>
+      name === codec && n === pt && (name !== 'H265' || profile === pid)))
     assert.deepEqual(answer.codecs[0],first.answer.codecs[0])
     assert.equal(answer.direction,'sendonly')
     if (i !== 1) assert(answer.opus && answer.opus === offer.opus)
@@ -46,4 +51,49 @@ export function classify(run) {
   }
   return run.profile && !offered ? {requested:'NotOffered',fallback:codec,playback:'Pass'} :
     {requested:'Pass',playback:'Pass'}
+}
+
+// Allocate the next identity before any browser API runs. A failed pipe and
+// a subsequent browser error must never produce two results for one trial.
+export class TrialLog {
+  constructor(environment, write) {
+    this.environment = environment
+    this.write = write
+    this.count = 0
+    this.begin()
+  }
+
+  begin() {
+    this.active = {
+      ...this.environment, id:crypto.randomUUID(), date:new Date().toISOString(),
+      profile:[0,1,2,2][this.count], h264Only:this.count === 3, phase:1,
+      last:'start', negotiation:[], sender:[]
+    }
+  }
+
+  pass(observation) {
+    const run = {...this.active, ...observation}
+    this.write({...run, result:classify(run)})
+    this.active = null
+    if (++this.count < 4) this.begin()
+  }
+
+  fail(stage, phase) {
+    if (!this.active) return
+    if ([1,2,3].includes(phase)) this.active.phase = phase
+    this.write({...this.active, result:'Fail', stage})
+    this.active = null
+  }
+
+  async read(lines, prefix) {
+    try {
+      const {value} = await lines.next()
+      if (!value?.startsWith(prefix)) throw new Error('probe stopped')
+      this.active.last = prefix.trim()
+      return value.slice(prefix.length)
+    } catch (error) {
+      this.fail('awaiting '+prefix.trim())
+      throw error
+    }
+  }
 }

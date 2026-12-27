@@ -27,8 +27,10 @@ function number() {
   return value
 }
 
+let currentPhase = 1
 async function trial(context, profile, h264Only = false) {
-  const id = crypto.randomUUID()
+  currentPhase = 1
+  const {id} = await post('start', {})
   const pc = new RTCPeerConnection({bundlePolicy:'max-bundle', iceServers:[]})
   const receiver = pc.addTransceiver('video', {direction:'recvonly'})
   if (h264Only) {
@@ -62,6 +64,7 @@ async function trial(context, profile, h264Only = false) {
   const phases = []
   try {
     for (const phase of [1,2,3]) {
+      currentPhase = phase
       status.textContent = 'Profile ' + profile + ', phase ' + phase
       // Keep video and SCTP alive. Retire the old receiver before attaching
       // a fresh Opus track so Web Audio cannot sample the retired source.
@@ -143,7 +146,7 @@ start.onclick = async () => {
     const allowed = ['gather','channel','reply','content','pictures','tone','close','sender','codec','decode']
     const stage = allowed.includes(error.message) ? error.message : error.name
     status.textContent += ' failed at ' + stage
-    await post('failure', {stage})
+    await post('failure', {stage,phase:currentPhase})
   } finally {
     await context.close()
   }
