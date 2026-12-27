@@ -1,5 +1,5 @@
 // Only the session owner uses provider pointers. Other threads may request
-// shutdown and wait for completion through brtc_close_wait(token).
+// work or shutdown using a non-reusable token.
 // The Blood ABI uses host-order words. Only the socket boundary maps IPv4
 // into IPv6, so SDP and received endpoints have identical keys.
 #include <arpa/inet.h>
@@ -89,18 +89,44 @@ static int32_t io_failure(Transport *t) {
     return -1;
 }
 
+static Transport *lookup(uint64_t token) {
+    Transport *t = running;
+    while (t && t->token != token) t = t->next;
+    return t;
+}
+
+static int callback_thread(Transport *t) {
+    return t->in_callback && pthread_equal(t->callback_thread, pthread_self());
+}
+
+// Never allow a synchronous producer to wait for its own callback.
+int32_t brtc_worker(uint64_t token) {
+    pthread_mutex_lock(&lifecycle);
+    Transport *t = lookup(token);
+    int status = !t || brtc_stopping(t) ? -1 : !callback_thread(t);
+    pthread_mutex_unlock(&lifecycle);
+    return status;
+}
+
+static void signal_owner(Transport *t) {
+    // A full nonblocking pipe already guarantees a wakeup.
+    while (write(t->wake[1], "x", 1) < 0 && errno == EINTR) {}
+}
+
+void brtc_wake(uint64_t token) {
+    pthread_mutex_lock(&lifecycle);
+    Transport *t = lookup(token);
+    if (t && !brtc_stopping(t)) signal_owner(t);
+    pthread_mutex_unlock(&lifecycle);
+}
+
 int32_t brtc_close_wait(uint64_t token) {
     pthread_mutex_lock(&lifecycle);
     for (;;) {
-        Transport *t = running;
-        while (t && t->token != token) t = t->next;
+        Transport *t = lookup(token);
         if (!t) break;
-        if (claim_stop(t, STOP_REQUESTED) == STOP_NONE) {
-            // Only the first request writes. The pipe stays open until
-            // removal under this same lock, including both ends.
-            while (write(t->wake[1], "x", 1) < 0 && errno == EINTR) {}
-        }
-        if (t->in_callback && pthread_equal(t->callback_thread, pthread_self())) {
+        if (claim_stop(t, STOP_REQUESTED) == STOP_NONE) signal_owner(t);
+        if (callback_thread(t)) {
             pthread_mutex_unlock(&lifecycle);
             return 0;
         }
@@ -256,7 +282,12 @@ static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source
     int ready = poll(p, 2, ms);
     if (ready <= 0) return ready < 0 && errno != EINTR ? io_failure(t) : 0;
     if (brtc_stopping(t)) return 0;
-    if (p[1].revents || (p[0].revents & (POLLERR | POLLHUP | POLLNVAL))) return io_failure(t);
+    if ((p[0].revents | p[1].revents) & (POLLERR | POLLHUP | POLLNVAL)) return io_failure(t);
+    if (p[1].revents & POLLIN) {
+        uint8_t signals[64];
+        if (read(t->wake[0], signals, sizeof signals) < 0 && errno != EINTR && errno != EAGAIN)
+            return io_failure(t);
+    }
     if (writable) *writable = !!(p[0].revents & POLLOUT);
     if (!(p[0].revents & POLLIN)) return 0;
     struct sockaddr_storage a;
@@ -308,10 +339,14 @@ static int32_t send_datagram(Transport *t, const Endpoint *dest, const uint8_t *
     return result;
 }
 
-// Only paced originals distinguish writable, buffer and interrupt retries.
+// Paced originals and DTLS distinguish writable, buffer and interrupt retries.
 // Other paths keep their previous sent / transient / failed contract.
 int32_t brtc_send_video(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_datagram(t, dest, data, n, 0);
+}
+
+int32_t brtc_send_dtls(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
+    return send_datagram(t, dest, data, n, 1);
 }
 
 static int32_t send_once(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n, int fatal) {
@@ -518,7 +553,9 @@ int32_t brtc_read(Transport *t, uint8_t *out, size_t cap) {
 int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
     if (!t->tx || !t->rx) return 0;
     ERR_clear_error();
-    return SSL_write(t->ssl, data, (int)n) == (int)n;
+    int written = outcome(t->ssl, SSL_write(t->ssl, data, (int)n));
+    if (written == 0) return 0;
+    return written == (int)n ? 1 : -1;
 }
 
 static int context(srtp_t *dst, int outbound, uint8_t *key) {

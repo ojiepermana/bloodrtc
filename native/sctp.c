@@ -51,7 +51,7 @@ typedef struct Association {
     uint16_t port;
     uint64_t resetting, interactive;
     uint32_t local_tag, peer_tag, local_initial, peer_initial;
-    int established, forward;
+    int established, forward, prepared_data;
     unsigned stream_count;
 
     // Half open TSN intervals [base, sent) and [sent, next_tsn).
@@ -798,6 +798,21 @@ done:
     pthread_mutex_unlock(&lock);
 }
 
+// Even when the send window is full, sleep only until the next ACK or
+// retransmission. A peer response will wake the ordinary socket poll.
+uint32_t brtc_sctp_wait(Association *a, uint64_t now, uint32_t limit) {
+    pthread_mutex_lock(&lock);
+    uint64_t due = a->sack_due;
+    if (!due || (a->t3 && a->t3 < due)) due = a->t3;
+    if (a->head || a->ready) limit = 0;
+    else if (a->established && due) {
+        if (due <= now) limit = 0;
+        else if (due - now < limit) limit = (uint32_t)(due - now);
+    }
+    pthread_mutex_unlock(&lock);
+    return limit;
+}
+
 int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
     pthread_mutex_lock(&lock);
     advance_timers();
@@ -808,6 +823,9 @@ int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
     Packet *p = a->head;
     int n = p ? (p->len <= cap ? (int)p->len : -1) : send_next(a, out, cap);
     if (p && n > 0) memcpy(out, p->data, n);
+    // Timers advanced on another session may append control before DTLS
+    // accepts this DATA. Commit exactly the kind of record we prepared.
+    a->prepared_data = !p && n > 0;
     pthread_mutex_unlock(&lock);
     return n;
 }
@@ -816,15 +834,16 @@ int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
 void brtc_sctp_accepted(Association *a) {
     pthread_mutex_lock(&lock);
     Packet *p = a->head;
-    if (p) {
+    if (a->prepared_data) {
+        a->prepared_data = 0;
+        if (!a->flight_bytes) a->t3 = brtc_now() + a->rto_ms;
+        a->flight_bytes += a->tx[a->sent % DATA_SLOTS].size;
+        a->sent++;
+    } else if (p) {
         a->head = p->next;
         if (!a->head) a->tail = NULL;
         a->queued -= p->len;
         free(p);
-    } else if (a->sent != a->next_tsn) {
-        if (!a->flight_bytes) a->t3 = brtc_now() + a->rto_ms;
-        a->flight_bytes += a->tx[a->sent % DATA_SLOTS].size;
-        a->sent++;
     }
     pthread_mutex_unlock(&lock);
 }

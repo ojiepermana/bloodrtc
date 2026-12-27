@@ -67,6 +67,8 @@ priv struct Identity {
 }
 
 pub linear struct Session {
+    priv requests: std.sync.Channel<Request>
+    priv anchor: std.sync.Sink<Request>
     priv transport: Native
     priv dual: bool
     priv config: Config
@@ -77,6 +79,11 @@ pub linear struct Session {
     priv close_token: u64 = 0
     priv closing_reason: Option<DisconnectReason> = .None
     priv in_callback: bool = false
+    priv servicing: bool = false
+    priv pending_dtls: Vec<u8> = []
+    priv dtls_writable: bool = false
+    priv dtls_retry_at: u64 = 0
+    priv more_sctp: bool = false
     priv pending_disconnect: Option<Event> = .None
     priv observe: Option<fn(Event) -> ()>
     priv negotiated: Negotiated = Negotiated {}
@@ -117,6 +124,7 @@ pub linear struct Session {
     priv outgoing: Vec<u8> = Vec.filled<u8>(16384, 0)
     priv partial: PartialMessage = PartialMessage {}
     priv messages: Vec<PendingMessage> = []
+    priv messages_blocked: bool = false
     priv sr_attempts: u64 = 0
     priv rr_received: u64 = 0
     priv pli_count: u64 = 0
@@ -171,7 +179,10 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     // opening packets can still start its SRTP counter at zero.
     let audio_sequence = (reader.u16_be() ?? 0) & 0x7fff
     let rtx_sequence = reader.u16_be() ?? 0
-    Session { transport, dual: Rtc.dual(transport) != 0, port, local, config: effective, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
+    let requests = std.sync.Channel.new<Request>(16)
+    // Keep the channel open between generations of worker handles.
+    let anchor = requests.sink()
+    Session { requests: move requests, anchor: move anchor, transport, dual: Rtc.dual(transport) != 0, port, local, config: effective, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
         sequence, audio_sequence, rtx_sequence, twcc_sequence, ice }
 }
 
@@ -321,6 +332,11 @@ priv fn notify(mut s: Session, event: Event, handle: (mut Session, Event) -> ())
 priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, Event) -> ()) -> Event needs { Rtc } {
     let started = s.phase != .Bound
     request_close(mut s, reason)
+    std.sync.Channel.close(s.requests)
+    while true {
+        let .Ok(request) = s.requests.try_recv() else { break }
+        abandon(move request)
+    }
     let event = Event.Disconnected(s.closing_reason ?? reason)
     if started { notify(mut s, event, handle) }
     s.observe = .None
@@ -330,6 +346,7 @@ priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, E
     s.remote = Identity {}
     s.incoming.truncate_zeroize(0)
     s.outgoing.truncate_zeroize(0)
+    s.pending_dtls.truncate_zeroize(0)
     s.audio_queue.clear()
     s.video_queue.clear()
     s.rtx.pending.clear()
@@ -359,7 +376,9 @@ pub fn close(mut s: Session) -> CloseResult needs { Rtc } {
 
 pub fn release(move s: Session) needs { Rtc } {
     let _ = close(mut s)
-    let Session { .. } = move s
+    let Session { requests, anchor, .. } = move s
+    std.sync.Sink.release(move anchor)
+    std.sync.Channel.close_drain(move requests, abandon)
 }
 
 priv fn deadlines(s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
@@ -377,7 +396,7 @@ priv fn deadlines(s: Session, now: u64) needs { Rtc } fails { DisconnectReason }
 // A send can fail outside poll. Notify the observer and release resources
 // immediately, retaining one terminal event for the I/O owner.
 priv fn send_failed(mut s: Session, reason: DisconnectReason) needs { Rtc } {
-    if s.in_callback {
+    if s.in_callback || s.servicing {
         request_close(mut s, reason)
         return
     }
@@ -394,23 +413,60 @@ priv fn ready(mut s: Session) needs { Rtc } fails { RtcError } {
 }
 
 priv fn flush_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    if s.dtls_writable || Rtc.now() < s.dtls_retry_at { return }
+    s.dtls_retry_at = 0
     while true {
-        let count = Rtc.drain(s.transport, mut s.outgoing)
-        if count < 0 { fail .Protection }
-        if count == 0 { break }
         let now = Rtc.now()
         deadlines(s, now)?
-        let packet = s.outgoing.view_of()[..count.to_u64()]
-        if Rtc.send(s.transport, s.ice.active, packet) < 0 { fail .Io }
+        if s.pending_dtls.is_empty() {
+            let count = Rtc.drain(s.transport, mut s.outgoing)
+            if count < 0 { fail .Protection }
+            if count == 0 { return }
+            s.pending_dtls.push_bytes(s.outgoing.view_of()[..count.to_u64()])
+        }
+        let sent = Rtc.send_dtls(s.transport, s.ice.active, s.pending_dtls)
+        if sent < 0 { fail .Io }
+        if sent != 1 {
+            s.dtls_writable = sent == 0
+            s.dtls_retry_at = if sent == 2 { now + 2 } else { now }
+            return
+        }
         // Only the opening client flight can go to more than one address.
         if s.client != 0 && !s.protected && !s.ice.dtls_rx_seen {
             for entry in s.ice.nominations {
+                deadlines(s, Rtc.now())?
                 if entry.verified_ms is .Some(at) && now >= at && now - at < 30000 && peer_allowed(s, entry.endpoint.ip) {
-                    let _ = Rtc.send_candidate(s.transport, entry.endpoint, packet)
+                    let _ = Rtc.send_candidate(s.transport, entry.endpoint, s.pending_dtls)
                 }
             }
         }
+        s.pending_dtls.clear()
     }
+}
+
+// A successful DTLS write consumes exactly one SCTP position, even when
+// UDP stalls. Do not ask for the next position until the ciphertext leaves.
+priv fn flush_sctp(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    s.more_sctp = false
+    flush_dtls(mut s)?
+    if s.association.raw == 0 || !s.pending_dtls.is_empty() || s.dtls_retry_at != 0 { return }
+    for _ in 0..64 {
+        deadlines(s, Rtc.now())?
+        let len = Rtc.packet(s.association, mut s.incoming)
+        if len < 0 { fail .Io }
+        if len == 0 { return }
+        deadlines(s, Rtc.now())?
+        let written = Rtc.write(s.transport, s.incoming.view_of()[..len.to_u64()])
+        if written < 0 { fail .Protection }
+        if written == 0 {
+            s.dtls_retry_at = Rtc.now() + 2
+            return
+        }
+        Rtc.accepted(s.association)
+        flush_dtls(mut s)?
+        if !s.pending_dtls.is_empty() { return }
+    }
+    s.more_sctp = true
 }
 
 priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
@@ -440,11 +496,13 @@ priv fn receive_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     }
 }
 
-priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { DisconnectReason } {
+priv fn step(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) -> Option<Event> needs { Rtc } fails { DisconnectReason } {
     let start = Rtc.now()
     deadlines(s, start)?
     let source = Endpoint {}
-    let wait = ice_wait(s.ice, start, wait_ms)
+    let wait = ice_wait(s.ice, start, std.num.min(wait_ms, 15))
+    if s.dtls_retry_at > start { wait = std.num.min(wait.to_u64(), s.dtls_retry_at - start).to_u32() }
+    else if s.dtls_retry_at != 0 && !s.dtls_writable { wait = 0 }
     if s.phase == .Connected {
         for sender in [s.video_sender, s.audio_sender] {
             if sender.active {
@@ -454,7 +512,11 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             }
         }
     }
-    if !s.audio_queue.is_empty() || !s.messages.is_empty() {
+    if s.association.raw != 0 && !s.dtls_writable && s.dtls_retry_at == 0 {
+        wait = Rtc.sctp_wait(s.association, start, wait)
+    }
+    if s.requests.len() > 0 || !s.audio_queue.is_empty() || s.more_sctp ||
+        (!s.messages.is_empty() && !s.messages_blocked) {
         // Still receive pending revocations, without sleeping for video credit.
         wait = 0
     } else if s.phase == .Connected {
@@ -463,10 +525,13 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         let media_wait = video_wait(mut s, start, wait)
         wait = std.num.max(std.num.min(wait, 1), media_wait)
     }
-    let count = if s.pacer.wait_writable {
+    let count = if s.pacer.wait_writable || s.dtls_writable {
         let writable = 0i32
         let n = Rtc.recv_writable(s.transport, mut s.incoming, mut source, wait, mut writable)
-        if writable != 0 { s.pacer.wait_writable = false }
+        if writable != 0 {
+            s.pacer.wait_writable = false
+            s.dtls_writable = false
+        }
         n
     } else {
         Rtc.recv(s.transport, mut s.incoming, mut source, wait)
@@ -490,7 +555,10 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             if receive_control(mut s, n, now)? { event = .Some(.RequestKeyframe) }
         }
     }
-    reverse_check(mut s, now)?
+    reverse_check(mut s, Rtc.now())?
+    service_producers(mut s)?
+    if apply_bitrate_limits(mut s) { notify_bitrate(mut s, handle) }
+    deadlines(s, Rtc.now())?
     if s.phase == .Checking { return .None }
     if !s.protected { secure(mut s)? }
     if !s.protected { return .None }
@@ -516,15 +584,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     flush_audio(mut s)?
     if s.association.raw != 0 && event.is_none() { event = next_message(mut s) }
     flush_messages(mut s)
-    while s.association.raw != 0 {
-        deadlines(s, Rtc.now())?
-        let len = Rtc.packet(s.association, mut s.incoming)
-        if len < 0 { fail .Io }
-        if len == 0 { break }
-        if Rtc.write(s.transport, s.incoming.view_of()[..len.to_u64()]) != 1 { fail .Protection }
-        Rtc.accepted(s.association)
-    }
-    flush_dtls(mut s)?
+    flush_sctp(mut s)?
     flush_video(mut s)?
     send_reports(mut s, Rtc.media_now_ns())?
     if event.is_none() && recover_video(mut s, Rtc.now()) { event = .Some(.RequestKeyframe) }
@@ -549,7 +609,7 @@ priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> (
     if (try deadlines(s, Rtc.now())) is .Err(reason) { return .Some(finish(mut s, reason, handle)) }
     if apply_bitrate_limits(mut s) { notify_bitrate(mut s, handle) }
     if phase(s) == .Connected && lower_video_target(mut s) { notify_bitrate(mut s, handle) }
-    let event = try { step(mut s, wait_ms)? } catch {
+    let event = try { step(mut s, wait_ms, handle)? } catch {
         reason => { return .Some(finish(mut s, reason, handle)) }
     }
     let activation = event is .Some(.Connected) &&
@@ -565,7 +625,7 @@ priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> (
 }
 
 /// Drive the single I/O owner regularly, including while idle. Waits at most
-/// 25 ms. The initial bitrate is a callback before the owned Connected event.
+/// 15 ms. The initial bitrate is a callback before the owned Connected event.
 /// If a send closed the session, return that final event once before Closed.
 pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
     dispatch(mut s, wait_ms, ignore_event)?

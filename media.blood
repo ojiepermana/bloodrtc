@@ -26,8 +26,10 @@ pub fn send_audio(mut s: Session, opus: [u8], timestamp_48khz: u32) needs { Rtc 
     ready(mut s)?
     if !s.negotiated.audio_enabled || s.negotiated.audio_pt.is_none() { fail .Disabled }
     if s.audio_queue.len() >= 64 { fail .QueueFull }
+    let copy = opus.to_vec()
+    ready(mut s)?
     s.media_started = true
-    s.audio_queue.push(AudioSlot { opus: opus.to_vec(), timestamp_48khz, version: s.audio_version })
+    s.audio_queue.push(AudioSlot { opus: move copy, timestamp_48khz, version: s.audio_version })
 }
 
 // Only a successful send contributes to the next sender report.

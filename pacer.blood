@@ -170,7 +170,8 @@ priv fn video_send_result(mut s: Session, result: i32, sent_ns: u64) -> bool {
 }
 
 priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
-    while queued_video(s) > 0 {
+    for _ in 0..64 {
+        if queued_video(s) == 0 { return }
         let now = Rtc.now()
         deadlines(s, now)?
         if !video_ready(mut s, now) { return }

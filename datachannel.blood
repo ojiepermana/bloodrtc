@@ -25,7 +25,10 @@ priv fn queue_message(mut s: Session, ppid: u32, data: [u8]) needs { Rtc } fails
     let used = data.len()
     for message in s.messages { used += message.data.len() }
     if used > 524288 { fail .QueueFull }
-    s.messages.push(PendingMessage { sid, ppid, data: data.to_vec() })
+    let copy = data.to_vec()
+    ready(mut s)?
+    if s.messages.is_empty() { s.messages_blocked = false }
+    s.messages.push(PendingMessage { sid, ppid, data: move copy })
 }
 
 /// Queue a copy of one UTF-8 message. The negotiated limit counts bytes.
@@ -39,12 +42,16 @@ pub fn send_binary(mut s: Session, data: [u8]) needs { Rtc } fails { RtcError } 
 }
 
 priv fn flush_messages(mut s: Session) needs { Rtc } {
-    while !s.messages.is_empty() {
+    s.messages_blocked = false
+    for _ in 0..s.messages.len() {
         let m = s.messages[0]
         // Only the wire representation of an empty message uses a byte.
         let sent = if m.data.is_empty() { Rtc.enqueue(s.association, m.sid, m.ppid, [0u8]) }
             else { Rtc.enqueue(s.association, m.sid, m.ppid, m.data) }
-        if sent != 1 { break }
+        if sent != 1 {
+            s.messages_blocked = true
+            break
+        }
         let _ = s.messages.try_remove(0)
     }
 }

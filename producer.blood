@@ -1,0 +1,143 @@
+namespace bloodrtc
+
+// Workers own copies until the I/O owner validates against the current
+// negotiation. Only that owner touches the queues, SRTP or the SCTP window.
+priv enum Submission {
+    Frame { codec: VideoCodec, format: FrameFormat, timestamp: u32, keyframe: bool,
+        data: Vec<u8>, sps: Vec<u8>, pps: Vec<u8>, vps: Vec<u8> },
+    Audio { opus: Vec<u8>, timestamp: u32 },
+    Text(str), Binary(Vec<u8>), Limits(BitrateLimits), Snapshot
+}
+
+priv enum Receipt { Sent(u32), Snapshot(SessionStats) }
+priv linear struct Request {
+    submission: Submission
+    reply: std.sync.Sink<Result<Receipt, RtcError>>
+}
+
+pub struct Producer {
+    priv token: u64
+    priv requests: std.sync.Sink<Request>
+}
+
+/// Borrow this handle across worker tasks while the owner keeps polling.
+/// A call waits for publication, never for delivery. Inside poll_with use
+/// the supplied Session directly. Release the producer after the tasks join.
+pub fn producer(s: Session) -> Producer needs { Rtc } fails { RtcError } {
+    live(s)?
+    if s.phase == .Bound { fail .WrongState }
+    Producer { token: s.close_token, requests: s.requests.sink() }
+}
+
+pub fn Producer.release(move p: Producer) {
+    let Producer { requests, .. } = move p
+    std.sync.Sink.release(move requests)
+}
+
+priv fn abandon(move request: Request) {
+    let Request { reply, .. } = move request
+    std.sync.Sink.release(move reply)
+}
+
+priv fn submit(p: Producer, move submission: Submission) -> Receipt needs { Rtc } fails { RtcError } {
+    let state = Rtc.worker(p.token)
+    if state < 0 { fail .Closed }
+    if state == 0 { fail .WrongState }
+    let reply = std.sync.Channel.new<Result<Receipt, RtcError>>(1)
+    defer std.sync.Channel.release(move reply)
+    let request = Request { submission: move submission, reply: reply.sink() }
+    let response: Result<Receipt, RtcError> = .Err(.Closed)
+    match p.requests.send(move request) {
+        .Err(.Closed { item }) => {
+            abandon(move item)
+            fail .Closed
+        },
+        .Err(.Full { item }) => {
+            abandon(move item)
+            fail .QueueFull
+        },
+        .Ok(_) => {
+            Rtc.wake(p.token)
+            // Cancellation after publication must not invite a duplicate
+            // send. In defer, recv still waits for the actual outcome.
+            defer { response = reply.recv() ?? .Err(.Closed) }
+        }
+    }
+    match move response {
+        .Ok(receipt) => move receipt,
+        .Err(reason) => { fail reason }
+    }
+}
+
+// Keep one excess byte so send_video can report and account for an
+// oversized frame on the owner. Never copy an unbounded borrowed slice.
+priv fn copy_nal(data: [u8]) -> Vec<u8> {
+    data[..std.num.min(data.len(), 4194305)].to_vec()
+}
+
+pub fn Producer.send_video(p: Producer, frame: VideoFrame) -> u32 needs { Rtc } fails { RtcError } {
+    let result = submit(p, .Frame { codec: frame.codec, format: frame.format, timestamp: frame.timestamp_90khz,
+        keyframe: frame.keyframe, data: copy_nal(frame.data), sps: copy_nal(frame.sps),
+        pps: copy_nal(frame.pps), vps: copy_nal(frame.vps) })?
+    let .Sent(count) = result else { fail .WrongState }
+    count
+}
+
+priv fn reject_excess(p: Producer) needs { Rtc } fails { RtcError } {
+    if Rtc.worker(p.token) < 0 { fail .Closed }
+    fail .TooLarge
+}
+
+pub fn Producer.send_audio(p: Producer, opus: [u8], timestamp_48khz: u32) needs { Rtc } fails { RtcError } {
+    if opus.len() > 1200 { reject_excess(p)? }
+    let _ = submit(p, .Audio { opus: opus.to_vec(), timestamp: timestamp_48khz })?
+}
+
+pub fn Producer.send_text(p: Producer, message: str) needs { Rtc } fails { RtcError } {
+    if message.len() > 262144 { reject_excess(p)? }
+    let _ = submit(p, .Text(message.clone()))?
+}
+
+pub fn Producer.send_binary(p: Producer, data: [u8]) needs { Rtc } fails { RtcError } {
+    if data.len() > 262144 { reject_excess(p)? }
+    let _ = submit(p, .Binary(data.to_vec()))?
+}
+
+pub fn Producer.set_bitrate_limits(p: Producer, min_bps: u32, max_bps: u32) needs { Rtc } fails { RtcError } {
+    let _ = submit(p, .Limits(BitrateLimits { min_bps, max_bps }))?
+}
+
+pub fn Producer.stats(p: Producer) -> SessionStats needs { Rtc } fails { RtcError } {
+    let .Snapshot(snapshot) = submit(p, .Snapshot)? else { fail .WrongState }
+    snapshot
+}
+
+priv fn publish_submission(mut s: Session, submission: Submission) -> Receipt needs { Rtc } fails { RtcError } {
+    live(s)?
+    match submission {
+        .Frame { codec, format, timestamp, keyframe, data, sps, pps, vps } => {
+            let frame = VideoFrame { codec, format, timestamp_90khz: timestamp, keyframe, data, sps, pps, vps }
+            return .Sent(send_video(mut s, frame)?)
+        },
+        .Audio { opus, timestamp } => { send_audio(mut s, opus, timestamp)? },
+        .Text(message) => { send_text(mut s, message)? },
+        .Binary(data) => { send_binary(mut s, data)? },
+        .Limits(pair) => { set_bitrate_limits(mut s, pair.min_bps, pair.max_bps)? },
+        .Snapshot => { return .Snapshot(stats(s)) }
+    }
+    .Sent(0)
+}
+
+priv fn service_producers(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    s.servicing = true
+    defer { s.servicing = false }
+    let count = s.requests.len()
+    for _ in 0..count {
+        deadlines(s, Rtc.now())?
+        let .Ok(request) = s.requests.try_recv() else { break }
+        let Request { submission, reply } = move request
+        let result = try publish_submission(mut s, submission)
+        let _ = reply.try_send(move result)
+        std.sync.Sink.release(move reply)
+    }
+}
