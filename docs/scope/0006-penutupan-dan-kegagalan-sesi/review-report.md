@@ -77,3 +77,28 @@ Ketiga temuan awal sudah ditangani. Perbaikan urutan galat I/O memperkenalkan re
 ### Test coverage
 
 Tinjauan statis mencakup AC-1 sampai AC-4, diff lengkap dan [hasil verifikasi pengembang](development-report.md). `git diff --check` lulus. Saya menelusuri BUG-001 di `session_tests.blood` dan kedua urutan BUG-002 serta urutan observer BUG-003 di `scripts/session-test.sh`. Tes tersebut memeriksa pengambilan satu alasan setelah dua kali tutup, persaingan dua penutup dengan galat baca, dan pembatalan handler biasa sesudah observer meminta tutup. Tes kandidat yang ada memakai alamat loopback yang dapat dijangkau. Reproduksi kegagalan kirim di atas berasal dari penelusuran kode.
+
+## Tinjauan ulang independen pada `4c698d4`
+
+**Reviewed by**: Codex, subagent `review6c` (penulis kode dan tes `gpt-6.3-astra`)
+
+**Scope**: 19 berkas pada `main` dari `6498612` sampai `4c698d4`, termasuk perbaikan setelah `fd6aa77`.
+
+**Verdict**: Approve
+
+### Summary
+
+BUG-004 sudah diperbaiki. Kegagalan pemeriksaan kandidat dan balasan ke alamat alternatif mempertahankan sesi aktif. Kegagalan permanen pada jalur aktif menghasilkan satu `Disconnected(Io)`. Tinjauan AC-1 hingga AC-4 menghasilkan nol temuan pada semua tingkat keparahan.
+
+### Strengths
+
+* `ice.blood:132` dan `ice.blood:258` menggunakan `send_candidate` untuk kedua kiriman alternatif. Di `native/transport.c:202`, kedua jalur memeriksa status tutup di bawah kunci yang sama. Hanya kegagalan permanen jalur aktif yang mencatat alasan I/O.
+* `session.blood:474` mengambil satu alasan tertunda sebelum memanggil handler. Pemeriksaan terpisah sebelum setiap callback di `session.blood:219` menghormati permintaan tutup dari observer.
+
+### Test coverage
+
+Saya menjalankan `blood test -k '0006'` tanpa cache hasil (3/3), `scripts/session-test.sh` (8/8) dan `git diff --check` untuk seluruh rentang (lulus). Uji BUG-004 menolak dua kiriman ke port alternatif, lalu memastikan peer aktif menerima paket. Saat port aktif ikut ditolak, satu peristiwa putus diikuti hasil `Closed`. BUG-001 hingga BUG-003 juga lulus, mencakup dua kali tutup sebelum `poll_with`, dua urutan galat baca dan penutupan, serta urutan tiga callback.
+
+Untuk AC-1 dan AC-4, uji penyedia memeriksa percobaan ulang pada port yang sama, pelepasan saat aktivasi gagal, dua penunggu dan bind ulang. Untuk AC-2 dan AC-3, saya juga meninjau pemicu penutupan di `probe.blood` dan [hasil Chromium dari pengembang](development-report.md).
+
+* [x] Tinjauan independen atas 4c698d4 selesai.
