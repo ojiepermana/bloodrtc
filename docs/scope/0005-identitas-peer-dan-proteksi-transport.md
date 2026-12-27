@@ -15,7 +15,7 @@ Peran klien atau server DTLS mengikuti penawaran. Sesi memakai identitas sementa
     * [x] Pisahkan proteksi tiap arah dan sumber. Tolak paket kontrol rusak atau berulang tanpa efek pada sesi. (AC-3, AC-4)
 * [x] Verifikasi · `/check verify Identitas peer dan proteksi transport`
 * [ ] Uji · `/test Identitas peer dan proteksi transport`
-* [ ] Tinjau secara independen · `/check review Identitas peer dan proteksi transport`
+* [x] Tinjau secara independen · `/check review Identitas peer dan proteksi transport`
 * [ ] Dokumentasikan · `/document Identitas peer dan proteksi transport`
 
 [Spesifikasi 0005](../specs/0005-identitas-peer-dan-proteksi-transport.md)

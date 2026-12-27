@@ -53,3 +53,46 @@ Penilaian independen berdasarkan diff, isi 14 berkas, [spesifikasi 0005](../../s
 | AC-4 | FAIL | Uji yang ada mencakup alamat, izin, arah, duplikasi, umur 63/64, batas 16 sumber dan SDES terpotong. Pemeriksaan struktur TWCC pada datagram gabungan belum lengkap. |
 
 **Handoff**: FAIL. Developer memperbaiki tiga temuan Major dari `2bb7892ace97ba87fa4150c754be2698f7ac233d`, lalu Reviewer memeriksa ulang revisi terintegrasi sebelum tahap uji independen. Tahan integrasi revisi ini sampai pemeriksaan ulang lulus.
+
+# Tinjauan ulang, main, 2026-12-27
+
+**Reviewed by**: GPT-6.2 Sol (high), subagent independen `review-protection-2` (penulis kode dan tes GPT-6.3 Astra)
+
+**Scope**: 19 berkas, `main` terhadap `origin/main` lokal, dari `a1055031b89ec0a55ccc3d119eb3597120b285f1` sampai `d61ca07e5c36d094decb1e7420e2d7bad31b9290`. Pemeriksaan khusus atas sembilan berkas yang berubah sejak `2ca6803`.
+
+**Verdict**: Approve with nits
+
+## Ringkasan
+
+Ketiga temuan Major pada ulasan pertama sudah selesai. Keempat kriteria penerimaan 0005 lulus tinjauan ulang. Satu kasus tepi pada pengujian padding TWCC masih perlu ditambahkan untuk menjaga interoperabilitas.
+
+| Temuan awal | Status | Bukti pada revisi terintegrasi |
+| --- | --- | --- |
+| [BUG-001](bugs/BUG-001.md) · Major · AC-4 | Selesai | `native/transport.c:341` menghitung kebutuhan delta dari status sebelum menerima gabungan. Di `transport_tests.blood:218`, delta terpotong mempertahankan hitungan RR, laporan sah berikutnya diterima dan salinannya diabaikan. |
+| [BUG-002](bugs/BUG-002.md) · Major · AC-3 | Selesai | `media.blood:82` dan `sdp_answer.blood:3` memakai CNAME yang sama. Di `transport_tests.blood:251`, peer membuka 48 byte SR dan SDES untuk tiap sumber serta mencocokkan SSRC, panjang, CNAME, penanda akhir dan penghitung. |
+| [BUG-003](bugs/BUG-003.md) · Major · AC-3 | Selesai | `transport_tests.blood:288` memeriksa urutan 64 paket, penolakan paket ke-65 dan pemakaian ulang slot. Baris 312 menguji hasil kirim sibuk, berhasil dan gagal serta memeriksa waktu RTP, paket dan oktet pada batas 499 dan 500 ms. |
+
+## Minor
+
+### 🟡 Padding RTCP eksplisit pada TWCC belum diuji, `transport_tests.blood:208`
+
+**Masalah**. Semua contoh TWCC memakai header `0x8f` dengan bit P nol. Contoh penyelarasan yang salah di baris 233 menguji byte akhir implisit. Cabang yang membaca panjang padding eksplisit di `native/transport.c:383` dan membandingkan panjang isi di baris 367 masih belum memiliki asersi langsung.
+
+**Dampak**. Regresi pada cabang ini bisa membuat laporan gabungan yang sah dari peer dengan padding eksplisit kehilangan hitungan RR. Kasus delta terpotong dengan padding eksplisit juga perlu menjaga penghitung sesuai AC-4.
+
+**Saran**. Tambahkan pasangan kasus dengan bit P aktif pada bagian TWCC terakhir. Periksa bahwa satu delta pendek disertai satu byte padding menghasilkan satu RR, sedangkan panjang yang menyisakan delta terpotong mempertahankan hitungan. Periksa RR sah berikutnya.
+
+## Kekuatan
+
+- Peer membuka laporan dari kedua sumber melalui dua soket lokal. Pemeriksaan isi laporan melengkapi bukti bahwa Chromium menerima Opus, video dan SR pada kedua peran DTLS.
+- Uji waktu mengendalikan jam dan hasil operasi kirim, sehingga batas 499 dan 500 ms dapat diperiksa tanpa bergantung pada penjadwalan sistem.
+
+## Cakupan uji
+
+Penilaian ini memakai diff cabang, kode dan tes yang tersimpan, serta [hasil eksekusi pengembang](development-report.md#verifikasi-ulang-27-desember-2026). Pengembang mencatat 60 tes Blood lulus di setiap mode, lima kelompok uji native dan 26 skenario Chromium per mode. Pengujian kehilangan rangkaian DTLS dan kesalahan identitas mendukung AC-1 dan AC-2. Empat regresi baru melengkapi AC-3 dan AC-4. Simulasi soket sibuk memasukkan hasil operasi pada batas I/O. Pemeriksaan ulang ini memakai bukti eksekusi tersebut dan pemeriksaan statis.
+
+**Serah terima**. LULUS dengan satu temuan Minor. Lanjut ke pengujian independen revisi terintegrasi.
+
+## Tindak lanjut Leader atas temuan minor
+
+Pada salinan sementara `d61ca07`, Leader menggandakan pembuat laporan TWCC dan memakai `0xafcd0005` untuk mengaktifkan padding eksplisit pada bagian terakhir. Dengan satu status dan data `0x0101`, chunk `0x2001` menghasilkan satu RR. Chunk `0x4001` yang kehilangan satu byte delta mempertahankan hitungan 1. RR sah berikutnya menaikkan hitungan menjadi 2. `blood check` dan `BLOOD_NO_VERDICT_CACHE=1 blood test -k explicit_padding --engine native` dengan dan tanpa `--release` keluar dengan kode 0, satu tes lulus per mode. Perilaku sudah diperiksa. Kasus tambahan ini belum menjadi tes permanen di repositori.
