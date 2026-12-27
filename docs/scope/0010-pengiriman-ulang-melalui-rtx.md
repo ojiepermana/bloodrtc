@@ -1,4 +1,4 @@
-# 0010. Pengiriman ulang melalui RTX · in-progress
+# 0010. Pengiriman ulang melalui RTX · done
 
 [Indeks scope](index.md) · Media dan umpan balik · Fase 4. Pemulihan video
 
@@ -14,8 +14,8 @@ Laporan kehilangan (NACK) dapat memicu kiriman pengganti (RTX) bila pasangan PT 
     * [x] Cari paket dalam riwayat saat nomor berputar dan minta keyframe bila riwayat tidak lagi tersedia. (AC-2, AC-3)
     * [x] Batasi pengiriman ulang dan catat pemakaian anggaran hanya setelah kiriman berhasil. (AC-3, AC-4)
 * [x] Verifikasi · `/check verify Pengiriman ulang melalui RTX`
-* [ ] Uji · `/test Pengiriman ulang melalui RTX`
+* [x] Uji · `/test Pengiriman ulang melalui RTX`
 
-[Spesifikasi 0010](../specs/0010-pengiriman-ulang-melalui-rtx.md)
+[Spesifikasi 0010](../specs/0010-pengiriman-ulang-melalui-rtx.md) · [Kode](../../rtx.blood) · [Verifikasi](0010-pengiriman-ulang-melalui-rtx/development-report.md) · [Ulasan](0010-pengiriman-ulang-melalui-rtx/review-report.md) · [Hasil uji](0010-pengiriman-ulang-melalui-rtx/test-report.md)
 
 [Sebelumnya 0009. Laporan RTCP dan permintaan keyframe](0009-laporan-rtcp-dan-permintaan-keyframe.md) · [Berikutnya 0011. Antrean dan pengaturan laju video](0011-antrean-dan-pengaturan-laju-video.md)

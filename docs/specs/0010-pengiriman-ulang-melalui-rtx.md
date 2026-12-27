@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0010](../scope/0010-pengiriman-ulang-melalui-rtx.md) · Beta
 
