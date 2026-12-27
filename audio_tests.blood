@@ -1,0 +1,81 @@
+namespace bloodrtc
+
+test "0013 AC-1 distinguish Opus receive permission, encoder hints and answer defaults" {
+    provide { Rtc } {
+        for hint in ["", "stereo=1", "sprop-stereo=1", "minptime=20;stereo=0;sprop-stereo=0"] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let fmtp = if hint.is_empty() { "" } else { "a=fmtp:111 $hint\r\n" }
+            let offer = bundled_offer().replace("a=fmtp:111 stereo=1\r\n", fmtp)
+                .replace("a=mid:a", "a=mid:a\r\na=recvonly")
+            let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+            assert a.negotiated.audio_enabled && a.negotiated.audio_pt is .Some(111)
+            assert a.negotiated.audio_stereo == (hint == "stereo=1" || hint == "sprop-stereo=1")
+            let params = a.sdp.split("a=fmtp:111 ")[1].split("\r\n")[0]
+            if hint.is_empty() {
+                assert params == "minptime=10;useinbandfec=1;stereo=1;sprop-stereo=1"
+            } else if hint.starts_with("minptime") {
+                assert params == "minptime=20;stereo=0;sprop-stereo=1"
+            } else {
+                let fields = params.split(";")
+                assert fields.len() == 2 && fields.contains("stereo=1") && fields.contains("sprop-stereo=1")
+            }
+        }
+    }
+}
+
+test "0013 AC-1 choose the first listed Opus mapping and only its format parameters" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = bundled_offer().replace("111 0", "111 0 113")
+            .replace("a=rtpmap:111", "a=rtpmap:114 opus/48000/2\r\na=rtpmap:113 OPUS/48000/2\r\na=rtpmap:111")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert a.negotiated.audio_pt is .Some(113) && !a.negotiated.audio_stereo
+        assert a.sdp.contains("a=rtpmap:113 opus/48000/2\r\n")
+    }
+}
+
+test "0013 AC-2 accept both length boundaries and reject invalid sizes before a full queue" {
+    provide { Rtc } {
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let _ = secure_pair(mut peer, mut s)?
+        send_audio(mut s, [1u8], 0)?
+        send_audio(mut s, Vec.filled<u8>(1200, 7), 960)?
+        for i in 2..64 { send_audio(mut s, [0xf8u8, 0xff, 0xfe], i.to_u32() * 960)? }
+        assert (try send_audio(mut s, [], 0)) is .Err(.InvalidAudio)
+        assert (try send_audio(mut s, Vec.filled<u8>(1201, 7), 0)) is .Err(.TooLarge)
+        assert (try send_audio(mut s, [1u8], 0)) is .Err(.QueueFull)
+        assert poll(mut s, 0)?.is_none()
+        for i in 0..64 {
+            let packet = read_datagram(peer, s)?
+            assert std.bytes.load_u32_be(packet, 4) == i.to_u32() * 960
+            if i == 0 { assert packet.len() == 23 }
+            if i == 1 { assert packet.len() == 1222 }
+        }
+    }
+}
+
+test "0013 AC-4 discard obsolete and disabled packets without advancing the source" {
+    provide { Rtc } {
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let _ = secure_pair(mut peer, mut s)?
+        let seq = s.audio_sequence
+        send_audio(mut s, [0xf8u8, 0xff, 0xfe], 960)?
+        s.audio_version += 1
+        assert poll(mut s, 0)?.is_none()
+        assert s.audio_queue.is_empty() && s.audio_sequence == seq
+        send_audio(mut s, [0xf8u8, 0xff, 0xfe], 1920)?
+        s.negotiated.audio_enabled = false
+        assert poll(mut s, 0)?.is_none()
+        assert s.audio_queue.is_empty() && s.audio_sequence == seq
+        assert !s.audio_sender.active && stats(s).audio_packets_sent == 0 && stats(s).audio_bytes_sent == 0
+        assert stats(s).sr_attempts == 0
+    }
+}

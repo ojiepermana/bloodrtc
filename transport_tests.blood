@@ -246,7 +246,7 @@ test "0005 AC-4 BUG-001 a truncated TWCC delta invalidates the whole compound be
 }
 
 priv fn read_datagram(peer: Session, from: Session) -> Vec<u8> needs { Rtc } fails { RtcError } {
-    let packet = Vec.filled<u8>(512, 0)
+    let packet = Vec.filled<u8>(1500, 0)
     let source = 0u64
     let n = Rtc.recv(peer.transport, mut packet, mut source, 100)
     if n <= 0 || source != loopback_peer(from) { fail .Io }

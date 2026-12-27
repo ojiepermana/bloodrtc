@@ -48,6 +48,11 @@ void brtc_stall(int32_t kind) {
 int32_t brtc_retry_status(void) { return identical ? attempts : -attempts; }
 static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
                            const struct sockaddr *addr, socklen_t len) {
+    if (fault == 5 && n >= 12 && (((const uint8_t *)data)[1] & 127) == 111) {
+        fault = 0;
+        errno = EAGAIN;
+        return -1;
+    }
     if (fault && n >= 12 && (((const uint8_t *)data)[1] & 127) == 108) {
         ++attempts;
         if (fault == 4) { errno = ENOBUFS; return -1; }
@@ -114,6 +119,83 @@ priv fn reassemble(peer: Session, sender: Session, seq: u16, count: u16, last: b
         at = next
     }
     assert at == expected.len()
+}
+
+test "0013 receiver AC-1 video arrives without audio, with another codec or with no receive permission" {
+    provide { Rtc, Receiver } {
+        let av = bundled_offer().split("m=application")[0].replace("BUNDLE v d a", "BUNDLE v a")
+        for offer in [video_offer(), av.replace("opus/48000/2", "PCMU/8000"),
+            av.replace("a=mid:a", "a=mid:a\r\na=sendonly"), av.replace("a=mid:a", "a=mid:a\r\na=inactive")] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            let held = secure_offer(mut s, mut peer, offer)?
+            assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+            assert poll(mut s, 25)? is .Some(.Connected)
+            assert !s.negotiated.audio_enabled && !s.negotiated.audio_stereo && s.negotiated.audio_pt.is_none()
+            assert (try send_audio(mut s, [0xf8u8, 0xff, 0xfe], 48000)) is .Err(.Disabled)
+            let seq = s.sequence
+            assert send_video(mut s, VideoFrame { data: [0u8, 0, 1, 0x65, 7], timestamp_90khz: 90000 })? == 1
+            assert poll(mut s, 0)?.is_none()
+            let bytes = payload(peer, s, seq, true, 96)?
+            assert std.bytes.eq(bytes, [0x65u8, 7])
+        }
+    }
+}
+
+test "0013 receiver AC-3 AC-4 open Opus across rollover and drop a blocked packet without retry" {
+    provide { Rtc, Receiver } {
+        for blocked in [false, true] {
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let _ = secure_pair(mut peer, mut s)?
+            Receiver.advance(0)
+            defer Receiver.advance(-1)
+            s.pacer.refilled_at = .Some(Rtc.now())
+            s.pacer.tokens = -500.0
+            let video_seq = s.sequence
+            assert send_video(mut s, VideoFrame { data: [0u8, 0, 1, 0x65, 7], timestamp_90khz: 90000 })? == 1
+            // Exercise rollover with a synchronized receiver. For initial loss,
+            // keep the real seed and check the receiver can join at ROC zero.
+            assert s.audio_sequence < 32768
+            if !blocked { s.audio_sequence = 65535 }
+            let initial = s.audio_sequence.to_u64()
+            let opus = Vec.filled<u8>(3, 0xff)
+            opus[0] = 0xf8
+            opus[2] = 0xfe
+            send_audio(mut s, opus, 48000)?
+            send_audio(mut s, opus, 48960)?
+            opus[0] = 0
+            if blocked { Receiver.stall(5) }
+            assert poll(mut s, 0)?.is_none()
+            assert queued_video(s) == 1 && s.pacer.tokens == -500.0 && s.rtx.history.len() == 0
+            assert s.audio_queue.len() == 0 && s.audio_sender.sent_at == Rtc.now()
+            let first = if blocked { 1u64 } else { 0u64 }
+            assert stats(s).audio_packets_sent == 2 - first && stats(s).audio_bytes_sent == 25 * (2 - first)
+            for i in first..2 {
+                let packet = read_datagram(peer, s)?
+                assert packet.len() == 25 && Receiver.open_video(peer.transport, mut packet, 25) == 15
+                assert packet[0] == 128 && (packet[1] & 127) == 111 && (packet[1] >= 128) == (i == first)
+                assert std.bytes.load_u16_be(packet, 2) == (initial + i).to_u16()
+                assert std.bytes.load_u32_be(packet, 4) == 48000 + i.to_u32() * 960
+                assert std.bytes.load_u32_be(packet, 8) == s.audio_ssrc && s.audio_ssrc != s.ssrc
+                assert std.bytes.eq(packet.view_of()[12..15], [0xf8u8, 0xff, 0xfe])
+            }
+            let sr = read_datagram(peer, s)?
+            assert Rtc.control(peer.transport, mut sr) == 48
+            assert std.bytes.load_u32_be(sr, 4) == s.audio_ssrc && std.bytes.load_u32_be(sr, 16) == 48960
+            assert std.bytes.load_u32_be(sr, 20) == 2 - first.to_u32()
+            assert std.bytes.load_u32_be(sr, 24) == 3 * (2 - first.to_u32())
+            Receiver.advance(5)
+            assert poll(mut s, 0)?.is_none()
+            let bytes = payload(peer, s, video_seq, true, 96)?
+            assert std.bytes.eq(bytes, [0x65u8, 7])
+            for i in 0..64 { send_audio(mut s, [0xf8u8, 0xff, 0xfe], i.to_u32() * 960)? }
+        }
+    }
 }
 
 priv fn verify_initial_rate(delay: i32) needs { Rtc, Receiver } fails { RtcError, DisconnectReason } {
