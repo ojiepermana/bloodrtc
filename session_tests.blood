@@ -373,3 +373,22 @@ test "0006 BUG-001 a failed send leaves one owned reason for poll_with across re
         assert (try poll_with(mut s, 0, ignore_event)) is .Err(.Closed)
     }
 }
+
+test "0015 AC-1 negotiate the default and highest SCTP port and reject invalid values" {
+    provide { Rtc } {
+        for value in ["0", "65536", "5000", "65535"] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let replacement = if value == "5000" { "" } else { "a=sctp-port:$value\r\n" }
+            let offer = input_offer().replace("a=sctp-port:5000\r\n", replacement)
+            let response = try answer(mut s, offer, [ipv4("127.0.0.1")?])
+            if value == "0" || value == "65536" {
+                assert response is .Err(.InvalidOffer) && phase(s) == .Bound
+            } else {
+                let .Ok(result) = response else { fail RtcError.InvalidOffer }
+                assert result.sdp.contains("a=sctp-port:$value\r\n")
+                assert !stats(s).sctp_connected && !stats(s).datachannel_open
+            }
+        }
+    }
+}

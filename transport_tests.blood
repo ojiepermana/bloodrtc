@@ -349,3 +349,99 @@ test "0005 AC-3 BUG-003 dropped audio does not affect sender reports at 499 and 
         assert (try audio_send_result(mut client.audio_sender, packet, -1, 700 * 1000000)) is .Err(.Io)
     }
 }
+
+priv fn channel_pair(mut server: Session, mut client: Session)
+    needs { Rtc } fails { RtcError, DisconnectReason } {
+    let a = select_peer(mut server, client, "active", input_offer())?
+    let b = select_peer(mut client, server, "passive", input_offer())?
+    binding_packet(mut server, loopback_peer(client), a, Rtc.now())?
+    binding_packet(mut client, loopback_peer(server), b, Rtc.now())?
+    let until = Rtc.now() + 2500
+    let connections = 0u32
+    while Rtc.now() < until {
+        if poll(mut client, 1)? is .Some(.Connected) { connections += 1 }
+        if poll(mut server, 1)? is .Some(.Connected) { connections += 1 }
+        if stats(server).sctp_connected && stats(client).sctp_connected {
+            assert connections == 2 && !stats(server).datachannel_open && !stats(client).datachannel_open
+            return
+        }
+    }
+    fail RtcError.NotReady
+}
+
+priv fn dcep_open(label: str, kind: u8 = 0) -> Vec<u8> {
+    let bytes = Vec.filled<u8>(12, 0)
+    bytes[0] = 3
+    bytes[1] = kind
+    bytes.put_u16_be(8, label.len().to_u16())
+    bytes.push_bytes(label)
+    bytes
+}
+
+priv fn dcep_event(mut server: Session, mut client: Session, id: u16, bytes: [u8], expected: str)
+    needs { Rtc } fails { RtcError } {
+    assert Rtc.enqueue(client.association, id, 50, bytes) == 1
+    let count = 0u32
+    for _ in 0..8 {
+        assert poll(mut client, 1)?.is_none()
+        if poll(mut server, 1)? is .Some(e) {
+            let .ChannelOpened(label) = e else { fail .WrongState }
+            assert label == expected
+            count += 1
+        }
+    }
+    assert count == if expected.is_empty() { 0 } else { 1 }
+}
+
+test "0015 AC-1 AC-2 reject malformed OPEN and publish full UTF-8 labels once on either role" {
+    provide { Rtc } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        channel_pair(mut server, mut client)?
+        let bad = dcep_open("input")
+        bad[9] = 6
+        dcep_event(mut server, mut client, 0, bad, "")?
+        bad[9] = 5
+        bad[7] = 1
+        dcep_event(mut server, mut client, 0, bad, "")?
+        bad[7] = 0
+        bad[12] = 255
+        dcep_event(mut server, mut client, 0, bad, "")?
+        bad.put_u16_be(8, 0)
+        bad.put_u16_be(10, 5)
+        dcep_event(mut server, mut client, 0, bad, "")?
+        dcep_event(mut server, mut client, 1, dcep_open("input"), "")?
+        dcep_event(mut server, mut client, 0, dcep_open("input", 0x83), "")?
+        dcep_event(mut server, mut client, 0, [2u8], "")?
+        assert !stats(server).datachannel_open
+        let label = "input"
+        for _ in 0..70 { label.push("é") }
+        dcep_event(mut server, mut client, 0, dcep_open(label, 0x82), label)?
+        dcep_event(mut server, mut client, 0, dcep_open(label, 0x82), "")?
+        dcep_event(mut server, mut client, 0, dcep_open("mouse"), "")?
+        assert stats(server).datachannel_open
+        dcep_event(mut client, mut server, 3, dcep_open("input"), "input")?
+        assert stats(client).datachannel_open
+    }
+}
+
+test "0015 AC-3 input first retains new replies and accepts mouse messages" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        channel_pair(mut s, mut peer)?
+        dcep_event(mut s, mut peer, 0, dcep_open("input"), "input")?
+        dcep_event(mut s, mut peer, 2, dcep_open("mouse", 0x81), "mouse")?
+        dcep_event(mut s, mut peer, 4, dcep_open("Input"), "Input")?
+        assert Rtc.enqueue(peer.association, 2, 51, "move") == 1
+        let _ = poll(mut peer, 0)?
+        let .Some(.Message(data)) = poll(mut s, 50)? else { fail RtcError.WrongState }
+        assert std.bytes.eq(data, "move")
+        send_text(mut s, "ok")?
+        assert s.channel is .Some(0)
+    }
+}

@@ -75,7 +75,51 @@ static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
     return sendto(fd, data, n, flags, addr, len);
 }
 #define sendto test_sendto
+#define brtc_write real_write
 #include "transport.inc"
+#undef brtc_write
+#include <usrsctp.h>
+
+// Exercise loss and closure inside DTLS, without adding production switches.
+static _Thread_local Transport *sender;
+static _Thread_local uint8_t header[12], ack_tsn[4];
+static _Thread_local int dropped;
+void brtc_track(Transport *peer) {
+    sender = peer;
+    dropped = 0;
+    memset(header, 0, sizeof header);
+    memset(ack_tsn, 0, sizeof ack_tsn);
+}
+void brtc_untrack(void) { sender = NULL; }
+int32_t brtc_losses(void) { return dropped; }
+int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
+    if (sender && n >= 16) {
+        if (t == sender && data[12] == 10) memcpy(header, data, sizeof header);
+        if (t != sender) {
+            if (!dropped && data[12] == 2) { ++dropped; return 1; }
+            if (dropped == 1 && data[12] == 11) { ++dropped; return 1; }
+            for (size_t i = 12; i + 4 <= n;) {
+                size_t size = ((size_t)data[i+2] << 8) + data[i+3];
+                if (size < 4 || size > n-i) break;
+                if (!data[i] && size >= 16) memcpy(ack_tsn, data+i+4, 4);
+                i += (size + 3) & ~(size_t)3;
+            }
+        }
+    }
+    return real_write(t, data, n);
+}
+int32_t brtc_end_data(int32_t type, int32_t wrong) {
+    uint8_t packet[20] = {0};
+    size_t n = type == 7 ? 20 : 16;
+    memcpy(packet, header, 8);
+    if (wrong) packet[4] ^= 1;
+    packet[12] = (uint8_t)type;
+    packet[15] = (uint8_t)(n - 12);
+    if (type == 7) memcpy(packet + 16, ack_tsn, 4);
+    uint32_t crc = usrsctp_crc32c(packet, n);
+    memcpy(packet + 8, &crc, 4);
+    return real_write(sender, packet, n);
+}
 C
 cat >> native/transport.c <<'C'
 
@@ -85,14 +129,89 @@ int32_t brtc_open_video(Transport *t, uint8_t *data, size_t cap, int32_t n) {
     return srtp_unprotect(t->rx, data, &len) == srtp_err_status_ok ? len : -1;
 }
 C
+mv native/sctp.c native/sctp.inc
+cat >native/sctp.c <<'C'
+#define brtc_sctp_send real_enqueue
+#include "sctp.inc"
+#undef brtc_sctp_send
+static _Thread_local int pressure;
+void brtc_pressure(int32_t enabled) { pressure = enabled; }
+int32_t brtc_sctp_send(Association *a, uint16_t id, uint32_t ppid, const uint8_t *data, size_t n) {
+    if (pressure && ppid == 50 && n == 1 && data[0] == 2) return 0;
+    return real_enqueue(a, id, ppid, data, n);
+}
+C
 cat >> video_tests.blood <<'BLOOD'
 
 priv extern service Receiver {
+    fn pressure(enabled: i32) = "brtc_pressure"
+    fn track(peer: Native) = "brtc_track"
+    fn untrack() = "brtc_untrack"
+    fn losses() -> i32 = "brtc_losses"
+    fn end_data(kind: i32, wrong: i32) -> i32 = "brtc_end_data"
     fn advance(ms: i32) = "brtc_advance"
     fn calendar(seconds: i32) = "brtc_calendar"
     fn stall(kind: i32) = "brtc_stall"
     fn retry_status() -> i32 = "brtc_retry_status"
     fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "brtc_open_video"
+}
+
+test "0015 receiver AC-2 retry one pending OPEN after ACK pressure clears" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        channel_pair(mut s, mut peer)?
+        Receiver.pressure(1)
+        defer Receiver.pressure(0)
+        dcep_event(mut s, mut peer, 0, dcep_open("control"), "")?
+        dcep_event(mut s, mut peer, 0, dcep_open("input"), "")?
+        assert !stats(s).datachannel_open && (try send_text(mut s, "no")) is .Err(.NotReady)
+        Receiver.pressure(0)
+        let .Some(.ChannelOpened(label)) = poll(mut s, 0)? else { fail RtcError.WrongState }
+        assert label == "control" && stats(s).datachannel_open
+        assert poll(mut s, 0)?.is_none()
+    }
+}
+
+test "0015 receiver AC-1 AC-4 recover two handshake losses and keep authenticated video after data ends" {
+    provide { Rtc, Receiver } {
+        for kind in [6i32, 7] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            Receiver.track(peer.transport)
+            defer Receiver.untrack()
+            channel_pair(mut s, mut peer)?
+            assert Receiver.losses() == 2
+            dcep_event(mut s, mut peer, 0, dcep_open("input"), "input")?
+            for wrong in [1i32, 0] {
+                assert Receiver.end_data(kind, wrong) == 1
+                flush_dtls(mut peer)?
+                for _ in 0..4 { assert poll(mut s, 5)?.is_none() }
+                let snapshot = stats(s)
+                assert snapshot.connected && snapshot.dtls_connected
+                assert snapshot.sctp_connected == (wrong == 1) && snapshot.datachannel_open == (wrong == 1)
+                if wrong == 0 { assert (try send_text(mut s, "closed")) is .Err(.NotReady) }
+                let data = tiny_units(1)
+                assert send_video(mut s, VideoFrame { data, timestamp_90khz: if wrong == 1 { 90 } else { 120 } })? == 1
+                flush_video(mut s)?
+                let received = false
+                for _ in 0..8 {
+                    let packet = read_datagram(peer, s)?
+                    if packet[0] < 128 || (packet[1] & 127) != 96 { continue }
+                    let size = packet.len().to_i32()
+                    assert Receiver.open_video(peer.transport, mut packet, size) == 14
+                    assert packet[12] == 0x61 && packet[13] == 2
+                    received = true
+                    break
+                }
+                assert received
+            }
+        }
+    }
 }
 
 priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool, pt: u8 = 108) -> Vec<u8>

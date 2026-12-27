@@ -73,7 +73,30 @@ async function offer(page, app, large, mode) {
     if (!codec) throw new Error('H.264 baseline unavailable')
     t.setCodecPreferences([codec])
     if (mode === 'extra') pc.addTransceiver('video', {direction: 'recvonly'}).setCodecPreferences([codec])
-    if (app) {
+    if (mode === 'channels' || mode === 'activeChannels') {
+      // Advance on observed delivery, so a slow DTLS handshake cannot reorder OPENs.
+      observed.replies = []
+      window.rtc.open = (label, id) => {
+        const mouse = label === 'mouse'
+        const channel = pc.createDataChannel(label, mouse ? {ordered: false, maxRetransmits: 0} : {id})
+        if (label === 'input') {
+          window.rtc.selected = channel
+          channel.onclose = () => window.rtc.chat.send('after-reset')
+        }
+        if (label === 'chat') window.rtc.chat = channel
+        channel.onopen = () => {
+          observed.opens++
+          channel.send(mouse ? 'move' : 'ping:17')
+        }
+        channel.onmessage = event => {
+          observed.replies.push(label + '/' + event.data)
+          if (observed.replies.length === 1) window.rtc.open('input')
+          if (observed.replies.length === 2) window.rtc.open('chat')
+          if (observed.replies.length === 3) window.rtc.selected.close()
+        }
+      }
+      window.rtc.open('mouse')
+    } else if (app) {
       const input = pc.createDataChannel('input')
       const expected = large ? ['pong:' + large, 'pong:17'] : ['pong:17']
       input.onopen = () => {
@@ -326,7 +349,8 @@ async function scenario(browser, network, address, mode, inspect = false) {
   const app = mode !== 'video' && mode !== 'extra'
   const pt = multi ? 112 : 96
   const bad = mode === 'mismatch' || mode === 'activeMismatch'
-  const client = mode === 'active' || mode === 'activeMismatch' || mode === 'activeBundle'
+  const channels = mode === 'channels' || mode === 'activeChannels'
+  const client = mode === 'activeChannels' || mode === 'active' || mode === 'activeMismatch' || mode === 'activeBundle'
   const large = mode === 'partial' ? 245760 : mode === 'limit' ? 262144 : 0
   const close_at = ['target', 'callback', 'message'].includes(mode) ? mode : ''
   const consentLoss = mode === 'expire' || mode === 'revoke'
@@ -351,7 +375,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
     const done = once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, sps, pps, close_at, large, consent_loss: consentLoss, retry: multi}) + '\n')
+    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, sps, pps, close_at, large, channels, consent_loss: consentLoss, retry: multi}) + '\n')
     const lines = createInterface({input: child.stdout})
     let port, rebound = false
     const events = []
@@ -384,6 +408,8 @@ async function scenario(browser, network, address, mode, inspect = false) {
         await page.evaluate(sdp => window.rtc.pc.setRemoteDescription({type: 'answer', sdp}), remote)
       } else {
         events.push(line)
+        if (channels && line === 'INPUT 1') await page.evaluate(() => window.rtc.open('control'))
+        if (channels && line === 'INPUT 5') await page.evaluate(() => window.rtc.open('again', window.rtc.selected.id))
         if (line === 'STATE Phase.Securing') wire?.selected()
         if (line === 'CONNECTED') wire?.connected()
         if (line === 'STOPPED') wire.stopped()
@@ -445,6 +471,15 @@ async function scenario(browser, network, address, mode, inspect = false) {
         check(events.includes('STOPPED') && events.filter(x => x.startsWith('DISCONNECTED ')).length === 1 &&
           events.includes('DISCONNECTED DisconnectReason.' + reason), 'wrong termination ' + diagnostics)
       }
+      if (channels) {
+        check(events.filter(x => x.startsWith('CHANNEL ')).join(',') ===
+          'CHANNEL mouse,CHANNEL control,CHANNEL input,CHANNEL chat,CHANNEL again' &&
+          events.includes('CLOSED 2 6') && result.opens === 5 &&
+          result.replies.join(',') === 'control/pong:17,input/pong:17,input/pong:17,again/pong:17',
+          'incorrect reply selection ' + diagnostics + ' replies=' + result.replies)
+        console.log('PASS', diagnostics, 'replies=' + result.replies)
+        return
+      }
       const messages = large ? 2 : Number(app)
       check(events.filter(x => x === 'OPEN').length === Number(app) &&
         events.includes('CLOSED ' + (mode === 'inactive' ? 0 : 2) + ' ' + messages) && result.opens === Number(app) &&
@@ -465,6 +500,7 @@ check(lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
 try {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  for (const mode of ['channels', 'activeChannels']) await scenario(browser, 'loopback', '127.0.0.1', mode)
   // 0005 AC-1..3. Require decoded pixels, exactly one activation, and the SCTP echo.
   for (const mode of ['fragments', 'lostFlight', 'activeMismatch', 'activeBundle']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['outgoing', 'candidate403', 'replay']) await scenario(browser, 'wire', '127.0.0.1', mode, true)

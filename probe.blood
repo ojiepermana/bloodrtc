@@ -5,7 +5,7 @@ namespace bloodrtc.probe
 @derive(std.Json)
 priv struct Input {
     address: str, offer: str, a: str, b: str, sps: str, pps: str, close_at: str,
-    large: u64 = 0, consent_loss: bool = false, retry: bool = false
+    large: u64 = 0, consent_loss: bool = false, retry: bool = false, channels: bool = false
     min_bps: u32 = 0, max_bps: u32 = 0
 }
 
@@ -99,11 +99,26 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                     }
                 },
                 .ChannelOpened(label) => {
-                    if label != "input" { fail .WrongState }
-                    std.sys.Stdio.write_out("OPEN\n")?
+                    if !snapshot.sctp_connected { fail .WrongState }
+                    if input.channels {
+                        if label == "mouse" {
+                            if snapshot.datachannel_open || !((try bloodrtc.send_text(mut session, "early")) is .Err(.NotReady)) {
+                                fail .WrongState
+                            }
+                        } else if !snapshot.datachannel_open { fail .WrongState }
+                        std.sys.Stdio.write_out("CHANNEL $label\n")?
+                    } else {
+                        if label != "input" || !snapshot.datachannel_open { fail .WrongState }
+                        std.sys.Stdio.write_out("OPEN\n")?
+                    }
                 },
                 .Message(bytes) => {
-                    if inputs == 0 && input.large != 0 {
+                    if input.channels && inputs == 0 {
+                        if !std.bytes.eq(bytes, "move") || snapshot.datachannel_open { fail .WrongState }
+                    } else if input.channels && inputs == 4 {
+                        if !std.bytes.eq(bytes, "after-reset") || !snapshot.sctp_connected || snapshot.datachannel_open ||
+                            !((try bloodrtc.send_text(mut session, "stale")) is .Err(.NotReady)) { fail .WrongState }
+                    } else if inputs == 0 && input.large != 0 {
                         if bytes.len() != input.large { fail .WrongState }
                         for i in 0..bytes.len() {
                             if bytes[i] != "0123456789abcdef".byte(i % 16) { fail .WrongState }
