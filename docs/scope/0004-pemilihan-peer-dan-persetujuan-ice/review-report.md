@@ -92,3 +92,28 @@ Putusan terbaru menyetujui integrasi 0004 dengan satu catatan kecil tentang jeda
 ## Test coverage
 
 Tinjauan ini menelusuri kedua diff, kode lengkap dan bukti [pengujian terintegrasi](development-report.md#perbaikan-setelah-ulasan-pertama). Laporan mencatat 48 tes Blood lulus di tiap mode serta 22 skenario Chromium lulus pada sumber `71968ed`. Tes di `ice_tests.blood:118` memeriksa jeda 50 ms sebelum pemilihan dengan satu calon. Tes di `ice_tests.blood:214` memeriksa jeda 250 ms saat jalur sudah aktif. Kombinasi dua calon yang sudah diperiksa sebelum pemilihan masih perlu dicakup untuk mengunci waktu peralihan.
+
+---
+
+# Review ketiga, main, 2026-12-27
+
+**Reviewed by**: GPT-6.2 Sol (high), subagent independen `review-ice-3` (penulis GPT-6.3 Astra)
+
+**Scope**: 16 berkas, `main` terhadap `origin/main`, `09f98d658a8bf7507d1e41e00438d1214974fb9a` hingga `b8ea2f0f1a9c9cf47086ca5ab167064a943efefe`. Fokus pada perubahan sejak `ccc99b8`.
+
+**Verdict**: Approve
+
+## Summary
+
+[BUG-005](bugs/BUG-005.md) selesai. Setelah A terpilih, sesi menghitung jadwal B dengan jeda 250 ms sejak putaran terakhir. Pemeriksaan aktif A tetap mengikuti tenggatnya sendiri. Kelima temuan ulasan sebelumnya selesai dan integrasi 0004 memenuhi AC-1 sampai AC-4.
+
+## Strengths
+
+* [Perhitungan jadwal](../../../ice.blood#L72) memakai waktu putaran terakhir dan status jalur saat ini. `ice_wait` dan `reverse_check` memakai fungsi yang sama sehingga waktu bangun dan pengiriman sesuai saat jalur berubah.
+* [Tes dua tujuan](../../../ice_tests.blood#L501) memilih A melalui permintaan masuk dan balasan pemeriksaan keluar. Tes memeriksa langsung datagram yang diterima B dan memastikan alamat serta tenggat A tetap sama.
+
+## Test coverage
+
+Pada jam uji, A dan B menerima pemeriksaan pada 1.000 ms. A terpilih pada 1.012 ms. Dengan batas tunggu 25 ms, `ice_wait` mengembalikan 25 ms pada 1.049 ms dan 10 ms pada 1.240 ms. Soket B tetap kosong setelah pemeriksaan pada 1.050 dan 1.249 ms. B menerima ID transaksi baru pada 1.250 ms.
+
+Saya menelusuri perubahan dan [bukti verifikasi pengembang](development-report.md#verifikasi-revisi-3807aa5). Tes BUG-005 gagal pada kode lama dan lulus setelah perbaikan. Laporan mencatat 49 tes Blood lulus di tiap mode tanpa cache dan 22 skenario Chromium lulus pada revisi `3807aa5`.
