@@ -496,6 +496,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         if len < 0 { fail .Io }
         if len == 0 { break }
         if Rtc.write(s.transport, s.incoming.view_of()[..len.to_u64()]) != 1 { fail .Protection }
+        Rtc.accepted(s.association)
     }
     flush_dtls(mut s)?
     flush_video(mut s)?

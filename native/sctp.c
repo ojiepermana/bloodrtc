@@ -1,4 +1,5 @@
-// Adapt usrsctp's process-wide callback API to pull-based packet I/O.
+// usrsctp owns association control. The bounded DATA windows below use
+// the same tags and initial TSNs, with one recovery clock per association.
 // No UDP encapsulation, timer thread, or callback into Blood. AF_CONN
 // addresses are non-reused tokens so a late output cannot touch freed state.
 #include <arpa/inet.h>
@@ -11,16 +12,29 @@
 
 extern uint64_t brtc_now(void);
 
-enum { DATA_BYTES = 1024, DATA_SLOTS = 512 };
+enum { DATA_BYTES = 1024, DATA_SLOTS = 512, GAP_SLOTS = 128, RX_CAPACITY = 262144 };
 
-// recvv reports only the first PPID. Keep the headers of consecutive DATA
-// fragments together so the rest can be checked before delivering a record.
-typedef struct DataRun {
-    uint32_t first, last, ppid;
+typedef struct Fragment {
+    uint32_t ppid;
+    uint16_t sid, ssn, size;
+    uint8_t flags, gap_ack, misses;
+    uint8_t data[DATA_BYTES];
+} Fragment;
+
+typedef struct Message {
+    struct Message *next;
+    uint32_t ppid;
     uint16_t sid, ssn;
-    uint8_t flags;
-    size_t bytes;
-} DataRun;
+    uint8_t flags, invalid;
+    size_t size, offset;
+    uint8_t *data;
+} Message;
+
+typedef struct Slot {
+    uint32_t tsn;
+    int present;
+    Message *message; // NULL on a present slot means already delivered.
+} Slot;
 
 typedef struct Packet {
     struct Packet *next;
@@ -36,15 +50,23 @@ typedef struct Association {
     void *token;
     uint16_t port;
     uint64_t resetting, interactive;
-    unsigned unsent;
-    uint32_t last_tsn;
-    int sent_data;
-    uint32_t local_tag;
-    DataRun runs[DATA_SLOTS];
-    unsigned newest;
-    size_t partial;
-    uint32_t first_tsn;
-    int immediate;
+    uint32_t local_tag, peer_tag, local_initial, peer_initial;
+    int established, forward;
+    unsigned stream_count;
+
+    // Half open TSN intervals [base, sent) and [sent, next_tsn).
+    uint32_t base, sent, next_tsn, peer_rwnd, flight_bytes, cwnd, ssthresh;
+    uint64_t t3;
+    unsigned rto_ms;
+    uint16_t outgoing[64];
+    Fragment tx[DATA_SLOTS];
+
+    uint32_t cumulative, rx_bytes;
+    uint16_t incoming[64];
+    Slot gaps[GAP_SLOTS];
+    Message *assembly, *ready, *last;
+    uint64_t sack_due;
+    unsigned pending_ack;
 } Association;
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -68,26 +90,54 @@ static uint32_t read32(const uint8_t *p) {
     return ((uint32_t)read16(p) << 16) | read16(p + 2);
 }
 
-// SCTP_STATUS counts transmitted chunks only once. Track the rest of the
-// reservation until the provider emits each new TSN under the same lock.
-static void emitted(Association *a, const uint8_t *packet, size_t n) {
-    for (size_t pos = 12; pos + 4 <= n; ) {
-        const uint8_t *chunk = packet + pos;
-        unsigned len = read16(chunk + 2);
-        if (len < 4 || len > n - pos) break;
-        if ((chunk[0] == SCTP_INITIATION || chunk[0] == SCTP_INITIATION_ACK) && len >= 20 &&
-            (a->listener || !a->local_tag))
-            a->local_tag = read32(chunk + 4);
-        if (chunk[0] == SCTP_DATA && len > 16) {
-            uint32_t tsn = read32(chunk + 4);
-            if (!a->sent_data || (int32_t)(tsn - a->last_tsn) > 0) {
-                a->last_tsn = tsn;
-                a->sent_data = 1;
-                if (a->unsent) a->unsent--;
-            }
-        }
-        pos += (len + 3u) & ~3u;
+static void write16(uint8_t *p, unsigned value) {
+    p[0] = (uint8_t)(value >> 8);
+    p[1] = (uint8_t)value;
+}
+
+static void write32(uint8_t *p, uint32_t value) {
+    write16(p, value >> 16);
+    write16(p + 2, value);
+}
+
+static void checksum(uint8_t *data, size_t n) {
+    memset(data + 8, 0, 4);
+    uint32_t crc = usrsctp_crc32c(data, n);
+    memcpy(data + 8, &crc, 4);
+}
+
+// usrsctp owns the cookie exchange, heartbeat, shutdown and stream reset.
+// Translate the last assigned TSN at the boundary of its idle DATA queues.
+// A reset which still has missing DATA must wait for the peer's retry.
+static int translate_control(Association *a, uint8_t *d, unsigned len, int inbound) {
+    if (d[0] == SCTP_SHUTDOWN && len == 8) {
+        write32(d + 4, inbound ? a->local_initial - 1 : a->cumulative);
     }
+    if (d[0] != SCTP_STREAM_RESET) return 1;
+    for (unsigned pos = 4; pos < len;) {
+        if (len - pos < 4) return 0;
+        uint8_t *param = d + pos;
+        unsigned size = read16(param + 2);
+        if (size < 4 || size > len - pos) return 0;
+        if (read16(param) == 13) { // Outgoing SSN Reset Request
+            if (size < 16 || (size & 1)) return 0;
+            if (inbound && (int32_t)(read32(param + 12) - a->cumulative) > 0) return 0;
+            write32(param + 12, inbound ? a->peer_initial - 1 : a->next_tsn - 1);
+        }
+        pos += (size + 3u) & ~3u;
+    }
+    return 1;
+}
+
+static int supports_forward(const uint8_t *init, unsigned len) {
+    for (unsigned pos = 20; pos + 4 <= len;) {
+        unsigned type = read16(init + pos), size = read16(init + pos + 2);
+        if (size < 4 || size > len - pos) break;
+        if ((type == 0xc000 && size == 4) || (type == 0x8008 &&
+            memchr(init + pos + 4, SCTP_FORWARD_CUM_TSN, size - 4))) return 1;
+        pos += (size + 3u) & ~3u;
+    }
+    return 0;
 }
 
 static int output(void *addr, void *buf, size_t n, uint8_t tos, uint8_t df) {
@@ -105,8 +155,33 @@ static int output(void *addr, void *buf, size_t n, uint8_t tos, uint8_t df) {
     else a->head = p;
     a->tail = p;
     a->queued += n;
-    emitted(a, p->data, n);
+    for (size_t pos = 12; pos + 4 <= n;) {
+        uint8_t *d = p->data + pos;
+        unsigned len = read16(d + 2);
+        if (len < 4 || len > n - pos) break;
+        if (!a->established && len >= 20 &&
+            (d[0] == SCTP_INITIATION || d[0] == SCTP_INITIATION_ACK)) {
+            a->local_tag = read32(d + 4);
+            a->local_initial = read32(d + 16);
+            a->base = a->sent = a->next_tsn = a->local_initial;
+            if (read32(d + 8) != RX_CAPACITY) {
+                write32(d + 8, RX_CAPACITY);
+                checksum(p->data, n);
+            }
+        }
+        if (d[0] == SCTP_STREAM_RESET || d[0] == SCTP_SHUTDOWN) {
+            translate_control(a, d, len, 0);
+            checksum(p->data, n);
+        }
+        pos += (len + 3u) & ~3u;
+    }
     return 0;
+}
+
+static void release_message(Message *m) {
+    if (!m) return;
+    free(m->data);
+    free(m);
 }
 
 static void dispose(Association *a) {
@@ -121,6 +196,13 @@ static void dispose(Association *a) {
         a->head = p->next;
         free(p);
     }
+    release_message(a->assembly);
+    for (unsigned i = 0; i < GAP_SLOTS; i++) release_message(a->gaps[i].message);
+    while (a->ready) {
+        Message *m = a->ready;
+        a->ready = m->next;
+        release_message(m);
+    }
     free(a);
 }
 
@@ -132,18 +214,13 @@ void brtc_sctp_free(Association *a) {
 }
 
 static int configure(struct socket *s) {
-    int one = 1;
-    int capacity = DATA_SLOTS * DATA_BYTES;
-    int interleave = 0; // Deliver one record through MSG_EOR before starting another.
+    int capacity = RX_CAPACITY;
     struct linger abortive = {1, 0};
     struct sctp_event event = {.se_type = SCTP_STREAM_RESET_EVENT, .se_on = 1};
     return usrsctp_set_non_blocking(s, 1) == 0 &&
-        usrsctp_setsockopt(s, SOL_SOCKET, SO_SNDBUF, &capacity, sizeof(capacity)) == 0 &&
+        usrsctp_setsockopt(s, SOL_SOCKET, SO_RCVBUF, &capacity, sizeof(capacity)) == 0 &&
         usrsctp_setsockopt(s, SOL_SOCKET, SO_LINGER, &abortive, sizeof(abortive)) == 0 &&
-        usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_NODELAY, &one, sizeof(one)) == 0 &&
-        usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_EVENT, &event, sizeof(event)) == 0 &&
-        usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_FRAGMENT_INTERLEAVE, &interleave, sizeof(interleave)) == 0 &&
-        usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_RECVRCVINFO, &one, sizeof(one)) == 0;
+        usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_EVENT, &event, sizeof(event)) == 0;
 }
 
 static int set_rto(struct socket *s, uint32_t maximum) {
@@ -166,6 +243,9 @@ Association *brtc_sctp_new(uint16_t port, int32_t client) {
     a->next = all;
     all = a;
     a->port = port;
+    a->cwnd = 65536;
+    a->ssthresh = RX_CAPACITY;
+    a->rto_ms = 200;
     a->token = (void *)++token;
     usrsctp_register_address(a->token);
     struct sockaddr_conn addr = {
@@ -209,7 +289,7 @@ fail:
 // Validate the entire record before the provider can act on an early chunk.
 // usrsctp checks CRC-32C, the verification tag (including reflected ABORT)
 // and the signed cookie with its endpoint secret and issuance time.
-static int framed(const uint8_t *data, size_t n, uint16_t port, uint64_t *streams) {
+static int framed(const uint8_t *data, size_t n, uint16_t port) {
     if (n < 16 || read16(data) != port || read16(data + 2) != port) return 0;
     for (size_t pos = 12; pos < n;) {
         if (n - pos < 4) return 0;
@@ -221,12 +301,9 @@ static int framed(const uint8_t *data, size_t n, uint16_t port, uint64_t *stream
         case SCTP_INITIATION_ACK:
             if (len < 20 || pos != 12 || padded != n - pos) return 0;
             break;
-        case SCTP_DATA: {
-            if (len <= 16) return 0;
-            unsigned sid = read16(data + pos + 8);
-            if (sid < 64) *streams |= UINT64_C(1) << sid;
+        case SCTP_DATA:
+            if (len <= 16 || read16(data + pos + 8) >= 64) return 0;
             break;
-        }
         case SCTP_COOKIE_ACK:
         case SCTP_SHUTDOWN_ACK:
         case SCTP_SHUTDOWN_COMPLETE:
@@ -248,61 +325,331 @@ static int framed(const uint8_t *data, size_t n, uint16_t port, uint64_t *stream
     return 1;
 }
 
-static const DataRun *find_run(const Association *a, uint32_t tsn) {
-    unsigned i = a->newest;
-    do {
-        const DataRun *r = &a->runs[i];
-        if (!r->bytes) break;
-        if (tsn - r->first <= r->last - r->first) return r;
-        i = (i + DATA_SLOTS - 1) % DATA_SLOTS;
-    } while (i != a->newest);
-    return NULL;
+static size_t header(Association *a, uint8_t *p, unsigned type, unsigned len) {
+    size_t n = 12 + ((len + 3u) & ~3u);
+    memset(p, 0, 16);
+    memset(p + 12 + len, 0, n - 12 - len);
+    write16(p, a->port);
+    write16(p + 2, a->port);
+    write32(p + 4, a->peer_tag);
+    p[12] = (uint8_t)type;
+    write16(p + 14, len);
+    return n;
 }
 
-// This is metadata only. usrsctp handles duplicate suppression, ordering,
-// reassembly and acknowledgements. Don't let a bad CRC or tag alter the
-// metadata of another record. The input is a borrowed DTLS record.
-static void remember_data(Association *a, const uint8_t *data, size_t n) {
-    uint8_t copy[16384];
-    if (read32(data + 4) != a->local_tag || n > sizeof(copy)) return;
-    memcpy(copy, data, n);
-    memset(copy + 8, 0, 4);
-    uint32_t crc = usrsctp_crc32c(copy, n);
-    if (memcmp(&crc, data + 8, 4)) return;
-    for (size_t pos = 12; pos < n;) {
-        const uint8_t *d = data + pos;
-        unsigned len = read16(d + 2);
-        pos += (len + 3u) & ~3u;
-        if (d[0] != SCTP_DATA) continue;
-        uint32_t tsn = read32(d + 4), ppid = read32(d + 12);
-        uint16_t sid = read16(d + 8), ssn = read16(d + 10);
-        DataRun *r = &a->runs[a->newest];
-        // A retransmission of the first fragment must not hide a longer run.
-        if (find_run(a, tsn)) continue;
-        if (r->bytes && r->last + 1 == tsn && !(r->flags & 1) && !(d[1] & 2) &&
-            r->sid == sid && r->ssn == ssn && r->ppid == ppid) {
-            r->last = tsn;
-            r->flags |= d[1] & 1;
-            r->bytes += len - 16;
-        } else {
-            a->newest = (a->newest + 1) % DATA_SLOTS;
-            a->runs[a->newest] = (DataRun){tsn, tsn, ppid, sid, ssn, d[1], len - 16};
+static int transmit(Association *a, uint32_t tsn, uint8_t *out, size_t cap) {
+    Fragment *f = &a->tx[tsn % DATA_SLOTS];
+    if (cap < 28u + ((f->size + 3u) & ~3u)) return -1;
+    size_t n = header(a, out, SCTP_DATA, 16 + f->size);
+    out[13] = f->flags;
+    write32(out + 16, tsn);
+    write16(out + 20, f->sid);
+    write16(out + 22, f->ssn);
+    write32(out + 24, f->ppid);
+    memcpy(out + 28, f->data, f->size);
+    checksum(out, n);
+    return (int)n;
+}
+
+static void replay(Association *a, uint32_t tsn) {
+    uint8_t packet[28 + DATA_BYTES];
+    int n = transmit(a, tsn, packet, sizeof packet);
+    output(a->token, packet, (size_t)n, 0, 0);
+}
+
+// Preparing a DATA chunk is repeatable until DTLS accepts the record.
+static int send_next(Association *a, uint8_t *out, size_t cap) {
+    if (a->sent == a->next_tsn || !a->established) return 0;
+    Fragment *f = &a->tx[a->sent % DATA_SLOTS];
+    uint32_t limit = a->peer_rwnd < a->cwnd ? a->peer_rwnd : a->cwnd;
+    // A closed or subfragment window permits one probe on an idle path.
+    if (a->flight_bytes && a->flight_bytes + f->size > limit) return 0;
+    return transmit(a, a->sent, out, cap);
+}
+
+static void handle_sack(Association *a, const uint8_t *d) {
+    uint32_t cum = read32(d + 4), advanced = cum + 1 - a->base;
+    unsigned blocks = read16(d + 12), high = 0;
+    // Serial subtraction rejects both stale and unsent TSNs, even at wrap.
+    if (advanced > a->sent - a->base) return;
+    for (unsigned i = 0; i < blocks; i++) {
+        unsigned start = read16(d + 16 + i * 4), end = read16(d + 18 + i * 4);
+        if (start <= high || end < start || end > a->sent - (cum + 1)) return;
+        high = end;
+    }
+    a->peer_rwnd = read32(d + 8);
+    unsigned progress = 0, block = 0, budget = 8;
+    for (uint32_t t = a->base; t != a->sent; t++) {
+        Fragment *f = &a->tx[t % DATA_SLOTS];
+        if (t - a->base < advanced) {
+            if (!f->gap_ack) progress += f->size;
+            continue;
+        }
+        unsigned offset = t - cum;
+        while (block < blocks && read16(d + 18 + block * 4) < offset) block++;
+        int ack = block < blocks && read16(d + 16 + block * 4) <= offset;
+        if (ack && !f->gap_ack) progress += f->size;
+        f->gap_ack = ack;
+        if (ack) f->misses = 0;
+        else if (offset < high && f->misses < 3) f->misses++;
+        if (f->misses == 3 && budget) {
+            replay(a, t);
+            f->misses++;
+            budget--;
         }
     }
+    a->base += advanced;
+    // Recompute from retained slots so repeated gap reports or withdrawals
+    // cannot charge a TSN twice. Selectively acknowledged bytes stay owned.
+    a->flight_bytes = 0;
+    for (uint32_t t = a->base; t != a->sent; t++) {
+        Fragment *f = &a->tx[t % DATA_SLOTS];
+        if (!f->gap_ack) a->flight_bytes += f->size;
+    }
+    if (progress) {
+        a->cwnd += a->cwnd < a->ssthresh ? progress : DATA_BYTES;
+        if (a->cwnd > RX_CAPACITY) a->cwnd = RX_CAPACITY;
+    }
+    if (advanced || !a->flight_bytes) a->rto_ms = 200;
+    if (!a->flight_bytes) a->t3 = 0;
+    else if (advanced || !a->t3) a->t3 = brtc_now() + a->rto_ms;
 }
 
-static int valid_record(const Association *a, const struct sctp_rcvinfo *info, size_t bytes) {
-    uint32_t tsn = info->rcv_tsn;
-    while (bytes) {
-        const DataRun *r = find_run(a, tsn);
-        if (!r || r->first != tsn) return 0;
-        if (r->sid != info->rcv_sid || r->ssn != info->rcv_ssn || r->ppid != ntohl(info->rcv_ppid) ||
-            r->bytes > bytes || !!(r->flags & 2) != (tsn == info->rcv_tsn) ||
-            !!(r->flags & 1) != (r->bytes == bytes)) return 0;
-        bytes -= r->bytes;
-        tsn = r->last + 1;
+static void timeout(Association *a, uint64_t now) {
+    a->ssthresh = a->cwnd / 2;
+    if (a->ssthresh < 4096) a->ssthresh = 4096;
+    a->cwnd = 4096;
+    unsigned budget = 16;
+    for (uint32_t t = a->base; t != a->sent && budget; t++) {
+        Fragment *f = &a->tx[t % DATA_SLOTS];
+        if (!f->gap_ack) {
+            replay(a, t);
+            f->misses = 0;
+            budget--;
+        }
     }
-    return 1;
+    a->rto_ms = a->rto_ms < 500 ? 2 * a->rto_ms : 1000;
+    a->t3 = now + a->rto_ms;
+}
+
+static Slot *stored(Association *a, uint32_t tsn) {
+    Slot *slot = &a->gaps[tsn % GAP_SLOTS];
+    return slot->present && slot->tsn == tsn ? slot : NULL;
+}
+
+static void send_sack(Association *a) {
+    uint8_t packet[28 + 4 * (GAP_SLOTS / 2)];
+    unsigned blocks = 0;
+    for (unsigned i = 1; i <= GAP_SLOTS;) {
+        if (!stored(a, a->cumulative + i)) {
+            i++;
+            continue;
+        }
+        unsigned start = i++;
+        while (i <= GAP_SLOTS && stored(a, a->cumulative + i)) i++;
+        write16(packet + 28 + blocks * 4, start);
+        write16(packet + 30 + blocks * 4, i - 1);
+        blocks++;
+    }
+    size_t n = header(a, packet, SCTP_SELECTIVE_ACK, 16 + blocks * 4);
+    write32(packet + 16, a->cumulative);
+    write32(packet + 20, RX_CAPACITY - a->rx_bytes);
+    write16(packet + 24, blocks);
+    write16(packet + 26, 0);
+    checksum(packet, n);
+    if (output(a->token, packet, n, 0, 0)) {
+        a->sack_due = brtc_now() + 1;
+        return;
+    }
+    a->sack_due = a->pending_ack = 0;
+}
+
+static void discard(Association *a, Message *m) {
+    if (!m) return;
+    a->rx_bytes -= (uint32_t)m->size;
+    release_message(m);
+}
+
+static void deliver(Association *a, Message *m) {
+    if (!(m->flags & 4)) a->incoming[m->sid]++;
+    if (a->last) a->last->next = m;
+    else a->ready = m;
+    a->last = m;
+}
+
+// The lowest TSN always enters assembly directly. Only holes use the ring.
+// A whole record can move to the application queue without copying its data.
+static void assemble(Association *a, Message *m) {
+    if (m->flags & 2) {
+        discard(a, a->assembly);
+        a->assembly = NULL;
+        if (!(m->flags & 4) && m->ssn != a->incoming[m->sid]) {
+            discard(a, m);
+            return;
+        }
+        a->assembly = m;
+    } else {
+        Message *part = a->assembly;
+        if (!part) {
+            discard(a, m);
+            return;
+        }
+        if (m->sid != part->sid || m->ppid != part->ppid || m->ssn != part->ssn ||
+            ((m->flags ^ part->flags) & 4)) part->invalid = 1;
+        if (!part->invalid) {
+            uint8_t *p = realloc(part->data, part->size + m->size);
+            if (!p) part->invalid = 1;
+            else {
+                memcpy(p + part->size, m->data, m->size);
+                part->data = p;
+                part->size += m->size;
+            }
+        }
+        if (part->invalid) {
+            // Keep a rejected record charged until its EOR notice is read,
+            // even if its oversized prefix was already released.
+            if (m->flags & 1) {
+                a->rx_bytes -= (uint32_t)part->size;
+                free(part->data);
+                part->data = m->data;
+                part->size = m->size;
+                m->data = NULL;
+            } else a->rx_bytes -= (uint32_t)m->size;
+        }
+        part->flags |= m->flags & 1;
+        release_message(m);
+    }
+    Message *part = a->assembly;
+    if (part->flags & 1) {
+        a->assembly = NULL;
+        deliver(a, part);
+    } else if (part->invalid || part->size == RX_CAPACITY) {
+        // A nonfinal fragment already fills the entire message limit.
+        // Drain its suffix without waiting on a window only EOR could open.
+        part->invalid = 1;
+        a->rx_bytes -= (uint32_t)part->size;
+        part->size = 0;
+        free(part->data);
+        part->data = NULL;
+    }
+}
+
+static void release_eligible(Association *a) {
+    // A single pass suffices since ordered SSNs on each stream also have
+    // increasing TSNs. Keep the TSN marker until the cumulative ACK passes.
+    for (unsigned i = 1; i <= GAP_SLOTS; i++) {
+        Slot *slot = stored(a, a->cumulative + i);
+        if (!slot || !slot->message) continue;
+        Message *m = slot->message;
+        if ((m->flags & 3) != 3) continue;
+        if (!(m->flags & 4) && (a->assembly || m->ssn != a->incoming[m->sid])) continue;
+        deliver(a, m);
+        slot->message = NULL;
+    }
+}
+
+static int drain(Association *a) {
+    uint32_t before = a->cumulative;
+    Slot *slot;
+    while ((slot = stored(a, a->cumulative + 1))) {
+        a->cumulative++;
+        if (slot->message) assemble(a, slot->message);
+        *slot = (Slot){0};
+    }
+    release_eligible(a);
+    return a->cumulative != before;
+}
+
+static void receive_data(Association *a, const uint8_t *d, unsigned len) {
+    uint32_t tsn = read32(d + 4), distance = tsn - a->cumulative;
+    unsigned sid = read16(d + 8), bytes = len - 16;
+    if (!distance || distance > GAP_SLOTS || stored(a, tsn) || sid >= a->stream_count) {
+        send_sack(a);
+        return;
+    }
+    unsigned available = RX_CAPACITY - a->rx_bytes;
+    // Keep room for the missing fragment. A continuation exceeding the
+    // message limit is discarded, even if the peer probed a closed window.
+    if (distance == 1 && !(d[1] & 2) && a->assembly &&
+        a->assembly->size + bytes > RX_CAPACITY) {
+        a->assembly->invalid = 1;
+        a->rx_bytes -= (uint32_t)a->assembly->size;
+        a->assembly->size = 0;
+        available = RX_CAPACITY - a->rx_bytes;
+    }
+    if (bytes + (distance == 1 ? 0 : DATA_BYTES) > available) {
+        send_sack(a);
+        return;
+    }
+    Message *m = calloc(1, sizeof(*m));
+    if (!m || !(m->data = malloc(bytes))) {
+        free(m);
+        send_sack(a);
+        return;
+    }
+    m->size = bytes;
+    m->sid = (uint16_t)sid;
+    m->ssn = read16(d + 10);
+    m->flags = d[1];
+    m->ppid = read32(d + 12);
+    memcpy(m->data, d + 16, bytes);
+    a->rx_bytes += bytes;
+    int gap = distance != 1;
+    if (distance == 1) {
+        a->cumulative++;
+        assemble(a, m);
+        gap = drain(a);
+    } else {
+        a->gaps[tsn % GAP_SLOTS] = (Slot){tsn, 1, m};
+        release_eligible(a);
+    }
+    if (gap || (d[1] & 8) || (a->interactive & (UINT64_C(1) << sid)) ||
+        !a->rx_bytes || a->rx_bytes == RX_CAPACITY || ++a->pending_ack >= 2)
+        send_sack(a);
+    else a->sack_due = brtc_now() + 20;
+}
+
+static void forward_tsn(Association *a, const uint8_t *d, unsigned len) {
+    if (!a->forward) return;
+    uint32_t end = read32(d + 4);
+    for (unsigned pos = 8; pos < len; pos += 4) {
+        if (read16(d + pos) >= a->stream_count) return;
+    }
+    if ((int32_t)(end - a->cumulative) > 0) {
+        // Walk only the bounded region which can contain saved fragments.
+        // A contiguous run over the new boundary can still finish later.
+        unsigned steps = end - a->cumulative;
+        if (steps > GAP_SLOTS) steps = GAP_SLOTS;
+        for (unsigned i = 0; i < steps; i++) {
+            Slot *slot = stored(a, ++a->cumulative);
+            if (!slot) {
+                discard(a, a->assembly);
+                a->assembly = NULL;
+                continue;
+            }
+            if (slot->message) assemble(a, slot->message);
+            *slot = (Slot){0};
+        }
+        if (a->cumulative != end) {
+            discard(a, a->assembly);
+            a->assembly = NULL;
+            a->cumulative = end;
+        }
+        for (unsigned pos = 8; pos < len; pos += 4) {
+            unsigned sid = read16(d + pos);
+            uint16_t ssn = read16(d + pos + 2);
+            if ((int16_t)(ssn - a->incoming[sid]) >= 0) {
+                a->incoming[sid] = (uint16_t)(ssn + 1);
+                Message *m = a->assembly;
+                if (m && m->sid == sid && !(m->flags & 4) && (int16_t)(ssn - m->ssn) >= 0) {
+                    discard(a, m);
+                    a->assembly = NULL;
+                }
+            }
+        }
+        drain(a);
+    }
+    send_sack(a);
 }
 
 void brtc_sctp_interactive(Association *a, uint16_t sid) {
@@ -310,45 +657,6 @@ void brtc_sctp_interactive(Association *a, uint16_t sid) {
     pthread_mutex_lock(&lock);
     a->interactive |= UINT64_C(1) << sid;
     pthread_mutex_unlock(&lock);
-}
-
-void brtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
-    uint64_t streams = 0;
-    if (!framed(data, n, a->port, &streams)) return;
-    pthread_mutex_lock(&lock);
-    advance_timers();
-    if (streams) remember_data(a, data, n);
-    int immediate = (a->interactive & streams) != 0;
-    if (streams && a->socket && immediate != a->immediate) {
-        struct sctp_sack_info sack = {.sack_freq = immediate ? 1 : 2};
-        if (!usrsctp_setsockopt(a->socket, IPPROTO_SCTP, SCTP_DELAYED_SACK, &sack, sizeof(sack)))
-            a->immediate = immediate;
-    }
-    // usrsctp normally seeds T1-cookie from the measured INIT round trip.
-    // Clamp only that measurement so both stages start at 200 ms, then let
-    // the provider back off independently to 1000 ms.
-    int seed_cookie = a->socket && data[12] == SCTP_INITIATION_ACK;
-    if (seed_cookie) set_rto(a->socket, 200);
-    usrsctp_conninput(a->token, data, n, 0);
-    if (seed_cookie) set_rto(a->socket, 1000);
-    pthread_mutex_unlock(&lock);
-}
-
-int32_t brtc_sctp_packet(Association *a, uint8_t *out, size_t cap) {
-    pthread_mutex_lock(&lock);
-    advance_timers();
-    int n = 0;
-    Packet *p = a->head;
-    if (p) {
-        n = p->len <= cap ? (int)p->len : -1;
-        if (n > 0) memcpy(out, p->data, n);
-        a->head = p->next;
-        if (!a->head) a->tail = NULL;
-        a->queued -= p->len;
-        free(p);
-    }
-    pthread_mutex_unlock(&lock);
-    return n;
 }
 
 // Positive means established, with that many usable bidirectional streams.
@@ -369,7 +677,9 @@ static int streams(Association *a) {
     case SCTP_COOKIE_ECHOED:
         return 0;
     case SCTP_ESTABLISHED:
-        return status.sstat_instrms < status.sstat_outstrms ? status.sstat_instrms : status.sstat_outstrms;
+        a->established = 1;
+        a->stream_count = status.sstat_instrms < status.sstat_outstrms ? status.sstat_instrms : status.sstat_outstrms;
+        return (int)a->stream_count;
     case SCTP_SHUTDOWN_RECEIVED:
     case SCTP_SHUTDOWN_ACK_SENT:
         return -2;
@@ -403,6 +713,11 @@ static int reset_event(Association *a, uint8_t *out, size_t n, size_t cap) {
         memcpy(&id, out + sizeof(event) + i * sizeof(id), sizeof(id));
         if (id < 64) mask |= UINT64_C(1) << id;
     }
+    for (unsigned i = 0; i < 64; i++) {
+        if (!(mask & (UINT64_C(1) << i))) continue;
+        if (flags & SCTP_STREAM_RESET_OUTGOING_SSN) a->outgoing[i] = 0;
+        if (flags & SCTP_STREAM_RESET_INCOMING_SSN) a->incoming[i] = 0;
+    }
     if (flags & SCTP_STREAM_RESET_OUTGOING_SSN) a->resetting &= ~mask;
     if (!(flags & SCTP_STREAM_RESET_INCOMING_SSN)) return 0;
     a->interactive &= ~mask;
@@ -422,28 +737,134 @@ static int reset_event(Association *a, uint8_t *out, size_t n, size_t cap) {
     return -2;
 }
 
+// Validate the borrowed record before routing any chunks. Only usrsctp can
+// move us into ESTABLISHED, including when DATA follows a bundled COOKIE.
+void brtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
+    uint8_t control[16384];
+    if (n > sizeof control || !framed(data, n, a->port)) return;
+    memcpy(control, data, n);
+    checksum(control, n);
+    if (memcmp(control + 8, data + 8, 4)) return;
+
+    pthread_mutex_lock(&lock);
+    advance_timers();
+    if (data[12] == SCTP_INITIATION || data[12] == SCTP_INITIATION_ACK) {
+        int ack = data[12] == SCTP_INITIATION_ACK;
+        int seed = ack && a->socket && !a->established;
+        if (seed) set_rto(a->socket, 200);
+        Packet *previous = a->tail;
+        usrsctp_conninput(a->token, data, n, 0);
+        if (seed) set_rto(a->socket, 1000);
+        Packet *response = previous ? previous->next : a->head;
+        if (!a->established && response &&
+            response->data[12] == (ack ? SCTP_COOKIE_ECHO : SCTP_INITIATION_ACK)) {
+            a->peer_tag = read32(data + 16);
+            a->peer_rwnd = read32(data + 20);
+            a->peer_initial = read32(data + 28);
+            a->cumulative = a->peer_initial - 1;
+            a->forward = supports_forward(data + 12, read16(data + 14));
+        }
+        goto done;
+    }
+    int valid_tag = read32(data + 4) == a->local_tag;
+    for (size_t pos = 12; pos < n;) {
+        const uint8_t *d = data + pos;
+        unsigned len = read16(d + 2), padded = (len + 3u) & ~3u;
+        pos += padded;
+        switch (d[0]) {
+        case SCTP_DATA:
+            if (a->established && valid_tag) receive_data(a, d, len);
+            break;
+        case SCTP_SELECTIVE_ACK:
+            if (a->established && valid_tag) handle_sack(a, d);
+            break;
+        case SCTP_FORWARD_CUM_TSN:
+            if (a->established && valid_tag) forward_tsn(a, d, len);
+            break;
+        default:
+            memcpy(control + 12, d, padded);
+            if (!translate_control(a, control + 12, len, 1)) break;
+            checksum(control, 12 + padded);
+            usrsctp_conninput(a->token, control, 12 + padded, 0);
+            if (d[0] == SCTP_COOKIE_ECHO || d[0] == SCTP_COOKIE_ACK ||
+                d[0] == SCTP_ABORT_ASSOCIATION || d[0] == SCTP_SHUTDOWN)
+                a->established = streams(a) > 0;
+            break;
+        }
+    }
+done:
+    pthread_mutex_unlock(&lock);
+}
+
+int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
+    pthread_mutex_lock(&lock);
+    advance_timers();
+    if (a->established) {
+        if (a->sack_due && last_ms >= a->sack_due) send_sack(a);
+        if (a->t3 && last_ms >= a->t3) timeout(a, last_ms);
+    }
+    Packet *p = a->head;
+    int n = p ? (p->len <= cap ? (int)p->len : -1) : send_next(a, out, cap);
+    if (p && n > 0) memcpy(out, p->data, n);
+    pthread_mutex_unlock(&lock);
+    return n;
+}
+
+// The session owner calls this before its next input or timer turn.
+void brtc_sctp_accepted(Association *a) {
+    pthread_mutex_lock(&lock);
+    Packet *p = a->head;
+    if (p) {
+        a->head = p->next;
+        if (!a->head) a->tail = NULL;
+        a->queued -= p->len;
+        free(p);
+    } else if (a->sent != a->next_tsn) {
+        if (!a->flight_bytes) a->t3 = brtc_now() + a->rto_ms;
+        a->flight_bytes += a->tx[a->sent % DATA_SLOTS].size;
+        a->sent++;
+    }
+    pthread_mutex_unlock(&lock);
+}
+
+// A pull consumer which accepts each record synchronously.
+int32_t brtc_sctp_packet(Association *a, uint8_t *out, size_t cap) {
+    int n = brtc_sctp_prepare(a, out, cap);
+    if (n > 0) brtc_sctp_accepted(a);
+    return n;
+}
+
 int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap,
                        uint16_t *sid, uint32_t *ppid, int32_t *eor) {
     pthread_mutex_lock(&lock);
     int n = 0;
     if (a->listener && (n = streams(a)) <= 0) goto done;
-    struct sctp_rcvinfo info = {0};
-    socklen_t len = sizeof(info);
-    unsigned type = 0;
-    int flags = 0;
-    n = (int)usrsctp_recvv(a->socket, out, cap, NULL, NULL, &info, &len, &type, &flags);
-    if (n < 0 && (errno == EWOULDBLOCK || errno == ENOTCONN)) n = 0;
-    else if (n > 0 && (flags & MSG_NOTIFICATION)) n = reset_event(a, out, (size_t)n, cap);
-    else if (n <= 0 || type != SCTP_RECVV_RCVINFO) n = -1;
-    else {
-        *sid = info.rcv_sid;
-        *ppid = ntohl(info.rcv_ppid);
-        *eor = (flags & MSG_EOR) != 0;
-        if (!a->partial) a->first_tsn = info.rcv_tsn;
-        a->partial += (size_t)n;
-        if ((flags & MSG_TRUNC) || info.rcv_tsn != a->first_tsn ||
-            (*eor && !valid_record(a, &info, a->partial))) n = -3;
-        if (*eor || n == -3) a->partial = 0;
+    Message *m = a->ready;
+    if (m) {
+        *sid = m->sid;
+        *ppid = m->ppid;
+        size_t count = m->size - m->offset;
+        if (count > cap) count = cap;
+        if (m->invalid) n = -3;
+        else {
+            memcpy(out, m->data + m->offset, count);
+            m->offset += count;
+            n = (int)count;
+        }
+        *eor = m->invalid || m->offset == m->size;
+        if (*eor) {
+            a->ready = m->next;
+            if (!a->ready) a->last = NULL;
+            int closed = a->rx_bytes == RX_CAPACITY;
+            discard(a, m);
+            if (closed && a->rx_bytes < RX_CAPACITY) send_sack(a);
+        }
+    } else {
+        int flags = 0;
+        n = (int)usrsctp_recvv(a->socket, out, cap, NULL, NULL, NULL, NULL, NULL, &flags);
+        if (n < 0 && (errno == EWOULDBLOCK || errno == ENOTCONN)) n = 0;
+        else if (n > 0 && (flags & MSG_NOTIFICATION)) n = reset_event(a, out, (size_t)n, cap);
+        else n = -1;
     }
 done:
     pthread_mutex_unlock(&lock);
@@ -454,22 +875,25 @@ int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
                        const uint8_t *data, size_t n) {
     if (!n || n > DATA_SLOTS * DATA_BYTES || sid >= 64) return 0;
     unsigned slots = (unsigned)((n + DATA_BYTES - 1) / DATA_BYTES);
-    struct sctp_sndinfo info = {.snd_sid = sid, .snd_ppid = htonl(ppid)};
-    struct sctp_status status = {0};
-    socklen_t len = sizeof(status);
     pthread_mutex_lock(&lock);
-    ssize_t result = -1;
-    if (a->socket && !(a->resetting & (UINT64_C(1) << sid)) &&
-        !usrsctp_getsockopt(a->socket, IPPROTO_SCTP, SCTP_STATUS, &status, &len) &&
-        status.sstat_state == SCTP_ESTABLISHED &&
-        status.sstat_unackdata + a->unsent + slots <= DATA_SLOTS) {
-        // Without explicit EOR the nonblocking socket accepts one entire
-        // message or none. Reserve first because sendv may emit immediately.
-        a->unsent += slots;
-        result = usrsctp_sendv(a->socket, data, n, NULL, 0, &info, sizeof(info),
-                               SCTP_SENDV_SNDINFO, 0);
-        if (result < 0) a->unsent -= slots;
+    int accepted = a->established && sid < a->stream_count &&
+        !(a->resetting & (UINT64_C(1) << sid)) && a->next_tsn - a->base + slots <= DATA_SLOTS;
+    if (accepted) {
+        uint16_t ssn = a->outgoing[sid]++;
+        for (unsigned i = 0; i < slots; i++) {
+            Fragment *f = &a->tx[a->next_tsn++ % DATA_SLOTS];
+            size_t bytes = n < DATA_BYTES ? n : DATA_BYTES;
+            f->sid = sid;
+            f->ssn = ssn;
+            f->ppid = ppid;
+            f->size = (uint16_t)bytes;
+            f->flags = (i == 0 ? 2 : 0) | (i + 1 == slots ? 1 : 0);
+            f->gap_ack = f->misses = 0;
+            memcpy(f->data, data, bytes);
+            data += bytes;
+            n -= bytes;
+        }
     }
     pthread_mutex_unlock(&lock);
-    return result == (ssize_t)n;
+    return accepted;
 }

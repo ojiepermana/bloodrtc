@@ -49,7 +49,8 @@ pub shareable extern service Rtc {
     priv fn ingest(a: Native, data: [u8]) = "brtc_sctp_input"
     priv fn streams(a: Native) -> i32 = "brtc_sctp_streams"
     priv fn interactive(a: Native, sid: u16) = "brtc_sctp_interactive"
-    priv fn packet(a: Native, mut out: [u8]) -> i32 = "brtc_sctp_packet"
+    priv fn packet(a: Native, mut out: [u8]) -> i32 = "brtc_sctp_prepare"
+    priv fn accepted(a: Native) = "brtc_sctp_accepted"
     priv fn message(a: Native, mut out: [u8], mut sid: u16, mut ppid: u32, mut eor: i32) -> i32 = "brtc_sctp_read"
     priv fn enqueue(a: Native, sid: u16, ppid: u32, data: [u8]) -> i32 = "brtc_sctp_send"
 }
