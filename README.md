@@ -88,6 +88,16 @@ Atur `Config.mtu` sebelum `create`. Nilai 0 memilih 1.200 byte. Nilai 1 sampai 4
 
 Video dan RTX berbagi anggaran kirim. Setelah pembuangan atau penolakan, tangani `RequestKeyframe` saat antrean turun ke 1.024 paket atau kurang. Hambatan soket lebih dari 150 ms dapat memicu pemulihan lebih awal. Satu permintaan pemulihan antrean yang tertahan oleh jeda 300 ms tetap menunggu. `stats(session).slab_drops` bertambah satu per frame yang ditolak karena kapasitas dan satu per paket yang dibuang saat pengiriman. `target_bitrate_bps` menunjukkan target encoder saat ini.
 
+## Menyesuaikan bitrate encoder
+
+Saat `answer`, target awal 4 Mbps mengikuti rentang `Config.min_bps` dan `Config.max_bps`. Rentang bawaan 300.000 sampai 25.000.000 bit per detik. Bila maksimum lebih rendah dari minimum, sesi menyamakan keduanya dengan minimum.
+
+Panggil `set_bitrate_limits(mut session, 0, 6000000)?` untuk mempertahankan minimum dan membatasi target ke 6 Mbps. Nol mempertahankan sisi itu dari permintaan terakhir. Pemilik sesi menerapkan pasangan batas saat `answer` atau pada putaran I/O berikutnya. Setelah sesi ditutup, panggilan ini menghasilkan `Closed`.
+
+Tangani `TargetBitrate(bps)` sejak awal. RTT pertama dari pemeriksaan ICE dapat menaikkan target sebelum `Connected`. Jika peer menyepakati ekstensi TWCC dan `transport-cc`, laporan kedatangan video dan RTX membantu pengirim menyesuaikan target serta laju paket. Tanpa laporan, video tetap berjalan. Frame yang terlalu besar dapat menurunkan target hingga batas minimum.
+
+Baca `stats(session).target_bitrate_bps` untuk target terbaru. `available_outgoing_bitrate_bps` memakai estimasi yang sama. Perubahan kecil dari TWCC dapat menunggu hingga 200 ms sebelum pemberitahuan berikutnya selama aplikasi terus memanggil `poll`.
+
 ## Memulihkan paket video dengan RTX
 
 Jika peer menawarkan NACK umum dan `rtx/90000` dengan `apt` yang menunjuk PT video terpilih, jawaban SDP memasangkan kedua SSRC melalui `FID`. Terus panggil `poll` atau `poll_with`. Sesi menangani NACK untuk SSRC video asli dan mengirim ulang muatan melalui SRTP. Peer membaca nomor urut asli dari dua byte pertama muatan RTX.

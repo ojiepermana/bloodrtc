@@ -9,11 +9,11 @@ Laporan kedatangan paket (TWCC) menghubungkan waktu kirim video dan RTX dengan k
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Estimasi bandwidth dan batas bitrate`
-* [ ] Kembangkan · `/develop Estimasi bandwidth dan batas bitrate`
-    * [ ] Terapkan batas bitrate dan laporkan perubahan target meski tanpa TWCC. (AC-1, AC-2)
-    * [ ] Pasangkan setiap kiriman video atau RTX yang berhasil dengan umpan balik TWCC yang sah paling banyak sekali. (AC-3)
-    * [ ] Sesuaikan target dan laju kirim ketika jaringan memburuk atau pulih. (AC-4)
-* [ ] Verifikasi · `/check verify Estimasi bandwidth dan batas bitrate`
+* [x] Kembangkan · `/develop Estimasi bandwidth dan batas bitrate`
+    * [x] Terapkan batas bitrate dan laporkan perubahan target meski tanpa TWCC. (AC-1, AC-2)
+    * [x] Pasangkan setiap kiriman video atau RTX yang berhasil dengan umpan balik TWCC yang sah paling banyak sekali. (AC-3)
+    * [x] Sesuaikan target dan laju kirim ketika jaringan memburuk atau pulih. (AC-4)
+* [x] Verifikasi · `/check verify Estimasi bandwidth dan batas bitrate`
 * [ ] Uji · `/test Estimasi bandwidth dan batas bitrate`
 
 [Spesifikasi 0012](../specs/0012-estimasi-bandwidth-dan-batas-bitrate.md)
