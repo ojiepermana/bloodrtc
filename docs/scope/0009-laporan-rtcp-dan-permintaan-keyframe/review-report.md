@@ -53,3 +53,29 @@ Perbaikan menyelesaikan penolakan permanen peminta FIR ke-17 dan menjaga entri t
 ## Test coverage
 
 `BLOOD_NO_VERDICT_CACHE=1 blood test -k '0009 AC-3 BUG-001'` lulus 1/1 pada review ini. Tes menyentuh peminta 1 sebelum memasukkan peminta 17 sehingga peminta 2 yang terusir; tes tidak mengulangi peminta 2 dan karena itu tidak mendeteksi pelanggaran AC-3 di atas. Hasil pemeriksaan dan tes penuh tercatat pada laporan pengembangan, tetapi tidak dijalankan ulang dalam review terbatas ini.
+
+---
+
+# Review ulang akhir, main, 2026-12-27
+
+**Reviewed by**: GPT-6 Codex (produksi oleh Sol 6.2; tes dan dokumentasi oleh Astra 6.3)
+**Scope**: 11 file, integrasi `a53944f..00277e3`; perbaikan `4bed24b..00277e3`. Review terbatas pada dua temuan AC-3 yang terbuka.
+**Verdict**: Approve
+
+## Summary
+
+Kedua temuan AC-3 diselesaikan. `last_fir` menyimpan nomor terakhir setiap SSRC peminta selama sesi, sehingga peminta baru diterima tanpa menghapus riwayat peminta sebelumnya. Tidak ditemukan temuan baru dalam pemeriksaan terbatas ini.
+
+## Disposisi temuan
+
+- **Peminta baru diabaikan setelah 16 entri — selesai.** `media.blood:151`–`152` memeriksa dan menyisipkan peminta tanpa batas 16 entri. Regresi `rtcp_tests.blood:259` memeriksa peminta ke-17 menghasilkan permintaan baru dan penghitung meningkat.
+- **Pengulangan diterima setelah pengusiran — selesai.** Tidak ada pengusiran di `media.blood:143`; pencarian nomor terakhir pada baris 151 mengabaikan nomor yang sama. Regresi `rtcp_tests.blood:264` mengulangi peminta kedua setelah peminta ke-17 dan memeriksa tidak ada callback tambahan serta `fir_count` tetap 2. Ini sesuai AC-3 dan penyimpanan per pasangan pada `docs/specs/0009-laporan-rtcp-dan-permintaan-keyframe.md:23` dan `:47`.
+
+## Strengths
+
+- Pengisian riwayat regresi memakai compound SRTCP terproteksi; pengujian berikutnya juga memeriksa peminta lama, baru, dan kedua setelah jeda callback.
+- README menjelaskan masa hidup riwayat yang baru. Memori bertambah sesuai jumlah SSRC peminta unik selama sesi, sebagaimana dicatat pada BUG-001.
+
+## Test coverage
+
+`BLOOD_NO_VERDICT_CACHE=1 blood test -k '0009 AC-3 BUG-001'` lulus 1/1 pada review ini. Review ini tidak menjalankan ulang rangkaian tes penuh; hasilnya tercatat pada laporan pengembangan.
