@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: In Progress
 
 [Indeks spesifikasi](index.md) · [Scope 0025](../scope/0025-interoperabilitas-browser-desktop.md) · Beta
 
