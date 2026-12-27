@@ -6,6 +6,8 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 ### Added
 
+- `Producer` memungkinkan beberapa tugas mengirim media dan pesan, mengubah batas bitrate dan membaca statistik sambil pemilik menjalankan I/O.
+
 - `renegotiate` memperbarui Opus, arah video dan batas pesan pada sesi aktif tanpa membuka koneksi kedua.
 
 * Aplikasi dapat membatasi alamat peer ke rentang Tailscale dengan `Config.tailscale_only` atau `set_tailscale_only` sebelum negosiasi. Filter tetap berlaku saat peer berpindah alamat.

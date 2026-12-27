@@ -82,6 +82,14 @@ Terus panggil `poll` selama sesi aktif agar [SCTP](native/sctp.c) dapat memprose
 
 Urutan berlaku per kanal. Misalnya, klik pada `input` dapat tiba sebelum gerakan yang hilang pada `mouse`. Setelah peer melewati data melalui `FORWARD-TSN` yang disepakati, aplikasi hanya menerima pesan yang utuh. [Uji paket](scripts/sctp_test.c) memeriksa celah, duplikat dan pembukaan kembali ruang penerima. [Uji dua sesi](scripts/video-test.sh) menghilangkan satu fragmen dan memeriksa urutan panggilan balik.
 
+## Mengirim dari beberapa tugas
+
+Setelah `answer` berhasil, buat `let p = producer(session)?` dan pasang `defer Producer.release(move p)`. Tugas pekerja dapat meminjam [Producer](producer.blood) yang sama untuk memanggil `p.send_video(frame)`, `p.send_audio(opus, timestamp)`, `p.send_text(text)`, `p.send_binary(data)`, `p.set_bitrate_limits(min, max)` dan `p.stats()`. Pemilik harus terus memanggil `poll` atau `poll_with` sampai semua pekerja selesai atau sesi ditutup. Panggilan pekerja menunggu hasil penerimaan oleh pemilik. Pengiriman ke peer bisa terjadi kemudian.
+
+Gunakan fungsi sesi langsung pada thread pemilik, termasuk di callback. Menunggu hasil dari `Producer` pada thread itu dapat menghentikan pemrosesan. Di dalam callback, permintaan lewat `Producer` ditolak. Ketika sesi ditutup, permintaan yang masih menunggu penerimaan menghasilkan `Closed`.
+
+Dalam satu putaran, pemilik melayani audio sebelum SCTP dan video. Batasnya 64 paket audio, 64 percobaan SCTP dan 64 paket video. Saat soket sibuk, audio yang gagal dilepas. Datagram DTLS yang tertunda mendapat giliran sebelum fragmen baru. Video mengikuti anggaran dan batas usia antreannya.
+
 ## Menutup sesi
 
 Satu pemilik menjalankan I/O. Pasang `defer release(move session)` segera setelah `create` berhasil. Pemilik boleh memanggil `close(mut session)` berulang kali. Hasil `Complete` berarti callback sudah kembali, antrean dibuang dan port UDP sudah dilepas. Sesi yang ditutup sebelum `answer` berhasil tidak mengirim pemberitahuan.
