@@ -309,6 +309,80 @@ priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool, pt: u8 =
     packet.slice(12, len.to_u64())
 }
 
+test "0021 receiver AC-1 AC-2 AC-3 AC-5 revise a live stream and preserve both directions of input" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let initial = revision_channel(mut s, mut peer)?
+        let stereo = with_audio(initial)
+        let mono = stereo.replace("111", "109").replace("stereo=1", "stereo=0")
+        let off = mono.replace("a=mid:a", "a=mid:a\r\na=inactive")
+        let ips = [ipv4("127.0.0.1")?]
+        let port = local_port(s)?
+        let source = s.ssrc
+        let video_seq = s.sequence.to_u64()
+        let audio_seq = s.audio_sequence.to_u64()
+        let sent = 0u64
+        let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 7], timestamp_90khz: 90000 }
+        let offers = [stereo.clone(), mono, off, stereo.clone(), stereo.replace("recvonly", "inactive"), stereo.clone()]
+        for i in 0..offers.len() {
+            let paused = i == 4
+            if paused { assert send_video(mut s, frame)? == 1 }
+            if i == 1 || i == 2 { send_audio(mut s, [99u8], 0)? }
+            if i == 1 {
+                let bad = stereo.replace("a=fmtp:111 stereo=1", padded_line("a=fmtp:111 minptime=", 1023))
+                assert (try renegotiate(mut s, bad, ips)) is .Err(.AnswerFailed)
+                for changed in [initial.replace("5000", "5001"), initial.replace("mid:d", "mid:b").replace("v d", "v b"),
+                    initial.split("m=application")[0].replace("a=group:BUNDLE v d\r\n", "")] {
+                    assert (try renegotiate(mut s, changed, ips)) is .Err(.IncompatibleOffer)
+                }
+                assert s.audio_queue.len() == 1 && s.version == 3
+                let .Some(before) = stats(s).negotiated else { fail RtcError.WrongState }
+                assert before.audio_pt is .Some(111) && before.audio_stereo
+            }
+            let a = renegotiate(mut s, offers[i], ips)?
+            assert a.sdp.contains("o=- ${s.origin} ${i + 3} IN ")
+            assert local_port(s)? == port && s.ssrc == source && stats(s).connected && stats(s).datachannel_open
+            assert a.negotiated.video.pt == 104 && a.negotiated.video.enabled == !paused
+            assert s.audio_queue.is_empty() && s.video_queue.is_empty()
+            if i == 5 { assert poll(mut s, 0)? is .Some(.RequestKeyframe) }
+            // Drain SCTP acknowledgements and control reports before reading raw SRTP.
+            for _ in 0..4 { assert poll(mut peer, 1)?.is_none() }
+            if i == 2 {
+                assert !a.negotiated.audio_enabled && a.negotiated.audio_pt.is_none() && !a.negotiated.audio_stereo
+                assert (try send_audio(mut s, [7u8], 0)) is .Err(.Disabled)
+            } else {
+                let pt = if i == 1 { 109u8 } else { 111u8 }
+                assert a.negotiated.audio_enabled && a.negotiated.audio_stereo == (i != 1)
+                assert a.negotiated.audio_pt == .Some(pt)
+                let opus = [0xf8u8, 0xff, i.to_u8()]
+                send_audio(mut s, opus, i.to_u32() * 960)?
+                flush_audio(mut s)?
+                let packet = read_datagram(peer, s)?
+                assert packet.len() == 25 && Receiver.open_video(peer.transport, mut packet, 25) == 15
+                assert (packet[1] & 127) == pt && std.bytes.eq(packet.view_of()[12..15], opus)
+                assert std.bytes.load_u16_be(packet, 2) == (audio_seq + sent).to_u16()
+                sent += 1
+            }
+            if paused {
+                assert (try send_video(mut s, frame)) is .Err(.Disabled)
+                assert stats(s).video_packets_sent == 4
+            } else {
+                assert send_video(mut s, frame)? == 1
+                flush_video(mut s)?
+                let bytes = payload(peer, s, (video_seq + i).to_u16(), true, 104)?
+                assert std.bytes.eq(bytes, [0x65u8, 7])
+            }
+            send_text(mut s, "down$i")?
+            expect_record(mut s, mut peer, "down$i")?
+            send_text(mut peer, "up$i")?
+            expect_record(mut peer, mut s, "up$i")?
+        }
+    }
+}
+
 priv fn reassemble(peer: Session, sender: Session, seq: u16, count: u16, last: bool, expected: [u8])
     needs { Rtc, Receiver } fails { RtcError } {
     let at = 1u64

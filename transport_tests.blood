@@ -350,9 +350,10 @@ test "0005 AC-3 BUG-003 dropped audio does not affect sender reports at 499 and 
     }
 }
 
-priv fn channel_pair(mut server: Session, mut client: Session)
+priv fn channel_pair(mut server: Session, mut client: Session, template: str = "")
     needs { Rtc } fails { RtcError, DisconnectReason } {
-    let a = select_peer(mut server, client, "active", input_offer())?
+    let offer = if template.is_empty() { input_offer() } else { template.clone() }
+    let a = select_peer(mut server, client, "active", offer)?
     let b = select_peer(mut client, server, "passive", input_offer())?
     binding_packet(mut server, loopback_peer(client), a, Rtc.now())?
     binding_packet(mut client, loopback_peer(server), b, Rtc.now())?

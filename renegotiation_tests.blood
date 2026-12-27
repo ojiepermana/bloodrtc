@@ -1,0 +1,131 @@
+namespace bloodrtc
+
+priv fn from_peer(peer: Session, offer: str) -> str {
+    let digest = offer.split("sha-256 ")[1].split("\r\n")[0]
+    offer.replace(digest, fingerprint(peer.local.digest))
+}
+
+priv fn with_audio(offer: str) -> str {
+    let av = offer.replace("BUNDLE v d", "BUNDLE v d a")
+    av.push("m=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=mid:a\r\na=rtcp-mux\r\n")
+    av.push("a=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n")
+    av
+}
+
+priv fn revision_channel(mut s: Session, mut peer: Session) -> str
+    needs { Rtc } fails { RtcError, DisconnectReason } {
+    let offer = input_offer().replace("96 ", "104 ").replace("SAVPF 96", "SAVPF 104")
+        .replace("size:1024", "size:4096")
+    channel_pair(mut s, mut peer, offer)?
+    dcep_event(mut s, mut peer, 0, dcep_open("input"), "input")?
+    // The peer sent OPEN directly. Register its end of the same stream.
+    peer.channels.insert(0, Channel { label: "input", kind: 0, reliability: 0 })
+    peer.channel = .Some(0)
+    from_peer(peer, offer)
+}
+
+priv fn expect_record(mut sender: Session, mut receiver: Session, expected: [u8])
+    needs { Rtc } fails { RtcError } {
+    let until = Rtc.now() + 2000
+    while Rtc.now() < until {
+        assert poll(mut sender, 1)?.is_none()
+        if poll(mut receiver, 1)? is .Some(event) {
+            let .Message(data) = event else { fail .WrongState }
+            assert std.bytes.eq(data, expected)
+            return
+        }
+    }
+    fail .NotReady
+}
+
+test "0021 AC-4 AC-5 lowering the limit checks both queued and unacknowledged records" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let offer = revision_channel(mut s, mut peer)?
+        let small = with_audio(offer.replace("size:4096", "size:1024"))
+        let ips = [ipv4("127.0.0.1")?]
+        let body = Vec.filled<u8>(2048, 23)
+        let pending = prepare_revision(s, small, ips)?
+        send_binary(mut s, body)?
+        assert (try apply_revision(mut s, move pending)) is .Err(.Busy)
+        assert (try renegotiate(mut s, small, ips)) is .Err(.Busy)
+        assert s.messages.len() == 1 && !s.negotiated.audio_enabled
+        assert poll(mut s, 0)?.is_none()
+        assert s.messages.is_empty()
+        assert (try renegotiate(mut s, small, ips)) is .Err(.Busy)
+        assert s.negotiated.peer_max_message_size is .Some(4096)
+        expect_record(mut s, mut peer, body)?
+        let until = Rtc.now() + 2000
+        while Rtc.now() < until && Rtc.exceeds(s.association, 1024) == 1 {
+            assert poll(mut peer, 1)?.is_none()
+            assert poll(mut s, 1)?.is_none()
+        }
+        let stale = prepare_revision(s, offer, ips)?
+        let a = renegotiate(mut s, small, ips)?
+        assert (try apply_revision(mut s, move stale)) is .Err(.Busy)
+        assert a.sdp.contains("o=- ${s.origin} 3 IN ") && a.negotiated.audio_enabled
+        assert (try send_binary(mut s, Vec.filled<u8>(1025, 1))) is .Err(.TooLarge)
+        let fit = Vec.filled<u8>(1024, 12)
+        send_binary(mut s, fit)?
+        expect_record(mut s, mut peer, fit)?
+    }
+}
+
+test "0021 AC-3 AC-4 freeze video and transport mappings without creating SCTP" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let ips = [ipv4("127.0.0.1")?]
+        let offer = from_peer(peer, repair_offer())
+        assert (try renegotiate(mut s, offer, ips)) is .Err(.WrongState)
+        repair_pair(mut s, mut peer)?
+        for bad in [offer.replace("mid:v", "mid:w"), offer.replace("108", "107"),
+            offer.replace("H264", "H265"), offer.replace("42e01f", "64001f"),
+            offer.replace("109", "112"), offer.replace("extmap:3", "extmap:4"),
+            offer.replace("a=rtcp-fb:108 nack pli\r\n", ""), repair_offer(),
+            offer.replace("ufrag:peer", "ufrag:next"), offer.replace("ABC", "XYZ"),
+            offer.replace("actpass", "passive")] {
+            assert (try renegotiate(mut s, bad, ips)) is .Err(.IncompatibleOffer)
+            assert stats(s).connected && s.negotiated.video.rtx_pt is .Some(109)
+        }
+        let extra = offer.replace("a=setup:actpass", "a=setup:actpass\r\na=group:BUNDLE v d")
+        extra.push("m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:d\r\na=sctp-port:5000\r\n")
+        let a = renegotiate(mut s, extra, ips)?
+        assert a.sdp.contains("o=- ${s.origin} 3 IN ") && a.sdp.contains("m=application 0 ")
+        assert !a.negotiated.has_application && !stats(s).sctp_connected
+        assert close(mut s) == .Complete
+        assert (try renegotiate(mut s, offer, ips)) is .Err(.Closed)
+    }
+}
+
+test "0021 AC-1 AC-3 new alternatives cannot displace RTX and paused video ignores NACK" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        let ips = [ipv4("127.0.0.1")?]
+        let offer = from_peer(peer, repair_offer().replace("111", "101"))
+        let seq = s.sequence
+        assert send_video(mut s, VideoFrame { data: [0u8, 0, 1, 0x65, 7], timestamp_90khz: 0 })? == 1
+        flush_video(mut s)?
+        let original = read_datagram(peer, s)?
+        assert (original[1] & 127) == 108
+        let paused = renegotiate(mut s, offer.replace("recvonly", "inactive"), ips)?
+        assert !paused.negotiated.video.enabled && paused.negotiated.video.rtx_pt is .Some(109)
+        let nack = seal_feedback(peer, loss_report(s.ssrc, seq, 0))?
+        assert Rtc.send(peer.transport, loopback_peer(s), nack) == 1
+        assert poll(mut s, 25)?.is_none()
+        assert stats(s).rtx_packets_sent == 0 && stats(s).nack_count == 0
+        let resumed = renegotiate(mut s, offer, ips)?
+        assert resumed.negotiated.video.enabled && resumed.negotiated.video.rtx_pt is .Some(109)
+        assert resumed.negotiated.video.twcc_ext_id is .Some(3)
+        assert poll(mut s, 0)? is .Some(.RequestKeyframe)
+    }
+}

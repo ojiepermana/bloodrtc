@@ -376,6 +376,21 @@ test "0006 fixture BUG-004 only a failed active send terminates the session" {
     }
 }
 
+test "0021 fixture AC-5 external close wins between serialization and publication" {
+    provide { Rtc, Fixture } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let initial = revision_channel(mut s, mut peer)?
+        let revision = prepare_revision(s, with_audio(initial), [ipv4("127.0.0.1")?])?
+        assert Fixture.hold(s.transport) == 1
+        assert (try apply_revision(mut s, move revision)) is .Err(.Closed)
+        assert s.version == 2 && !s.negotiated.audio_enabled
+        assert close(mut s) == .Complete && Fixture.join_callers() == 1
+    }
+}
+
 priv fn race_terminal(io_error: bool) needs { Rtc, Fixture } fails { RtcError, DisconnectReason } {
     let s = create(Config {}, .None)?
     defer release(move s)
