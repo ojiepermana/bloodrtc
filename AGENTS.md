@@ -2,6 +2,10 @@ This is a Blood package (`package.blood` + `.blood` files).
 Run `blood guide` for syntax/laws, `blood guide std` for typed stdlib signatures, and `blood guide list` for all topics.
 Run `blood check` and `blood test` after edits (both auto-sync disk).
 
+## Build approach
+
+Tracer Bullet (mulai dari satu sesi IPv4 yang menampilkan video dan mengembalikan input, lalu perluas jalur yang sama).
+
 ## Incremental graph updates
 
 - Before finishing any task that changes source, configuration, or documentation, use the Graphify skill in incremental mode (`/graphify . --update`) from the repository root. Run it once after the final edits, before committing if a commit was requested.

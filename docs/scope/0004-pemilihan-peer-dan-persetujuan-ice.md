@@ -9,11 +9,11 @@ ICE memilih alamat tujuan melalui pemeriksaan STUN dua arah. Pengirim memeriksa 
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pemilihan peer dan persetujuan ICE`
-* [ ] Kembangkan · `/develop Pemilihan peer dan persetujuan ICE`
-    * [ ] Pilih jalur awal dan ukur RTT melalui pemeriksaan balik yang sah. (AC-1, AC-2)
-    * [ ] Cocokkan balasan dengan transaksi dan tujuan. Abaikan balasan lama atau berulang. (AC-2, AC-4)
-    * [ ] Hentikan kiriman saat izin aktif dicabut atau kedaluwarsa. Pisahkan penolakan calon dari putusnya sesi. (AC-3, AC-4)
-* [ ] Verifikasi · `/check verify Pemilihan peer dan persetujuan ICE`
+* [x] Kembangkan · `/develop Pemilihan peer dan persetujuan ICE`
+    * [x] Pilih jalur awal dan ukur RTT melalui pemeriksaan balik yang sah. (AC-1, AC-2)
+    * [x] Cocokkan balasan dengan transaksi dan tujuan. Abaikan balasan lama atau berulang. (AC-2, AC-4)
+    * [x] Hentikan kiriman saat izin aktif dicabut atau kedaluwarsa. Pisahkan penolakan calon dari putusnya sesi. (AC-3, AC-4)
+* [x] Verifikasi · `/check verify Pemilihan peer dan persetujuan ICE`
 * [ ] Uji · `/test Pemilihan peer dan persetujuan ICE`
 
 [Spesifikasi 0004](../specs/0004-pemilihan-peer-dan-persetujuan-ice.md)

@@ -29,7 +29,15 @@ node scripts/browser-ipv4.mjs
 
 [Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Tunggu `ChannelOpened("input")` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
 
-Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Pada jalur ini, browser memulai pemeriksaan ICE dan sesi mempertahankan alamat peer yang terpilih. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
+Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
+
+## Memantau persetujuan ICE
+
+[Scope 0004](docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md) memungkinkan sesi memilih jalur IPv4 dari permintaan STUN yang sah atau balasan atas pemeriksaan kandidat SDP. Browser memegang peran `controlling`. Sesi mempertahankan alamat yang terpilih sampai ditutup.
+
+Gunakan [`stats(session)`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sudah ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan `ChannelOpened("input")` sebelum membalas pesan.
+
+`consent_until` memakai jam monoton `Rtc.now()`. Batas awalnya 30 detik sejak jalur dipilih. Hanya balasan sukses yang sah dari IP dan port aktif untuk transaksi yang masih berlaku yang memperpanjang izin 30 detik. Penolakan 403 dari calon menghapus calon itu. Penolakan 403 yang sah dari tujuan aktif menutup sesi dengan `ConsentRevoked`. Saat tenggat tercapai, sesi ditutup dengan `ConsentExpired`. Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada media.
 
 ## Membaca jawaban SDP
 
