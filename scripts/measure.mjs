@@ -6,10 +6,11 @@ import {createSocket} from 'node:dgram'
 import {once} from 'node:events'
 import {createInterface} from 'node:readline'
 import {copyFileSync, mkdtempSync, rmSync, cpSync} from 'node:fs'
-import {tmpdir} from 'node:os'
+import {tmpdir,release} from 'node:os'
 import {resolve} from 'node:path'
 import {randomUUID, createHash} from 'node:crypto'
 import {setTimeout as sleep} from 'node:timers/promises'
+import {transportEnvironment} from './platform-evidence.mjs'
 import {summarize, compare} from './measure-metrics.mjs'
 
 const command = (name,...args) => execFileSync(name,args,{encoding:'utf8'}).trim()
@@ -32,7 +33,7 @@ const picture = encode('testsrc2=s=1280x720:r=25','-frames:v','1','-threads','1'
   '-profile:v','baseline','-level','3.1','-crf','26','-f','h264').toString('hex')
 const tone = encode('sine=frequency=1000:sample_rate=48000:duration=0.2','-map','0:a','-c:a','libopus',
   '-b:a','64000','-vbr','off','-frame_duration','20','-f','data').subarray(800,960).toString('hex')
-const mac = {os:command('sw_vers','-productVersion'),arch:process.arch,cpu:command('sysctl','-n','machdep.cpu.brand_string')}
+const mac = {kernel:release(),os:'macOS '+command('sw_vers','-productVersion'),arch:process.arch,cpu:command('sysctl','-n','machdep.cpu.brand_string')}
 const load = {video:'1280x720 H264 baseline all IDR',fps:25,encodedBps:picture.length*4*25,mtu:1200,
   opus:'20 ms 64 kbps',ping:'uint32 every 1000 ms, browser to Blood echo',sessions:1,
   media:createHash('sha256').update(picture+tone).digest('hex')}
@@ -196,7 +197,7 @@ let browser
 try {
   for (const sha of sources) build(dir,sha)
   browser = await chromium.launch({channel:'chromium',args:['--allow-loopback-in-peer-connection','--autoplay-policy=no-user-gesture-required']})
-  const config = {sender:{...mac,blood:command('blood','--version'),build:'release'},peer:{...mac,chrome:browser.version()},
+  const config = {sender:{...mac,...transportEnvironment(),blood:command('blood','--version'),build:'release'},peer:{...mac,chrome:browser.version()},
     evidence:'browser',method:'IPv4 loopback UDP Node '+process.version+' / ps time,rss Blood PID / rVFC RTP / 0023',
     load,seconds:[1,2,2,2],seed:26,graceMs:5000}
   for (const profile of ['base','loss','capacity']) {

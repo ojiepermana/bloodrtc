@@ -8,6 +8,13 @@ function provider(name) {
   return pc.match(/^Version:\s*(\S+)/m)?.[1]
 }
 
+export function transportEnvironment() {
+  return {
+    dtls: 'OpenSSL ' + provider('openssl'), srtp: 'libSRTP ' + provider('libsrtp2'),
+    ipv6: Object.values(networkInterfaces()).flat().some(x => x.family === 'IPv6')
+  }
+}
+
 export function validateRun(run) {
   for (const key of ['run_id', 'os', 'kernel', 'cpu', 'arch', 'blood', 'revision', 'build',
     'dtls', 'srtp', 'network', 'peer', 'scenario', 'evidence']) {
@@ -29,8 +36,7 @@ export function platformRun(run_id, chromium, optimized, cycles, handles) {
     run_id, os: platform() + ' ' + version(), kernel: release(), cpu: process.env.RTC_CPU || cpus()[0]?.model,
     arch: arch(), blood: execFileSync('blood', ['--version'], {encoding: 'utf8'}).trim(),
     revision, build: optimized ? 'release' : 'dev',
-    dtls: 'OpenSSL ' + provider('openssl'), srtp: 'libSRTP ' + provider('libsrtp2'),
-    ipv6: Object.values(networkInterfaces()).flat().some(x => x.family === 'IPv6'),
+    ...transportEnvironment(),
     network: 'IPv4 loopback', peer: 'Chromium ' + chromium, scenario: 'platform',
     kind: 'runtime', result: 'pass', first_failure: null, cycles, handles, evidence: 'stdout/' + run_id
   }

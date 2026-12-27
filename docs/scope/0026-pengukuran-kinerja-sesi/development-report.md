@@ -75,3 +75,40 @@ Ping dalam tiga fase utama, seluruh percobaan
 * rejected 0
 * unanswered 0
 * incomplete 0
+
+## Pengukuran ulang sesudah ulasan
+
+Tabel awal di atas hanya menyimpan riwayat pemeriksaan. [BUG-002](bugs/BUG-002.md) menjelaskan mengapa penerimaan menggunakan pengukuran baru berikut. Kernel Darwin 27.3.0, OpenSSL 3.5.10 dan libSRTP 2.8.3 tercatat di setiap sesi. Mesin memiliki antarmuka IPv6. Jalur pengujian tetap IPv4.
+
+Developer Sol mengulang pengukuran dengan parameter yang sama. Seluruh 18 sesi dan tiga ringkasan lulus validasi. Penghitungan ulang dari penanda tampilan mencocokkan 2.474 jeda beserta persentil. Pemeriksaan Blood lulus, 139 tes Blood dan 18 tes Node lulus. Semua perintah utama keluar 0.
+
+| Profil | Commit | Ulangan | fps stabil / gangguan / pulih | RTT p95 (ms) | Pemulihan (ms) | CPU (%) | RSS puncak / tutup (MiB) | Injeksi / datagram saat gangguan |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| base | `65f09ab` | 1 | 24.2 / 24.2 / 24.3 | 3.9 | 8.0 | 5.3 | 11.58 / 11.64 | 0 / 1093 |
+| base | `2548fd9` | 1 | 23.8 / 24.3 / 24.3 | 2.8 | 41.6 | 5.0 | 11.73 / 11.80 | 0 / 1094 |
+| base | `65f09ab` | 2 | 23.8 / 24.3 / 23.8 | 3.8 | 21.6 | 5.6 | 11.59 / 11.66 | 0 / 1072 |
+| base | `2548fd9` | 2 | 24.3 / 23.8 / 24.3 | 4.9 | 22.2 | 5.8 | 11.52 / 11.59 | 0 / 1094 |
+| base | `65f09ab` | 3 | 23.8 / 24.3 / 23.7 | 2.9 | 42.8 | 5.8 | 11.61 / 11.66 | 0 / 1073 |
+| base | `2548fd9` | 3 | 24.2 / 23.7 / 24.3 | 3.6 | 12.7 | 5.8 | 11.52 / 11.58 | 0 / 1094 |
+| loss | `65f09ab` | 1 | 23.8 / 12.9 / 22.3 | 86.1 | 61.9 | 5.9 | 12.56 / 12.61 | 30 / 806 |
+| loss | `2548fd9` | 1 | 23.7 / 16.4 / 23.3 | 80.4 | 38.4 | 5.3 | 12.75 / 12.80 | 34 / 1038 |
+| loss | `65f09ab` | 2 | 24.3 / 15.3 / 24.3 | 83.4 | 31.1 | 5.6 | 11.62 / 11.69 | 35 / 1099 |
+| loss | `2548fd9` | 2 | 23.8 / 15.9 / 24.7 | 82.9 | 11.7 | 5.4 | 11.55 / 11.61 | 35 / 1119 |
+| loss | `65f09ab` | 3 | 23.8 / 12.9 / 18.8 | 82.1 | 64.3 | 5.9 | 12.41 / 12.47 | 32 / 869 |
+| loss | `2548fd9` | 3 | 24.3 / 14.3 / 24.8 | 83.9 | 17.1 | 5.0 | 11.70 / 11.73 | 35 / 1119 |
+| capacity | `65f09ab` | 1 | 23.8 / 23.8 / 24.3 | 26.7 | 26.3 | 5.5 | 11.78 / 11.83 | 0 / 1094 |
+| capacity | `2548fd9` | 1 | 23.8 / 23.8 / 23.8 | 47.5 | 23.6 | 5.6 | 11.55 / 11.59 | 0 / 1073 |
+| capacity | `65f09ab` | 2 | 24.2 / 23.8 / 24.2 | 54.2 | 63.8 | 5.6 | 11.53 / 11.59 | 0 / 1075 |
+| capacity | `2548fd9` | 2 | 24.2 / 23.8 / 24.3 | 31.4 | 16.1 | 5.5 | 11.50 / 11.58 | 0 / 1094 |
+| capacity | `65f09ab` | 3 | 23.8 / 23.8 / 23.7 | 35.6 | 41.3 | 5.1 | 11.61 / 11.67 | 0 / 1092 |
+| capacity | `2548fd9` | 3 | 24.3 / 23.8 / 24.2 | 39.1 | 41.4 | 5.5 | 11.70 / 11.77 | 0 / 1092 |
+
+Ping dalam tiga fase utama, seluruh percobaan
+
+* accepted 112
+* answered 112
+* late 0
+* duplicates 0
+* rejected 0
+* unanswered 0
+* incomplete 0

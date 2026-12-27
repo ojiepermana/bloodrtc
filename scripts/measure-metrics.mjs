@@ -54,7 +54,7 @@ export function packetLoss(trace,begin,end) {
     if (!selected.has(k)) continue
     if (p.at>end+5000) { late++; continue }
     const seen = rtx ? repaired : direct
-    if (seen.has(k)) duplicates++
+    if (direct.has(k) || repaired.has(k)) duplicates++
     seen.add(k)
   }
   const n = selected.size
@@ -120,7 +120,22 @@ export function compare(runs) {
   assert.equal(revisions.length,2)
   const {config} = runs[0]
   assert(config?.evidence && new Set(runs.map(r=>r.id)).size===runs.length)
-  for (const r of runs) assert.deepEqual(r.config,config,'confounding factor')
+  const {sender,peer,networks} = config
+  for (const host of [sender,peer]) {
+    for (const key of ['os','kernel','cpu','arch']) assert(host?.[key]?.trim(), 'missing '+key)
+  }
+  assert(sender.blood?.trim() && sender.build?.trim() && typeof sender.ipv6==='boolean')
+  assert(/^OpenSSL \d+\.\d+\.\d+/.test(sender.dtls) && /^libSRTP \d+\.\d+\.\d+/.test(sender.srtp))
+  if (config.evidence==='browser') assert(peer.chrome?.trim())
+  const phases = ['warmup','stable','disturbance','recovery']
+  assert.equal(networks.length,phases.length)
+  for (const r of runs) {
+    assert.deepEqual(r.config,config,'confounding factor')
+    if (r.status!=='complete') continue
+    assert.deepEqual(r.intervals.map(x=>x.name),phases)
+    assert.deepEqual(r.metrics.map(x=>x.name),phases)
+    assert.deepEqual(r.intervals.map(x=>x.network),networks)
+  }
   const pairs = [], failures = []
   for (const repeat of new Set(runs.map(r=>r.repeat))) {
     const pair = runs.filter(r=>r.repeat===repeat)

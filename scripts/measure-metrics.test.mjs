@@ -63,9 +63,50 @@ test('AC2, AC4: FID and OSN, deadline, duplicates and ambiguous wrap',()=>{
   assert.equal(packetLoss(null,0,100).original.status,'Unavailable')
 })
 
+function pairedRuns(n) {
+  return list(n,id=>{
+    const mac = {os:'macOS',kernel:'27.3',arch:'arm64',cpu:'test'}
+    const config = {evidence:'browser',seed:26,peer:{...mac,chrome:'161'},
+      sender:{...mac,blood:'test',build:'release',dtls:'OpenSSL 3.5.10',srtp:'libSRTP 2.8.3',ipv6:false},
+      networks:list(4,()=>({loss:0}))}
+    const run = fixture()
+    for (const interval of run.intervals) interval.network = {loss:0}
+    return {id,revision:id%2?'a':'b',repeat:Math.floor(id/2)+1,config,
+      status:'complete',intervals:run.intervals,metrics:summarize(run)}
+  })
+}
+
+test('AC1: reject incomplete or inconsistent measurement environments',()=>{
+  for (const key of ['kernel','dtls','srtp','ipv6']) {
+    const rows = pairedRuns(2)
+    for (const r of rows) delete r.config.sender[key]
+    assert.throws(()=>compare(rows))
+  }
+  const rows = pairedRuns(2)
+  rows[1].config.sender.dtls = 'OpenSSL 3.5.11'
+  assert.throws(()=>compare(rows),/confounding/)
+})
+
+test('AC4: reject interval drift or reordered phases',()=>{
+  for (const change of [r=>r.intervals[2].network.loss=.03,r=>r.intervals[2].name='stable',r=>r.metrics[2].name='recovery']) {
+    const rows = pairedRuns(2)
+    change(rows[1])
+    assert.throws(()=>compare(rows))
+  }
+})
+
+test('AC2: original and RTX share one source identity in either arrival order',()=>{
+  const sent = [{ssrc:11,ext:1,at:0}]
+  for (const rtxFirst of [true,false]) {
+    const arrivals = [{...sent[0],at:rtxFirst?12:10},{ssrc:22,osn:1,at:rtxFirst?10:12}]
+    if (rtxFirst) arrivals.reverse()
+    const result = packetLoss({sent,arrivals,fid:{22:11},until:6000},0,1000)
+    assert.deepEqual(result,{n:1,original:0,residual:0,late:0,duplicates:1})
+  }
+})
+
 test('AC1, AC4, AC5: match repetitions, keep failures visible, reject confounders',()=>{
-  const runs = list(6,id=>({id,revision:id%2?'a':'b',repeat:Math.floor(id/2)+1,
-    config:{evidence:'browser',seed:26},status:'complete',metrics:summarize(fixture())}))
+  const runs = pairedRuns(6)
   runs[4].status = 'failed'
   const report = compare(runs)
   assert.deepEqual(report.failures,[4])
@@ -73,13 +114,13 @@ test('AC1, AC4, AC5: match repetitions, keep failures visible, reject confounder
   assert.deepEqual(report.results[0].phases[0].fps,{n:2,min:28,median:28,max:28})
   runs[1].config.evidence = 'simulation'
   assert.throws(()=>compare(runs),/confounding/)
-  runs[1].config = {evidence:'browser',seed:27}
+  runs[1].config.evidence = 'browser'
+  runs[1].config.seed = 27
   assert.throws(()=>compare(runs),/confounding/)
 })
 
 test('AC4: missing measurements remove both sides for that metric only',()=>{
-  const runs = list(4,id=>({id,revision:id%2?'a':'b',repeat:Math.floor(id/2)+1,
-    config:{evidence:'browser'},status:'complete',metrics:summarize(fixture())}))
+  const runs = pairedRuns(4)
   runs[0].metrics[3].recoveryMs = {status:'Unavailable'}
   for (const side of compare(runs).results) {
     assert.equal(side.phases[2].recoveryMs.n,1)
