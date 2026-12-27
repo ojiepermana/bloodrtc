@@ -37,6 +37,7 @@ pub shareable extern service Rtc {
     priv fn enter_callback(n: Native, terminal: i32) -> i32 = "brtc_enter_callback"
     priv fn leave_callback(n: Native) = "brtc_leave_callback"
     priv fn feed(n: Native, data: [u8]) -> i32 = "brtc_feed"
+    priv fn opening(n: Native, data: [u8]) -> i32 = "brtc_opening"
     priv fn drain(n: Native, mut data: [u8]) -> i32 = "brtc_drain"
     priv fn handshake(n: Native) -> i32 = "brtc_handshake"
     priv fn peer(n: Native, mut digest: [u8]) -> i32 = "brtc_peer"

@@ -10,3 +10,7 @@ Tugas migration pada main dari b09540e. Developer dev19 Sol 6.2 high mengerjakan
 | AC-4 | Untuk kedua arah IPv4 dan IPv6, Chromium mendekode merah dan biru. Delapan nomor RTP berurutan memakai SSRC sama. Satu Connected, satu pembukaan kanal, dua balasan dan port bebas setelah penutupan. |
 
 Pada macOS arm64, `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (127/127), `blood lint ice.blood session.blood migration_tests.blood` dan `node scripts/browser-ipv4.mjs --migration --release` keluar 0. Chromium 161.0.8219.4, run a708c406-3baf-4fc0-8627-8c06a50c746a. Relay lokal mengganti keluarga IP pada sisi pengirim. Batas waktu diuji dengan jam yang dipasok tes. Uji awal mencampur waktu verifikasi masa depan dengan jam nyata, lalu dikoreksi memakai jam monoton yang sama.
+
+## Perbaikan setelah ulasan
+
+[BUG-001](bugs/BUG-001.md) direproduksi dan diperbaiki oleh tim. dev19fix Sol 6.2 high menangani sumber, Astra menambah regresi. Fragmen Hello disimpan per jalur dengan batas 16.372 byte isi dan satu fragmen per record. Validasi terpisah memakai OpenSSL sebelum memilih jalur. Pada sumber akhir, pemeriksaan Blood, 127 tes tanpa cache dan lint untuk empat berkas Blood yang berubah lulus. `node scripts/browser-ipv4.mjs --migration` keluar 0 dengan hasil yang sama untuk kedua arah, run e1662a86-f4ca-48ed-a57a-fea8a47142b8.

@@ -38,8 +38,54 @@ test "0019 AC-1 AC-3 the first verified ClientHello fixes the path until DTLS fi
             let held = peer_success(other.view_of()[8..20], s.remote.password, loopback_peer(s))?
             let consent = select_peer(mut b, s, "passive", video_offer())?
             binding_packet(mut b, loopback_peer(s), consent, Rtc.now())?
-            if choose_b { binding_packet(mut s, loopback_peer(b), held, Rtc.now())? }
+            if choose_b {
+                binding_packet(mut s, loopback_peer(b), held, Rtc.now())?
+                // BUG-001. A DTLS record header alone cannot win the race.
+                // Try both paths, then let B send its real ClientHello.
+                for size in [0u64, 48, 49] {
+                    let bad = Vec.filled<u8>(25 + size, 0)
+                    bad[0] = 22
+                    bad[1] = 0xfe
+                    bad[2] = 0xfd
+                    bad[12] = (12 + size).to_u8()
+                    bad[13] = 1
+                    bad[16] = size.to_u8()
+                    bad[24] = size.to_u8()
+                    if size == 49 {
+                        bad[25] = 0xfe
+                        bad[26] = 0xfd
+                        for i in 27..59 { bad[i] = i.to_u8() }
+                    }
+                    for sender in [a.transport, b.transport] {
+                        assert Rtc.send(sender, loopback_peer(s), bad) == 1
+                        assert poll(mut s, 25)? is .None
+                        assert !s.ice.dtls_rx_seen && s.ice.active == loopback_peer(a)
+                    }
+                }
+            }
             assert poll(mut b, 0)? is .None
+            if choose_b {
+                // A prefix and B suffix must not combine into one Hello.
+                let hello = Vec.filled<u8>(2048, 0)
+                let from = Endpoint {}
+                let n = Rtc.recv(s.transport, mut hello, mut from, 100)
+                assert from == loopback_peer(b) && n > 60 && hello[13] == 1
+                let head = hello.slice(0, 57)
+                head.put_u16_be(11, 44)
+                head.put_u16_be(23, 32)
+                let tail = hello.slice(0, 25)
+                tail[10] = 32
+                tail.put_u16_be(11, (n - 45).to_u16())
+                tail[21] = 32
+                tail.put_u16_be(23, (n - 57).to_u16())
+                for i in 57..n.to_u64() { tail.push(hello[i]) }
+                assert Rtc.send(a.transport, loopback_peer(s), head) == 1
+                assert poll(mut s, 25)? is .None
+                assert Rtc.send(b.transport, loopback_peer(s), tail) == 1
+                assert poll(mut s, 25)? is .None
+                assert !s.ice.dtls_rx_seen && s.ice.active == loopback_peer(a)
+                assert Rtc.send(b.transport, loopback_peer(s), head) == 1
+            }
             assert poll(mut s, 25)? is .None
             let winner = if choose_b { loopback_peer(b) } else { loopback_peer(a) }
             assert s.ice.active == winner && !s.protected

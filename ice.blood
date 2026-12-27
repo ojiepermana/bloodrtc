@@ -10,6 +10,7 @@ priv struct Nomination {
     verified_ms: Option<u64> = .None
     sent: u64 = 0
     interval: u64 = 0
+    hello: Hello = Hello {}
 }
 
 priv struct Check {
@@ -29,6 +30,7 @@ priv struct Ice {
     generation: u64 = 0
     nominated: bool = false
     dtls_rx_seen: bool = false
+    hello: Hello = Hello {}
     nominations: Vec<Nomination> = []
     next_nomination: u64 = 0
     confirmed: bool = false
@@ -225,7 +227,8 @@ priv fn expire_nominations(mut ice: Ice, now: u64) {
         let entry = ice.nominations[i]
         let since = entry.verified_ms ?? entry.added_ms
         if now >= since && now - since >= 30000 {
-            remove_candidate(mut ice, entry.endpoint)
+            let endpoint = entry.endpoint
+            remove_candidate(mut ice, endpoint)
         } else { i += 1 }
     }
 }
@@ -270,6 +273,7 @@ priv fn promote(mut s: Session, index: u64, verified: u64) needs { Rtc } {
     s.ice.generation += 1
     s.ice.pending.clear()
     s.ice.last_sent = Map.new<Endpoint, u64>()
+    s.ice.hello = Hello {}
     s.ice.active = entry.endpoint
     s.ice.nominated = true
     s.ice.confirmed = true
@@ -281,30 +285,107 @@ priv fn promote(mut s: Session, index: u64, verified: u64) needs { Rtc } {
     update_video_playout(mut s, Rtc.media_now_ns())
 }
 
-// Check the initial DTLS record envelope before pinning a source. The
-// provider handles handshake fragments and authenticates the peer.
-priv fn opening_handshake(packet: [u8]) -> bool {
-    if packet.len() < 25 || packet[0] != 22 || packet[1] != 0xfe ||
-        (packet[2] != 0xff && packet[2] != 0xfd) || std.bytes.load_u16_be(packet, 3) != 0 { return false }
-    let size = std.bytes.load_u16_be(packet, 11).to_u64()
-    size >= 12 && size <= packet.len() - 13
+// An incomplete Hello belongs to one nomination, never to the shared DTLS
+// transcript. Limit it to a single plaintext record after reassembly.
+priv struct Hello {
+    record: Vec<u8> = []
+    covered: Vec<bool> = []
+    received: u64 = 0
 }
 
-// Only the first handshake datagram can choose a verified alternate.
-// Once DTLS has started, even an authenticated check must wait for Connected.
-priv fn accept_dtls_source(mut s: Session, source: Endpoint, now: u64) -> bool needs { Rtc } {
-    if source.port == 0 || !usable(source.ip, s.dual) || s.ice.active.port == 0 { return false }
-    if source != s.ice.active {
-        if s.ice.dtls_rx_seen || s.protected || s.phase != .Securing { return false }
-        expire_nominations(mut s.ice, now)
-        let .Some(index) = nomination_index(s.ice, source) else { return false }
-        let entry = s.ice.nominations[index]
-        let .Some(verified) = entry.verified_ms else { return false }
-        if now < verified { return false }
-        promote(mut s, index, verified)
+priv fn hello_fragment(mut hello: Hello, record: [u8], client: bool) -> Option<Vec<u8>> {
+    if record.len() < 26 || record[0] != 22 || record[1] != 0xfe ||
+        (record[2] != 0xff && record[2] != 0xfd) || std.bytes.load_u16_be(record, 3) != 0 ||
+        std.bytes.load_u16_be(record, 17) != 0 { return .None }
+    let kind = record[13]
+    // A client may receive a ServerHello or a HelloVerifyRequest.
+    if (client && kind != 2 && kind != 3) || (!client && kind != 1) { return .None }
+    // DTLS handshake length, fragment offset and fragment size are u24.
+    let length = std.bytes.load_u32_be(record, 13).to_u64() & 0xffffff
+    let offset = std.bytes.load_u32_be(record, 18).to_u64() & 0xffffff
+    let size = std.bytes.load_u32_be(record, 21).to_u64() & 0xffffff
+    let minimum = if kind == 1 { 42u64 } else if kind == 2 { 38u64 } else { 4u64 }
+    if length < minimum || length > 16384 - 12 || size == 0 ||
+        size != record.len() - 25 || offset + size > length { return .None }
+    if size == length {
+        hello = Hello {}
+        return .Some(record.to_vec())
     }
-    s.ice.dtls_rx_seen = true
-    true
+    if hello.record.len() != 25 + length || hello.record[13] != kind {
+        hello.record = Vec.filled<u8>(25 + length, 0)
+        hello.record[13] = kind
+        hello.covered = Vec.filled<bool>(length, false)
+        hello.received = 0
+    }
+    if offset == 0 {
+        let _ = std.slice.copy_bytes(mut hello.record.slice_mut(0, 25), record[..25])
+        hello.record.put_u16_be(11, (12 + length).to_u16())
+        // The high byte of each write is already zero (initial message
+        // sequence and zero fragment offset).
+        hello.record.put_u32_be(18, 0)
+        hello.record.put_u32_be(21, length.to_u32())
+    }
+    for i in 0..size {
+        let pos = offset + i
+        if !hello.covered[pos] {
+            hello.covered[pos] = true
+            hello.received += 1
+        }
+        hello.record[25 + pos] = record[25 + i]
+    }
+    if hello.received != length { return .None }
+    let complete = std.mem.take(mut hello.record)
+    hello = Hello {}
+    .Some(complete)
+}
+
+// Only the first accepted Hello can choose a verified alternate.
+priv fn accept_dtls_source(mut s: Session, source: Endpoint, now: u64) -> bool {
+    if source.port == 0 || !usable(source.ip, s.dual) || s.ice.active.port == 0 { return false }
+    if source == s.ice.active { return true }
+    if s.ice.dtls_rx_seen || s.protected || s.phase != .Securing { return false }
+    expire_nominations(mut s.ice, now)
+    let .Some(index) = nomination_index(s.ice, source) else { return false }
+    let .Some(verified) = s.ice.nominations[index].verified_ms else { return false }
+    now >= verified
+}
+
+priv fn receive_opening(mut s: Session, source: Endpoint, n: u64) needs { Rtc } fails { DisconnectReason } {
+    let alternate = nomination_index(s.ice, source)
+    let at = 0u64
+    while n - at >= 13 {
+        let end = at + 13 + std.bytes.load_u16_be(s.incoming, at + 11).to_u64()
+        if end > n { return }
+        let record = s.incoming.view_of()[at..end]
+        let hello = if alternate is .Some(i) {
+            hello_fragment(mut s.ice.nominations[i].hello, record, s.client != 0)
+        } else {
+            hello_fragment(mut s.ice.hello, record, s.client != 0)
+        }
+        at = end
+        let .Some(message) = hello else { continue }
+        // A server can coalesce Certificate and later handshake records
+        // with its ServerHello. A ClientHello ends the initial client flight.
+        let next = end
+        while next < n {
+            if s.client == 0 || message[13] != 2 || n - next < 25 || s.incoming[next] != 22 ||
+                std.bytes.load_u16_be(s.incoming, next + 3) != 0 { return }
+            let length = std.bytes.load_u16_be(s.incoming, next + 11).to_u64()
+            if length < 12 || length > 16384 || length > n - next - 13 { return }
+            next += 13 + length
+        }
+        let accepted = Rtc.opening(s.transport, message)
+        if accepted < 0 { fail .Protection }
+        if accepted == 0 { return }
+        if alternate is .Some(index) {
+            let .Some(verified) = s.ice.nominations[index].verified_ms else { return }
+            promote(mut s, index, verified)
+        }
+        s.ice.dtls_rx_seen = true
+        s.ice.hello = Hello {}
+        if end < n && Rtc.feed(s.transport, s.incoming.view_of()[end..n]) != 1 { fail .Protection }
+        return
+    }
 }
 
 @derive(Copy)

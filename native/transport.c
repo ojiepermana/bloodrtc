@@ -364,13 +364,29 @@ static int digest(X509 *cert, uint8_t *out, size_t cap) {
     return cap == 32 && cert && X509_digest(cert, EVP_sha256(), out, &len) && len == 32;
 }
 
+static SSL *new_dtls(SSL_CTX *ctx) {
+    SSL *ssl = SSL_new(ctx);
+    BIO *in = BIO_new(BIO_s_dgram_mem()), *out = BIO_new(BIO_s_dgram_mem());
+    if (!ssl || !in || !out) {
+        BIO_free(in);
+        BIO_free(out);
+        SSL_free(ssl);
+        return NULL;
+    }
+    SSL_set_bio(ssl, in, out);
+    SSL_set_verify(ssl, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, allow_self_signed);
+    SSL_set_options(ssl, SSL_OP_NO_QUERY_MTU | SSL_OP_NO_RENEGOTIATION);
+    SSL_set_mtu(ssl, 1200);
+    DTLS_set_timer_cb(ssl, retransmit);
+    return ssl;
+}
+
 int32_t brtc_identity(Transport *t, uint8_t *out, size_t cap) {
     SSL_CTX *ctx = SSL_CTX_new(DTLS_method());
     EVP_PKEY *key = EVP_PKEY_Q_keygen(NULL, NULL, "EC", "P-256");
     X509 *cert = X509_new();
-    BIO *in = BIO_new(BIO_s_dgram_mem()), *outgoing = BIO_new(BIO_s_dgram_mem());
     uint64_t serial = 0;
-    int ok = ctx && key && cert && in && outgoing &&
+    int ok = ctx && key && cert &&
         RAND_bytes((unsigned char *)&serial, sizeof(serial)) == 1 &&
         X509_set_version(cert, 2) &&
         ASN1_INTEGER_set_uint64(X509_get_serialNumber(cert), serial | 1) &&
@@ -385,17 +401,7 @@ int32_t brtc_identity(Transport *t, uint8_t *out, size_t cap) {
         SSL_CTX_set_max_proto_version(ctx, DTLS1_2_VERSION) &&
         SSL_CTX_use_certificate(ctx, cert) && SSL_CTX_use_PrivateKey(ctx, key) &&
         SSL_CTX_set_tlsext_use_srtp(ctx, "SRTP_AES128_CM_SHA1_80") == 0 &&
-        (t->ssl = SSL_new(ctx));
-    if (ok) {
-        SSL_set_bio(t->ssl, in, outgoing);
-        SSL_set_verify(t->ssl, SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT, allow_self_signed);
-        SSL_set_options(t->ssl, SSL_OP_NO_QUERY_MTU | SSL_OP_NO_RENEGOTIATION);
-        SSL_set_mtu(t->ssl, 1200);
-        DTLS_set_timer_cb(t->ssl, retransmit);
-    } else {
-        BIO_free(in);
-        BIO_free(outgoing);
-    }
+        (t->ssl = new_dtls(ctx));
     X509_free(cert);
     EVP_PKEY_free(key);
     SSL_CTX_free(ctx);
@@ -431,6 +437,43 @@ static int outcome(SSL *ssl, int n) {
         case SSL_ERROR_ZERO_RETURN: return -2;
         default: return -1;
     }
+}
+
+// A rejected Hello can leave a fatal alert or a replay entry behind. Parse it
+// with the same DTLS configuration in isolation before selecting its path.
+// The live client must keep the random and transcript it already sent.
+int32_t brtc_opening(Transport *t, const uint8_t *data, size_t n) {
+    ERR_clear_error();
+    SSL *trial = new_dtls(SSL_get_SSL_CTX(t->ssl));
+    if (!trial) return -1;
+    int client = !SSL_is_server(t->ssl);
+    int accepted = 0;
+    if (client) {
+        SSL_set_connect_state(trial);
+        if (outcome(trial, SSL_do_handshake(trial)) != 0) goto done;
+    } else {
+        SSL_set_accept_state(trial);
+    }
+    OSSL_HANDSHAKE_STATE before = SSL_get_state(trial);
+    if (BIO_write(SSL_get_rbio(trial), data, (int)n) != (int)n) {
+        accepted = -1;
+        goto done;
+    }
+    if (outcome(trial, SSL_do_handshake(trial)) == 0 &&
+        (client ? SSL_get_state(trial) != before : BIO_ctrl_pending(SSL_get_wbio(trial)) > 0)) {
+        accepted = 1;
+        if (!client) {
+            SSL_free(t->ssl);
+            t->ssl = trial;
+            trial = NULL;
+        } else if (!brtc_feed(t, data, n)) {
+            accepted = -1;
+        }
+    }
+done:
+    SSL_free(trial);
+    ERR_clear_error();
+    return accepted;
 }
 
 int32_t brtc_handshake(Transport *t) {

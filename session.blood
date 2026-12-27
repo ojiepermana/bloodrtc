@@ -467,9 +467,10 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         if first <= 3 {
             let packet = s.incoming.slice(0, n)
             binding_packet(mut s, source, packet, now)?
-        } else if first >= 20 && first <= 63 && n >= 13 &&
-            (s.ice.dtls_rx_seen || opening_handshake(s.incoming.view_of()[..n])) && accept_dtls_source(mut s, source, now) {
-            if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
+        } else if first >= 20 && first <= 63 && n >= 13 && accept_dtls_source(mut s, source, now) {
+            if !s.ice.dtls_rx_seen {
+                receive_opening(mut s, source, n)?
+            } else if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
         } else if source == s.ice.active && source.port != 0 && s.phase == .Connected && s.protected &&
             s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 && s.incoming[1] >= 192 && s.incoming[1] <= 223 {
             if receive_control(mut s, n, now)? { event = .Some(.RequestKeyframe) }
