@@ -33,8 +33,68 @@ Pengulangan memakai Clang dan LLD 19.1.7, Chromium Debian 156.0.8078.159, FFmpeg
 
 **Blocked.** Tidak ada host Windows, VM Windows atau workflow GitHub Actions yang tersedia untuk menjalankan pengirim. Pemeriksaan repositori juga tidak menemukan runner terdaftar. Belum ada hasil build, versi penyedia, informasi jaringan atau sesi Windows. [Paket Blood](../../../package.blood#L8) menghubungkan [transport](../../../native/transport.c#L5) dan [SCTP](../../../native/sctp.c#L5) yang menyertakan header POSIX tanpa syarat. Transport menggunakan `pipe` dan `poll` pada baris 267 dan 282. Kode Windows dari proyek acuan di `tailrtc/` berada di luar daftar sumber FFI. Temuan ini berasal dari inspeksi subagent Developer dan pemeriksaan ulang oleh Leader.
 
-## Sisa bukti sebelum verifikasi
+## Lanjutan pada macOS dan Linux
 
-* **AC-1 dan AC-4.** Mulai lagi dengan satu sesi nyata di Windows. Di setiap OS, buktikan perubahan batas laju saat sesi aktif, pemeriksaan nada di peer, lalu koneksi sesi kedua dalam proses yang sama setelah tutup normal, dari callback dan setelah gagal. Probe saat ini mengatur batas sebelum terhubung dan mengirim paket Opus hening. Bind ulang port oleh Node hanya menguji pelepasan port. Catat jumlah pegangan sebelum dan sesudah siklus.
-* **AC-2 dan AC-3.** Lengkapi setiap kombinasi peran DTLS dan H.264, H.265 serta Main10 dengan peer terkontrol. Pisahkan hasil browser dari kemampuan pengirim. Lengkapi skenario IPv4 saja, penyaringan Tailscale, gangguan soket per OS dan penangguhan 31 detik dengan kiriman tertunda. Pengujian timer biasa belum mencakup keadaan saat jam media berhenti selama tidur.
-* **AC-5.** Lengkapi catatan Windows dan uji penolakan bukti yang tidak menyertakan versi penyedia atau hanya mencatat kompilasi. Sampai seluruh kriteria terpenuhi, tahap pengembangan tetap terbuka.
+Hasil berikut menggantikan daftar kekurangan awal untuk kedua pengirim. Pengujian memakai sumber kerja di atas `fd2f34f721723dc18a350fe05b8b5d2befaaeabb` sebelum commit lokal. SHA-256 masukan adalah `c6b93fcf70d7ef807327abf5da16129e2da4b7791f4901d3245322606056de17`. Urutkan berkas reguler `*.blood`, `native/*.c` dan `scripts/*` menurut jalur. Untuk setiap berkas, gabungkan jalur relatif, NUL, isi dan NUL. Lingkungan, penyedia serta versi browser mengikuti catatan awal. Tidak ada perubahan pada kode acuan TailRTC.
+
+### AC-1 dan AC-4. Enam siklus dalam satu proses
+
+`node scripts/browser-ipv4.mjs --platform --release` keluar 0 pada ketiga lingkungan berikut. Setiap baris memakai satu proses pengirim, enam peer Chromium baru dan loopback IPv4. [Probe](../../../probe.blood) menunggu pengukuran sebelum membuat sesi dan setelah pelepasan selesai. [Harness](../../../scripts/browser-ipv4.mjs) menghitung deskriptor bernomor lewat `lsof` pada macOS dan `/proc/<pid>/fd` pada Linux. Semua port dapat diikat ulang ketika proses masih hidup.
+
+| Pengirim | run_id | Deskriptor awal dan akhir setiap siklus | Jumlah pengamatan nada per sesi media |
+| --- | --- | --- | --- |
+| macOS | 5e663d55-b052-41b4-a5dd-049e837346c2 | 3 dan 3 | 34, 37, 37, 37 |
+| Linux | 476971ac-58a0-47e5-bd48-95c4c8dd5020 | 3 dan 3 | 37, 36, 36, 36 |
+| Linux khusus IPv4 | b62aa9cf-b449-45c4-8e18-0338474035a0 | 3 dan 3 | 36, 37, 36, 37 |
+
+Urutannya adalah sesi media pasif, media aktif, tutup dari callback, media pasif, gagal mencocokkan identitas peer, lalu media aktif. Keempat sesi media menampilkan gambar merah dan biru, menerima ping dan membalas pong. Saat terhubung, aplikasi mengubah kedua batas dari 4.000.000 ke 900.000 bit/detik. Statistik menunjukkan target dan laju tersedia 900.000 saat pengiriman audio, 50 paket Opus terkirim serta video terkirim. Peer menerima laporan kedua trek. Puncak spektrum 1.007,8125 Hz berada dalam toleransi 25 Hz untuk nada 1 kHz. [BUG-001](bugs/BUG-001.md) mencatat kegagalan awal dan perbaikannya.
+
+Pada kontainer khusus IPv4, `net.ipv6.conf.all.disable_ipv6` dan `net.ipv6.conf.default.disable_ipv6` bernilai 1. Loopback juga melaporkan 1 dan `/proc/net/if_inet6` kosong. Percobaan pertama gagal saat build karena cache Blood pada lapisan kontainer lama menghasilkan errno 18. Pengulangan memakai HOME dan salinan kerja baru dalam kontainer.
+
+### AC-2 dan AC-3. Peer terkontrol, jam dan jaringan
+
+Perintah berikut keluar 0 di macOS dan Linux. Uji Main10 memakai PyAV dari `.blood/hevc/bin/python` di macOS dan `PYTHON=/usr/bin/python3` di Linux.
+
+| Perintah | Hasil pada setiap sistem |
+| --- | --- |
+| `blood check` dan `BLOOD_NO_VERDICT_CACHE=1 blood test` | Pemeriksaan paket dan 139 dari 139 tes lulus. |
+| `sh scripts/session-test.sh` | 15 dari 15 lulus. Simulasi interupsi mengurangi sisa waktu tunggu dan sinyal produsen membangunkan soket. Termasuk fallback IPv4 saat bind dua keluarga gagal dan filter Tailscale dengan alamat sintetis. |
+| `RTC_REAL_SUSPEND=1 sh scripts/video-test.sh --main10` | 26 dari 26 lulus. Dua peran DTLS dikalikan H.264, H.265 Main dan Main10 menghasilkan enam penerimaan payload SRTP yang cocok. Dekode Main10 terpisah menghasilkan PT 110, yuv420p10le, 128 × 96, Y 513. Termasuk perubahan kalender dan galat kirim sementara. |
+| `node --test scripts/platform-evidence.test.mjs` | Validator menerima contoh lengkap dan menolak delapan variasi cacat, termasuk versi penyedia hilang dan kompilasi saja. |
+
+[Transport](../../../native/transport.c) memakai `mach_continuous_time` di macOS dan `CLOCK_BOOTTIME` di Linux untuk mengukur umur izin. [ICE](../../../ice.blood) membawa waktu verifikasi saat migrasi. [Sesi](../../../session.blood) mempertahankan tenggat monoton biasa dan memeriksa jam tambahan sebelum mengirim. Jika waktu tidak tersedia, mundur atau mencapai 30 detik, izin berakhir.
+
+[Uji penangguhan](../../../scripts/video-test.sh) menahan keluaran video dan pesan lalu menghentikan penjadwalan pemilik sesi selama 31 detik dengan jam media dibekukan. Saat pengiriman dibuka kembali, poll menghasilkan `ConsentExpired` dan peer tidak menerima datagram tertunda. Uji ini tidak menidurkan perangkat fisik. Tanpa variabel lingkungan, fixture memajukan jam izin secara sintetis. Batas waktu bawaan 30 detik memutus percobaan nyata pertama. Skrip kini memberi kasus ini 60 detik.
+
+Regresi browser berikut juga keluar 0. Semua perintah memakai `node scripts/browser-ipv4.mjs --release` dengan opsi pada tabel.
+
+| Opsi dan hasil | run_id macOS | run_id Linux |
+| --- | --- | --- |
+| Tanpa opsi tambahan, 38 skenario IPv4 | 7190290e-31b9-4d9b-bda5-daeaea854b91 | 22e90930-af8d-4155-b10d-b95085333717 |
+| `--migration`, dua arah pada loopback | 57e91be9-32e2-40a4-a406-e4db299650cb | 8a099792-34aa-4027-a45b-3b8ec06c1cea |
+| `--dual`, empat jalur pada loopback dan LAN | 2261668b-6e50-4186-94c6-80b46217fed5 | Blocked karena antarmuka kontainer tidak memiliki IPv6 LAN |
+
+### AC-5. Pencatatan dan persiapan Windows
+
+[Catatan JSON](../../../scripts/platform-evidence.mjs) pada akhir `--platform` berlaku untuk siklus browser itu saja. Gunakan `RTC_CPU` bila CPU tamu tidak dikenali dan `RTC_REVISION` untuk salinan di luar Git. Simpan keluaran dengan run_id yang sama. Ringkasan di atas menjadi bukti tersimpan. Kegagalan sebelum catatan sukses perlu dicatat terpisah dengan perintah dan galat pertama.
+
+Menurut [panduan Windows Blood 0.0.23](https://github.com/anomalyco/blood/blob/v0.0.23/docs/windows-bootstrap.md), target Windows masih eksperimental. Siapkan Windows 10 atau 11 x64, Clang 16 atau lebih baru, lld-link, MSVC C++ Build Tools dan Windows SDK. Gunakan [rilis Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23) untuk x86-64 Windows. Jalankan pemeriksaan di terminal pengembang x64.
+
+```powershell
+blood --version
+clang --version
+Get-Command lld-link, cl, node, powershell.exe
+blood check
+node --test scripts/platform-evidence.test.mjs
+```
+
+Sebelum menjalankan pengirim, portasikan soket, sinyal bangun, jam kontinu dan sinkronisasi native ke Windows. Sesuaikan tautan `Ffi.windows`, bangun dependensi x64 termasuk zlib, dan sediakan metadata versi di `.rtc-deps/lib/pkgconfig`. Fixture shell memakai API POSIX dan perlu adaptasi native. Siapkan Node.js 26, Playwright 1.66.1 di `.blood/rtc-tools`, Chromium di subdirektori `browsers` serta `ffmpeg.exe` dengan libopus dan libx264. Sesudah itu jalankan dari akar proyek.
+
+```powershell
+blood test
+node scripts/browser-ipv4.mjs --platform --release
+node scripts/browser-ipv4.mjs --migration --release
+node scripts/browser-ipv4.mjs --dual --release
+```
+
+Harness menyediakan penghitung `HandleCount` melalui PowerShell. Jalur ini belum dijalankan. Uji Windows tetap memerlukan bukti kedua peran dan tiga profil, kondisi `WSAEWOULDBLOCK` dan `WSAENOBUFS`, pelepasan pegangan, izin setelah tidur, serta hasil siklus browser. Pengujian WSL tidak memenuhi bukti Windows.
