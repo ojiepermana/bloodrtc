@@ -59,11 +59,14 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     let timeout = if input.consent_loss { 40000u64 } else { 14000u64 }
     while !input.close_on_connect && bloodrtc.Rtc.now() - begin < timeout {
         let event = bloodrtc.poll(mut session, 10)?
-        let state = bloodrtc.phase(session)
+        let snapshot = bloodrtc.stats(session)
+        let state = snapshot.phase
         if state != last {
             std.sys.Stdio.write_out("STATE $state\n")?
             last = state
             if state == .Securing {
+                if !snapshot.ice_connected || snapshot.connected { fail .WrongState }
+                std.sys.Stdio.write_out("ICE nominated=${snapshot.nominated} confirmed=${snapshot.confirmed}\n")?
                 early(mut session, red)?
                 std.sys.Stdio.write_out("EARLY Securing\n")?
             }
@@ -71,6 +74,8 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
         if event is .Some(e) {
             match e {
                 .Connected => {
+                    if !snapshot.connected || !snapshot.dtls_connected || !snapshot.confirmed ||
+                        snapshot.rtt_ms.is_none() || snapshot.consent_until.is_none() { fail .WrongState }
                     let sent = try bloodrtc.send_text(mut session, "early")
                     if !(sent is .Err(.NotReady)) { fail .WrongState }
                     connected = bloodrtc.Rtc.now()
@@ -104,6 +109,7 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                     std.sys.Stdio.write_out("INPUT $inputs\n")?
                 },
                 .Disconnected(reason) => {
+                    if snapshot.connected || snapshot.confirmed || snapshot.consent_until.is_some() { fail .WrongState }
                     std.sys.Stdio.write_out("DISCONNECTED $reason\n")?
                     break
                 },

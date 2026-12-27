@@ -154,23 +154,45 @@ function forbidden(success, password) {
   return packet
 }
 
-// AC-2. Forward DTLS and inbound checks throughout. Delay initial consent,
-// then optionally withhold renewals or replace one with a signed 403.
-async function observeConsent(senderPort, mode, password) {
-  const mismatch = mode === 'mismatch'
+async function loopbackSocket() {
   const socket = createSocket('udp4')
-  const ip = '127.0.0.1'
-  socket.bind(0, ip)
+  socket.bind(0, '127.0.0.1')
   await once(socket, 'listening')
+  return socket
+}
+
+// 0004 AC-1..4. A socket advertised in the offer can answer the first
+// outbound check, or act as a second candidate while the browser is active.
+async function observeConsent(senderPort, mode, password, side) {
+  const mismatch = mode === 'mismatch'
+  const ip = '127.0.0.1'
+  const socket = mode === 'outgoing' ? side : await loopbackSocket()
   let firstPacket, receiver, withheld = 0, handshake = false, consent = false, early = 0, media = 0
   let grantedAt, stoppedAt, renewals = 0, late = 0, revoked = false
+  let selected = false, connected = false, heldRequests = 0, rejected = 0, replayed = false
+  if (mode === 'candidate403') {
+    side.on('message', (request, source) => {
+      if (!connected || source.port !== senderPort || request.readUInt16BE() !== 1) return
+      rejected++
+      side.send(forbidden(request, password), senderPort, ip)
+    })
+  }
   socket.on('message', (datagram, source) => {
     if (source.port !== senderPort) {
       receiver ??= source.port
       if (receiver !== source.port) return
+      if (mode === 'outgoing' && !selected && datagram.readUInt16BE() === 1) {
+        heldRequests++
+        return
+      }
       if (datagram.length >= 20 && datagram.readUInt16BE() === 0x0101) {
         if (!mismatch && withheld < 3) {
           withheld++
+          if (mode === 'replay') {
+            // Right ID but wrong source, then right source but wrong integrity.
+            side.send(datagram, senderPort, ip)
+            socket.send(forbidden(datagram, password + '!'), senderPort, ip)
+          }
           return
         }
         if (consent && (mode === 'expire' || mode === 'revoke')) {
@@ -183,6 +205,12 @@ async function observeConsent(senderPort, mode, password) {
         }
         consent = true
         grantedAt = performance.now()
+        if (mode === 'replay' && !replayed) {
+          replayed = true
+          socket.send(datagram, senderPort, ip)
+          socket.send(forbidden(datagram, password), senderPort, ip)
+          // Also forward the same success again below.
+        }
       }
       socket.send(datagram, senderPort, ip)
       return
@@ -205,8 +233,10 @@ async function observeConsent(senderPort, mode, password) {
   })
   return {
     port: socket.address().port,
+    selected() { selected = true },
+    connected() { connected = true },
     stopped() { stoppedAt = performance.now() },
-    close: () => socket.close(),
+    close() { if (socket !== side) socket.close() },
     verify(video) {
       check(handshake && early === 0, 'application output before consent and identity')
       check(mismatch ? media === 0 : withheld === 3 && consent && (mode === 'inactive' ? media === 0 : media > 0),
@@ -217,6 +247,9 @@ async function observeConsent(senderPort, mode, password) {
         check(renewals > 0 && elapsed >= 29999 && elapsed < 32000, 'wrong consent lifetime ' + elapsed)
       }
       if (mode === 'revoke') check(revoked && renewals === 1, '403 did not terminate the active path')
+      if (mode === 'outgoing') check(heldRequests > 0 && selected, 'no outbound selection')
+      if (mode === 'candidate403') check(rejected === 1, 'candidate was never checked or not retired')
+      if (mode === 'replay') check(replayed, 'missing replay after successful transaction')
       check(late === 0, 'application output after consent loss')
       console.log('wire withheld=' + withheld, 'early=' + early, 'media=' + media, 'renewals=' + renewals, 'late=' + late)
     }
@@ -232,9 +265,15 @@ async function scenario(browser, network, address, mode, inspect = false) {
   const large = mode === 'partial' ? 245760 : mode === 'limit' ? 262144 : 0
   const consentLoss = mode === 'expire' || mode === 'revoke'
   const label = network + '/' + mode
-  let child, wire, selectedVideo
+  let child, wire, side, selectedVideo
   try {
     let sdp = await offer(page, app, large, mode)
+    if (['outgoing', 'candidate403', 'replay'].includes(mode)) side = await loopbackSocket()
+    if (mode === 'outgoing' || mode === 'candidate403') {
+      const candidate = 'a=candidate:1 1 udp 2122260223 127.0.0.1 ' + side.address().port + ' typ host'
+      sdp = sdp.replace('a=mid:0\r\n', 'a=mid:0\r\n' + candidate + '\r\n')
+      check(sdp.includes(candidate), 'missing candidate in offer')
+    }
     // The browser allows either DTLS role. Narrow the offer sent to Blood
     // to force coverage of the local client role as well as the default server.
     if (mode === 'active') sdp = sdp.replaceAll('a=setup:actpass', 'a=setup:passive')
@@ -275,11 +314,13 @@ async function scenario(browser, network, address, mode, inspect = false) {
         }
         if (mode === 'inactive') check(selectedVideo.includes('a=inactive\r\n'), 'video still active')
         if (app) check(answer.includes('a=max-message-size:262144\r\n'), 'incorrect receive limit')
-        if (inspect) wire = await observeConsent(port, mode, sdp.match(/^a=ice-pwd:(\S+)/m)[1])
+        if (inspect) wire = await observeConsent(port, mode, sdp.match(/^a=ice-pwd:(\S+)/m)[1], side)
         const remote = wire ? answer.replaceAll(' ' + port + ' ', ' ' + wire.port + ' ') : answer
         await page.evaluate(sdp => window.rtc.pc.setRemoteDescription({type: 'answer', sdp}), remote)
       } else {
         events.push(line)
+        if (line === 'STATE Phase.Securing') wire?.selected()
+        if (line === 'CONNECTED') wire?.connected()
         if (line === 'STOPPED') wire.stopped()
         if (line.startsWith('CLOSED ')) {
           await rebind(port, child)
@@ -301,6 +342,11 @@ async function scenario(browser, network, address, mode, inspect = false) {
     const diagnostics = label + ' events=' + events.join(',') + ' pixels=' + result.pixels.join('') +
       ' state=' + result.state + ' decoded=' + result.decoded + ' reverse=' + result.reverse
     wire?.verify(selectedVideo)
+    if (mode === 'outgoing') check(events.includes('ICE nominated=false confirmed=true'), 'wrong first response state ' + diagnostics)
+    if (mode === 'candidate403' || mode === 'replay') {
+      check(events.some(line => line.startsWith('ICE nominated=') && line.endsWith('confirmed=false')),
+        'initial check granted consent ' + diagnostics)
+    }
     if (multi) check(events.includes('RETRIED'), 'missing retry after invalid offer')
     if (mode === 'bundle') check(result.directions.join(',') === 'recvonly,recvonly', 'browser rejected audio')
     check(status === 0 && rebound, 'probe or port failure ' + diagnostics)
@@ -336,6 +382,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
   } finally {
     if (child && child.exitCode === null) child.kill()
     wire?.close()
+    side?.close()
     await page.close()
   }
 }
@@ -346,6 +393,7 @@ check(lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
 try {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  for (const mode of ['outgoing', 'candidate403', 'replay']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['bundle', 'extra', 'inactive']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['partial', 'limit']) await scenario(browser, 'loopback', '127.0.0.1', mode)
   for (const [network, address] of [['loopback', '127.0.0.1'], ['LAN', lan]]) {
