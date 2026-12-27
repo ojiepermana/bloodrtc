@@ -296,7 +296,7 @@ test "0015 receiver AC-1 AC-4 recover two handshake losses and keep authenticate
 priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool, pt: u8 = 108) -> Vec<u8>
     needs { Rtc, Receiver } fails { RtcError } {
     let packet = Vec.filled<u8>(1500, 0)
-    let source = 0u64
+    let source = Endpoint {}
     let n = Rtc.recv(peer.transport, mut packet, mut source, 100)
     if n <= 0 || source != loopback_peer(sender) { fail .Io }
     let len = Receiver.open_video(peer.transport, mut packet, n)

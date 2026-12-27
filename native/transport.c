@@ -1,6 +1,7 @@
 // Only the session owner uses provider pointers. Other threads may request
 // shutdown and wait for completion through brtc_close_wait(token).
-// UDP endpoints cross the ABI as host-order (IPv4 << 16) | port.
+// The Blood ABI uses host-order words. Only the socket boundary maps IPv4
+// into IPv6, so SDP and received endpoints have identical keys.
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -31,6 +32,7 @@ typedef struct Transport {
     int fd;
     int wake[2];
     uint16_t port;
+    int dual;
     uint64_t token;
     struct Transport *next;
     atomic_int stopping;
@@ -167,28 +169,86 @@ static int nonblocking(int fd) {
            fcntl(fd, F_SETFL, O_NONBLOCK) == 0;
 }
 
+typedef struct {
+    uint32_t a, b, c, bits;
+    uint8_t v6;
+} IpAddress;
+
+typedef struct {
+    IpAddress ip;
+    uint16_t port;
+} Endpoint;
+
+static IpAddress normalize(struct in6_addr addr) {
+    uint32_t words[4];
+    memcpy(words, &addr, sizeof(words));
+    if (IN6_IS_ADDR_V4MAPPED(&addr)) return (IpAddress){.bits = ntohl(words[3])};
+    return (IpAddress){ntohl(words[0]), ntohl(words[1]), ntohl(words[2]), ntohl(words[3]), 1};
+}
+
+static struct in6_addr as_ipv6(IpAddress ip) {
+    uint32_t words[] = {htonl(ip.a), htonl(ip.b), htonl(ip.v6 ? ip.c : 0xffff), htonl(ip.bits)};
+    struct in6_addr result;
+    memcpy(&result, words, sizeof(result));
+    return result;
+}
+
+int32_t brtc_parse6(const uint8_t *text, size_t n, IpAddress *ip) {
+    char buf[INET6_ADDRSTRLEN];
+    struct in6_addr addr;
+    // Darwin also accepts a zone suffix. SDP carries no interface index.
+    if (!n || n >= sizeof(buf) || memchr(text, 0, n) || memchr(text, '%', n)) return 0;
+    memcpy(buf, text, n);
+    buf[n] = 0;
+    if (inet_pton(AF_INET6, buf, &addr) != 1) return 0;
+    *ip = normalize(addr);
+    return 1;
+}
+
+int32_t brtc_format6(const IpAddress *ip, uint8_t *out, size_t cap) {
+    struct in6_addr addr = as_ipv6(*ip);
+    if (cap < INET6_ADDRSTRLEN || !inet_ntop(AF_INET6, &addr, (char *)out, INET6_ADDRSTRLEN)) return -1;
+    return (int32_t)strlen((char *)out);
+}
+
+static int bind_family(Transport *t, int family) {
+    int fd = socket(family, SOCK_DGRAM, 0);
+    if (fd < 0) return 0;
+    struct sockaddr_in v4 = {.sin_family = AF_INET};
+    struct sockaddr_in6 v6 = {.sin6_family = AF_INET6};
+    int dual = family == AF_INET6;
+    struct sockaddr *addr = dual ? (struct sockaddr *)&v6 : (struct sockaddr *)&v4;
+    socklen_t size = dual ? sizeof(v6) : sizeof(v4);
+    int off = 0;
+    if (!nonblocking(fd) ||
+        (dual && setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &off, sizeof(off))) ||
+        bind(fd, addr, size) || getsockname(fd, addr, &size)) {
+        close(fd);
+        return 0;
+    }
+    t->fd = fd;
+    t->dual = dual;
+    t->port = ntohs(dual ? v6.sin6_port : v4.sin_port);
+    return 1;
+}
+
 Transport *brtc_bind(void) {
     Transport *t = calloc(1, sizeof(*t));
     if (!t) return NULL;
-    t->wake[0] = t->wake[1] = -1;
+    t->fd = t->wake[0] = t->wake[1] = -1;
     atomic_init(&t->stopping, STOP_NONE);
-    struct sockaddr_in a = {.sin_family = AF_INET};
-    socklen_t size = sizeof(a);
-    t->fd = socket(AF_INET, SOCK_DGRAM, 0);
-    if (t->fd < 0 || !nonblocking(t->fd) ||
-        bind(t->fd, (struct sockaddr *)&a, size) ||
-        getsockname(t->fd, (struct sockaddr *)&a, &size) ||
+    if ((!bind_family(t, AF_INET6) && !bind_family(t, AF_INET)) ||
         pipe(t->wake) || !nonblocking(t->wake[0]) || !nonblocking(t->wake[1])) {
         brtc_free(t);
         return NULL;
     }
-    t->port = ntohs(a.sin_port);
     return t;
 }
 
 uint16_t brtc_port(Transport *t) { return t->port; }
+int32_t brtc_dual(Transport *t) { return t->dual; }
 
-static int32_t receive(Transport *t, uint8_t *data, size_t cap, uint64_t *source,
+static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source,
                        uint32_t ms, int32_t *writable) {
     struct pollfd p[] = {{.fd = t->fd, .events = POLLIN | (writable ? POLLOUT : 0)},
                          {.fd = t->wake[0], .events = POLLIN}};
@@ -199,35 +259,44 @@ static int32_t receive(Transport *t, uint8_t *data, size_t cap, uint64_t *source
     if (p[1].revents || (p[0].revents & (POLLERR | POLLHUP | POLLNVAL))) return io_failure(t);
     if (writable) *writable = !!(p[0].revents & POLLOUT);
     if (!(p[0].revents & POLLIN)) return 0;
-    struct sockaddr_in a;
+    struct sockaddr_storage a;
     socklen_t len = sizeof(a);
     ssize_t n = recvfrom(t->fd, data, cap, 0, (struct sockaddr *)&a, &len);
     if (n < 0) return errno == EAGAIN || errno == EINTR ? 0 : io_failure(t);
-    *source = ((uint64_t)ntohl(a.sin_addr.s_addr) << 16) | ntohs(a.sin_port);
+    if (a.ss_family == AF_INET6) {
+        const struct sockaddr_in6 *v6 = (const struct sockaddr_in6 *)&a;
+        *source = (Endpoint){normalize(v6->sin6_addr), ntohs(v6->sin6_port)};
+    } else if (a.ss_family == AF_INET) {
+        const struct sockaddr_in *v4 = (const struct sockaddr_in *)&a;
+        *source = (Endpoint){.ip.bits = ntohl(v4->sin_addr.s_addr), .port = ntohs(v4->sin_port)};
+    } else return 0;
     return (int32_t)n;
 }
 
-int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uint32_t ms) {
+int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *source, uint32_t ms) {
     return receive(t, data, cap, source, ms, NULL);
 }
 
-int32_t brtc_recv_writable(Transport *t, uint8_t *data, size_t cap, uint64_t *source,
+int32_t brtc_recv_writable(Transport *t, uint8_t *data, size_t cap, Endpoint *source,
                            uint32_t ms, int32_t *writable) {
     return receive(t, data, cap, source, ms, writable);
 }
 
-static int32_t send_datagram(Transport *t, uint64_t dest, const uint8_t *data, size_t n,
+static int32_t send_datagram(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n,
                              int fatal) {
-    struct sockaddr_in a = {
-        .sin_family = AF_INET, .sin_port = htons((uint16_t)dest),
-        .sin_addr.s_addr = htonl((uint32_t)(dest >> 16))
-    };
+    struct sockaddr_in v4 = {.sin_family = AF_INET, .sin_port = htons(dest->port)};
+    struct sockaddr_in6 v6 = {.sin6_family = AF_INET6, .sin6_port = htons(dest->port)};
+    if (t->dual) v6.sin6_addr = as_ipv6(dest->ip);
+    else if (dest->ip.v6) return -1;
+    else v4.sin_addr.s_addr = htonl(dest->ip.bits);
+    const struct sockaddr *addr = t->dual ? (const struct sockaddr *)&v6 : (const struct sockaddr *)&v4;
+    socklen_t size = t->dual ? sizeof(v6) : sizeof(v4);
     pthread_mutex_lock(&lifecycle);
     if (brtc_stopping(t)) {
         pthread_mutex_unlock(&lifecycle);
         return -1;
     }
-    ssize_t r = sendto(t->fd, data, n, 0, (struct sockaddr *)&a, sizeof(a));
+    ssize_t r = sendto(t->fd, data, n, 0, addr, size);
     int error = r < 0 ? errno : 0;
     int result;
     if (r == (ssize_t)n) result = 1;
@@ -241,25 +310,25 @@ static int32_t send_datagram(Transport *t, uint64_t dest, const uint8_t *data, s
 
 // Only paced originals distinguish writable, buffer and interrupt retries.
 // Other paths keep their previous sent / transient / failed contract.
-int32_t brtc_send_video(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+int32_t brtc_send_video(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_datagram(t, dest, data, n, 0);
 }
 
-static int32_t send_once(Transport *t, uint64_t dest, const uint8_t *data, size_t n, int fatal) {
+static int32_t send_once(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n, int fatal) {
     int32_t result = send_datagram(t, dest, data, n, fatal);
     return result > 1 ? 0 : result;
 }
 
-int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+int32_t brtc_send(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_once(t, dest, data, n, 1);
 }
 
-int32_t brtc_send_candidate(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+int32_t brtc_send_candidate(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_once(t, dest, data, n, 0);
 }
 
 // A repair is disposable. A later NACK can request a fresh packet.
-int32_t brtc_send_rtx(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+int32_t brtc_send_rtx(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_once(t, dest, data, n, 0);
 }
 

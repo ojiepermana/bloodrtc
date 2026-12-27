@@ -108,7 +108,7 @@ test "0011 AC-3 AC-4 permanent UDP error discards one slot and leaves the sessio
         let data = tiny_units(1)
         let frame = VideoFrame { data, timestamp_90khz: 90 }
         assert send_video(mut s, frame)? == 1
-        s.ice.active = 0xffffffff0001
+        s.ice.active = Endpoint { ip: IpAddress { bits: 0xffffffff }, port: 1 }
         flush_video(mut s)?
         s.ice.active = dest
         assert stats(s).slab_drops == 1 && stats(s).video_packets_sent == 0

@@ -1,26 +1,5 @@
 namespace bloodrtc
 
-@derive(Copy, Eq)
-pub struct IpAddress { priv bits: u32 }
-
-pub fn ipv4(text: str) -> IpAddress fails { RtcError } {
-    let pieces = text.split(".")
-    if pieces.len() != 4 { fail .NoAddress }
-    let bits = 0u32
-    for piece in pieces {
-        let n = std.num.parse_u64(piece) ?? 256
-        if n > 255 || "$n" != piece { fail .NoAddress }
-        bits = (bits << 8) | n.to_u32()
-    }
-    if bits >> 24 == 0 || bits >> 24 >= 224 { fail .NoAddress }
-    IpAddress { bits }
-}
-
-priv fn dotted(ip: IpAddress) -> str {
-    let v = ip.bits
-    "${v >> 24}.${(v >> 16) & 255}.${(v >> 8) & 255}.${v & 255}"
-}
-
 // SDP numbers are decimal digits only. The standard parser also accepts "+".
 priv fn sdp_number(text: str) -> Option<u64> {
     if text.starts_with("+") { return .None }
@@ -221,21 +200,21 @@ priv fn select_sections(parts: Vec<Section>, config: Config) -> Selection fails 
     selected
 }
 
-priv fn add_candidates(mut candidates: Vec<u64>, part: Section) {
+priv fn add_candidates(mut candidates: Vec<Endpoint>, part: Section, dual: bool) needs { Rtc } {
     for line in part.lines {
         if candidates.len() == 16 { return }
         if !line.starts_with("a=candidate:") { continue }
         let fields = line[12..].trim().split(" ")
-        if fields.len() < 8 || fields[0].is_empty() || fields[1] != "1" ||
+        // Optional ICE extensions follow the fixed fields as name/value pairs.
+        if fields.len() < 8 || fields.len() % 2 != 0 || fields.contains("") || fields[1] != "1" ||
             !std.text.eq_ignore_ascii_case(fields[2], "udp") || fields[6] != "typ" ||
             (fields[7] != "host" && fields[7] != "srflx" && fields[7] != "prflx" && fields[7] != "relay") { continue }
         let priority = sdp_number(fields[3]) ?? 0
         let port = sdp_number(fields[5]) ?? 0
         if priority == 0 || priority > 4294967295 || port == 0 || port > 65535 { continue }
-        let ip = std.text.ascii_lower_str(fields[4])
-        let address = if ip.starts_with("::ffff:") { ip[7..].clone() } else { ip.clone() }
-        let .Ok(parsed) = try ipv4(address) else { continue }
-        let endpoint = (parsed.bits.to_u64() << 16) | port
+        let .Ok(ip) = try ip_address(fields[4]) else { continue }
+        if !usable(ip, dual) { continue }
+        let endpoint = Endpoint { ip, port: port.to_u16() }
         if !candidates.contains(endpoint) { candidates.push(endpoint) }
     }
 }
@@ -262,18 +241,18 @@ priv fn transport_identity(parts: Vec<Section>, selected: Selection) -> (Identit
 pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer needs { Rtc } fails { RtcError } {
     live(s)?
     if s.phase != .Bound { fail .WrongState }
-    if local_ips.len() == 0 { fail .NoAddress }
+    let addresses = local_addresses(local_ips, s.dual)?
     let parts = parse_sections(offer)?
     let selected = select_sections(parts, s.config)?
     let (remote, client) = transport_identity(parts, selected)?
-    let candidates: Vec<u64> = []
-    add_candidates(mut candidates, parts[0])
+    let candidates: Vec<Endpoint> = []
+    add_candidates(mut candidates, parts[0], s.dual)
     for i in 1..parts.len() {
         if i == selected.video || i == selected.audio || i == selected.application {
-            add_candidates(mut candidates, parts[i])
+            add_candidates(mut candidates, parts[i], s.dual)
         }
     }
-    let sdp = render_answer(s, parts, selected, client, local_ips)?
+    let sdp = render_answer(s, parts, selected, client, addresses)?
     // Rendering can be retried on the same port. Once provider setup begins,
     // failure closes the still Bound session without any active event.
     if Rtc.role(s.transport, client) != 1 {

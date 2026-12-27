@@ -213,8 +213,8 @@ test "AC-2 active consent expires at 30000 ms before a late success or queued se
         let peer = create(Config {}, .None)?
         defer release(move peer)
         let _ = answer(mut s, input_offer(), [ipv4("127.0.0.1")?])?
-        let endpoint = (0x7f000001u64 << 16) | peer.port.to_u64()
-        let local = (0x7f000001u64 << 16) | s.port.to_u64()
+        let endpoint = loopback_peer(peer)
+        let local = loopback_peer(s)
         s.phase = .Connected
         s.protected = true
         s.ice.active = endpoint
@@ -222,7 +222,7 @@ test "AC-2 active consent expires at 30000 ms before a late success or queued se
         let granted = 1000u64
         respond(peer.transport, local, s.remote.password, id)?
         s.ice.pending.push(Check { id, sent: granted - 10, endpoint })
-        let source = 0u64
+        let source = Endpoint {}
         let reply = Vec.filled<u8>(256, 0)
         let n = Rtc.recv(s.transport, mut reply, mut source, 100)
         assert n > 0 && source == endpoint
@@ -254,8 +254,8 @@ test "AC-2 only the authenticated active peer can revoke consent before queued o
         let peer = create(Config {}, .None)?
         defer release(move peer)
         let _ = answer(mut s, input_offer(), [ipv4("127.0.0.1")?])?
-        let endpoint = (0x7f000001u64 << 16) | peer.port.to_u64()
-        let local = (0x7f000001u64 << 16) | s.port.to_u64()
+        let endpoint = loopback_peer(peer)
+        let local = loopback_peer(s)
         let now = Rtc.now()
         s.phase = .Connected
         s.protected = true
@@ -280,7 +280,7 @@ test "AC-2 only the authenticated active peer can revoke consent before queued o
         assert poll(mut s, 25)? is .Some(.Disconnected(.ConsentRevoked))
         assert phase(s) == .Closed && s.video_queue.is_empty()
         assert (try poll(mut s, 0)) is .Err(.Closed)
-        let source = 0u64
+        let source = Endpoint {}
         assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 10) == 0
     }
 }

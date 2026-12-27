@@ -91,19 +91,22 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     // Main10 must not override the H.264 preference in a mixed offer.
     bloodrtc.set_prefer_h265_main10(mut session, true)?
     early(mut session, red)?
-    let address = bloodrtc.ipv4(input.address)?
+    let addresses: Vec<bloodrtc.IpAddress> = []
+    for text in input.address.split(",") {
+        addresses.push(bloodrtc.ip_address(text.trim())?)
+    }
     let port = bloodrtc.local_port(session)?
     // AC-4. Both failures must leave the same socket available for Chromium.
     if input.retry {
         let ambiguous = input.offer.replace("a=mid:1", "a=mid:0")
-        let bad = try bloodrtc.answer(mut session, ambiguous, [address])
+        let bad = try bloodrtc.answer(mut session, ambiguous, addresses)
         let unsupported = input.offer.replace("UDP/TLS/RTP/SAVPF", "RTP/AVP")
-        let no_video = try bloodrtc.answer(mut session, unsupported, [address])
+        let no_video = try bloodrtc.answer(mut session, unsupported, addresses)
         if !(bad is .Err(.InvalidOffer)) || !(no_video is .Err(.NoVideo)) ||
             bloodrtc.phase(session) != .Bound || bloodrtc.local_port(session)? != port { fail .WrongState }
         std.sys.Stdio.write_out("RETRIED\n")?
     }
-    let result = bloodrtc.answer(mut session, input.offer, [address])?
+    let result = bloodrtc.answer(mut session, input.offer, addresses)?
     early(mut session, red)?
     std.sys.Stdio.write_out("BOUND $port\nSDP ${std.enc.hex_str(result.sdp)}\n")?
     let begin = bloodrtc.Rtc.now()

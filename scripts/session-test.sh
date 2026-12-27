@@ -46,6 +46,20 @@ static ssize_t fixture_sendto(int fd, const void *data, size_t size, int flags,
     }
     return sendto(fd, data, size, flags, to, len);
 }
+// 0018 AC-3. Fail only the chosen bind in this isolated build.
+static _Thread_local int families;
+static int fixture_bind(int fd, const struct sockaddr *addr, socklen_t len) {
+    if (fault == 8 || fault == 9) {
+        families = families * 10 + (addr->sa_family == AF_INET6 ? 6 : 4);
+        if (addr->sa_family == AF_INET6 || fault == 9) {
+            errno = EADDRNOTAVAIL;
+            return -1;
+        }
+    }
+    return bind(fd, addr, len);
+}
+int32_t brtc_families(void) { return families; }
+#define bind fixture_bind
 #define sendto fixture_sendto
 #define poll fixture_poll
 #define pthread_cond_wait tracked_wait
@@ -55,6 +69,7 @@ static ssize_t fixture_sendto(int fd, const void *data, size_t size, int flags,
 #define brtc_start real_start
 #define brtc_role real_role
 #include "provider.h"
+#undef bind
 #undef sendto
 #undef poll
 #undef pthread_cond_wait
@@ -64,7 +79,7 @@ static ssize_t fixture_sendto(int fd, const void *data, size_t size, int flags,
 #undef brtc_start
 #undef brtc_identity
 
-void brtc_fault(int32_t value) { fault = value; }
+void brtc_fault(int32_t value) { fault = value; families = 0; }
 int32_t brtc_role(Transport *t, int32_t client) {
     return fault == 2 ? 0 : real_role(t, client);
 }
@@ -73,7 +88,7 @@ uint64_t brtc_start(Transport *t) {
 }
 
 int32_t brtc_hold(Transport *t);
-int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uint32_t ms) {
+int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *source, uint32_t ms) {
     if (fault == 4) return -1;
     // Reverse the order of two close requests and the permanent poll error.
     if (fault == 6 && !brtc_hold(t)) abort();
@@ -142,6 +157,7 @@ priv extern service Fixture {
     fn callbacks() -> i32 = "brtc_callbacks"
     fn hold(n: Native) -> i32 = "brtc_hold"
     fn join_callers() -> i32 = "brtc_join_callers"
+    fn families() -> i32 = "brtc_families"
     fn fault(value: i32) = "brtc_fault"
     fn failed_port() -> u16 = "brtc_failed_port"
     fn rebind(port: u16) -> i32 = "brtc_rebind"
@@ -327,7 +343,7 @@ priv fn race_terminal(io_error: bool) needs { Rtc, Fixture } fails { RtcError, D
     assert held && count == 1 && Fixture.join_callers() == 1
     assert phase(s) == .Closed && s.video_queue.is_empty() && Fixture.rebind(port) == 1
     assert (try poll(mut s, 0)) is .Err(.Closed)
-    let source = 0u64
+    let source = Endpoint {}
     assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 10) == 0
 }
 
@@ -337,5 +353,44 @@ test "0006 fixture AC-2 AC-3 AC-4 two close requests wait for the first terminal
         race_terminal(true)?
     }
 }
+
+test "0018 fixture AC-3 AC-4 failed dual bind filters both lists and allows an answer retry" {
+    provide { Rtc, Fixture } {
+        Fixture.fault(8)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        assert Fixture.families() == 64 && !s.dual
+        Fixture.fault(0)
+        let port = local_port(s)?
+        let v6 = ipv6("::1")?
+        let v4 = ipv4("127.0.0.1")?
+        let offer = video_offer()
+        offer.push("a=candidate:1 1 udp 123 ::1 5000 typ host\r\n")
+        offer.push("a=candidate:2 1 udp 123 ::ffff:127.0.0.1 5001 typ host\r\n")
+        assert (try answer(mut s, offer, [v6])) is .Err(.NoAddress)
+        assert phase(s) == .Bound && local_port(s)? == port && s.ice.candidates.is_empty()
+        let a = answer(mut s, offer, [v6, v4, v4])?
+        assert !a.sdp.contains("IP6") && a.sdp.split("a=candidate:").len() == 2
+        assert a.sdp.contains("a=candidate:1 1 udp 2122260223 127.0.0.1 $port typ host")
+        assert s.ice.candidates.len() == 1
+        assert s.ice.candidates[0].ip == v4 && s.ice.candidates[0].port == 5001
+    }
+}
+
+test "0018 fixture AC-3 failure of both binds reports Io" {
+    provide { Rtc, Fixture } {
+        Fixture.fault(9)
+        let rejected = try {
+            let s = create(Config {}, .None)?
+            release(move s)
+            false
+        } catch {
+            RtcError.Io => true,
+            err => { fail err }
+        }
+        assert rejected && Fixture.families() == 64
+        Fixture.fault(0)
+    }
+}
 BLOOD
-BLOOD_NO_VERDICT_CACHE=1 blood test -k '0006 fixture' "$@"
+BLOOD_NO_VERDICT_CACHE=1 blood test -k 'fixture' "$@"

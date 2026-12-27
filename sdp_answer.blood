@@ -32,9 +32,10 @@ priv fn video_lines(mut text: str, s: Session, video: Video) {
     if video.rtx_pt.is_some() { source_lines(mut text, s.rtx_ssrc, "video") }
 }
 
-priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, client: i32, local_ips: [IpAddress]) -> str fails { RtcError } {
-    let ip = dotted(local_ips[0])
-    let sdp = "v=0\r\no=- ${s.origin} 2 IN IP4 $ip\r\ns=-\r\nt=0 0\r\n"
+priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, client: i32, local_ips: [IpAddress]) -> str needs { Rtc } fails { RtcError } {
+    let ip = address_text(local_ips[0])?
+    let family = if local_ips[0].v6 == 0 { "IP4" } else { "IP6" }
+    let sdp = "v=0\r\no=- ${s.origin} 2 IN $family $ip\r\ns=-\r\nt=0 0\r\n"
     if !selected.mids.is_empty() { sdp.push("a=group:BUNDLE ${std.text.join(selected.mids, " ")}\r\n") }
     sdp.push("a=msid-semantic: WMS bloodrtc\r\n")
     let role = if client == 1 { "active" } else { "passive" }
@@ -57,10 +58,10 @@ priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, clie
             continue
         }
         let mid: view str = if i == selected.video { video.mid } else { p.mid }
-        sdp.push("c=IN IP4 $ip\r\na=mid:$mid\r\n$security")
+        sdp.push("c=IN $family $ip\r\na=mid:$mid\r\n$security")
         if i == selected.owner {
-            for k in 0..std.num.min(local_ips.len(), 16) {
-                sdp.push("a=candidate:${k + 1} 1 udp ${2122260223 - k * 256} ${dotted(local_ips[k])} ${s.port} typ host\r\n")
+            for k in 0..local_ips.len() {
+                sdp.push("a=candidate:${k + 1} 1 udp ${2122260223 - k * 256} ${address_text(local_ips[k])?} ${s.port} typ host\r\n")
             }
             sdp.push("a=end-of-candidates\r\n")
         }

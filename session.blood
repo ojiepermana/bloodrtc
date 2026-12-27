@@ -68,6 +68,7 @@ priv struct Identity {
 
 pub linear struct Session {
     priv transport: Native
+    priv dual: bool
     priv config: Config
     priv port: u16
     priv local: Identity
@@ -165,7 +166,7 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     // opening packets can still start its SRTP counter at zero.
     let audio_sequence = (reader.u16_be() ?? 0) & 0x7fff
     let rtx_sequence = reader.u16_be() ?? 0
-    Session { transport, port, local, config: effective, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
+    Session { transport, dual: Rtc.dual(transport) != 0, port, local, config: effective, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
         sequence, audio_sequence, rtx_sequence, twcc_sequence, ice }
 }
 
@@ -225,7 +226,7 @@ priv fn session_rtt(s: Session) -> Option<f64> {
 /// DTLS. Deadlines use the monotonic Rtc.now clock.
 pub fn stats(s: Session) -> SessionStats needs { Rtc } {
     let state = phase(s)
-    let selected = s.ice.active != 0
+    let selected = s.ice.active.port != 0
     let live_path = selected && state != .Closing && state != .Closed
     let connected = state == .Connected
     let sctp_connected = connected && s.streams != 0
@@ -356,7 +357,7 @@ priv fn deadlines(s: Session, now: u64) needs { Rtc } fails { DisconnectReason }
     if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until &&
         (s.ice.handshake_until < s.ice.deadline ||
             (s.ice.confirmed && s.ice.handshake_until == s.ice.deadline)) { fail .HandshakeTimeout }
-    if s.ice.active != 0 && now >= s.ice.deadline { fail .ConsentExpired }
+    if s.ice.active.port != 0 && now >= s.ice.deadline { fail .ConsentExpired }
 }
 
 // A send can fail outside poll. Notify the observer and release resources
@@ -417,7 +418,7 @@ priv fn receive_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
 priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { DisconnectReason } {
     let start = Rtc.now()
     deadlines(s, start)?
-    let source = 0u64
+    let source = Endpoint {}
     let wait = ice_wait(s.ice, start, wait_ms)
     if s.phase == .Connected {
         for sender in [s.video_sender, s.audio_sender] {
@@ -455,7 +456,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         if first <= 3 {
             let packet = s.incoming.slice(0, n)
             binding_packet(mut s, source, packet, now)?
-        } else if source == s.ice.active && source != 0 {
+        } else if source == s.ice.active && source.port != 0 {
             if first >= 20 && first <= 63 && n >= 13 {
                 if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
             } else if s.phase == .Connected && s.protected && s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 &&

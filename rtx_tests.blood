@@ -170,7 +170,7 @@ test "0010 AC-3 AC-4 budget gating and failed UDP consume no success or transpor
         assert s.rtx_sequence == 10 && stats(s).rtx_packets_sent == 0
         let dest = s.ice.active
         // SO_BROADCAST is disabled, so sendto rejects this destination.
-        s.ice.active = 0xffffffff0001
+        s.ice.active = Endpoint { ip: IpAddress { bits: 0xffffffff }, port: 1 }
         s.pacer.tokens = 100.0
         assert !request_one(mut s, 7, sent)?
         s.ice.active = dest

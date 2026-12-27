@@ -1,0 +1,77 @@
+namespace bloodrtc
+
+// Words are in host byte order, most significant first. Only bits is
+// populated for IPv4. The port zero sentinel never compares equal to a peer.
+@repr(C)
+@derive(Copy, Eq, Hash)
+pub struct IpAddress {
+    priv a: u32 = 0
+    priv b: u32 = 0
+    priv c: u32 = 0
+    priv bits: u32 = 0
+    priv v6: u8 = 0
+}
+
+@repr(C)
+@derive(Copy, Eq, Hash)
+priv struct Endpoint {
+    ip: IpAddress = IpAddress {}
+    port: u16 = 0
+}
+
+priv fn usable(ip: IpAddress, dual: bool) -> bool {
+    if ip.v6 == 0 { return ip.bits >> 24 != 0 && ip.bits >> 24 < 224 }
+    if !dual || ip.a >> 24 == 255 { return false }
+    // An unscoped link-local address cannot identify an outgoing interface.
+    if (ip.a & 0xffc00000) == 0xfe800000 { return false }
+    ip.a != 0 || ip.b != 0 || ip.c != 0 || ip.bits == 1
+}
+
+pub fn ipv4(text: str) -> IpAddress fails { RtcError } {
+    let pieces = text.split(".")
+    if pieces.len() != 4 { fail .NoAddress }
+    let bits = 0u32
+    for piece in pieces {
+        let n = std.num.parse_u64(piece) ?? 256
+        if n > 255 || "$n" != piece { fail .NoAddress }
+        bits = (bits << 8) | n.to_u32()
+    }
+    let ip = IpAddress { bits }
+    if !usable(ip, false) { fail .NoAddress }
+    ip
+}
+
+/// Parse a numeric IPv6 address, normalizing IPv4-mapped addresses to IPv4.
+pub fn ipv6(text: str) -> IpAddress needs { Rtc } fails { RtcError } {
+    let ip = IpAddress {}
+    if Rtc.parse6(text, mut ip) != 1 || !usable(ip, true) { fail .NoAddress }
+    ip
+}
+
+/// Accept only numeric addresses. Hostnames and zone identifiers are unsupported.
+pub fn ip_address(text: str) -> IpAddress needs { Rtc } fails { RtcError } {
+    if text.contains(":") { return ipv6(text)? }
+    ipv4(text)?
+}
+
+priv fn address_text(ip: IpAddress) -> str needs { Rtc } fails { RtcError } {
+    if ip.v6 != 0 {
+        let data = Vec.filled<u8>(46, 0)
+        let n = Rtc.format6(ip, mut data)
+        if n <= 0 { fail .AnswerFailed }
+        return std.text.from_utf8_slice(data.view_of()[..n.to_u64()]) ?? { fail .AnswerFailed }
+    }
+    let v = ip.bits
+    "${v >> 24}.${(v >> 16) & 255}.${(v >> 8) & 255}.${v & 255}"
+}
+
+priv fn local_addresses(inputs: [IpAddress], dual: bool) -> Vec<IpAddress> fails { RtcError } {
+    let kept: Vec<IpAddress> = []
+    for ip in inputs {
+        if !usable(ip, dual) || kept.contains(ip) { continue }
+        kept.push(ip)
+        if kept.len() == 16 { break }
+    }
+    if kept.is_empty() { fail .NoAddress }
+    kept
+}

@@ -300,7 +300,7 @@ test "0003 AC-4 BUNDLE stores the first 16 valid unique remote UDP destinations"
         let _ = answer(mut s, offer, [ipv4("127.0.0.1")?])?
         assert s.ice.candidates.len() == 16
         for i in 0..16 {
-            assert s.ice.candidates[i] == (0x7f000001u64 << 16) + 10000 + i
+            assert s.ice.candidates[i] == Endpoint { ip: ipv4("127.0.0.1")?, port: (10000 + i).to_u16() }
         }
     }
 }
@@ -331,5 +331,64 @@ test "0003 AC-3 numeric PT matching covers format parameters, RTX and feedback" 
         assert a.negotiated.video.pt == 96 && a.negotiated.video.rtx_pt is .Some(97)
         assert a.negotiated.video.fb_nack && a.sdp.contains("a=rtcp-fb:96 nack\r\n")
         assert a.sdp.contains("a=fmtp:97 apt=96\r\n")
+    }
+}
+
+test "0018 AC-2 AC-4 only the first sixteen unique usable destinations receive UDP checks" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peers: Vec<Native> = []
+        defer close_peers(peers)
+        let offer = video_offer()
+        for field in ["1 tcp 1 127.0.0.1 9999 typ host", "1 udp 1 a.local 9999 typ host",
+                      "1 udp 1 :: 9999 typ host", "1 udp 1 ff02::1 9999 typ host",
+                      "1 udp 1 ::ffff:224.0.0.1 9999 typ host", "2 udp 1 127.0.0.1 9999 typ host",
+                      "1 udp 1 127.0.0.1 0 typ host", "1 udp 1 127.0.0.1 65536 typ host",
+                      "1 udp 1 127.0.0.1 9999 typ"] {
+            offer.push("a=candidate:1 $field\r\n")
+        }
+        for i in 0..17 {
+            let .Some(n) = Rtc.bind_udp() else { fail RtcError.Io }
+            peers.push(n)
+            let port = Rtc.local_port(n)
+            offer.push("a=candidate:$i 1 UDP 123 127.0.0.1 $port typ host\r\n")
+            offer.push("a=candidate:$i 1 udp 123 ::ffff:7f00:1 $port typ host\r\n")
+        }
+        let ips = [ipv4("127.0.0.1")?, ipv6("::ffff:127.0.0.1")?]
+        let a = answer(mut s, offer, ips)?
+        assert a.sdp.split("a=candidate:").len() == 2
+        assert s.ice.candidates.len() == 16
+        let _ = poll(mut s, 0)?
+        let packet = Vec.filled<u8>(512, 0)
+        let source = Endpoint {}
+        for i in 0..16 {
+            assert Rtc.recv(peers[i], mut packet, mut source, 100) >= 20
+            assert source == loopback_peer(s) && std.bytes.load_u16_be(packet, 0) == 1
+        }
+        assert Rtc.recv(peers[16], mut packet, mut source, 10) == 0
+    }
+}
+
+test "0018 AC-1 AC-2 IPv6 identity uses every byte and deduplicates before the local limit" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = ipv6("2001:db8::1")?
+        assert ip == ipv6("2001:0DB8:0:0:0:0:0:1")?
+        assert ip != ipv6("2001:db8:0:1::1")?
+        for text in [":::", "::1%en0", "[::1]", "::", "ff02::1", "::ffff:0.0.0.0", "host.local"] {
+            assert (try ipv6(text)) is .Err(.NoAddress)
+        }
+        let local: Vec<IpAddress> = []
+        for i in 1..18 {
+            let v4 = ipv4("127.0.0.$i")?
+            local.push(v4)
+            local.push(v4)
+        }
+        let a = answer(mut s, video_offer(), local)?
+        assert a.sdp.split("a=candidate:").len() == 17
+        assert a.sdp.contains("a=candidate:16 1 udp 2122256383 127.0.0.16 ")
+        assert !a.sdp.contains("127.0.0.17 ")
     }
 }

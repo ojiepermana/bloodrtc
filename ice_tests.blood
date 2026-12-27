@@ -2,8 +2,8 @@ namespace bloodrtc
 
 // The peer uses a real UDP socket. The caller supplies all STUN timestamps
 // so no test needs a wall clock delay to cross a consent boundary.
-priv fn loopback_peer(peer: Session) -> u64 {
-    (0x7f000001u64 << 16) | peer.port.to_u64()
+priv fn loopback_peer(peer: Session) -> Endpoint {
+    Endpoint { ip: IpAddress { bits: 0x7f000001 }, port: peer.port }
 }
 
 priv fn peer_check(name: str, key: str, nominate: bool) -> Vec<u8> needs { Rtc } fails { DisconnectReason } {
@@ -21,12 +21,12 @@ priv fn peer_check(name: str, key: str, nominate: bool) -> Vec<u8> needs { Rtc }
     std.bytes.Bytes.into_vec(move packet)
 }
 
-priv fn peer_success(id: [u8], key: str, mapped: u64) -> Vec<u8> needs { Rtc } fails { DisconnectReason } {
+priv fn peer_success(id: [u8], key: str, mapped: Endpoint) -> Vec<u8> needs { Rtc } fails { DisconnectReason } {
     let b = stun_header(0x0101, id)
     b.push_u32_be(0x00200008)
     b.push_u16_be(1)
-    b.push_u16_be(mapped.to_u16() ^ 0x2112)
-    b.push_u32_be((mapped >> 16).to_u32() ^ 0x2112a442)
+    b.push_u16_be(mapped.port ^ 0x2112)
+    b.push_u32_be(mapped.ip.bits ^ 0x2112a442)
     sign_binding(mut b, key)?
     std.bytes.Bytes.into_vec(move b)
 }
@@ -39,9 +39,9 @@ priv fn peer_error(id: [u8], key: str, code: u32) -> Vec<u8> needs { Rtc } fails
     std.bytes.Bytes.into_vec(move b)
 }
 
-priv fn receive_binding(peer: Session, from: u64) -> Vec<u8> needs { Rtc } fails { DisconnectReason } {
+priv fn receive_binding(peer: Session, from: Endpoint) -> Vec<u8> needs { Rtc } fails { DisconnectReason } {
     let data = Vec.filled<u8>(512, 0)
-    let source = 0u64
+    let source = Endpoint {}
     let n = Rtc.recv(peer.transport, mut data, mut source, 100)
     if n < 20 || source != from { fail .Io }
     data.slice(0, n.to_u64())
@@ -129,7 +129,7 @@ test "0004 AC-1 AC-2 AC-4 a candidate can answer first and only one matching suc
         reverse_check(mut s, 1000)?
         let first = receive_binding(peer, local)?
         reverse_check(mut s, 1049)?
-        let source = 0u64
+        let source = Endpoint {}
         assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 0) == 0
         reverse_check(mut s, 1050)?
         let second = receive_binding(peer, local)?
@@ -138,8 +138,8 @@ test "0004 AC-1 AC-2 AC-4 a candidate can answer first and only one matching suc
         let success = peer_success(id, s.remote.password, local)?
         let bad = peer_success(id, s.local.password, local)?
         let unknown = peer_success(Vec.filled<u8>(12, 9), s.remote.password, local)?
-        binding_packet(mut s, endpoint ^ 1, success, 1051)?
-        binding_packet(mut s, endpoint ^ 65536, success, 1052)?
+        binding_packet(mut s, Endpoint { ip: endpoint.ip, port: endpoint.port ^ 1 }, success, 1051)?
+        binding_packet(mut s, Endpoint { ip: IpAddress { bits: endpoint.ip.bits ^ 1 }, port: endpoint.port }, success, 1052)?
         binding_packet(mut s, endpoint, bad, 1053)?
         binding_packet(mut s, endpoint, unknown, 1054)?
         binding_packet(mut s, endpoint, success.view_of()[..56], 1055)?
@@ -239,7 +239,7 @@ test "0004 AC-2 AC-3 AC-4 alternative replies cannot grant consent or revoke the
         binding_packet(mut s, candidate, request, 1300)?
         let _ = receive_binding(b, local)?
         reverse_check(mut s, 1349)?
-        let source = 0u64
+        let source = Endpoint {}
         assert Rtc.recv(b.transport, mut b.incoming, mut source, 0) == 0
         reverse_check(mut s, 1350)?
         let retry = receive_binding(b, local)?
@@ -269,7 +269,7 @@ test "0004 AC-1 AC-3 repeated checks cannot postpone initial expiry or consume a
         let _ = receive_binding(peer, local)?
         let first = receive_binding(peer, local)?
         reverse_check(mut s, 1249)?
-        let source = 0u64
+        let source = Endpoint {}
         assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 0) == 0
         reverse_check(mut s, 1250)?
         let retry = receive_binding(peer, local)?
@@ -320,7 +320,7 @@ test "0004 AC-2 AC-3 candidate churn over 35 seconds never starves active consen
             }
             if (now - 1010) % 250 == 0 && now < 36010 {
                 let n = peers[((now - 1010) / 250) % peers.len()]
-                let candidate = (0x7f000001u64 << 16) | Rtc.local_port(n).to_u64()
+                let candidate = Endpoint { ip: IpAddress { bits: 0x7f000001 }, port: Rtc.local_port(n) }
                 binding_packet(mut s, candidate, request, now)?
                 assert s.ice.candidates.contains(candidate) && s.ice.candidates.len() <= 16
             }
@@ -365,7 +365,7 @@ test "0004 AC-3 BUG-001 a send at expiry closes immediately and leaves one event
             assert poll(mut s, 0)? is .Some(.Disconnected(.ConsentExpired))
             assert (try poll(mut s, 0)) is .Err(.Closed)
         }
-        let source = 0u64
+        let source = Endpoint {}
         assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 0) == 0
     }
 }
@@ -425,7 +425,7 @@ test "0004 AC-2 BUG-003 delayed first confirmation uses the latest send for the 
             assert (stats(s).rtt_ms ?? -1.0) == 6010.0 && stats(s).consent_until is .Some(37010)
             assert s.ice.next_check >= 11000 && s.ice.next_check <= 13000
             reverse_check(mut s, 7010)?
-            let source = 0u64
+            let source = Endpoint {}
             assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 0) == 0
         }
     }
@@ -477,7 +477,7 @@ test "0004 AC-2 AC-3 AC-4 BUG-002 signed malformed attributes do not consume a l
         let outbound = receive_binding(peer, local)?
         let id = outbound.view_of()[8..20]
         let success = peer_success(id, s.remote.password, local)?
-        let no_port = peer_success(id, s.remote.password, local & 0xffffffffffff0000)?
+        let no_port = peer_success(id, s.remote.password, Endpoint { ip: local.ip })?
         let reserved = peer_error(id, s.remote.password, 0x00010403)?
         let bad_reason = stun_header(0x0111, id)
         bad_reason.push_u32_be(0x00090005)
@@ -530,7 +530,7 @@ test "0004 AC-1 AC-2 BUG-005 selecting A slows the next probe of B from the prec
             let due = s.ice.next_check
             assert ice_wait(s.ice, 1049, 25) == 25
             assert ice_wait(s.ice, 1240, 25) == 10
-            let source = 0u64
+            let source = Endpoint {}
             reverse_check(mut s, 1050)?
             reverse_check(mut s, 1249)?
             assert Rtc.recv(b.transport, mut b.incoming, mut source, 0) == 0
@@ -539,5 +539,55 @@ test "0004 AC-1 AC-2 BUG-005 selecting A slows the next probe of B from the prec
             assert !std.bytes.eq(next.view_of()[8..20], previous.view_of()[8..20])
             assert s.ice.next_check == due && s.ice.active == active
         }
+    }
+}
+
+test "0018 AC-2 mapped duplicates share one check but a different port cannot consume it" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = video_offer()
+        offer.push("a=candidate:1 1 udp 123 127.0.0.1 5000 typ host\r\n")
+        offer.push("a=candidate:2 1 udp 123 0:0:0:0:0:FFFF:7F00:1 5000 typ host\r\n")
+        offer.push("a=candidate:3 1 udp 123 ::ffff:127.0.0.1 5001 typ host\r\n")
+        let _ = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert s.ice.candidates.len() == 2
+        let first = s.ice.candidates[0]
+        let second = s.ice.candidates[1]
+        reverse_check(mut s, 1000)?
+        assert s.ice.pending.len() == 2
+        let success = peer_success(s.ice.pending[0].id, s.remote.password, loopback_peer(s))?
+        binding_packet(mut s, second, success, 1001)?
+        assert !stats(s).confirmed && s.ice.pending.len() == 2
+        binding_packet(mut s, first, success, 1002)?
+        assert stats(s).confirmed && s.ice.active == first
+    }
+}
+
+test "0018 AC-1 AC-4 one answer sends checks to every supported family from the same port" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let v4 = ipv4("127.0.0.1")?
+        let v6 = ipv6("::1")?
+        let offer = video_offer()
+        offer.push("a=candidate:1 1 udp 123 ::1 ${peer.port} typ host\r\n")
+        offer.push("a=candidate:2 1 udp 123 0:0:0:0:0:0:0:1 ${peer.port} typ host\r\n")
+        offer.push("a=candidate:3 1 udp 123 127.0.0.1 ${peer.port} typ host\r\n")
+        let a = answer(mut s, offer, [v6, v4, v6])?
+        assert s.ice.candidates.len() == (if s.dual { 2u64 } else { 1u64 })
+        assert a.sdp.split("a=candidate:").len() == s.ice.candidates.len() + 1
+        let _ = poll(mut s, 0)?
+        let packet = Vec.filled<u8>(512, 0)
+        let source = Endpoint {}
+        let seen: Vec<IpAddress> = []
+        for _ in 0..s.ice.candidates.len() {
+            assert Rtc.recv(peer.transport, mut packet, mut source, 100) >= 20
+            assert source.port == s.port && std.bytes.load_u16_be(packet, 0) == 1
+            seen.push(source.ip)
+        }
+        assert seen.contains(v4) && seen.contains(v6) == s.dual
     }
 }
