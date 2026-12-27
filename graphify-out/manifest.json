@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798357925.8186977,
-    "seen": 1798358398.831894,
-    "ast_hash": "9815282e49ad6b9f8b3ab580854cd3b8",
-    "semantic_hash": "9815282e49ad6b9f8b3ab580854cd3b8"
+    "mtime": 1798359882.1633592,
+    "seen": 1798360209.438581,
+    "ast_hash": "b2fe97b7853a861beb7126d277f538e4",
+    "semantic_hash": "b2fe97b7853a861beb7126d277f538e4"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -480,10 +480,10 @@
     "semantic_hash": "1d660e8b5187e2f1f51c9f1fb0e8220a"
   },
   "docs/scope/0009-laporan-rtcp-dan-permintaan-keyframe.md": {
-    "mtime": 1798291097.6926587,
-    "seen": 1798292167.36899,
-    "ast_hash": "3f26cc202ee3de001ad247c3eb1c0a8d",
-    "semantic_hash": "3f26cc202ee3de001ad247c3eb1c0a8d"
+    "mtime": 1798360194.9240997,
+    "seen": 1798360209.438582,
+    "ast_hash": "cd181727a8bb76b6fe5dab7207c92409",
+    "semantic_hash": "cd181727a8bb76b6fe5dab7207c92409"
   },
   "docs/scope/0010-pengiriman-ulang-melalui-rtx.md": {
     "mtime": 1798291097.692711,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798358373.4407117,
-    "seen": 1798358398.8318982,
-    "ast_hash": "9fd2c421d75e1c7009ce52380e5c68ef",
-    "semantic_hash": "9fd2c421d75e1c7009ce52380e5c68ef"
+    "mtime": 1798360194.9245992,
+    "seen": 1798360209.438588,
+    "ast_hash": "ed7eb4b12313bf89c5e3694ebca5a59f",
+    "semantic_hash": "ed7eb4b12313bf89c5e3694ebca5a59f"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -636,10 +636,10 @@
     "semantic_hash": "3f6c32db4e7d6489879a6cbae0825940"
   },
   "docs/specs/0009-laporan-rtcp-dan-permintaan-keyframe.md": {
-    "mtime": 1798290567.677983,
-    "seen": 1798292167.3689978,
-    "ast_hash": "6ec64be3c9105e4eec5b64791c4154d5",
-    "semantic_hash": "6ec64be3c9105e4eec5b64791c4154d5"
+    "mtime": 1798360194.9244165,
+    "seen": 1798360209.4385889,
+    "ast_hash": "9716408a005cc1d86d61c511916d1736",
+    "semantic_hash": "9716408a005cc1d86d61c511916d1736"
   },
   "docs/specs/0010-pengiriman-ulang-melalui-rtx.md": {
     "mtime": 1798290567.6767642,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798358373.4409616,
-    "seen": 1798358398.831899,
-    "ast_hash": "10b1f52a3777d319ccd797677310aba9",
-    "semantic_hash": "10b1f52a3777d319ccd797677310aba9"
+    "mtime": 1798360194.9247458,
+    "seen": 1798360209.4385889,
+    "ast_hash": "2a5df573e3b260be31b43586b53767e1",
+    "semantic_hash": "2a5df573e3b260be31b43586b53767e1"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -816,10 +816,10 @@
     "semantic_hash": "a8541ebb822a7123688ca7e5809f9423"
   },
   "native/transport.c": {
-    "mtime": 1798355050.7701373,
-    "seen": 1798355384.6158159,
-    "ast_hash": "a91a53b8b08fc1a0647b422658d6b015",
-    "semantic_hash": "a91a53b8b08fc1a0647b422658d6b015"
+    "mtime": 1798359409.9520087,
+    "seen": 1798360209.438581,
+    "ast_hash": "0e389b05ed8565551533256dc208f292",
+    "semantic_hash": "0e389b05ed8565551533256dc208f292"
   },
   "package.blood": {
     "mtime": 1798292222.5338116,
@@ -852,10 +852,10 @@
     "semantic_hash": "f6df70b060f90ebb9585d324d1ca9452"
   },
   "session.blood": {
-    "mtime": 1798357888.75831,
-    "seen": 1798358398.831888,
-    "ast_hash": "677f3b96b3eed56e150376843ce3d359",
-    "semantic_hash": "677f3b96b3eed56e150376843ce3d359"
+    "mtime": 1798359300.8046174,
+    "seen": 1798360209.43858,
+    "ast_hash": "84bef109c277e3cef0c5c0a458032990",
+    "semantic_hash": "84bef109c277e3cef0c5c0a458032990"
   },
   "session_tests.blood": {
     "mtime": 1798354802.698646,
@@ -876,10 +876,10 @@
     "semantic_hash": "d0bd3a979faa72920f67e15de0954127"
   },
   "video.blood": {
-    "mtime": 1798357858.447418,
-    "seen": 1798358398.831889,
-    "ast_hash": "0d17b9b6c91e623cdd2b872d155a0fdf",
-    "semantic_hash": "0d17b9b6c91e623cdd2b872d155a0fdf"
+    "mtime": 1798359300.805285,
+    "seen": 1798360209.43858,
+    "ast_hash": "d83aa218963a4a2af2c476424aa61efd",
+    "semantic_hash": "d83aa218963a4a2af2c476424aa61efd"
   },
   "sdp_answer.blood": {
     "mtime": 1798347148.1963437,
@@ -1008,10 +1008,10 @@
     "semantic_hash": "c714035dc2e4e2093f0b06cb4bae8b07"
   },
   "media.blood": {
-    "mtime": 1798347148.1957033,
-    "seen": 1798347713.382118,
-    "ast_hash": "5ebf42111c937e402a94be6610b7bce1",
-    "semantic_hash": "5ebf42111c937e402a94be6610b7bce1"
+    "mtime": 1798359932.2103837,
+    "seen": 1798360209.438578,
+    "ast_hash": "8dd87b8c5fdcffe6902e83476565f9e6",
+    "semantic_hash": "8dd87b8c5fdcffe6902e83476565f9e6"
   },
   "transport_tests.blood": {
     "mtime": 1798356488.7851963,
@@ -1240,5 +1240,47 @@
     "seen": 1798358398.8318982,
     "ast_hash": "cd860f2b1d666c877786dffd3526589a",
     "semantic_hash": "cd860f2b1d666c877786dffd3526589a"
+  },
+  "rtcp_tests.blood": {
+    "mtime": 1798359869.2626774,
+    "seen": 1798360209.4385788,
+    "ast_hash": "fb2926eee703e34d132e844e9b07c56e",
+    "semantic_hash": "fb2926eee703e34d132e844e9b07c56e"
+  },
+  "docs/scope/0009-laporan-rtcp-dan-permintaan-keyframe/bugs/BUG-001.md": {
+    "mtime": 1798359957.6364012,
+    "seen": 1798360209.438586,
+    "ast_hash": "6787d5a48cdad57dee4b4aa9835f4782",
+    "semantic_hash": "6787d5a48cdad57dee4b4aa9835f4782"
+  },
+  "docs/scope/0009-laporan-rtcp-dan-permintaan-keyframe/development-report.md": {
+    "mtime": 1798359957.6377835,
+    "seen": 1798360209.438587,
+    "ast_hash": "0e7e4339ba63b9582739f91ac63d3233",
+    "semantic_hash": "0e7e4339ba63b9582739f91ac63d3233"
+  },
+  "docs/scope/0009-laporan-rtcp-dan-permintaan-keyframe/final-report.md": {
+    "mtime": 1798360201.74984,
+    "seen": 1798360209.438587,
+    "ast_hash": "a7fea66f4ba541ae1566720d1f1ec193",
+    "semantic_hash": "a7fea66f4ba541ae1566720d1f1ec193"
+  },
+  "docs/scope/0009-laporan-rtcp-dan-permintaan-keyframe/resume-report.md": {
+    "mtime": 1798359294.6185164,
+    "seen": 1798360209.438587,
+    "ast_hash": "d2d9b9eefdb04b91f0b63ae068c756a8",
+    "semantic_hash": "d2d9b9eefdb04b91f0b63ae068c756a8"
+  },
+  "docs/scope/0009-laporan-rtcp-dan-permintaan-keyframe/review-report.md": {
+    "mtime": 1798360017.7017722,
+    "seen": 1798360209.438588,
+    "ast_hash": "86c68c245dd3ad0b4599640e380e8dc5",
+    "semantic_hash": "86c68c245dd3ad0b4599640e380e8dc5"
+  },
+  "docs/scope/0009-laporan-rtcp-dan-permintaan-keyframe/test-report.md": {
+    "mtime": 1798360171.5189219,
+    "seen": 1798360209.438588,
+    "ast_hash": "018e17467979a4ad6a418a965adb44af",
+    "semantic_hash": "018e17467979a4ad6a418a965adb44af"
   }
 }
