@@ -14,7 +14,7 @@ Aplikasi dapat mengutamakan H.265 (HEVC) dan profil Main10 sebelum menjawab. Pen
     * [x] Kemas unit Annex B dan HVCC, termasuk agregasi parameter dan pemecahan unit besar. (AC-3, AC-4)
     * [x] Cocokkan profil dan paket dengan hasil dekode Main10 di penerima. (AC-1, AC-4)
 * [x] Verifikasi · `/check verify Pengiriman H.265 dan Main10`
-* [ ] Uji · `/test Pengiriman H.265 dan Main10`
+* [x] Uji · `/test Pengiriman H.265 dan Main10`
 
 [Spesifikasi 0008](../specs/0008-pengiriman-h265-dan-main10.md)
 
