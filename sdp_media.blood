@@ -115,6 +115,22 @@ priv fn rtx_pair(part: Section, pts: Vec<u8>, primary: u8) -> Option<u8> fails {
 priv fn playout_uri() -> str { "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay" }
 priv fn twcc_uri() -> str { "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01" }
 
+// Record every supported ID, even if the peer disallows local sending.
+priv fn extension_id(line: str, mut ids: Vec<str>) -> Option<u64> fails { RtcError } {
+    if !line.starts_with("a=extmap:") { return .None }
+    let fields = line[9..].trim().split(" ")
+    if fields.len() < 2 || fields[1].is_empty() { return .None }
+    let spec = fields[0].split("/")
+    if spec.is_empty() || spec.len() > 2 { return .None }
+    let id = sdp_number(spec[0]) ?? 0
+    if id < 1 || id > 14 { return .None }
+    let uri = fields[1]
+    if !ids[id].is_empty() && ids[id] != uri { fail .InvalidOffer }
+    ids[id] = uri.clone()
+    if spec.len() == 2 && spec[1] != "recvonly" && spec[1] != "sendrecv" { return .None }
+    .Some(id)
+}
+
 priv fn video_attributes(mut video: Video, part: Section, mut ids: Vec<str>) fails { RtcError } {
     let pt = "a=rtcp-fb:${video.pt} "
     for line in part.lines {
@@ -124,24 +140,16 @@ priv fn video_attributes(mut video: Video, part: Section, mut ids: Vec<str>) fai
             else if value == "nack pli" { video.fb_nack_pli = true }
             else if value == "ccm fir" { video.fb_ccm_fir = true }
             else if value == "transport-cc" { video.fb_transport_cc = true }
-        } else if line.starts_with("a=extmap:") {
-            let fields = line[9..].trim().split(" ")
-            if fields.len() < 2 || fields[1].is_empty() { continue }
-            let spec = fields[0].split("/")
-            if spec.is_empty() || spec.len() > 2 { continue }
-            let id = sdp_number(spec[0]) ?? 0
-            if id < 1 || id > 14 { continue }
-            let uri = fields[1]
-            if !ids[id].is_empty() && ids[id] != uri { fail .InvalidOffer }
-            ids[id] = uri.clone()
-            if !video.enabled || (spec.len() == 2 && spec[1] != "recvonly" && spec[1] != "sendrecv") { continue }
+        } else if extension_id(line, mut ids)? is .Some(id) {
+            if !video.enabled { continue }
+            let uri = ids[id]
             if uri == playout_uri() { video.playout_delay_ext_id = .Some(id.to_u8()) }
             if uri == twcc_uri() { video.twcc_ext_id = .Some(id.to_u8()) }
         }
     }
 }
 
-priv fn video_choice(session: Section, part: Section, config: Config) -> Video fails { RtcError } {
+priv fn video_choice(session: Section, part: Section, config: Config, mut ids: Vec<str>) -> Video fails { RtcError } {
     let choice = Video {}
     let best = 0u64
     let pts = payloads(part)
@@ -161,7 +169,6 @@ priv fn video_choice(session: Section, part: Section, config: Config) -> Video f
     choice.mid = if part.mid.is_empty() { "0" } else { part.mid.clone() }
     choice.enabled = send_enabled(session, part)?
     choice.rtx_pt = rtx_pair(part, pts, choice.pt)?
-    let ids = Vec.filled<str>(15, "")
     video_attributes(mut choice, session, mut ids)?
     video_attributes(mut choice, part, mut ids)?
     choice
@@ -174,7 +181,7 @@ priv struct Opus {
     fmtp: str = ""
 }
 
-priv fn audio_choice(session: Section, part: Section) -> Option<Opus> fails { RtcError } {
+priv fn audio_choice(session: Section, part: Section, video: Video) -> Option<Opus> fails { RtcError } {
     let pts = payloads(part)
     for line in part.lines {
         if !line.starts_with("a=rtpmap:") { continue }
@@ -183,6 +190,7 @@ priv fn audio_choice(session: Section, part: Section) -> Option<Opus> fails { Rt
         let n = sdp_number(fields[0]) ?? 128
         if n > 127 || !pts.contains(n.to_u8()) { continue }
         let pt = n.to_u8()
+        if pt == video.pt || video.rtx_pt == .Some(pt) { continue }
         let _ = attribute(part, "a=rtpmap:$pt ")?
         let audio = Opus { pt, enabled: send_enabled(session, part)? }
         let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)

@@ -176,11 +176,14 @@ priv fn select_sections(parts: Vec<Section>, config: Config) -> Selection fails 
     }
     if vi == 0 { fail .NoVideo }
     if parts.len() > 2 && parts[vi].mid.is_empty() { fail .InvalidOffer }
-    let video = video_choice(parts[0], parts[vi], config)?
+    let extension_ids = Vec.filled<str>(15, "")
+    let video = video_choice(parts[0], parts[vi], config, mut extension_ids)?
     let selected = Selection { video: vi, owner: vi, negotiated: Negotiated { video } }
     if !group.contains(parts[vi].mid) { return selected }
     if audio != 0 {
-        if audio_choice(parts[0], parts[audio])? is .Some(opus) {
+        if audio_choice(parts[0], parts[audio], selected.negotiated.video)? is .Some(opus) {
+            // Audio shares the ID space but cannot enable video extensions or feedback.
+            for line in parts[audio].lines { let _ = extension_id(line, mut extension_ids)? }
             selected.audio = audio
             if opus.enabled {
                 selected.negotiated.audio_enabled = true
