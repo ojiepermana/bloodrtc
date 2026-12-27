@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: In Progress
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0005](../scope/0005-identitas-peer-dan-proteksi-transport.md) · GA
 

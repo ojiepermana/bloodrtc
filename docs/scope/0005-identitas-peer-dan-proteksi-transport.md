@@ -1,4 +1,4 @@
-# 0005. Identitas peer dan proteksi transport · in-progress · GA
+# 0005. Identitas peer dan proteksi transport · done · GA
 
 [Indeks scope](index.md) · Sesi dan transport · Fase 2. Kendali sesi
 
@@ -16,7 +16,7 @@ Peran klien atau server DTLS mengikuti penawaran. Sesi memakai identitas sementa
 * [x] Verifikasi · `/check verify Identitas peer dan proteksi transport`
 * [x] Uji · `/test Identitas peer dan proteksi transport`
 * [x] Tinjau secara independen · `/check review Identitas peer dan proteksi transport`
-* [ ] Dokumentasikan · `/document Identitas peer dan proteksi transport`
+* [x] Dokumentasikan · `/document Identitas peer dan proteksi transport`
 
 [Spesifikasi 0005](../specs/0005-identitas-peer-dan-proteksi-transport.md)
 
