@@ -52,3 +52,43 @@ Sesi IPv4 kini dapat memilih peer melalui permintaan masuk atau sukses pemeriksa
 ## Test coverage
 
 Delapan tes Blood baru mencakup pemilihan dua arah, RTT, asal keliru, pengulangan, tekanan tabel transaksi, pencabutan dan jadwal saat calon berganti. Tes sesi yang sudah ada memeriksa antrean video pada batas waktu dan saat 403 diterima. Chromium menambahkan skenario pemilihan keluar, penolakan calon dan pengulangan transaksi. Pemeriksaan jalur pengiriman mencakup antrean video, DTLS dan SCTP yang tersedia pada sesi IPv4. Tinjauan ini memakai diff, kode lengkap dan bukti pengembangan yang tersedia. Celah pengujian ada pada empat temuan di atas.
+
+---
+
+# Review kedua, main, 2026-12-27
+
+**Reviewed by**: GPT-6.2 Sol (high), subagent independen `review-ice-2` (penulis GPT-6.3 Astra)
+
+**Scope**: 15 berkas, `main` terhadap `origin/main`, `09f98d658a8bf7507d1e41e00438d1214974fb9a` hingga `faf27f496a468e0766413a1f73b0f832458fcb55`. Perbaikan ditinjau juga sejak `161fc27`.
+
+**Verdict**: Approve with nits
+
+## Summary
+
+Putusan terbaru menyetujui integrasi 0004 dengan satu catatan kecil tentang jeda pemeriksaan calon. Keempat temuan awal selesai. Pemilihan tanpa nominasi, pencocokan transaksi, penghentian kiriman dan pemisahan penolakan calon memenuhi AC-1 sampai AC-4.
+
+## Hasil pemeriksaan ulang
+
+* [BUG-001](bugs/BUG-001.md) selesai. `ready` melepas transport dan menyimpan satu peristiwa. `poll` mengambilnya sekali dan `poll_with` meneruskannya saat callback pertama selesai. Pengamat menerima pemberitahuan dari `finish` satu kali. Lihat `session.blood:215`, `session.blood:388`, `session.blood:418` dan `ice_tests.blood:343`.
+* [BUG-002](bugs/BUG-002.md) selesai. Tes di `ice_tests.blood:458` menghitung ulang integritas dan fingerprint setelah mengubah atribut. Permintaan cacat gagal memilih jalur. Balasan sah pada transaksi yang sama masih memberi RTT 12 ms setelah empat respons cacat.
+* [BUG-003](bugs/BUG-003.md) selesai. `ice.blood:125` mencatat kiriman yang berhasil per tujuan. Pada `ice.blood:282` dan `ice.blood:294`, jawaban untuk kiriman pertama memakai waktu usaha terakhir untuk jadwal. Tes di `ice_tests.blood:400` memeriksa kedua arah pemilihan, RTT 6.010 ms dan tenggat 37.010 ms.
+* [BUG-004](bugs/BUG-004.md) selesai berdasarkan [kontrak publikasi 0023](../../specs/0023-statistik-sesi-untuk-aplikasi.md#L47). Saran awal untuk menerbitkan DTLS lebih dini gugur. `session.blood:158` dan `ice_tests.blood:434` sesuai dengan waktu publikasi yang disyaratkan.
+
+## Minor
+
+### 🟡 Calon lain masih memakai satu jeda 50 ms setelah jalur terpilih, `ice.blood:160`
+
+**Problem**: Misalnya A dan B diperiksa pada 1.000 ms. Baris 141 menjadwalkan keduanya pada 1.050 ms. Jika A menjawab pada 1.012 ms, `select_initial` menghapus transaksi lama dan memilih A. Nilai `next_candidates` masih 1.050 ms. Pada waktu itu `reverse_check` memeriksa B lagi, hanya 50 ms setelah kiriman terakhir.
+
+**Why it matters**: [Spesifikasi 0004](../../specs/0004-pemilihan-peer-dan-persetujuan-ice.md#L54) menetapkan jeda 250 ms bagi calon sesudah ICE terpilih. Setiap calon yang tersisa bisa menerima satu pemeriksaan terlalu dini. Jadwal pemeriksaan aktif A tetap berjalan mandiri.
+
+**Suggested fix**: Saat jalur terpilih, Anda bisa menjadwalkan ulang pemeriksaan calon yang tersisa berdasarkan waktu putaran sebelumnya dan jeda 250 ms. Uji dua tujuan pada jam di atas. Pastikan B baru diperiksa kembali pada 1.250 ms dan jadwal persetujuan A tetap mengikuti kiriman terakhir ke A.
+
+## Strengths
+
+* Pemeriksaan alamat, generasi, ID, umur dan integritas mendahului pemakaian transaksi. Tabel yang penuh tetap melindungi pemeriksaan tujuan aktif.
+* Pemisahan waktu kirim, waktu percobaan terakhir dan waktu balasan menjaga RTT serta tenggat izin saat respons datang terlambat.
+
+## Test coverage
+
+Tinjauan ini menelusuri kedua diff, kode lengkap dan bukti [pengujian terintegrasi](development-report.md#perbaikan-setelah-ulasan-pertama). Laporan mencatat 48 tes Blood lulus di tiap mode serta 22 skenario Chromium lulus pada sumber `71968ed`. Tes di `ice_tests.blood:118` memeriksa jeda 50 ms sebelum pemilihan dengan satu calon. Tes di `ice_tests.blood:214` memeriksa jeda 250 ms saat jalur sudah aktif. Kombinasi dua calon yang sudah diperiksa sebelum pemilihan masih perlu dicakup untuk mengunci waktu peralihan.
