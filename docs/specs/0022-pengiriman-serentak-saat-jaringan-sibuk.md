@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0022](../scope/0022-pengiriman-serentak-saat-jaringan-sibuk.md) · Beta
 
