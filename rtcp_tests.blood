@@ -122,27 +122,28 @@ test "0009 AC-1 both protected SR clocks advance once at 500 ms and skip missed 
         flush_video(mut s)?
         let _ = read_datagram(peer, s)?
         let _ = read_datagram(peer, s)?
-        let start = Rtc.now()
+        let start = Rtc.media_now_ns()
         for elapsed in [0u64, 500, 5000] {
-            send_reports(mut s, start + elapsed)?
+            let now_ns = start + elapsed * 1000000
+            send_reports(mut s, now_ns)?
             let ntp = 0u64
             for video in [true, false] {
                 let packet = read_datagram(peer, s)?
                 assert Rtc.control(peer.transport, mut packet) == 48
                 let source = if video { s.ssrc } else { s.audio_ssrc }
                 let rate = if video { 90u64 } else { 48u64 }
-                let sent = if video { s.video_sender.sent_at } else { s.audio_sender.sent_at }
+                let sent = if video { s.video_sender.sent_ns } else { s.audio_sender.sent_ns }
                 assert std.bytes.load_u32_be(packet, 0) == 0x80c80006
                 assert std.bytes.load_u32_be(packet, 4) == source
                 if video { ntp = std.bytes.load_u64_be(packet, 8) }
                 assert ntp > 0 && std.bytes.load_u64_be(packet, 8) == ntp
-                assert std.bytes.load_u32_be(packet, 16) == ((1000 + start + elapsed - sent) * rate).to_u32()
+                assert std.bytes.load_u32_be(packet, 16) == (1000 * rate + (now_ns - sent) * rate / 1000000).to_u32()
                 assert std.bytes.load_u32_be(packet, 20) == 1
                 let octets = if video { 4u32 } else { 3u32 }
                 assert std.bytes.load_u32_be(packet, 24) == octets
             }
             let attempts = stats(s).sr_attempts
-            send_reports(mut s, start + elapsed + 499)?
+            send_reports(mut s, now_ns + 499000000)?
             assert stats(s).sr_attempts == attempts
         }
         assert stats(s).sr_attempts == 6

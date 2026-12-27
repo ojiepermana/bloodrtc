@@ -84,7 +84,8 @@ priv fn write_video_header(mut s: Session, time: u32, marker: bool) -> u64 {
     s.outgoing.put_u16_be(12, 0xbede)
     s.outgoing.put_u16_be(14, ((header - 16) / 4).to_u16())
     let at = 16u64
-    if s.negotiated.video.playout_delay_ext_id is .Some(id) {
+    let id = s.negotiated.video.playout_delay_ext_id ?? 0
+    if valid_ext_id(id) {
         s.outgoing[at] = (id << 4) | 2
         s.outgoing[at + 1] = (s.playout_delay >> 16).to_u8()
         s.outgoing.put_u16_be(at + 2, s.playout_delay.to_u16())
@@ -275,7 +276,7 @@ pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails 
         packets: Vec.with_capacity<Vec<u8>>(required),
         entries: Vec.with_capacity<Original>(required)
     }
-    s.playout_delay = video_playout_delay(s)
+    update_video_playout(mut s, Rtc.media_now_ns())
     let time = frame.timestamp_90khz
     if aggregate {
         emit_rtp(mut s, mut batch, time, false, .None, parameter_packet(frame))?
@@ -290,5 +291,6 @@ pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails 
     }
     ready(mut s)?
     publish_video(mut s, move batch, Rtc.now())
+    s.media_started = true
     required.to_u32()
 }

@@ -326,26 +326,26 @@ test "0005 AC-3 BUG-003 dropped audio does not affect sender reports at 499 and 
         // Drive the socket result and monotonic clock at the I/O boundary.
         let packet = Vec.filled<u8>(12 + 3 + 10, 0)
         packet.put_u32_be(4, 1000)
-        audio_send_result(mut client.audio_sender, packet, 0, 100)?
-        send_reports(mut client, 100)?
+        audio_send_result(mut client.audio_sender, packet, 0, 100 * 1000000)?
+        send_reports(mut client, 100 * 1000000)?
         assert stats(client).sr_attempts == 0
-        audio_send_result(mut client.audio_sender, packet, 1, 101)?
-        send_reports(mut client, 101)?
+        audio_send_result(mut client.audio_sender, packet, 1, 101 * 1000000)?
+        send_reports(mut client, 101 * 1000000)?
         let first = read_datagram(server, client)?
         assert Rtc.control(server.transport, mut first) == 48
         assert std.bytes.load_u32_be(first, 20) == 1 && std.bytes.load_u32_be(first, 24) == 3
         packet.put_u32_be(4, 1960)
-        audio_send_result(mut client.audio_sender, packet, 1, 121)?
+        audio_send_result(mut client.audio_sender, packet, 1, 121 * 1000000)?
         packet.put_u32_be(4, 2920)
-        audio_send_result(mut client.audio_sender, packet, 0, 141)?
-        send_reports(mut client, 600)?
+        audio_send_result(mut client.audio_sender, packet, 0, 141 * 1000000)?
+        send_reports(mut client, 600 * 1000000)?
         assert stats(client).sr_attempts == 1
-        send_reports(mut client, 601)?
+        send_reports(mut client, 601 * 1000000)?
         assert stats(client).sr_attempts == 2
         let second = read_datagram(server, client)?
         assert Rtc.control(server.transport, mut second) == 48
         assert std.bytes.load_u32_be(second, 16) == 1960 + 480 * 48
         assert std.bytes.load_u32_be(second, 20) == 2 && std.bytes.load_u32_be(second, 24) == 6
-        assert (try audio_send_result(mut client.audio_sender, packet, -1, 700)) is .Err(.Io)
+        assert (try audio_send_result(mut client.audio_sender, packet, -1, 700 * 1000000)) is .Err(.Io)
     }
 }

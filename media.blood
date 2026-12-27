@@ -26,13 +26,14 @@ pub fn send_audio(mut s: Session, opus: [u8], timestamp_48khz: u32) needs { Rtc 
     ready(mut s)?
     if !s.negotiated.audio_enabled || s.negotiated.audio_pt.is_none() { fail .Disabled }
     if s.audio_queue.len() >= 64 { fail .QueueFull }
+    s.media_started = true
     s.audio_queue.push(AudioSlot { opus: opus.to_vec(), timestamp_48khz, version: s.audio_version })
 }
 
 // Only a successful send contributes to the next sender report.
-priv fn audio_send_result(mut sender: Sender, packet: [u8], sent: i32, now: u64) fails { DisconnectReason } {
+priv fn audio_send_result(mut sender: Sender, packet: [u8], sent: i32, now_ns: u64) fails { DisconnectReason } {
     if sent < 0 { fail .Io }
-    if sent == 1 { record_send(mut sender, packet, 12, now) }
+    if sent == 1 { record_send(mut sender, packet, 12, now_ns) }
 }
 
 priv fn flush_audio(mut s: Session) needs { Rtc } fails { DisconnectReason } {
@@ -65,8 +66,11 @@ priv fn flush_audio(mut s: Session) needs { Rtc } fails { DisconnectReason } {
             deadlines(s, Rtc.now())?
             continue
         }
-        audio_send_result(mut s.audio_sender, packet, sent, Rtc.now())?
+        let sent_ns = Rtc.media_now_ns()
+        audio_send_result(mut s.audio_sender, packet, sent, sent_ns)?
         if sent == 1 {
+            s.playout_audio = true
+            update_video_playout(mut s, sent_ns)
             s.audio_packets_sent = add_total(s.audio_packets_sent, 1)
             s.audio_bytes_sent = add_total(s.audio_bytes_sent, wire.to_u64())
         }
@@ -78,18 +82,19 @@ priv struct Sender {
     packets: u32 = 0
     octets: u32 = 0
     timestamp: u32 = 0
-    sent_at: u64 = 0
-    report_due: u64 = 0
+    sent_ns: u64 = 0
+    report_due_ns: u64 = 0
+    clock: Option<MediaClock> = .None
     active: bool = false
 }
 
-priv fn record_send(mut sender: Sender, packet: [u8], header: u64, now: u64) {
+priv fn record_send(mut sender: Sender, packet: [u8], header: u64, now_ns: u64) {
     // SRTP_AES128_CM_SHA1_80 appends a ten-octet authentication tag.
     let payload = packet.len() - header - 10
     sender.packets = (sender.packets.to_u64() + 1).to_u32()
     sender.octets = (sender.octets.to_u64() + payload).to_u32()
     sender.timestamp = std.bytes.load_u32_be(packet, 4)
-    sender.sent_at = now
+    sender.sent_ns = now_ns
     sender.active = true
 }
 
@@ -98,15 +103,45 @@ priv fn remember_lsr(mut s: Session, lsr: u32) {
     s.video_lsr.push(lsr)
 }
 
-priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, now: u64, ntp: u64)
+@derive(Copy)
+priv struct MediaClock { anchor_ns: u64, base: u64, phase: u64 }
+
+// Split before multiplying so every monotonic u64 fits. The phase carries
+// the fraction of a tick across the anchor instead of rounding twice.
+priv fn media_ticks(ns: u64, hz: u64, phase: u64) -> u64 {
+    (ns / 1000000000) * hz + ((ns % 1000000000) * hz + phase) / 1000000000
+}
+
+priv fn media_clock(anchor_ns: u64, hz: u64) -> MediaClock {
+    MediaClock { anchor_ns, base: media_ticks(anchor_ns, hz, 0),
+        phase: ((anchor_ns % 1000000000) * hz) % 1000000000 }
+}
+
+/// Anchor both sender reports to the same capture instant on Rtc.media_now_ns().
+/// Set or replace it after answer and before submitting the first media packet.
+/// The caller still supplies each packet's timestamp on the corresponding clock.
+pub fn set_media_clock(mut s: Session, host_time_ns: u64) needs { Rtc } fails { RtcError } {
+    if s.media_started || phase(s) is .Bound | .Closing | .Closed { fail .WrongState }
+    s.video_sender.clock = .Some(media_clock(host_time_ns, 90000))
+    s.audio_sender.clock = .Some(media_clock(host_time_ns, 48000))
+}
+
+priv fn report_timestamp(sender: Sender, hz: u64, now_ns: u64) -> u32 {
+    if sender.clock is .Some(clock) {
+        if now_ns >= clock.anchor_ns {
+            return (clock.base + media_ticks(now_ns - clock.anchor_ns, hz, clock.phase)).to_u32()
+        }
+    }
+    if now_ns <= sender.sent_ns { return sender.timestamp }
+    (sender.timestamp.to_u64() + media_ticks(now_ns - sender.sent_ns, hz, 0)).to_u32()
+}
+
+priv fn report(mut s: Session, source: u32, sender: Sender, hz: u64, now_ns: u64, ntp: u64)
     needs { Rtc } fails { DisconnectReason } {
-    // Whole RTP wraps can be discarded before multiplying elapsed time.
-    let elapsed = if now > sender.sent_at { now - sender.sent_at } else { 0u64 }
-    let time = sender.timestamp.to_u64() + (elapsed & 0xffffffff) * ticks_per_ms
     s.outgoing.put_u32_be(0, 0x80c80006)
     s.outgoing.put_u32_be(4, source)
     s.outgoing.put_u64_be(8, ntp)
-    s.outgoing.put_u32_be(16, time.to_u32())
+    s.outgoing.put_u32_be(16, report_timestamp(sender, hz, now_ns))
     s.outgoing.put_u32_be(20, sender.packets)
     s.outgoing.put_u32_be(24, sender.octets)
 
@@ -132,22 +167,23 @@ priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, n
 
 // The first successful RTP send starts a source's periodic reports. Both
 // clocks are sampled once per round, even when both sources are due.
-priv fn send_reports(mut s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
-    let video = s.video_sender.active && now >= s.video_sender.report_due
-    let audio = s.audio_sender.active && now >= s.audio_sender.report_due
+priv fn send_reports(mut s: Session, now_ns: u64) needs { Rtc } fails { DisconnectReason } {
+    let video = s.video_sender.active && now_ns >= s.video_sender.report_due_ns
+    let audio = s.audio_sender.active && now_ns >= s.audio_sender.report_due_ns
     if !video && !audio { return }
     let ntp = Rtc.ntp()
     if video {
-        report(mut s, s.ssrc, s.video_sender, 90, now, ntp)?
-        s.video_sender.report_due = now + 500
+        report(mut s, s.ssrc, s.video_sender, 90000, now_ns, ntp)?
+        s.video_sender.report_due_ns = add_total(now_ns, 500000000)
     }
     if audio {
-        report(mut s, s.audio_ssrc, s.audio_sender, 48, now, ntp)?
-        s.audio_sender.report_due = now + 500
+        report(mut s, s.audio_ssrc, s.audio_sender, 48000, now_ns, ntp)?
+        s.audio_sender.report_due_ns = add_total(now_ns, 500000000)
     }
 }
 
-priv fn receiver_blocks(mut s: Session, packet: [u8], arrival: u32) {
+priv fn receiver_blocks(mut s: Session, packet: [u8], arrival: u32) -> bool {
+    let sampled = false
     let count = (packet[0] & 31).to_u64()
     for i in 0..count {
         let at = 8 + 24 * i
@@ -160,8 +196,10 @@ priv fn receiver_blocks(mut s: Session, packet: [u8], arrival: u32) {
         let d = ((2u64 << 32) + arrival.to_u64() - lsr.to_u64() - delay.to_u64()).to_u32()
         if d > 0 && d < 0x80000000 {
             s.rr_rtt_ms = .Some(d.to_f64() * 1000.0 / 65536.0)
+            sampled = true
         }
     }
+    sampled
 }
 
 priv fn fir_entries(mut s: Session, packet: [u8]) -> bool {
@@ -181,7 +219,9 @@ priv fn fir_entries(mut s: Session, packet: [u8]) -> bool {
 
 // Rtc.control authenticates and validates the entire compound, including
 // each report count, feedback length and the final padding, before this pass.
-priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) -> bool needs { Rtc } {
+priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32,
+    media_ns: Option<u64> = .None) -> bool needs { Rtc } {
+    let sampled = false
     let rr = false
     let pli = false
     let fir = false
@@ -195,9 +235,9 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) ->
         let format = packet[0] & 31
         if kind == 201 {
             rr = true
-            receiver_blocks(mut s, packet, arrival)
+            if receiver_blocks(mut s, packet, arrival) { sampled = true }
         } else if kind == 205 && format == 15 {
-            let _ = twcc_feedback(mut s, plain[at..end], Rtc.now_us())
+            if twcc_feedback(mut s, plain[at..end], Rtc.now_us()) { sampled = true }
         } else if kind == 205 && format == 1 && s.negotiated.video.enabled &&
             s.negotiated.video.fb_nack && s.negotiated.video.rtx_pt.is_some() &&
             std.bytes.load_u32_be(packet, 8) == s.ssrc {
@@ -215,6 +255,12 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) ->
     if pli && s.pli_count < std.u64.MAX { s.pli_count += 1 }
     if fir && s.fir_count < std.u64.MAX { s.fir_count += 1 }
     if !s.rtx.requested.is_empty() && s.rtx.nack_count < std.u64.MAX { s.rtx.nack_count += 1 }
+    let impaired = pli || fir || s.rtx.requested.len() >= 4
+    if impaired || sampled {
+        let now_ns = media_ns ?? (now * 1000000)
+        if impaired { s.last_impairment_ns = .Some(now_ns) }
+        update_video_playout(mut s, now_ns)
+    }
     (pli || fir) && request_keyframe(mut s, now)
 }
 
@@ -227,11 +273,12 @@ priv fn request_keyframe(mut s: Session, now: u64) -> bool {
 }
 
 priv fn receive_control(mut s: Session, n: u64, now: u64) -> bool needs { Rtc } fails { DisconnectReason } {
+    let media_ns = Rtc.media_now_ns()
     let arrival = (Rtc.ntp() >> 16).to_u32()
     let len = Rtc.control(s.transport, mut s.incoming.slice_mut(0, n))
     if len <= 0 { return false }
     let buffer = std.mem.take(mut s.incoming)
-    let request = control_feedback(mut s, buffer.view_of()[..len.to_u64()], now, arrival)
+    let request = control_feedback(mut s, buffer.view_of()[..len.to_u64()], now, arrival, .Some(media_ns))
     s.incoming = move buffer
     if !s.rtx.requested.is_empty() { flush_audio(mut s)? }
     let recovery = retransmit(mut s, now)?

@@ -31,7 +31,13 @@ void brtc_advance(int32_t ms) {
     frozen.tv_sec += frozen.tv_nsec / 1000000000L;
     frozen.tv_nsec %= 1000000000L;
 }
+static _Thread_local int32_t calendar;
+void brtc_calendar(int32_t seconds) { calendar = seconds; }
 static int test_clock(clockid_t clock, struct timespec *ts) {
+    if (clock == CLOCK_REALTIME && calendar) {
+        *ts = (struct timespec){calendar, 500000000};
+        return 0;
+    }
     if (clock != CLOCK_MONOTONIC || !frozen.tv_sec) return clock_gettime(clock, ts);
     *ts = frozen;
     return 0;
@@ -83,6 +89,7 @@ cat >> video_tests.blood <<'BLOOD'
 
 priv extern service Receiver {
     fn advance(ms: i32) = "brtc_advance"
+    fn calendar(seconds: i32) = "brtc_calendar"
     fn stall(kind: i32) = "brtc_stall"
     fn retry_status() -> i32 = "brtc_retry_status"
     fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "brtc_open_video"
@@ -119,6 +126,106 @@ priv fn reassemble(peer: Session, sender: Session, seq: u16, count: u16, last: b
         at = next
     }
     assert at == expected.len()
+}
+
+test "0014 receiver AC-1 AC-2 shared nanosecond origin or last send despite calendar jump" {
+    provide { Rtc, Receiver } {
+        for anchor in [0u64, 999999, 1000000000, std.u64.MAX] {
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            assert (try set_media_clock(mut s, 0)) is .Err(.WrongState)
+            let _ = secure_pair(mut peer, mut s)?
+            Receiver.advance(0)
+            defer Receiver.advance(-1)
+            Receiver.calendar(1)
+            defer Receiver.calendar(0)
+            if anchor != std.u64.MAX {
+                set_media_clock(mut s, std.u64.MAX)?
+                set_media_clock(mut s, anchor)?
+            }
+            send_audio(mut s, [0xf8u8, 0xff, 0xfe], 48000)?
+            assert send_video(mut s, VideoFrame { data: [0u8, 0, 1, 0x65, 7], timestamp_90khz: 90000 })? == 1
+            flush_audio(mut s)?
+            flush_video(mut s)?
+            assert (try set_media_clock(mut s, 1)) is .Err(.WrongState)
+            let _ = read_datagram(peer, s)?
+            let _ = read_datagram(peer, s)?
+            let fallback = anchor == std.u64.MAX
+            let ns = if fallback { s.video_sender.sent_ns + 100000000 }
+                else if anchor == 1000000000 { 1017000000u64 } else { 1000000u64 }
+            for seconds in [1u64, 11] {
+                Receiver.calendar(seconds.to_i32())
+                s.video_sender.report_due_ns = 0
+                s.audio_sender.report_due_ns = 0
+                send_reports(mut s, ns)?
+                for video in [true, false] {
+                    let packet = read_datagram(peer, s)?
+                    assert Rtc.control(peer.transport, mut packet) == 48
+                    let source = if video { s.ssrc } else { s.audio_ssrc }
+                    let ms = if fallback { 1100u64 } else { ns / 1000000 }
+                    let rate = if video { 90u64 } else { 48u64 }
+                    assert std.bytes.load_u32_be(packet, 4) == source
+                    assert std.bytes.load_u32_be(packet, 8) == (seconds + 2208988800).to_u32()
+                    assert std.bytes.load_u32_be(packet, 12) == 0x80000000
+                    assert std.bytes.load_u32_be(packet, 16) == (ms * rate).to_u32()
+                }
+            }
+        }
+    }
+}
+
+priv fn check_delay(mut s: Session, peer: Session, enabled: bool, expected: u8)
+    needs { Rtc, Receiver } fails { RtcError, DisconnectReason } {
+    assert send_video(mut s, VideoFrame { data: [0u8, 0, 1, 0x65, 7], timestamp_90khz: 90000 })? == 1
+    flush_video(mut s)?
+    let packet = read_datagram(peer, s)?
+    let n = packet.len().to_i32()
+    let len = Receiver.open_video(peer.transport, mut packet, n)
+    if enabled {
+        assert len == 22 && packet[0] == 0x90
+        assert std.bytes.load_u32_be(packet, 12) == 0xbede0001
+        assert std.bytes.eq(packet.view_of()[16..20], [0x52u8, 0, 0, expected])
+    } else {
+        assert len == 14 && packet[0] == 0x80 && packet[12] == 0x65
+    }
+}
+
+test "0014 receiver AC-3 AC-4 negotiated delay follows audio expiry, path pressure and recovery" {
+    provide { Rtc, Receiver } {
+        for enabled in [true, false] {
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let av = bundled_offer().split("m=application")[0].replace("BUNDLE v d a", "BUNDLE v a")
+            let offer = if enabled { av.replace("a=mid:v", "a=mid:v\r\na=extmap:5 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay") } else { av }
+            let held = secure_offer(mut s, mut peer, offer)?
+            assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+            assert poll(mut s, 25)? is .Some(.Connected)
+            Receiver.advance(0)
+            defer Receiver.advance(-1)
+            s.rr_rtt_ms = .Some(16.0)
+            send_audio(mut s, [0xf8u8, 0xff, 0xfe], 48000)?
+            flush_audio(mut s)?
+            let _ = read_datagram(peer, s)?
+            Receiver.advance(2000)
+            check_delay(mut s, peer, enabled, 35)?
+            Receiver.advance(1)
+            check_delay(mut s, peer, enabled, 0)?
+            s.rr_rtt_ms = .Some(10.0)
+            s.pacer.queue_delay_ms = 40.0
+            s.bwe.loss_rate = 0.02
+            check_delay(mut s, peer, enabled, 13)?
+            s.pacer.queue_delay_ms = 0.0
+            s.bwe.loss_rate = 0.0
+            Receiver.advance(2999)
+            check_delay(mut s, peer, enabled, 10)?
+            Receiver.advance(2)
+            check_delay(mut s, peer, enabled, 2)?
+        }
+    }
 }
 
 test "0013 receiver AC-1 video arrives without audio, with another codec or with no receive permission" {
@@ -172,7 +279,7 @@ test "0013 receiver AC-3 AC-4 open Opus across rollover and drop a blocked packe
             if blocked { Receiver.stall(5) }
             assert poll(mut s, 0)?.is_none()
             assert queued_video(s) == 1 && s.pacer.tokens == -500.0 && s.rtx.history.len() == 0
-            assert s.audio_queue.len() == 0 && s.audio_sender.sent_at == Rtc.now()
+            assert s.audio_queue.len() == 0 && s.audio_sender.sent_ns == Rtc.media_now_ns()
             let first = if blocked { 1u64 } else { 0u64 }
             assert stats(s).audio_packets_sent == 2 - first && stats(s).audio_bytes_sent == 25 * (2 - first)
             for i in first..2 {
@@ -277,7 +384,7 @@ test "0012 receiver AC-3 AC-4 authenticated loss changes the encoder and pacer o
             assert Receiver.open_video(peer.transport, mut packet, n) == 22
             assert std.bytes.load_u16_be(packet, 17) == (65530 + i).to_u16()
         }
-        send_reports(mut s, Rtc.now())?
+        send_reports(mut s, Rtc.media_now_ns())?
         let before = video_rate(s).bytes_ms
         let seen = 0u32
         let calls = 0u32
@@ -463,7 +570,7 @@ test "0010 receiver AC-2 recover three distinct NALs across wrap from one authen
         for repair in [false, true] {
             if repair {
                 // Drain the first SR so that poll can wait for the NACK.
-                send_reports(mut s, Rtc.now())?
+                send_reports(mut s, Rtc.media_now_ns())?
                 let sr = read_datagram(peer, s)?
                 assert Rtc.control(peer.transport, mut sr) == 48
                 let nack = seal_feedback(peer, loss_report(s.ssrc, 65535, 3))?
@@ -524,7 +631,7 @@ test "0010 receiver AC-2 recover without TWCC on bare RTP and playout delay alon
             s.rtx_sequence = 177
             send_original(mut s, 513)?
             let original = read_datagram(peer, s)?
-            send_reports(mut s, Rtc.now())?
+            send_reports(mut s, Rtc.media_now_ns())?
             let sr = read_datagram(peer, s)?
             assert Rtc.control(peer.transport, mut sr) == 48
             let nack = seal_feedback(peer, loss_report(s.ssrc, 513, 0))?

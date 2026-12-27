@@ -125,12 +125,13 @@ void brtc_leave_callback(Transport *t) {
     pthread_mutex_unlock(&lifecycle);
 }
 
-uint64_t brtc_now_us(void) {
+uint64_t brtc_media_now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+    return (uint64_t)t.tv_sec * 1000000000ULL + (uint64_t)t.tv_nsec;
 }
 
+uint64_t brtc_now_us(void) { return brtc_media_now_ns() / 1000; }
 uint64_t brtc_now(void) { return brtc_now_us() / 1000; }
 
 uint64_t brtc_ntp(void) {

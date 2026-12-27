@@ -70,11 +70,40 @@ priv fn path_impaired(s: Session) -> bool {
     s.pacer.overuse || s.pacer.queue_delay_ms >= 35.0 || s.bwe.loss_rate >= 0.02
 }
 
-priv fn video_playout_delay(s: Session) -> u32 {
+// Adapted from TailRTC src/tailrtc_media.c (Lewis Orton), AGPL-3.0.
+// Keep the audio timeout separate from sender activity. SRs continue
+// after audio stops, and a disabled track needs a fresh successful send.
+priv fn update_video_playout(mut s: Session, now_ns: u64) {
+    if path_impaired(s) { s.last_impairment_ns = .Some(now_ns) }
+    if s.playout_audio {
+        let sent = s.audio_sender.sent_ns
+        if s.negotiated.audio_enabled && (now_ns <= sent || now_ns - sent <= 2000000000) {
+            s.playout_delay = pack_playout_delay(0, 35)
+        } else {
+            s.playout_audio = false
+            s.playout_elevated = false
+            s.playout_delay = 0
+        }
+        return
+    }
     let rtt = session_rtt(s) ?? 0.0
-    if rtt <= 0.0 || !path_impaired(s) { return update_playout_delay(s.playout_delay, rtt) }
-    let ms = std.num.clamp(3.0 * rtt + s.pacer.queue_delay_ms + 60.0, 100.0, 350.0)
-    let units = (ms / 10.0).to_u32()
-    if units.to_f64() * 10.0 < ms { units += 1 }
-    pack_playout_delay(0, units)
+    if rtt <= 0.0 { return }
+    if s.last_impairment_ns is .Some(last) {
+        if now_ns <= last || now_ns - last <= 3000000000 {
+            let queue = std.num.max(s.pacer.queue_delay_ms, 0.0)
+            let ms = std.num.clamp(3.0 * rtt + queue + 60.0, 100.0, 350.0)
+            let units = (ms / 10.0).to_u32()
+            if units.to_f64() * 10.0 < ms { units += 1 }
+            s.playout_delay = pack_playout_delay(0, units)
+            s.playout_elevated = true
+            return
+        }
+        s.last_impairment_ns = .None
+    }
+    // Reset the 15 to 20 ms transition band before normal hysteresis.
+    if s.playout_elevated {
+        s.playout_elevated = false
+        s.playout_delay = pack_playout_delay(0, 2)
+    }
+    s.playout_delay = update_playout_delay(s.playout_delay, rtt)
 }

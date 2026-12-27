@@ -148,8 +148,8 @@ priv fn video_wait(mut s: Session, now: u64, limit: u32) -> u32 {
 
 // Transport returns 0 for EAGAIN, 1 for success, 2 for ENOBUFS and 3
 // for EINTR. The sealed slot and its numbers survive every transient result.
-priv fn video_send_result(mut s: Session, result: i32, sent_us: u64) -> bool {
-    let now = sent_us / 1000
+priv fn video_send_result(mut s: Session, result: i32, sent_ns: u64) -> bool {
+    let now = sent_ns / 1000000
     if result == 3 { return true }
     if result == 0 || result == 2 {
         if s.pacer.stalled_at.is_none() { s.pacer.stalled_at = .Some(now) }
@@ -163,8 +163,8 @@ priv fn video_send_result(mut s: Session, result: i32, sent_us: u64) -> bool {
     }
     let packet = s.video_queue[s.video_head].view_of()
     let bytes = packet.len()
-    record_send(mut s.video_sender, packet, video_header_len(s.negotiated.video), now)
-    commit_video_send(mut s, bytes, sent_us)
+    record_send(mut s.video_sender, packet, video_header_len(s.negotiated.video), sent_ns)
+    commit_video_send(mut s, bytes, sent_ns / 1000)
     retire_video(mut s, 1, false)
     true
 }
@@ -177,6 +177,6 @@ priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
         let packet = s.video_queue[s.video_head].view_of()
         let sent = Rtc.send_video(s.transport, s.ice.active, packet)
         if sent < 0 { deadlines(s, Rtc.now())? }
-        if !video_send_result(mut s, sent, Rtc.now_us()) { return }
+        if !video_send_result(mut s, sent, Rtc.media_now_ns()) { return }
     }
 }

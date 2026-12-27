@@ -310,6 +310,9 @@ priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) ne
         }
         s.ice.confirmed = true
         s.ice.rtt_ms = now - sent
+        // A positive ICE sample supersedes any earlier receiver report.
+        if s.ice.rtt_ms > 0 { s.rr_rtt_ms = .None }
+        update_video_playout(mut s, Rtc.media_now_ns())
         if s.ice.first_rtt_ms == 0 { s.ice.first_rtt_ms = s.ice.rtt_ms }
         s.ice.deadline = now + 30000
         return

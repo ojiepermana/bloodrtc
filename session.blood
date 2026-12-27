@@ -94,7 +94,11 @@ pub linear struct Session {
     priv bwe: Bandwidth = Bandwidth {}
     priv pacer: VideoBudget = VideoBudget {}
     priv rtx: Repairs = Repairs {}
+    priv media_started: bool = false
     priv playout_delay: u32 = 0
+    priv playout_audio: bool = false
+    priv playout_elevated: bool = false
+    priv last_impairment_ns: Option<u64> = .None
     priv origin: u64
     priv ice: Ice
     priv sctp_port: u16 = 0
@@ -476,8 +480,9 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     if s.phase == .Connected {
         for sender in [s.video_sender, s.audio_sender] {
             if sender.active {
-                if sender.report_due <= start { wait = 0 }
-                else { wait = std.num.min(wait.to_u64(), sender.report_due - start).to_u32() }
+                let due = sender.report_due_ns / 1000000
+                if due <= start { wait = 0 }
+                else { wait = std.num.min(wait.to_u64(), due - start).to_u32() }
             }
         }
     }
@@ -551,7 +556,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     }
     flush_dtls(mut s)?
     flush_video(mut s)?
-    send_reports(mut s, Rtc.now())?
+    send_reports(mut s, Rtc.media_now_ns())?
     if event.is_none() && recover_video(mut s, Rtc.now()) { event = .Some(.RequestKeyframe) }
     event
 }
