@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: In Progress
 
 [Indeks spesifikasi](index.md) · [Scope 0003](../scope/0003-jawaban-sdp-untuk-beberapa-bagian-media.md) · Beta
 

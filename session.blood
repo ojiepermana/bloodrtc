@@ -39,11 +39,21 @@ pub struct Video {
     pt: u8 = 0
     fmtp: str = ""
     profile_level_id: str = ""
+    h265_profile_id: Option<u8> = .None
+    rtx_pt: Option<u8> = .None
+    playout_delay_ext_id: Option<u8> = .None
+    twcc_ext_id: Option<u8> = .None
+    fb_nack: bool = false
+    fb_nack_pli: bool = false
+    fb_ccm_fir: bool = false
+    fb_transport_cc: bool = false
 }
 
 pub struct Negotiated {
     video: Video = Video {}
     audio_enabled: bool = false
+    audio_pt: Option<u8> = .None
+    audio_stereo: bool = false
     has_application: bool = false
     peer_max_message_size: Option<u32> = .None
 }
@@ -69,7 +79,11 @@ pub linear struct Session {
     priv client: i32 = 0
     priv protected: bool = false
     priv ssrc: u32
+    priv audio_ssrc: u32
+    priv rtx_ssrc: u32
     priv sequence: u16
+    priv twcc_sequence: u16
+    priv playout_delay: u32 = 0
     priv origin: u64
     priv ice: Ice
     priv sctp_port: u16 = 0
@@ -86,13 +100,13 @@ pub linear struct Session {
 /// Poll and send on one owner. Always defer release(move session), even
 /// when calling close earlier to wait for the UDP port to be released.
 pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs { Rtc } fails { RtcError } {
-    if config.preferred_codec != .H264 || config.prefer_h265_main10 || config.tailscale_only ||
+    if config.tailscale_only ||
         (config.mtu != 0 && config.mtu <= 40) || config.min_bps == 0 || config.max_bps < config.min_bps {
         fail .InvalidConfig
     }
     let .Some(transport) = Rtc.bind_udp() else { fail .Io }
     let port = Rtc.local_port(transport)
-    let seed = Vec.filled<u8>(48, 0)
+    let seed = Vec.filled<u8>(58, 0)
     let digest = Vec.filled<u8>(32, 0)
     if Rtc.random(mut seed) != 1 || Rtc.identity(transport, mut digest) != 1 {
         Rtc.release(transport)
@@ -104,10 +118,14 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     }
     let reader = std.bytes.Reader.new(seed.view_of()[26..])
     let origin = ((reader.u64_be() ?? 0) & 0x7fffffffffffffff) | 1
-    let ssrc = (reader.u32_be() ?? 0) | 1
+    // Reserve distinct nonzero low bits for each source in this session.
+    let ssrc = ((reader.u32_be() ?? 0) & 0xfffffffc) | 1
+    let audio_ssrc = ((reader.u32_be() ?? 0) & 0xfffffffc) | 2
+    let rtx_ssrc = ((reader.u32_be() ?? 0) & 0xfffffffc) | 3
     let sequence = reader.u16_be() ?? 0
+    let twcc_sequence = reader.u16_be() ?? 0
     let ice = Ice { tie: reader.u64_be() ?? 0 }
-    Session { transport, port, local, config, observe, origin, ssrc, sequence, ice }
+    Session { transport, port, local, config, observe, origin, ssrc, audio_ssrc, rtx_ssrc, sequence, twcc_sequence, ice }
 }
 
 pub fn phase(s: Session) -> Phase { s.phase }

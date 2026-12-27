@@ -5,6 +5,7 @@ namespace bloodrtc
 priv struct Check { id: Vec<u8>, sent: u64, endpoint: u64 }
 priv struct Ice {
     tie: u64
+    candidates: Vec<u64> = []
     active: u64 = 0
     nominated: bool = false
     confirmed: bool = false

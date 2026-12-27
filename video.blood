@@ -23,7 +23,7 @@ priv fn annex_start(data: [u8], at: u64) -> u64 {
 }
 
 priv fn split_frame(frame: VideoFrame) -> Vec<Nal> fails { RtcError } {
-    if frame.codec != .H264 { fail .CodecMismatch }
+    if frame.codec == .H265 && frame.format != .AnnexB { fail .InvalidFrame }
     let data = frame.data
     if data.len() == 0 { fail .InvalidFrame }
     if data.len() > 4194304 { fail .FrameTooLarge }
@@ -43,22 +43,59 @@ priv fn split_frame(frame: VideoFrame) -> Vec<Nal> fails { RtcError } {
             at = start
             while at < data.len() && annex_start(data, at) == 0 { at += 1 }
         }
-        if start >= at || at > data.len() || data[start] & 128 != 0 ||
-            (data[start] & 31) == 0 || (data[start] & 31) >= 24 { fail .InvalidFrame }
+        if start >= at || at > data.len() || data[start] & 128 != 0 { fail .InvalidFrame }
+        if frame.codec == .H264 {
+            if (data[start] & 31) == 0 || (data[start] & 31) >= 24 { fail .InvalidFrame }
+        } else if at - start < 2 || ((data[start] >> 1) & 63) >= 48 || (data[start + 1] & 7) == 0 {
+            fail .InvalidFrame
+        }
         units.push(Nal { start, end: at })
     }
     units
 }
 
-priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: u16, data: [u8]) needs { Rtc } fails { RtcError } {
-    ready(mut s)?
-    let offset = if fu != 0 { 14u64 } else { 12u64 }
-    s.outgoing[0] = 0x80
+priv fn video_header_len(video: Video) -> u64 {
+    rtp_sender_header_len(video.playout_delay_ext_id ?? 0, video.twcc_ext_id ?? 0)
+}
+
+priv fn write_video_header(mut s: Session, time: u32, marker: bool) -> u64 {
+    let header = video_header_len(s.negotiated.video)
+    s.outgoing[0] = if header == 12 { 0x80u8 } else { 0x90u8 }
     s.outgoing[1] = s.negotiated.video.pt | (if marker { 128u8 } else { 0u8 })
     s.outgoing.put_u16_be(2, s.sequence)
     s.outgoing.put_u32_be(4, time)
     s.outgoing.put_u32_be(8, s.ssrc)
-    if fu != 0 { s.outgoing.put_u16_be(12, fu) }
+    if header == 12 { return header }
+    // RFC 8285 one-byte elements, length in 32-bit words excluding
+    // the extension header. Clear padding on reuse of the packet buffer.
+    s.outgoing.put_u16_be(12, 0xbede)
+    s.outgoing.put_u16_be(14, ((header - 16) / 4).to_u16())
+    let at = 16u64
+    if s.negotiated.video.playout_delay_ext_id is .Some(id) {
+        s.outgoing[at] = (id << 4) | 2
+        s.outgoing[at + 1] = (s.playout_delay >> 16).to_u8()
+        s.outgoing.put_u16_be(at + 2, s.playout_delay.to_u16())
+        at += 4
+    }
+    if s.negotiated.video.twcc_ext_id is .Some(id) {
+        s.outgoing[at] = (id << 4) | 1
+        s.outgoing.put_u16_be(at + 1, s.twcc_sequence)
+        at += 3
+    }
+    while at < header {
+        s.outgoing[at] = 0
+        at += 1
+    }
+    header
+}
+
+priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: u16, data: [u8]) needs { Rtc } fails { RtcError } {
+    ready(mut s)?
+    let offset = write_video_header(mut s, time, marker)
+    if fu != 0 {
+        s.outgoing.put_u16_be(offset, fu)
+        offset += 2
+    }
     let len = offset + std.slice.copy_bytes(mut s.outgoing.slice_mut(offset, offset + data.len()), data)
     let protected = Rtc.protect(s.transport, mut s.outgoing, len.to_i32())
     if protected <= 0 {
@@ -66,6 +103,9 @@ priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: u16, data: [u8]) n
         fail .Protection
     }
     s.sequence = (s.sequence.to_u32() + 1).to_u16()
+    if s.negotiated.video.twcc_ext_id.is_some() {
+        s.twcc_sequence = (s.twcc_sequence.to_u32() + 1).to_u16()
+    }
     s.video_queue.push(s.outgoing.slice(0, protected.to_u64()))
 }
 
@@ -87,18 +127,22 @@ priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
 /// The timestamp is already in the 90 kHz RTP clock domain.
 pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails { RtcError } {
     live(s)?
+    if frame.codec != s.negotiated.video.codec { fail .CodecMismatch }
     let units = split_frame(frame)?
     ready(mut s)?
     if !s.negotiated.video.enabled { fail .Disabled }
     let mtu = if s.config.mtu == 0 { 1200u64 } else { s.config.mtu.to_u64() }
-    let budget = std.num.min(mtu - 20, 1180)
+    let budget = std.num.min(mtu - 20, 1180) - (video_header_len(s.negotiated.video) - 12)
     let required = 0u64
     for unit in units {
         let len = unit.end - unit.start
+        // HEVC is limited to complete Annex B NALs in this sender.
+        if frame.codec == .H265 && len > budget { fail .FrameTooLarge }
         required += if len <= budget { 1 } else { 1 + (len - 2) / (budget - 2) }
     }
     if required > 2048 { fail .FrameTooLarge }
     if s.video_queue.len() + required > 2048 { fail .QueueFull }
+    s.playout_delay = update_playout_delay(s.playout_delay, s.ice.rtt_ms.to_f64())
     let count = 0u32
     for unit in units {
         let last = unit.end == frame.data.len()

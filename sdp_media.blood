@@ -1,0 +1,209 @@
+namespace bloodrtc
+
+priv fn direction(part: Section, fallback: bool) -> bool fails { RtcError } {
+    let can_send = fallback
+    let seen = false
+    for line in part.lines {
+        if line == "a=recvonly" || line == "a=sendrecv" || line == "a=sendonly" || line == "a=inactive" {
+            if seen { fail .InvalidOffer }
+            seen = true
+            can_send = line == "a=recvonly" || line == "a=sendrecv"
+        }
+    }
+    can_send
+}
+
+priv fn send_enabled(session: Section, part: Section) -> bool fails { RtcError } {
+    if !part.lines.contains("a=rtcp-mux") { fail .InvalidOffer }
+    direction(part, direction(session, true)?)?
+}
+
+// Only PTs on this m-line can supply a codec or an RTX association.
+// The RTCP mux range is unavailable even when a mapping is present.
+priv fn payloads(part: Section) -> Vec<u8> {
+    let pts: Vec<u8> = []
+    for i in 3..part.media.len() {
+        let pt = sdp_number(part.media[i]) ?? 128
+        if pt > 127 || (pt >= 64 && pt <= 95) || pts.contains(pt.to_u8()) { continue }
+        pts.push(pt.to_u8())
+    }
+    pts
+}
+
+priv fn h264_choice(pt: u8, fmtp: str) -> Option<(Video, u64)> fails { RtcError } {
+    let profile = "42e01f"
+    let explicit = false
+    let mode = false
+    let asymmetry = false
+    for field in fmtp.split(";") {
+        let item = field.trim()
+        if item == "packetization-mode=1" { mode = true }
+        else if item.starts_with("packetization-mode=") { return .None }
+        if item == "level-asymmetry-allowed=1" { asymmetry = true }
+        if item.starts_with("profile-level-id=") {
+            if explicit { fail .InvalidOffer }
+            explicit = true
+            profile = item[17..].clone()
+        }
+    }
+    if !mode || profile.len() != 6 || !std.enc.is_lower_hex(profile) { return .None }
+    let rank = if !explicit { 0u64 }
+        else if profile.starts_with("6400") || profile.starts_with("640c") { 500 }
+        else if profile.starts_with("4d00") || profile.starts_with("4d40") { 300 }
+        else if profile.starts_with("42e0") { 200 } else { 100 }
+    let encoded = std.enc.hex_decode_vec(profile) ?? []
+    if encoded.len() != 3 { return .None }
+    let score = if explicit { rank + encoded[2].to_u64() } else { 0 }
+    let params = "packetization-mode=1;profile-level-id=$profile"
+    if asymmetry { params.push(";level-asymmetry-allowed=1") }
+    .Some((Video { pt, profile_level_id: profile, fmtp: params }, score))
+}
+
+priv fn h265_choice(pt: u8, fmtp: str, main10: bool) -> Option<(Video, u64)> {
+    let profile: Option<u8> = .None
+    let level = 0u64
+    let max_level = 0u64
+    let params: Vec<str> = []
+    let seen = Set.new<str>()
+    let supported: Vec<str> = ["profile-id", "tier-flag", "level-id", "max-recv-level-id",
+        "sprop-max-don-diff", "profile-space", "interop-constraints", "tx-mode"]
+    for field in fmtp.split(";") {
+        let pair = field.trim().split("=")
+        if pair.len() != 2 { continue }
+        let key = pair[0]
+        if !supported.contains(key) { continue }
+        if !seen.insert(key.clone()) { return .None }
+        let n = sdp_number(pair[1]) ?? 256
+        if key == "profile-id" {
+            if n != 1 && n != 2 { return .None }
+            profile = .Some(n.to_u8())
+        } else if key == "level-id" || key == "max-recv-level-id" {
+            if n > 255 { return .None }
+            if key == "level-id" { level = n } else { max_level = n }
+        } else if key == "sprop-max-don-diff" && n != 0 { return .None }
+        else if key == "tx-mode" && pair[1] != "srst" { return .None }
+        params.push(field.trim())
+    }
+    let rank = if main10 {
+        if profile is .Some(2) { 500u64 } else if profile is .Some(1) { 200 } else { 100 }
+    } else {
+        if profile is .Some(1) { 500u64 } else if profile.is_none() { 200 } else { 0 }
+    }
+    let score = 100 + rank + (if max_level > 0 { max_level } else { level })
+    .Some((Video { codec: .H265, pt, h265_profile_id: profile, fmtp: std.text.join(params, ";") }, score))
+}
+
+priv fn rtx_pair(part: Section, pts: Vec<u8>, primary: u8) -> Option<u8> fails { RtcError } {
+    let best = 128u8
+    for pt in pts {
+        if pt >= best || pt == primary { continue }
+        if !std.text.eq_ignore_ascii_case(attribute(part, "a=rtpmap:$pt ")?, "rtx/90000") { continue }
+        let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
+        let paired = false
+        for field in fmtp.split(";") {
+            let item = field.trim()
+            if !item.starts_with("apt=") { continue }
+            if paired || item != "apt=$primary" { paired = false; break }
+            paired = true
+        }
+        if paired { best = pt }
+    }
+    if best < 128 { return .Some(best) }
+    .None
+}
+
+priv fn playout_uri() -> str { "http://www.webrtc.org/experiments/rtp-hdrext/playout-delay" }
+priv fn twcc_uri() -> str { "http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01" }
+
+priv fn video_attributes(mut video: Video, part: Section, mut ids: Vec<str>) fails { RtcError } {
+    let pt = "a=rtcp-fb:${video.pt} "
+    for line in part.lines {
+        if line.starts_with("a=rtcp-fb:* ") || line.starts_with(pt) {
+            let value = line[(line.find(" ") ?? 0) + 1..].trim()
+            if value == "nack" { video.fb_nack = video.rtx_pt.is_some() }
+            else if value == "nack pli" { video.fb_nack_pli = true }
+            else if value == "ccm fir" { video.fb_ccm_fir = true }
+            else if value == "transport-cc" { video.fb_transport_cc = true }
+        } else if line.starts_with("a=extmap:") {
+            let fields = line[9..].trim().split(" ")
+            if fields.len() < 2 || fields[1].is_empty() { continue }
+            let spec = fields[0].split("/")
+            if spec.is_empty() || spec.len() > 2 { continue }
+            let id = sdp_number(spec[0]) ?? 0
+            if id < 1 || id > 14 { continue }
+            let uri = fields[1]
+            if !ids[id].is_empty() && ids[id] != uri { fail .InvalidOffer }
+            ids[id] = uri.clone()
+            if !video.enabled || (spec.len() == 2 && spec[1] != "recvonly" && spec[1] != "sendrecv") { continue }
+            if uri == playout_uri() { video.playout_delay_ext_id = .Some(id.to_u8()) }
+            if uri == twcc_uri() { video.twcc_ext_id = .Some(id.to_u8()) }
+        }
+    }
+}
+
+priv fn video_choice(session: Section, part: Section, config: Config) -> Video fails { RtcError } {
+    let choice = Video {}
+    let best = 0u64
+    let pts = payloads(part)
+    for pt in pts {
+        let codec = std.text.ascii_upper_str(attribute(part, "a=rtpmap:$pt ")?)
+        if codec != "H264/90000" && codec != "H265/90000" { continue }
+        let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
+        let candidate = if codec == "H264/90000" { h264_choice(pt, fmtp)? }
+            else { h265_choice(pt, fmtp, config.preferred_codec == .H265 && config.prefer_h265_main10) }
+        let .Some(entry) = candidate else { continue }
+        let score = 1 + entry.1 + (if entry.0.codec == config.preferred_codec { 1000u64 } else { 0 })
+        if score < best || (score == best && pt >= choice.pt) { continue }
+        best = score
+        choice = entry.0
+    }
+    if best == 0 { fail .NoVideo }
+    choice.mid = if part.mid.is_empty() { "0" } else { part.mid.clone() }
+    choice.enabled = send_enabled(session, part)?
+    choice.rtx_pt = rtx_pair(part, pts, choice.pt)?
+    let ids = Vec.filled<str>(15, "")
+    video_attributes(mut choice, session, mut ids)?
+    video_attributes(mut choice, part, mut ids)?
+    choice
+}
+
+priv struct Opus {
+    pt: u8
+    enabled: bool
+    stereo: bool = false
+    fmtp: str = ""
+}
+
+priv fn audio_choice(session: Section, part: Section) -> Option<Opus> fails { RtcError } {
+    let pts = payloads(part)
+    for line in part.lines {
+        if !line.starts_with("a=rtpmap:") { continue }
+        let fields = line[9..].trim().split(" ")
+        if fields.len() != 2 || !std.text.eq_ignore_ascii_case(fields[1], "opus/48000/2") { continue }
+        let n = sdp_number(fields[0]) ?? 128
+        if n > 127 || !pts.contains(n.to_u8()) { continue }
+        let pt = n.to_u8()
+        let _ = attribute(part, "a=rtpmap:$pt ")?
+        let audio = Opus { pt, enabled: send_enabled(session, part)? }
+        let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
+        let params: Vec<str> = []
+        let stereo = false
+        for field in fmtp.split(";") {
+            let item = field.trim()
+            if item == "stereo=1" || item == "sprop-stereo=1" { audio.stereo = true }
+            if item.starts_with("stereo=") {
+                if stereo { continue }
+                stereo = true
+            } else if !item.starts_with("minptime=") && !item.starts_with("useinbandfec=") &&
+                !item.starts_with("maxaveragebitrate=") && !item.starts_with("maxplaybackrate=") &&
+                !item.starts_with("usedtx=") && !item.starts_with("cbr=") { continue }
+            params.push(item)
+        }
+        if fmtp.is_empty() { params.push("minptime=10;useinbandfec=1") }
+        if !stereo { params.push("stereo=1") }
+        params.push("sprop-stereo=1")
+        audio.fmtp = std.text.join(params, ";")
+        return .Some(audio)
+    }
+    .None
+}

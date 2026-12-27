@@ -1,0 +1,84 @@
+namespace bloodrtc
+
+priv fn source_lines(mut text: str, ssrc: u32, track: str) {
+    text.push("a=ssrc:$ssrc cname:bloodrtc\r\na=ssrc:$ssrc msid:bloodrtc $track\r\n")
+}
+
+priv fn rtp_lines(mut text: str, enabled: bool, pt: u8, codec: str, params: str) {
+    let direction = if enabled { "sendonly" } else { "inactive" }
+    text.push("a=$direction\r\na=rtcp-mux\r\na=rtpmap:$pt $codec\r\n")
+    if !params.is_empty() { text.push("a=fmtp:$pt $params\r\n") }
+}
+
+priv fn video_lines(mut text: str, s: Session, video: Video) {
+    let codec = if video.codec == .H265 { "H265/90000" } else { "H264/90000" }
+    let pt = video.pt
+    rtp_lines(mut text, video.enabled, pt, codec, video.fmtp)
+    if video.fb_nack { text.push("a=rtcp-fb:$pt nack\r\n") }
+    if video.fb_nack_pli { text.push("a=rtcp-fb:$pt nack pli\r\n") }
+    if video.fb_ccm_fir { text.push("a=rtcp-fb:$pt ccm fir\r\n") }
+    if video.fb_transport_cc { text.push("a=rtcp-fb:$pt transport-cc\r\n") }
+    if video.rtx_pt is .Some(rtx) {
+        text.push("a=rtpmap:$rtx rtx/90000\r\na=fmtp:$rtx apt=$pt\r\n")
+    }
+    if !video.enabled { return }
+    if video.playout_delay_ext_id is .Some(id) { text.push("a=extmap:$id ${playout_uri()}\r\n") }
+    if video.twcc_ext_id is .Some(id) { text.push("a=extmap:$id ${twcc_uri()}\r\n") }
+    text.push("a=msid:bloodrtc video\r\n")
+    if video.rtx_pt.is_some() { text.push("a=ssrc-group:FID ${s.ssrc} ${s.rtx_ssrc}\r\n") }
+    source_lines(mut text, s.ssrc, "video")
+    if video.rtx_pt.is_some() { source_lines(mut text, s.rtx_ssrc, "video") }
+}
+
+priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, client: i32, local_ips: [IpAddress]) -> str fails { RtcError } {
+    let ip = dotted(local_ips[0])
+    let sdp = "v=0\r\no=- ${s.origin} 2 IN IP4 $ip\r\ns=-\r\nt=0 0\r\n"
+    if !selected.mids.is_empty() { sdp.push("a=group:BUNDLE ${std.text.join(selected.mids, " ")}\r\n") }
+    sdp.push("a=msid-semantic: WMS bloodrtc\r\n")
+    let role = if client == 1 { "active" } else { "passive" }
+    let security = "a=ice-ufrag:${s.local.ufrag}\r\na=ice-pwd:${s.local.password}\r\na=fingerprint:sha-256 ${fingerprint(s.local.digest)}\r\na=setup:$role\r\n"
+    let video = selected.negotiated.video
+    for i in 1..parts.len() {
+        let p = parts[i]
+        if i == selected.video {
+            sdp.push("m=video ${s.port} UDP/TLS/RTP/SAVPF ${video.pt}")
+            if video.rtx_pt is .Some(rtx) { sdp.push(" $rtx") }
+            sdp.push("\r\n")
+        } else if i == selected.audio {
+            let .Some(opus) = selected.opus else { fail .AnswerFailed }
+            sdp.push("m=audio ${s.port} UDP/TLS/RTP/SAVPF ${opus.pt}\r\n")
+        } else if i == selected.application {
+            sdp.push("m=application ${s.port} UDP/DTLS/SCTP webrtc-datachannel\r\n")
+        } else {
+            sdp.push("m=${p.media[0]} 0 ${p.media[2]} ${p.media[3]}\r\nc=IN IP4 0.0.0.0\r\n")
+            if !p.mid.is_empty() { sdp.push("a=mid:${p.mid}\r\n") }
+            continue
+        }
+        let mid: view str = if i == selected.video { video.mid } else { p.mid }
+        sdp.push("c=IN IP4 $ip\r\na=mid:$mid\r\n$security")
+        if i == selected.owner {
+            for k in 0..std.num.min(local_ips.len(), 16) {
+                sdp.push("a=candidate:${k + 1} 1 udp ${2122260223 - k * 256} ${dotted(local_ips[k])} ${s.port} typ host\r\n")
+            }
+            sdp.push("a=end-of-candidates\r\n")
+        }
+        if i == selected.video {
+            video_lines(mut sdp, s, video)
+        } else if i == selected.audio {
+            let .Some(opus) = selected.opus else { fail .AnswerFailed }
+            rtp_lines(mut sdp, opus.enabled, opus.pt, "opus/48000/2", opus.fmtp)
+            if opus.enabled {
+                sdp.push("a=msid:bloodrtc audio\r\n")
+                source_lines(mut sdp, s.audio_ssrc, "audio")
+            }
+        } else {
+            sdp.push("a=sctp-port:${selected.sctp}\r\na=max-message-size:262144\r\n")
+        }
+    }
+    // Formatting can grow a legal offer line (e.g. adding Opus defaults).
+    // Never publish a truncated or overlong result.
+    for line in sdp.lines() {
+        if line.len() > 1023 { fail .AnswerFailed }
+    }
+    sdp
+}
