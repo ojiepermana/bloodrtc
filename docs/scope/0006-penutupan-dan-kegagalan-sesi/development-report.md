@@ -10,3 +10,7 @@ Tugas lifecycle pada main. Developer Astra 6.3 (high, subagent dev6) mengimpleme
 | AC-4 | Bind ulang berhasil saat proses masih hidup. Panggilan berikutnya ditolak, antrean kosong, peer tidak menerima datagram tertunda dan handle lama tidak menutup sesi baru. | Enam hasil DEFERRED, CLOSED 0 0 dan port-rebound=true. Pengamatan langsung pada soket uji |
 
 Semua perintah berikut keluar 0. Pemeriksaan akhir mencakup `blood check`, `blood lint` (nol temuan setelah probe menggunakan handle), `BLOOD_NO_VERDICT_CACHE=1 blood test` (62/62), `scripts/session-test.sh` dengan dan tanpa `--release --engine native`, `node --check scripts/browser-ipv4.mjs`, kompilasi C11 dengan `-Wall -Wextra -Werror` dan lima kelompok uji transport C. Verifikasi Chromium memakai salinan sementara skrip dengan daftar skenario target, callback dan message. Simulasi kegagalan hanya ada di salinan paket uji. Tidak ada dependensi atau migrasi baru.
+
+## Perbaikan setelah ulasan
+
+Subagent fix6 (GPT-6.3 Astra high, dikonfirmasi metadata Codex) memperbaiki dua temuan mayor. Leader menambahkan regresi untuk keduanya dan satu tes observer. [BUG-001](bugs/BUG-001.md) dan [BUG-002](bugs/BUG-002.md) gagal sebelum perubahan dan lulus sesudahnya. [BUG-003](bugs/BUG-003.md) memeriksa tiga panggilan dengan observer aktif. Perintah verifikasi di atas kembali keluar 0 dengan 63/63 tes Blood, 7/7 tes penyedia di kedua mode dan enam skenario Chromium (7e5550f4-5fdf-432b-9fae-8c47b8ec3464). Tidak ada perubahan kontrak desain.
