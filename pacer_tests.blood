@@ -1,0 +1,201 @@
+namespace bloodrtc
+
+priv fn tiny_units(count: u64) -> Vec<u8> {
+    let data: Vec<u8> = []
+    for _ in 0..count { data.push_bytes([0u8, 0, 1, 0x61, 2]) }
+    data
+}
+
+test "0011 AC-1 AC-2 reserve all fragments with zero, one and two RTP extensions" {
+    provide { Rtc } {
+        // 760 bytes after the NAL header. FU data budgets are 38, 30 and 26.
+        let data = Vec.filled<u8>(765, 0x55)
+        data.put_u32_be(0, 1)
+        data[4] = 0x65
+        let frame = VideoFrame { data, timestamp_90khz: 90 }
+        for need in [20u64, 26, 30] {
+            for short in [true, false] {
+                let s = create(Config { mtu: 60 }, .None)?
+                defer release(move s)
+                let peer = create(Config {}, .None)?
+                defer release(move peer)
+                let offer = if need == 20 { h264_offer() } else { repair_offer() }
+                if need == 30 {
+                    offer.push("a=extmap:7 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n")
+                }
+                let held = secure_offer(mut s, mut peer, offer)?
+                assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+                assert poll(mut s, 25)? is .Some(.Connected)
+                s.sequence = 100
+                let used = 2048 - need + (if short { 1u64 } else { 0u64 })
+                let prefix = tiny_units(used)
+                assert send_video(mut s, VideoFrame { data: prefix, timestamp_90khz: 0 })? == used.to_u32()
+                let transport = s.twcc_sequence
+                if short {
+                    assert (try send_video(mut s, frame)) is .Err(.QueueFull)
+                    assert s.sequence == (100 + used).to_u16() && s.twcc_sequence == transport
+                    assert s.video_queue.len() == used
+                } else {
+                    assert send_video(mut s, frame)? == need.to_u32()
+                    assert s.sequence == 2148 && s.video_queue.len() == 2048
+                }
+                assert stats(s).video_packets_sent == 0
+            }
+        }
+    }
+}
+
+test "0011 AC-3 cap burst credit and refill at most fifty milliseconds" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        s.rr_rtt_ms = .Some(20.0)
+        refill_video_budget(mut s, 100)
+        assert s.pacer.tokens == 10500.0
+        s.pacer.tokens = -875.0
+        refill_video_budget(mut s, 101)
+        assert s.pacer.tokens == 0.0
+        s.pacer.tokens = -43750.0
+        refill_video_budget(mut s, 200)
+        assert s.pacer.tokens == 0.0
+        refill_video_budget(mut s, 250)
+        assert s.pacer.tokens == 10500.0
+        s.pacer.overuse = true
+        refill_video_budget(mut s, 251)
+        assert s.pacer.tokens == 7000.0
+        s.pacer.overuse = false
+        s.rr_rtt_ms = .Some(14.0)
+        for i in 1..6 { refill_video_budget(mut s, 251 + i * 50) }
+        assert s.pacer.tokens == 262144.0
+    }
+}
+
+test "0011 AC-4 reject 2049 packets and apply one target cut on the next I/O turn" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        let data = tiny_units(2049)
+        let before = s.sequence
+        for _ in 0..2 {
+            let frame = VideoFrame { data, timestamp_90khz: 10 }
+            assert (try send_video(mut s, frame)) is .Err(.FrameTooLarge)
+        }
+        assert s.video_queue.is_empty() && s.sequence == before
+        assert stats(s).slab_drops == 2 && stats(s).target_bitrate_bps == 4000000
+        let target = 0u32
+        let requests = 0u32
+        poll_with(mut s, 0) { mut owner, event =>
+            if event is .TargetBitrate(value) && stats(owner).target_bitrate_bps == value { target = value }
+            if event is .RequestKeyframe { requests += 1 }
+        }?
+        assert target == 3000000 && requests == 1
+        assert poll(mut s, 0)?.is_none() && stats(s).target_bitrate_bps == target
+    }
+}
+
+test "0011 AC-3 AC-4 permanent UDP error discards one slot and leaves the session usable" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        let dest = s.ice.active
+        let data = tiny_units(1)
+        let frame = VideoFrame { data, timestamp_90khz: 90 }
+        assert send_video(mut s, frame)? == 1
+        s.ice.active = 0xffffffff0001
+        flush_video(mut s)?
+        s.ice.active = dest
+        assert stats(s).slab_drops == 1 && stats(s).video_packets_sent == 0
+        assert send_video(mut s, frame)? == 1
+        flush_video(mut s)?
+        assert stats(s).connected && stats(s).video_packets_sent == 1
+        assert read_datagram(peer, s)?.len() == 32
+    }
+}
+
+test "0011 AC-2 AC-4 reclaim sent slots and defer recovery until half full" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        let data = tiny_units(2048)
+        s.sequence = 50
+        assert send_video(mut s, VideoFrame { data, timestamp_90khz: 1 })? == 2048
+        let more = VideoFrame { data: data.view_of()[..100], timestamp_90khz: 2 }
+        assert (try send_video(mut s, more)) is .Err(.QueueFull)
+        assert stats(s).slab_drops == 1 && !s.pacer.oversized
+        retire_video(mut s, 20, false)
+        let saved = s.video_queue[20].clone()
+        assert send_video(mut s, more)? == 20
+        assert s.video_head == 0 && s.video_queue.len() == 2048
+        assert std.bytes.eq(saved, s.video_queue[0]) && s.rtx.pending[0].sequence == 70
+        assert s.rtx.pending[2028].sequence == 2098 && s.rtx.pending[2028].frame_start
+        retire_video(mut s, 1023, false)
+        assert !recover_video(mut s, 1000)
+        retire_video(mut s, 1, false)
+        assert recover_video(mut s, 1000)
+        assert !recover_video(mut s, 1300)
+    }
+}
+
+test "0011 AC-3 only a clean LAN may finish a frame on negative credit" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        let data = tiny_units(2)
+        let frame = VideoFrame { data, timestamp_90khz: 45 }
+        assert send_video(mut s, frame)? == 2
+        assert send_video(mut s, frame)? == 2
+        let now = Rtc.now()
+        s.pacer.refilled_at = .Some(now)
+        s.pacer.tokens = -876.0
+        s.rr_rtt_ms = .Some(20.0)
+        assert video_wait(mut s, now, 100) == 2
+        retire_video(mut s, 1, false)
+        assert !video_ready(mut s, now)
+        s.rr_rtt_ms = .Some(14.0)
+        assert video_ready(mut s, now)
+        retire_video(mut s, 1, false)
+        assert !video_ready(mut s, now)
+    }
+}
+
+test "0011 AC-1 reject small explicit MTUs and cap payload at the default" {
+    provide { Rtc } {
+        for mtu in [1u16, 40] {
+            let rejected = try {
+                let s = create(Config { mtu }, .None)?
+                release(move s)
+                false
+            } catch {
+                RtcError.InvalidConfig => true,
+                err => { fail err }
+            }
+            assert rejected
+        }
+        for mtu in [0u16, 1200, 65535] {
+            let s = create(Config { mtu }, .None)?
+            defer release(move s)
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            repair_pair(mut s, mut peer)?
+            let data = Vec.filled<u8>(1177, 0x55)
+            data.put_u32_be(0, 1)
+            data[4] = 0x61
+            let exact = VideoFrame { data: data.view_of()[..1176], timestamp_90khz: 0 }
+            assert send_video(mut s, exact)? == 1
+            assert send_video(mut s, VideoFrame { data, timestamp_90khz: 1 })? == 2
+            assert s.video_queue[0].len() == 1202 && s.video_queue[1].len() == 1202
+        }
+    }
+}

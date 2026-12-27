@@ -14,6 +14,58 @@ if [ "${1:-}" = --main10 ]; then
     python=${PYTHON:-"$PWD/.blood/hevc/bin/python"}
 fi
 cd "$fixture"
+# Only intercept the next media send in this isolated build. The retry still
+# crosses the real UDP socket and must authenticate at the peer.
+mv native/transport.c native/transport.inc
+cat >native/transport.c <<'C'
+#include <sys/socket.h>
+#include <errno.h>
+#include <stdint.h>
+#include <string.h>
+#include <time.h>
+static _Thread_local struct timespec frozen;
+void brtc_advance(int32_t ms) {
+    if (ms < 0) { frozen.tv_sec = 0; return; }
+    if (!frozen.tv_sec) clock_gettime(CLOCK_MONOTONIC, &frozen);
+    frozen.tv_nsec += ms * 1000000L;
+    frozen.tv_sec += frozen.tv_nsec / 1000000000L;
+    frozen.tv_nsec %= 1000000000L;
+}
+static int test_clock(clockid_t clock, struct timespec *ts) {
+    if (clock != CLOCK_MONOTONIC || !frozen.tv_sec) return clock_gettime(clock, ts);
+    *ts = frozen;
+    return 0;
+}
+#define clock_gettime test_clock
+static _Thread_local int fault, attempts, identical;
+static _Thread_local size_t saved_size;
+static _Thread_local uint8_t saved[1500];
+void brtc_stall(int32_t kind) {
+    fault = kind;
+    attempts = 0;
+    identical = 0;
+}
+int32_t brtc_retry_status(void) { return identical ? attempts : -attempts; }
+static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
+                           const struct sockaddr *addr, socklen_t len) {
+    if (fault && n >= 12 && (((const uint8_t *)data)[1] & 127) == 108) {
+        ++attempts;
+        if (fault == 4) { errno = ENOBUFS; return -1; }
+        if (attempts == 1) {
+            if (n > sizeof saved) return -1;
+            memcpy(saved, data, n);
+            saved_size = n;
+            errno = fault == 1 ? EAGAIN : fault == 2 ? ENOBUFS : EINTR;
+            return -1;
+        }
+        identical = n == saved_size && !memcmp(data, saved, n);
+        fault = 0;
+    }
+    return sendto(fd, data, n, flags, addr, len);
+}
+#define sendto test_sendto
+#include "transport.inc"
+C
 cat >> native/transport.c <<'C'
 
 int32_t brtc_open_video(Transport *t, uint8_t *data, size_t cap, int32_t n) {
@@ -25,6 +77,9 @@ C
 cat >> video_tests.blood <<'BLOOD'
 
 priv extern service Receiver {
+    fn advance(ms: i32) = "brtc_advance"
+    fn stall(kind: i32) = "brtc_stall"
+    fn retry_status() -> i32 = "brtc_retry_status"
     fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "brtc_open_video"
 }
 
@@ -59,6 +114,155 @@ priv fn reassemble(peer: Session, sender: Session, seq: u16, count: u16, last: b
         at = next
     }
     assert at == expected.len()
+}
+
+test "0011 receiver AC-1 AC-2 count FU packets and include extensions in the MTU" {
+    provide { Rtc, Receiver } {
+        for need in [20u64, 26, 30] {
+            let s = create(Config { mtu: 60 }, .None)?
+            defer release(move s)
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            let offer = if need == 20 { h264_offer() } else { repair_offer() }
+            if need == 30 {
+                offer.push("a=extmap:7 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n")
+            }
+            let held = secure_offer(mut s, mut peer, offer)?
+            assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+            assert poll(mut s, 25)? is .Some(.Connected)
+            let data = Vec.filled<u8>(765, 0x55)
+            data.put_u32_be(0, 1)
+            data[4] = 0x65
+            s.sequence = 50
+            assert send_video(mut s, VideoFrame { data, timestamp_90khz: 90 })? == need.to_u32()
+            flush_video(mut s)?
+            let header = if need == 20 { 12u64 } else if need == 26 { 20u64 } else { 24u64 }
+            let total = 0u64
+            for i in 0..need {
+                let packet = read_datagram(peer, s)?
+                let size = packet.len()
+                assert size <= 62 && (size == 62 || i + 1 == need)
+                let len = Receiver.open_video(peer.transport, mut packet, size.to_i32())
+                assert len == (size - 10).to_i32()
+                assert std.bytes.load_u16_be(packet, 2) == (50 + i).to_u16()
+                assert (packet[1] >= 128) == (i + 1 == need)
+                assert packet[header] == 0x7c && (packet[header + 1] & 31) == 5
+                total += size - 10 - header - 2
+            }
+            assert total == 760 && stats(s).video_packets_sent == need
+        }
+    }
+}
+
+test "0011 receiver AC-3 retry the same SRTP bytes and debit once per accepted datagram" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        s.rr_rtt_ms = .Some(20.0)
+        s.sequence = 71
+        s.twcc_sequence = 201
+        for i in 0..3 {
+            let frame = VideoFrame { data: [0u8, 0, 1, 0x61, 7], timestamp_90khz: 45 }
+            assert send_video(mut s, frame)? == 1
+            Receiver.stall((i + 1).to_i32())
+            for _ in 0..4 {
+                assert poll(mut s, 25)?.is_none()
+                if stats(s).video_packets_sent == i + 1 { break }
+                assert stats(s).video_bytes_sent == i * 32
+                assert s.twcc_sequence == (202 + i).to_u16()
+            }
+            assert Receiver.retry_status() == 2
+            assert stats(s).video_packets_sent == i + 1
+            assert stats(s).video_bytes_sent == (i + 1) * 32
+            assert s.twcc_sequence == (202 + i).to_u16()
+            assert s.twcc_history[201 + i].bytes == 32
+            let packet = read_datagram(peer, s)?
+            assert packet.len() == 32
+            assert Receiver.open_video(peer.transport, mut packet, 32) == 22
+            assert std.bytes.load_u16_be(packet, 2) == (71 + i).to_u16()
+            assert std.bytes.load_u16_be(packet, 17) == (201 + i).to_u16()
+            assert packet[20] == 0x61 && packet[21] == 7
+            if i == 0 {
+                let sr = read_datagram(peer, s)?
+                assert Rtc.control(peer.transport, mut sr) == 48
+            }
+        }
+    }
+}
+
+test "0011 receiver AC-3 AC-4 release stalled slots at 151 ms and resume on fresh video" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        Receiver.advance(0)
+        defer Receiver.advance(-1)
+        s.sequence = 71
+        let frame = VideoFrame { data: [0u8, 0, 1, 0x61, 7], timestamp_90khz: 45 }
+        assert send_video(mut s, frame)? == 1
+        assert send_video(mut s, frame)? == 1
+        Receiver.stall(4)
+        assert poll(mut s, 0)?.is_none()
+        assert Receiver.retry_status() == -1
+        Receiver.advance(1)
+        assert poll(mut s, 0)?.is_none()
+        assert Receiver.retry_status() == -1
+        Receiver.advance(1)
+        assert poll(mut s, 0)?.is_none()
+        assert Receiver.retry_status() == -2
+        Receiver.advance(148)
+        assert poll(mut s, 0)?.is_none()
+        assert stats(s).slab_drops == 0 && stats(s).video_packets_sent == 0
+        assert send_video(mut s, frame)? == 1
+        Receiver.advance(1)
+        Receiver.stall(0)
+        assert poll(mut s, 0)? is .Some(.RequestKeyframe)
+        assert stats(s).slab_drops == 2
+        assert poll(mut s, 0)?.is_none()
+        assert stats(s).video_packets_sent == 1
+        let packet = read_datagram(peer, s)?
+        assert Receiver.open_video(peer.transport, mut packet, 32) == 22
+        assert std.bytes.load_u16_be(packet, 2) == 73
+    }
+}
+
+test "0011 receiver AC-3 AC-4 discard stale backlog only past the limit and retain throttled recovery" {
+    provide { Rtc, Receiver } {
+        for overloaded in [true, false] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            repair_pair(mut s, mut peer)?
+            Receiver.advance(0)
+            defer Receiver.advance(-1)
+            let now = Rtc.now()
+            s.rr_rtt_ms = .Some(20.0)
+            s.pacer.overuse = overloaded
+            s.pacer.tokens = -100000.0
+            s.pacer.refilled_at = .Some(now)
+            s.last_keyframe_request = .Some(now)
+            let data = tiny_units(3)
+            assert send_video(mut s, VideoFrame { data, timestamp_90khz: 10 })? == 3
+            let limit = if overloaded { 180i32 } else { 250i32 }
+            Receiver.advance(limit)
+            assert poll(mut s, 0)?.is_none()
+            assert stats(s).slab_drops == 0 && stats(s).video_packets_sent == 0
+            Receiver.advance(1)
+            assert poll(mut s, 0)?.is_none()
+            assert stats(s).slab_drops == 3 && stats(s).video_packets_sent == 0
+            Receiver.advance(298 - limit)
+            assert poll(mut s, 0)?.is_none()
+            Receiver.advance(1)
+            assert poll(mut s, 0)? is .Some(.RequestKeyframe)
+            assert poll(mut s, 0)?.is_none()
+        }
+    }
 }
 
 test "0010 receiver AC-2 recover three distinct NALs across wrap from one authenticated NACK" {
