@@ -88,6 +88,30 @@ Pada AVCC setiap NAL diawali panjang empat byte dalam urutan jaringan. Untuk Ann
 
 [Uji penerima](scripts/video-test.sh) memeriksa muatan setelah membuka SRTP. [Uji Chromium](scripts/browser-ipv4.mjs) memutar gambar merah dari Annex B dan gambar biru dari AVCC dengan parameter terpisah dari masukan gambar.
 
+## Mengirim H.265 dan Main10
+
+Sebelum `answer`, panggil `set_preferred_codec(mut session, .H265)?` lalu `set_prefer_h265_main10(mut session, true)?`. Setelah jawaban berhasil, keduanya mengembalikan `WrongState`. Periksa `negotiated.video` sebelum menyiapkan encoder. Profil 2 berarti Main10, profil 1 berarti Main. Profil yang absen tidak menjamin Main10. Sesi dapat memilih H.264 mode 1 atau gagal dengan `NoVideo` jika tidak ada pilihan yang cocok. `stats(session).negotiated` menyimpan salinan hasil setelah negosiasi. Karena itu `SessionStats` tidak lagi mendukung `Copy`.
+
+Jika jawaban memilih H.265, kirim gambar setelah sesi terhubung. Untuk `.Hvcc`, awali setiap NAL dengan panjang empat byte dalam urutan jaringan. Format `.AnnexB` juga tersedia. Encoder memasok kedalaman warna yang sesuai.
+
+```blood
+let frame = VideoFrame {
+    codec: .H265, format: .Hvcc, data: encoded, timestamp_90khz: 90000,
+    keyframe: true, vps, sps, pps
+}
+let packets = send_video(mut session, frame)?
+```
+
+Berikan VPS, SPS dan PPS mentah jika belum ada di keyframe. Pengirim menyisipkan set lengkap dalam satu AP bila muat. Jika tidak, setiap parameter dikirim terpisah. Unit besar dipecah menjadi FU. Terus panggil `poll` untuk mengirim antrean.
+
+Uji dekode memakai Python 3.11 dengan PyAV dan libx265 hanya pada penerima uji dan pembuat gambar. Jalankan dari akar paket setelah dependensi RTC siap.
+
+```sh
+python3.11 -m venv .blood/hevc
+.blood/hevc/bin/python -m pip install av==18.1.1
+./scripts/video-test.sh --main10
+```
+
 ## Memantau persetujuan ICE
 
 [Scope 0004](docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md) memungkinkan sesi memilih jalur IPv4 dari permintaan STUN yang sah atau balasan atas pemeriksaan kandidat SDP. Browser memegang peran `controlling`. Sesi mempertahankan alamat yang terpilih sampai ditutup.
@@ -104,7 +128,7 @@ Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada
 
 Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu coba lagi dengan sesi yang sama. `NoVideo` berarti video tidak cocok. `InvalidOffer` mencakup MID ganda dan identitas transport yang bertentangan. [Tes negosiasi](sdp_tests.blood) mencakup batas masukan dan percobaan ulang.
 
-`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengaturan lanjutan Opus dan pengiriman ulang RTX mengikuti tahap berikutnya. Jalur HEVC saat ini hanya menerima unit NAL Annex B utuh yang muat dalam satu paket. Uji Chromium menggunakan video H.264.
+`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengaturan lanjutan Opus dan pengiriman ulang RTX mengikuti tahap berikutnya. Uji Chromium menggunakan video H.264.
 
 ## Urutan kerja
 
