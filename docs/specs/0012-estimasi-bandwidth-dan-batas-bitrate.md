@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0012](../scope/0012-estimasi-bandwidth-dan-batas-bitrate.md) · Beta
 
