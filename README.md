@@ -80,6 +80,14 @@ Setelah paket RTP pertama berhasil dikirim, sesi mengirim SR untuk sumber itu la
 
 Jika SDP mengizinkan PLI atau FIR, tangani `RequestKeyframe` dengan meminta encoder menghasilkan gambar acuan baru. Aplikasi tetap mengirim gambar lewat `send_video`. Kedua jenis permintaan berbagi jeda 300 ms. Permintaan selama jeda tidak diputar ulang. `pli_count` dan `fir_count` menghitung tiap jenis yang sah sekali per datagram, termasuk yang tertahan oleh jeda. Sesi menyimpan nomor FIR terakhir untuk setiap SSRC peminta yang menargetkan video ini. Pengulangan nomor yang sama dari peminta itu diabaikan, termasuk setelah peminta lain mengirim FIR.
 
+## Memulihkan paket video dengan RTX
+
+Jika peer menawarkan NACK umum dan `rtx/90000` dengan `apt` yang menunjuk PT video terpilih, jawaban SDP memasangkan kedua SSRC melalui `FID`. Terus panggil `poll` atau `poll_with`. Sesi menangani NACK untuk SSRC video asli dan mengirim ulang muatan melalui SRTP. Peer membaca nomor urut asli dari dua byte pertama muatan RTX.
+
+Riwayat memuat hingga 2.048 paket yang berhasil dikirim. Jika entri sudah tertimpa atau umurnya melewati 2.000 ms, aplikasi dapat menerima `RequestKeyframe` dengan jeda yang sama seperti PLI dan FIR. Permintaan berulang yang terlalu cepat dan anggaran yang habis tidak memicu keyframe. Tanpa RTX, PLI dan FIR tetap tersedia jika disepakati.
+
+`stats(session).nack_count` menghitung satu datagram kontrol sah meski meminta beberapa paket. `video_packets_sent` dan `video_bytes_sent` sudah mencakup `rtx_packets_sent` dan `rtx_bytes_sent`. Hitungan byte memakai panjang datagram UDP setelah proteksi. Kegagalan UDP saat RTX tidak menambah hitungan sukses. NACK berikutnya dapat meminta paket itu lagi.
+
 ## Mengirim H.264
 
 Saat sesi masih `Bound`, aplikasi dapat memanggil `set_preferred_codec(mut session, .H264)?`. H.264 mode 1 sudah menjadi pilihan awal. Sesuaikan encoder dengan `negotiated.video.profile_level_id`. Setelah `Connected`, kirim satu gambar lengkap lewat [send_video](video.blood).
@@ -136,7 +144,7 @@ Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada
 
 Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu coba lagi dengan sesi yang sama. `NoVideo` berarti video tidak cocok. `InvalidOffer` mencakup MID ganda dan identitas transport yang bertentangan. [Tes negosiasi](sdp_tests.blood) mencakup batas masukan dan percobaan ulang.
 
-`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengaturan lanjutan Opus dan pengiriman ulang RTX mengikuti tahap berikutnya. Uji Chromium menggunakan video H.264.
+`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengaturan lanjutan Opus mengikuti tahap berikutnya. Uji Chromium menggunakan video H.264.
 
 ## Urutan kerja
 

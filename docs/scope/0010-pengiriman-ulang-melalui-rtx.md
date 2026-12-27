@@ -9,11 +9,11 @@ Laporan kehilangan (NACK) dapat memicu kiriman pengganti (RTX) bila pasangan PT 
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pengiriman ulang melalui RTX`
-* [ ] Kembangkan · `/develop Pengiriman ulang melalui RTX`
-    * [ ] Hubungkan hasil negosiasi RTX dengan NACK yang sah dan nomor paket asli di penerima. (AC-1, AC-2)
-    * [ ] Cari paket dalam riwayat saat nomor berputar dan minta keyframe bila riwayat tidak lagi tersedia. (AC-2, AC-3)
-    * [ ] Batasi pengiriman ulang dan catat pemakaian anggaran hanya setelah kiriman berhasil. (AC-3, AC-4)
-* [ ] Verifikasi · `/check verify Pengiriman ulang melalui RTX`
+* [x] Kembangkan · `/develop Pengiriman ulang melalui RTX`
+    * [x] Hubungkan hasil negosiasi RTX dengan NACK yang sah dan nomor paket asli di penerima. (AC-1, AC-2)
+    * [x] Cari paket dalam riwayat saat nomor berputar dan minta keyframe bila riwayat tidak lagi tersedia. (AC-2, AC-3)
+    * [x] Batasi pengiriman ulang dan catat pemakaian anggaran hanya setelah kiriman berhasil. (AC-3, AC-4)
+* [x] Verifikasi · `/check verify Pengiriman ulang melalui RTX`
 * [ ] Uji · `/test Pengiriman ulang melalui RTX`
 
 [Spesifikasi 0010](../specs/0010-pengiriman-ulang-melalui-rtx.md)
