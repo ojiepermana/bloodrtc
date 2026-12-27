@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0021](../scope/0021-renegosiasi-dalam-sesi-aktif.md) · Beta
 
