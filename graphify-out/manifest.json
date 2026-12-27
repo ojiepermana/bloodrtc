@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798373454.3721802,
-    "seen": 1798373950.660077,
-    "ast_hash": "2f0cc1c6a1b42aa60db90cbff4fe82a9",
-    "semantic_hash": "2f0cc1c6a1b42aa60db90cbff4fe82a9"
+    "mtime": 1798374217.0254517,
+    "seen": 1798375038.361633,
+    "ast_hash": "dd849fb7e0dd39ee6c2b2edb9e553328",
+    "semantic_hash": "dd849fb7e0dd39ee6c2b2edb9e553328"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -522,10 +522,10 @@
     "semantic_hash": "5d8afd7701fce6e80439282ae19d2f27"
   },
   "docs/scope/0016-pesan-teks-dan-biner.md": {
-    "mtime": 1798291116.5188417,
-    "seen": 1798292167.368993,
-    "ast_hash": "d929b7d45627cb998bf67dee0aea5520",
-    "semantic_hash": "d929b7d45627cb998bf67dee0aea5520"
+    "mtime": 1798374957.3033803,
+    "seen": 1798375038.361634,
+    "ast_hash": "35befa51bd1b7e9e6b6b64f2b34e3ecf",
+    "semantic_hash": "35befa51bd1b7e9e6b6b64f2b34e3ecf"
   },
   "docs/scope/0017-pemulihan-dan-urutan-pesan.md": {
     "mtime": 1798291097.6930277,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798373881.8963456,
-    "seen": 1798373950.6600802,
-    "ast_hash": "2ac6b0cabe1ed31e2b4fd07f68a6a03a",
-    "semantic_hash": "2ac6b0cabe1ed31e2b4fd07f68a6a03a"
+    "mtime": 1798374957.3036826,
+    "seen": 1798375038.3616362,
+    "ast_hash": "213250ce1a6dc2aa729f1166e371a020",
+    "semantic_hash": "213250ce1a6dc2aa729f1166e371a020"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -678,10 +678,10 @@
     "semantic_hash": "b4f16cf4106ec30d9aa60cf7f698d83b"
   },
   "docs/specs/0016-pesan-teks-dan-biner.md": {
-    "mtime": 1798290567.6768947,
-    "seen": 1798292167.369,
-    "ast_hash": "2fb1aa98621a169e684458891ca18c29",
-    "semantic_hash": "2fb1aa98621a169e684458891ca18c29"
+    "mtime": 1798374957.3035219,
+    "seen": 1798375038.3616362,
+    "ast_hash": "35c19facaf77bf3e64481000dd7de759",
+    "semantic_hash": "35c19facaf77bf3e64481000dd7de759"
   },
   "docs/specs/0017-pemulihan-dan-urutan-pesan.md": {
     "mtime": 1798290567.67877,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798373881.8964841,
-    "seen": 1798373950.6600802,
-    "ast_hash": "d6de2f17d3bd6b9e8294c1212bb30ab0",
-    "semantic_hash": "d6de2f17d3bd6b9e8294c1212bb30ab0"
+    "mtime": 1798374957.303836,
+    "seen": 1798375038.361637,
+    "ast_hash": "76da0d8f86e04f1f5542a808f0b00711",
+    "semantic_hash": "76da0d8f86e04f1f5542a808f0b00711"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -810,10 +810,10 @@
     "semantic_hash": "76b835d997b1356f79300c70437fa992"
   },
   "native/sctp.c": {
-    "mtime": 1798373498.4398053,
-    "seen": 1798373950.660071,
-    "ast_hash": "e1f2c95fdfeffeb0a72718279fdd3074",
-    "semantic_hash": "e1f2c95fdfeffeb0a72718279fdd3074"
+    "mtime": 1798374385.539673,
+    "seen": 1798375038.3616269,
+    "ast_hash": "cbc19f9cf2e1c044c9d8af1d996b2a5d",
+    "semantic_hash": "cbc19f9cf2e1c044c9d8af1d996b2a5d"
   },
   "native/transport.c": {
     "mtime": 1798372454.79547,
@@ -828,16 +828,16 @@
     "semantic_hash": "0764b0f72858f8e3497b29692751ce67"
   },
   "probe.blood": {
-    "mtime": 1798373374.1771197,
-    "seen": 1798373950.6600692,
-    "ast_hash": "434bbdc96552823ce4210d1693ff6690",
-    "semantic_hash": "434bbdc96552823ce4210d1693ff6690"
+    "mtime": 1798374103.0115566,
+    "seen": 1798375038.3616252,
+    "ast_hash": "f2283a5ab5cd1afe9a1b4b8c4ac57ec0",
+    "semantic_hash": "f2283a5ab5cd1afe9a1b4b8c4ac57ec0"
   },
   "scripts/browser-ipv4.mjs": {
-    "mtime": 1798373374.1769633,
-    "seen": 1798373950.6600761,
-    "ast_hash": "01fd15f05d8db0c0a47d6142603be9d1",
-    "semantic_hash": "01fd15f05d8db0c0a47d6142603be9d1"
+    "mtime": 1798374124.7279978,
+    "seen": 1798375038.3616278,
+    "ast_hash": "566c7ef8e5bb158d8e30016e41168385",
+    "semantic_hash": "566c7ef8e5bb158d8e30016e41168385"
   },
   "scripts/prepare-rtc.sh": {
     "mtime": 1798292273.8388917,
@@ -852,16 +852,16 @@
     "semantic_hash": "19a5f0215332ad139336407f1b07661e"
   },
   "session.blood": {
-    "mtime": 1798373392.3201385,
-    "seen": 1798373950.66007,
-    "ast_hash": "4d7ad1e93779e4b2adf825924fbf40fe",
-    "semantic_hash": "4d7ad1e93779e4b2adf825924fbf40fe"
+    "mtime": 1798374153.614897,
+    "seen": 1798375038.3616261,
+    "ast_hash": "851c19fd5f98fa3fd6ec3bae46a34d61",
+    "semantic_hash": "851c19fd5f98fa3fd6ec3bae46a34d61"
   },
   "session_tests.blood": {
-    "mtime": 1798373396.0472522,
-    "seen": 1798373950.66007,
-    "ast_hash": "9537d7798e4caf128614f406d024882e",
-    "semantic_hash": "9537d7798e4caf128614f406d024882e"
+    "mtime": 1798374172.1148694,
+    "seen": 1798375038.3616269,
+    "ast_hash": "e26f0355538c23d27c4c4cae352c45b5",
+    "semantic_hash": "e26f0355538c23d27c4c4cae352c45b5"
   },
   "test-preferences.json": {
     "mtime": 1798292229.2144263,
@@ -1014,10 +1014,10 @@
     "semantic_hash": "43c2d6297228068461e9a890ed66ea42"
   },
   "transport_tests.blood": {
-    "mtime": 1798373286.374945,
-    "seen": 1798373950.660071,
-    "ast_hash": "232f77a931488ced3a282ce5a34b1434",
-    "semantic_hash": "232f77a931488ced3a282ce5a34b1434"
+    "mtime": 1798374281.2983947,
+    "seen": 1798375038.3616269,
+    "ast_hash": "dbc4797ac997f57ddca084c75aede102",
+    "semantic_hash": "dbc4797ac997f57ddca084c75aede102"
   },
   "scripts/transport_test.c": {
     "mtime": 1798346850.8126583,
@@ -1146,10 +1146,10 @@
     "semantic_hash": "95f8f77e81ab4abd8284b9d1dde359cb"
   },
   "scripts/video-test.sh": {
-    "mtime": 1798373454.371974,
-    "seen": 1798373950.660077,
-    "ast_hash": "377359aa10025b29eb89e7dda1797fd4",
-    "semantic_hash": "377359aa10025b29eb89e7dda1797fd4"
+    "mtime": 1798374665.996848,
+    "seen": 1798375038.361633,
+    "ast_hash": "0a2dd8e8375e3cdca9228d804b928e8b",
+    "semantic_hash": "0a2dd8e8375e3cdca9228d804b928e8b"
   },
   "docs/scope/0007-pengiriman-h264/bugs/BUG-001.md": {
     "mtime": 1798356826.7249625,
@@ -1512,16 +1512,16 @@
     "semantic_hash": "fb4933cd8a585790f6ceeac2c9a3b5b7"
   },
   "datachannel.blood": {
-    "mtime": 1798373508.3164973,
-    "seen": 1798373950.660068,
-    "ast_hash": "42ba6f81fc4da038efea7ae3e8e31529",
-    "semantic_hash": "42ba6f81fc4da038efea7ae3e8e31529"
+    "mtime": 1798374311.4588742,
+    "seen": 1798375038.361624,
+    "ast_hash": "89ef5758d4ff460072bdf745e307c899",
+    "semantic_hash": "89ef5758d4ff460072bdf745e307c899"
   },
   "scripts/sctp_test.c": {
-    "mtime": 1798373473.0742464,
-    "seen": 1798373950.660077,
-    "ast_hash": "f81310deaa12850361291580a8129594",
-    "semantic_hash": "f81310deaa12850361291580a8129594"
+    "mtime": 1798374345.4264297,
+    "seen": 1798375038.361632,
+    "ast_hash": "462e5a90086f64c97c94fd973cfa51a1",
+    "semantic_hash": "462e5a90086f64c97c94fd973cfa51a1"
   },
   "docs/scope/0015-pembukaan-dan-pemilihan-kanal/development-report.md": {
     "mtime": 1798373580.8747618,
@@ -1552,5 +1552,41 @@
     "seen": 1798373950.6600802,
     "ast_hash": "52c60cf1834298d7d74ccde62d925a93",
     "semantic_hash": "52c60cf1834298d7d74ccde62d925a93"
+  },
+  "docs/scope/0016-pesan-teks-dan-biner/bugs/BUG-001.md": {
+    "mtime": 1798374706.5621657,
+    "seen": 1798375038.361634,
+    "ast_hash": "24efe6cfcea241c4b3fde4e4a0ca5574",
+    "semantic_hash": "24efe6cfcea241c4b3fde4e4a0ca5574"
+  },
+  "docs/scope/0016-pesan-teks-dan-biner/development-report.md": {
+    "mtime": 1798374706.5645094,
+    "seen": 1798375038.361635,
+    "ast_hash": "834dade8cac7efe715972c4f1c34ce2f",
+    "semantic_hash": "834dade8cac7efe715972c4f1c34ce2f"
+  },
+  "docs/scope/0016-pesan-teks-dan-biner/final-report.md": {
+    "mtime": 1798374957.599525,
+    "seen": 1798375038.361635,
+    "ast_hash": "b119722dae348508f57950f299906638",
+    "semantic_hash": "b119722dae348508f57950f299906638"
+  },
+  "docs/scope/0016-pesan-teks-dan-biner/resume-report.md": {
+    "mtime": 1798374080.8869462,
+    "seen": 1798375038.361635,
+    "ast_hash": "9dfc22b59ea3d4b86450eaaecfc20f2b",
+    "semantic_hash": "9dfc22b59ea3d4b86450eaaecfc20f2b"
+  },
+  "docs/scope/0016-pesan-teks-dan-biner/review-report.md": {
+    "mtime": 1798374807.318621,
+    "seen": 1798375038.361635,
+    "ast_hash": "8e3835c3416e62ba57b1d9eeaae78a66",
+    "semantic_hash": "8e3835c3416e62ba57b1d9eeaae78a66"
+  },
+  "docs/scope/0016-pesan-teks-dan-biner/test-report.md": {
+    "mtime": 1798374935.3025308,
+    "seen": 1798375038.3616362,
+    "ast_hash": "b3ac66341648f55f0e13f52a27fa7692",
+    "semantic_hash": "b3ac66341648f55f0e13f52a27fa7692"
   }
 }
