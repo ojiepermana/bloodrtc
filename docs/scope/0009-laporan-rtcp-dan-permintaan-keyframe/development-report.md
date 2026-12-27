@@ -12,3 +12,7 @@ Basis main a53944f, tugas rtcp. Rancangan pada baris 11 sudah selesai. Metadata 
 `blood check`, `blood lint`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (77/77 termasuk enam tes 0009) dan uji C di README (5/5) keluar dengan kode 0. Lint menyarankan peninjauan ukuran VideoFrame 72 byte yang sudah ada. Uji Chromium awal melalui `node scripts/browser-ipv4.mjs` memperlihatkan 50 paket audio dan laporan audio/video pada activeBundle dan bundle. Penguji independen memeriksa ulang revisi akhir setelah penyesuaian presisi NTP.
 
 Riwayat memakai 64 SR video dan maksimal 16 peminta FIR per sesi sesuai batas sumber transport. NACK, TWCC dan acuan waktu tangkap bersama tetap mengikuti scope masing-masing.
+
+## Perbaikan setelah ulasan
+
+[BUG-001](bugs/BUG-001.md) mengoreksi penanganan peminta ke-17 ketika 16 peminta sebelumnya mengisi riwayat dalam satu datagram gabungan. Riwayat sekarang mengikuti urutan aktivitas. Tes terarah lulus, termasuk pengulangan yang memperbarui urutan. `blood check`, `blood lint` dan `BLOOD_NO_VERDICT_CACHE=1 blood test` lulus dengan kode 0, 78/78 termasuk tujuh tes 0009. Saran VideoFrame tetap ada.

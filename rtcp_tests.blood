@@ -231,3 +231,35 @@ test "0009 AC-2 AC-3 skip foreign RR blocks, unnegotiated feedback and FIR paddi
         assert stats(active).fir_count == 1
     }
 }
+
+test "0009 AC-3 BUG-001 new FIR requester after a full compound history" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let offer = video_offer()
+        offer.push("a=rtcp-fb:96 ccm fir\r\n")
+        let held = secure_offer(mut s, mut peer, offer)?
+        assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        let compound: Vec<u8> = []
+        for requester in 1..17 {
+            for byte in refresh_command(requester.to_u32(), s.ssrc, 7) { compound.push(byte) }
+        }
+        let first = seal_feedback(peer, compound)?
+        assert Rtc.send(peer.transport, loopback_peer(s), first) == 1
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert stats(s).fir_count == 1
+        let next = refresh_command(17, s.ssrc, 7)
+        let recent = refresh_command(16, s.ssrc, 7)
+        let now = Rtc.now() + 300
+        let oldest = refresh_command(1, s.ssrc, 7)
+        assert !control_feedback(mut s, oldest, now - 1, 0)
+        assert control_feedback(mut s, next, now, 0)
+        assert !control_feedback(mut s, oldest, now + 300, 0)
+        assert !control_feedback(mut s, next, now + 300, 0)
+        assert !control_feedback(mut s, recent, now + 301, 0)
+        assert stats(s).fir_count == 2
+    }
+}

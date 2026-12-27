@@ -147,13 +147,15 @@ priv fn fir_entries(mut s: Session, packet: [u8]) -> bool {
         let at = 12 + 8 * i
         if std.bytes.load_u32_be(packet, at) != s.ssrc { continue }
         let number = packet[at + 4]
-        // One video target per session. Keep the same source bound
-        // as the provider, including requesters inside a compound.
-        if s.last_fir.lookup(requester) is .Some(previous) {
-            if previous == number { continue }
-        } else if s.last_fir.len() == 16 { return false }
+        // Keep the 16 most recent requesters for this video. Even a
+        // duplicate moves its requester to the end of insertion order.
+        let previous = s.last_fir.shift_remove(requester)
+        if s.last_fir.len() == 16 {
+            let oldest = s.last_fir.keys_view()[0]
+            let _ = s.last_fir.shift_remove(oldest)
+        }
         s.last_fir.insert(requester, number)
-        changed = true
+        if previous != .Some(number) { changed = true }
     }
     changed
 }

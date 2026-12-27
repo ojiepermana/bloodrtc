@@ -78,7 +78,7 @@ Setelah paket RTP pertama berhasil dikirim, sesi mengirim SR untuk sumber itu la
 
 `stats(session).rtt_ms` memakai RTT ICE sampai RR merujuk salah satu dari 64 SR video terakhir yang berhasil dikirim. Blok untuk sumber lain dan selisih waktu yang tidak masuk akal mempertahankan sampel terakhir. Jumlah `rr_received` dapat bertambah meski RTT tetap.
 
-Jika SDP mengizinkan PLI atau FIR, tangani `RequestKeyframe` dengan meminta encoder menghasilkan gambar acuan baru. Aplikasi tetap mengirim gambar lewat `send_video`. Kedua jenis permintaan berbagi jeda 300 ms. Permintaan selama jeda tidak diputar ulang. `pli_count` dan `fir_count` menghitung tiap jenis yang sah sekali per datagram, termasuk yang tertahan oleh jeda. Pengulangan nomor FIR terakhir dari peminta yang sama untuk video itu tidak dihitung.
+Jika SDP mengizinkan PLI atau FIR, tangani `RequestKeyframe` dengan meminta encoder menghasilkan gambar acuan baru. Aplikasi tetap mengirim gambar lewat `send_video`. Kedua jenis permintaan berbagi jeda 300 ms. Permintaan selama jeda tidak diputar ulang. `pli_count` dan `fir_count` menghitung tiap jenis yang sah sekali per datagram, termasuk yang tertahan oleh jeda. Sesi mengingat nomor FIR terakhir dari 16 peminta yang paling baru aktif. Nomor yang sama dari peminta yang masih tercatat tidak dihitung lagi. Jika peminta sudah keluar dari riwayat, FIR berikutnya dihitung sebagai permintaan baru.
 
 ## Mengirim H.264
 
