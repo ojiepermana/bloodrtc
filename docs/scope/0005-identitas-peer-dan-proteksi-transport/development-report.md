@@ -34,3 +34,13 @@ Darwin arm64, Blood 0.0.23, Apple clang 21, OpenSSL 3.5.10, libSRTP 2.8.3, usrsc
 Draf pertama uji fragmen mengasumsikan satu ClientHello utuh. Chromium sudah mengirim dua bagian. Uji kini menangani kedua bentuk masukan dan memeriksa pemulihan setelah urutannya dibalik. Uji berlangsung pada satu komputer. Pengujian peramban lain dan perangkat terpisah mengikuti scope kompatibilitas. Interpretasi umpan balik RTCP lanjutan tetap di 0009.
 
 Kotak pengembangan, tiga rincian dan verifikasi pada [scope](../0005-identitas-peer-dan-proteksi-transport.md) dicentang setelah pemeriksaan. Penilaian independen dan pengujian ulang memakai revisi terintegrasi.
+
+## Verifikasi ulang 27 Desember 2026
+
+[Tinjauan pertama](review-report.md) membatalkan penilaian awal AC-4 dan meminta perbaikan laporan pengirim serta cakupan uji. Developer ketiga (GPT-6.3 Astra high) memperbaiki kode di `f6c8e03`. Leader menambahkan empat regresi dan catatan masalah di `0fa388d`. Pada salinan `2ca6803` dengan tes yang dapat dijalankan di revisi lama, dua dari sepuluh tes gagal sesuai temuan.
+
+* [BUG-001](bugs/BUG-001.md) — TWCC terpotong dalam datagram gabungan semula menaikkan hitungan RR dari 0 menjadi 1. Kini seluruh struktur diperiksa sebelum penghitung berubah. Laporan baru yang valid tetap diterima.
+* [BUG-002](bugs/BUG-002.md) — Paket SRTCP lama berukuran 42 byte. Peer kini membuka paket 62 byte dan memeriksa SR beserta SDES dengan CNAME yang sama seperti di SDP.
+* [BUG-003](bugs/BUG-003.md) — Tes mencakup batas antrean 64 paket Opus, hasil pengiriman sibuk, serta jadwal laporan pada 499 dan 500 ms. Kondisi soket sibuk disimulasikan pada fungsi penanganan hasil pengiriman.
+
+Semua perintah di atas diulang dan keluar dengan kode 0. Pemeriksaan Blood dan lint bersih. Kedua mode Blood lulus 60 tes, termasuk 11 tes 0005. Pemeriksaan sintaks C dan Node serta lima kelompok uji native lulus. Chromium lulus 26 skenario pada mode biasa (`9d7a0d1d-feca-4c5e-bbfc-59cb0eeefb7d`) dan 26 pada mode rilis (`bb8258c7-2ad8-449d-924b-0fc95731aa69`). Pemeriksaan enam kombinasi kegagalan penyedia di salinan sementara juga lulus. Berkas kode dan tes yang diperbaiki tidak berubah selama pengujian.
