@@ -1,6 +1,7 @@
 // Run from the package root after scripts/prepare-rtc.sh and --browser.
 // Offer and answer travel over private pipes only. Never log raw SDP.
 import { execFileSync, spawn } from 'node:child_process'
+import { readdirSync } from 'node:fs'
 import { createSocket } from 'node:dgram'
 import { once } from 'node:events'
 import { createRequire } from 'node:module'
@@ -14,11 +15,12 @@ const tools = resolve('.blood/rtc-tools')
 process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(tools, 'browsers')
 const { chromium } = createRequire(import.meta.url)(resolve(tools, 'node_modules/playwright'))
 const release = process.argv.includes('--release')
-const exe = resolve(release ? '.blood/probe-release' : '.blood/probe')
+const suffix = process.platform === 'win32' ? '.exe' : ''
+const exe = resolve((release ? '.blood/probe-release' : '.blood/probe') + suffix)
 execFileSync('blood', ['build', ...(release ? ['--release'] : []), 'bloodrtc.probe.main', '-o', exe], { stdio: 'pipe' })
 
 function frame(color) {
-  return execFileSync(resolve(tools, 'ffmpeg'), [
+  return execFileSync(resolve(tools, 'ffmpeg' + suffix), [
     '-v', 'error', '-f', 'lavfi', '-i', 'color=c=' + color + ':s=' + (color === 'red' ? '320x240' : '1280x720') + ':r=30',
     '-frames:v', '1', '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.1',
     '-threads', '1', '-preset', 'ultrafast', '-tune', 'zerolatency', '-f', 'h264', '-'
@@ -50,8 +52,31 @@ const bursts = {
   bytes: [0, 262144, 2]
 }
 
-async function offer(page, app, large, mode, limit) {
-  return page.evaluate(async ({app, large, mode, limit}) => {
+// Repeating a steady 20 ms packet preserves the phase of a 1 kHz sine.
+// At 64 kbit/s CBR each Opus packet is exactly 160 bytes. Skip encoder startup.
+function tonePacket() {
+  const frames = execFileSync(resolve(tools, 'ffmpeg' + suffix), [
+    '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=1000:sample_rate=48000:duration=0.2',
+    '-map', '0:a', '-c:a', 'libopus', '-b:a', '64000', '-vbr', 'off', '-frame_duration', '20', '-f', 'data', '-'
+  ])
+  check(frames.length >= 960 && frames.length % 160 === 0, 'unexpected Opus packet size')
+  return frames.subarray(800, 960).toString('hex')
+}
+
+function descriptors(pid) {
+  if (process.platform === 'linux') return readdirSync('/proc/' + pid + '/fd').length
+  if (process.platform === 'darwin') {
+    const rows = execFileSync('lsof', ['-nP', '-a', '-p', String(pid), '-Ff'], {encoding: 'utf8'})
+    return rows.split('\n').filter(row => /^f\d+$/.test(row)).length
+  }
+  if (process.platform === 'win32') {
+    return Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', '(Get-Process -Id ' + pid + ').HandleCount']))
+  }
+  throw new Error('missing handle counter')
+}
+
+async function offer(page, app, large, mode, limit, listen) {
+  return page.evaluate(async ({app, large, mode, limit, listen}) => {
     const pc = new RTCPeerConnection({iceServers: []})
     const video = document.createElement('video')
     video.muted = true
@@ -70,8 +95,31 @@ async function offer(page, app, large, mode, limit) {
       if (color && observed.pixels.at(-1) !== color) observed.pixels.push(color)
     }
     requestAnimationFrame(sample)
+    // Chromium starts WebRTC audio playout when a media element consumes the track.
+    const stream = new MediaStream()
     pc.ontrack = event => {
-      if (event.track.kind === 'video') video.srcObject = new MediaStream([event.track])
+      if (listen || event.track.kind === 'video') stream.addTrack(event.track)
+      if (event.track.kind === 'video') video.srcObject = stream
+      if (listen && event.track.kind === 'audio') {
+        const context = new AudioContext({sampleRate: 48000})
+        const source = context.createMediaStreamSource(stream)
+        const analyser = context.createAnalyser()
+        const mute = context.createGain()
+        mute.gain.value = 0
+        source.connect(analyser).connect(mute).connect(context.destination)
+        context.resume()
+        const bins = new Float32Array(analyser.frequencyBinCount)
+        observed.toneSamples = 0
+        const timer = setInterval(() => {
+          analyser.getFloatFrequencyData(bins)
+          const peak = Math.max(...bins)
+          const hz = bins.indexOf(peak) * context.sampleRate / analyser.fftSize
+          if (peak > (observed.peak ?? -200)) Object.assign(observed, {peak, hz})
+          observed.audioState = context.state
+          if (peak > -50 && Math.abs(hz - 1000) < 25) observed.toneSamples++
+        }, 40)
+        window.rtc.audio = {context, source, analyser, timer}
+      }
     }
     const bundle = mode === 'bundle' || mode === 'activeBundle'
     const multi = bundle || mode === 'extra'
@@ -172,7 +220,7 @@ async function offer(page, app, large, mode, limit) {
     desc.sdp = parts.join('')
     await pc.setLocalDescription(desc)
     return desc.sdp
-  }, {app, large, mode, limit})
+  }, {app, large, mode, limit, listen})
 }
 
 // AC-3. Read only the clear RTP header on the way to Chromium.
@@ -479,7 +527,7 @@ function canonical(ip) {
   return ip?.includes(':') ? new URL('http://[' + ip + ']').hostname.slice(1, -1) : ip
 }
 
-async function scenario(browser, network, address, mode, inspect = false, alternate) {
+async function scenario(browser, network, address, mode, inspect = false, alternate, batch, again = false) {
   const page = await browser.newPage()
   const bundle = mode === 'bundle' || mode === 'activeBundle'
   const multi = bundle || mode === 'extra'
@@ -496,7 +544,7 @@ async function scenario(browser, network, address, mode, inspect = false, altern
   try {
     const [advertised, message_limit, count] = bursts[mode] ?? []
     const capacity = mode === 'descriptors' || mode === 'bytes'
-    let sdp = await offer(page, app, large, mode, message_limit)
+    let sdp = await offer(page, app, large, mode, message_limit, Boolean(batch && bundle))
     if (message_limit) {
       check(/^a=max-message-size:\d+\r$/m.test(sdp), 'missing size in Chromium SDP')
       sdp = sdp.replace(/^a=max-message-size:\d+\r\n/m,
@@ -515,15 +563,33 @@ async function scenario(browser, network, address, mode, inspect = false, altern
       sdp = sdp.replace(/(a=fingerprint:sha-256 )([A-F\d]{2})/gi,
         (_, prefix, octet) => prefix + (octet === '00' ? '01' : '00'))
     }
-    child = spawn(exe, [], {stdio: ['pipe', 'pipe', 'inherit']})
-    const done = once(child, 'exit')
+    child = batch?.child ?? spawn(exe, [], {stdio: ['pipe', 'pipe', 'inherit']})
+    const done = batch?.done ?? once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address: alternate ? [address, alternate].join(',') : address, offer: sdp, a, b, sps, pps, close_at, large, channels, message_limit, capacity, consent_loss: consentLoss, retry: multi}) + '\n')
-    const lines = createInterface({input: child.stdout})
+    child.stdin.write(JSON.stringify({address: alternate ? [address, alternate].join(',') : address, offer: sdp, a, b, sps, pps, close_at, large, channels, message_limit, capacity, consent_loss: consentLoss, retry: multi,
+      platform: Boolean(batch), again, min_bps: batch ? 4000000 : 0, max_bps: batch ? 4000000 : 0, tone: batch && bundle ? batch.tone : ''}) + '\n')
+    const lines = batch?.lines ?? createInterface({input: child.stdout})[Symbol.asyncIterator]()
     let port, rebound = false
     const events = []
-    for await (const line of lines) {
+    while (true) {
+      const {value: line, done: ended} = await lines.next()
+      if (ended) break
+      if (batch && line === 'BASELINE') {
+        const count = descriptors(child.pid)
+        batch.baseline ??= count
+        check(count > 0 && count === batch.baseline, 'descriptor drift before create')
+        child.stdin.write('start\n')
+        continue
+      }
+      if (batch && line === 'RELEASED') {
+        const count = descriptors(child.pid)
+        check(count === batch.baseline, 'descriptor leak ' + batch.baseline + ' to ' + count)
+        events.push('handles=' + batch.baseline + '/' + count)
+        batch.released++
+        child.stdin.write('next\n')
+        break
+      }
       if (line.startsWith('BOUND ')) port = Number(line.slice(6))
       else if (line.startsWith('SDP ')) {
         const answer = Buffer.from(line.slice(4), 'hex').toString()
@@ -586,11 +652,13 @@ async function scenario(browser, network, address, mode, inspect = false, altern
         if (line.startsWith('CLOSED ')) {
           await rebind(port, child)
           rebound = true
-          child.stdin.end('ok\n')
+          if (batch) child.stdin.write('ok\n')
+          else child.stdin.end('ok\n')
         }
       }
     }
-    const [status] = await done
+    const succeeded = again ? child.exitCode === null : (await done)[0] === 0
+    clearTimeout(timeout)
     const result = await page.evaluate(async () => {
       const {pc, observed} = window.rtc
       const stats = [...(await pc.getStats()).values()]
@@ -613,10 +681,14 @@ async function scenario(browser, network, address, mode, inspect = false, altern
     }
     if (multi) check(events.includes('RETRIED'), 'missing retry after invalid offer')
     if (bundle) {
+      if (batch) {
+        check(result.toneSamples >= 5 && events.includes('RATE 4000000 900000 OPUS 50'), 'missing tone or active rate change ' + [result.peak, result.hz, result.audioState, result.toneSamples] + diagnostics)
+        console.log('tone=1000Hz peakHz=' + result.hz + ' samples=' + result.toneSamples)
+      }
       check(result.directions.join(',') === 'recvonly,recvonly' && result.audio >= 2, 'missing Opus ' + diagnostics)
       check(result.reports.includes('audio') && result.reports.includes('video'), 'missing sender reports ' + diagnostics)
     }
-    check(status === 0 && rebound, 'probe or port failure ' + diagnostics)
+    check(succeeded && rebound, 'probe or port failure ' + diagnostics)
     check(events.includes('EARLY Bound Checking'), 'invalid pre-ICE gate ' + diagnostics)
     if (close_at) {
       if (mode === 'message') check(result.opens === 1 && !result.messages, 'unexpected reply ' + diagnostics)
@@ -663,7 +735,7 @@ async function scenario(browser, network, address, mode, inspect = false, altern
     }
     console.log('PASS', diagnostics, 'port-rebound=true')
   } finally {
-    if (child && child.exitCode === null) child.kill()
+    if (!batch && child && child.exitCode === null) child.kill()
     wire?.close()
     side?.close()
     await page.close()
@@ -673,10 +745,30 @@ async function scenario(browser, network, address, mode, inspect = false, altern
 const lan = Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
   /^(en|eth|wlan)/.test(name) ? entries.filter(x => !x.internal && x.family === 'IPv4') : [])[0]?.address
 const messagesOnly = process.argv.includes('--messages')
-check(messagesOnly || lan, 'A LAN IPv4 interface is required for this test')
-const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
+check(messagesOnly || process.argv.includes('--platform') || process.argv.includes('--migration') || lan, 'A LAN IPv4 interface is required for this test')
+const args = ['--allow-loopback-in-peer-connection']
+if (process.argv.includes('--platform')) args.push('--autoplay-policy=no-user-gesture-required')
+const browser = await chromium.launch({channel: 'chromium', headless: true, args})
 async function runScenarios() {
-  console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  const runId = randomUUID()
+  console.log('run_id', runId, 'Chromium', browser.version())
+  if (process.argv.includes('--platform')) {
+    const tone = tonePacket()
+    const child = spawn(exe, [], {stdio: ['pipe', 'pipe', 'inherit']})
+    const batch = {child, tone, released: 0, done: once(child, 'exit'), lines: createInterface({input: child.stdout})[Symbol.asyncIterator]()}
+    try {
+      const modes = ['bundle', 'activeBundle', 'callback', 'bundle', 'mismatch', 'activeBundle']
+      for (const [i, mode] of modes.entries()) {
+        await scenario(browser, 'loopback', '127.0.0.1', mode, false, undefined, batch, i + 1 < modes.length)
+      }
+      check(batch.released === modes.length, 'missing release')
+      const {platformRun} = await import('./platform-evidence.mjs')
+      console.log(JSON.stringify(platformRun(runId, browser.version(), release, batch.released, batch.baseline)))
+    } finally {
+      if (child.exitCode === null) child.kill()
+    }
+    return
+  }
   if (process.argv.includes('--migration')) {
     for (const mode of ['migrate4to6', 'migrate6to4']) await scenario(browser, 'loopback', '127.0.0.1', mode)
     return

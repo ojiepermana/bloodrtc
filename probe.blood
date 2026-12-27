@@ -7,6 +7,7 @@ priv struct Input {
     address: str, offer: str, a: str, b: str, sps: str, pps: str, close_at: str,
     large: u64 = 0, consent_loss: bool = false, retry: bool = false, channels: bool = false
     message_limit: u64 = 0, capacity: bool = false
+    platform: bool = false, again: bool = false, tone: str = ""
     min_bps: u32 = 0, max_bps: u32 = 0
 }
 
@@ -78,6 +79,7 @@ priv fn echoed(bytes: [u8], index: u32, limit: u64, capacity: bool) -> bool {
 }
 
 priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let opus = std.enc.hex_decode_vec(input.tone)?
     let a = std.enc.hex_decode_vec(input.a)?
     let b = std.enc.hex_decode_vec(input.b)?
     let red = bloodrtc.VideoFrame { data: a, timestamp_90khz: 90000, keyframe: true }
@@ -148,13 +150,13 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                         snapshot.rtt_ms.is_none() || snapshot.consent_until.is_none() { fail .WrongState }
                     let sent = try bloodrtc.send_text(mut session, "early")
                     if !(sent is .Err(.NotReady)) { fail .WrongState }
+                    if !opus.is_empty() {
+                        if snapshot.target_bitrate_bps != 4000000 { fail .WrongState }
+                        bloodrtc.set_bitrate_limits(mut session, 900000, 900000)?
+                    }
                     connected = bloodrtc.Rtc.now()
                     std.sys.Stdio.write_out("CONNECTED\nEARLY BeforeOpen\n")?
-                    if result.negotiated.video.enabled {
-                        let count = bloodrtc.send_video(mut session, red)?
-                        std.sys.Stdio.write_out("A $count\n")?
-                        frames += 1
-                    } else {
+                    if !result.negotiated.video.enabled {
                         let disabled = try bloodrtc.send_video(mut session, red)
                         if !(disabled is .Err(.Disabled)) { fail .WrongState }
                         std.sys.Stdio.write_out("DISABLED\n")?
@@ -204,8 +206,20 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
         // 0005 AC-3. A 20 ms Opus silence packet on the negotiated track.
         if connected != 0 && result.negotiated.audio_enabled && audio < 50 &&
             bloodrtc.Rtc.now() - connected >= (audio.to_u64() + 1) * 20 {
-            bloodrtc.send_audio(mut session, [0xf8u8, 0xff, 0xfe], audio * 960)?
+            if opus.is_empty() {
+                bloodrtc.send_audio(mut session, [0xf8u8, 0xff, 0xfe], audio * 960)?
+            } else {
+                if snapshot.target_bitrate_bps != 900000 || snapshot.available_outgoing_bitrate_bps != 900000 { fail .WrongState }
+                bloodrtc.send_audio(mut session, opus, audio * 960)?
+            }
             audio += 1
+        }
+        // Start video after the first ten tone packets so Chromium can
+        // attach its renderer before the first platform test frame.
+        if connected != 0 && frames == 0 && result.negotiated.video.enabled && (opus.is_empty() || audio >= 10) {
+            let count = bloodrtc.send_video(mut session, red)?
+            std.sys.Stdio.write_out("A $count\n")?
+            frames += 1
         }
         if connected != 0 && frames == 1 && bloodrtc.Rtc.now() - connected >= 800 {
             let count = bloodrtc.send_video(mut session, blue)?
@@ -213,6 +227,12 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
             frames += 1
         }
         if !input.consent_loss && connected != 0 && bloodrtc.Rtc.now() - connected >= 2600 { break }
+    }
+    if !opus.is_empty() {
+        let final_stats = bloodrtc.stats(session)?
+        if !final_stats.connected || final_stats.audio_packets_sent != 50 || final_stats.video_packets_sent == 0 ||
+            final_stats.target_bitrate_bps != 900000 { fail .WrongState }
+        std.sys.Stdio.write_out("RATE 4000000 900000 OPUS 50\n")?
     }
     if input.consent_loss {
         if bloodrtc.phase(session) != .Closed ||
@@ -232,8 +252,20 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
 pub fn main() -> u8 {
     provide { std.sys.Host, bloodrtc.Rtc } {
         try {
-            let input = std.json.decode<Input>(line()?)?
-            run(input)?
+            loop {
+                let input = std.json.decode<Input>(line()?)?
+                if input.platform {
+                    std.sys.Stdio.write_out("BASELINE\n")?
+                    let _ = line()?
+                }
+                run(input)?
+                // run's deferred release has now completed, including on callback shutdown.
+                if input.platform {
+                    std.sys.Stdio.write_out("RELEASED\n")?
+                    let _ = line()?
+                }
+                if !input.again { break }
+            }
             0
         } catch {
             bloodrtc.RtcError.InvalidOffer => { std.sys.Stdio.eprintln("invalid offer"); 1 },
