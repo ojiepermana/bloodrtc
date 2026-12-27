@@ -1,6 +1,6 @@
 # Spesifikasi bloodrtc
 
-**Tahap 3 · 27 Desember 2026 · 22 Accepted, 3 Proposed**
+**Tahap 3 · 27 Desember 2026 · 22 Accepted, 1 In Progress, 2 Proposed**
 
 [Scope rilis pertama](../scope/index.md) · [Peta kajian](../plan/README.md) · [API TailRTC acuan](../../tailrtc/include/tailrtc.h)
 
@@ -95,6 +95,6 @@ Pada beberapa kesalahan sekaligus, periksa penutupan lebih dulu, kemudian validi
 
 ## Bukti yang masih dibutuhkan
 
-[Plan 05](../plan/05-pengujian.md) mencatat dua program C pernah lulus lokal, `test_sdp` dan `test_bwe`. Enam target lain ditelaah dari kode. Tiga tes demo Blood hanya memeriksa perhitungan. Skenario 0002 sampai 0023 sudah dijalankan. Bukti untuk spesifikasi 0024 sampai 0026 masih perlu dikumpulkan.
+[Plan 05](../plan/05-pengujian.md) mencatat dua program C pernah lulus lokal, `test_sdp` dan `test_bwe`. Enam target lain ditelaah dari kode. Tiga tes demo Blood hanya memeriksa perhitungan. Skenario 0002 sampai 0023 sudah dijalankan. Bukti untuk spesifikasi 0024 sampai 0026 masih belum lengkap. [Pengujian browser 0025](../scope/0025-interoperabilitas-browser-desktop/final-report.md) mencakup tiga pasangan pada macOS.
 
 Untuk hasil mendatang, pisahkan uji nilai dan waktu buatan, pengamatan soket dengan peer terkendali, sesi browser nyata dan pengukuran kinerja. Gunakan `run_id` lokal untuk memasangkan bukti tanpa mencatat kunci atau isi pengguna. Pekerjaan yang ditunda dan batas di luar produk tetap mengikuti [indeks scope](../scope/index.md).

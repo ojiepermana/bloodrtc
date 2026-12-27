@@ -576,10 +576,10 @@
     "semantic_hash": "28a5e84a341603bd4813ce3975af75dc"
   },
   "docs/scope/0025-interoperabilitas-browser-desktop.md": {
-    "mtime": 1798291097.693375,
-    "seen": 1798292167.3689952,
-    "ast_hash": "282a9bb745443c7045c36cd2a2efbded",
-    "semantic_hash": "282a9bb745443c7045c36cd2a2efbded"
+    "mtime": 1798414396.3239012,
+    "seen": 1798414468.97664,
+    "ast_hash": "7b5bbc33e73a866f6ea23d4dbcb6fff4",
+    "semantic_hash": "7b5bbc33e73a866f6ea23d4dbcb6fff4"
   },
   "docs/scope/0026-pengukuran-kinerja-sesi.md": {
     "mtime": 1798291097.6934164,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798382277.530905,
-    "seen": 1798382295.404584,
-    "ast_hash": "a525732d52dc4c5f56dfcd79f8cffde9",
-    "semantic_hash": "a525732d52dc4c5f56dfcd79f8cffde9"
+    "mtime": 1798414396.3240194,
+    "seen": 1798414468.9766479,
+    "ast_hash": "bd903710020fd307dbd0f358a9f8f8e9",
+    "semantic_hash": "bd903710020fd307dbd0f358a9f8f8e9"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -732,10 +732,10 @@
     "semantic_hash": "76b56b311aaec7fa6e95f86ba936748e"
   },
   "docs/specs/0025-interoperabilitas-browser-desktop.md": {
-    "mtime": 1798290567.6754534,
-    "seen": 1798292167.3690019,
-    "ast_hash": "9dad5d19691cf9572436d3fac0f53431",
-    "semantic_hash": "9dad5d19691cf9572436d3fac0f53431"
+    "mtime": 1798413100.0307744,
+    "seen": 1798414468.9766479,
+    "ast_hash": "5eb2adf7021d3999c5aa6a25ceffbf18",
+    "semantic_hash": "5eb2adf7021d3999c5aa6a25ceffbf18"
   },
   "docs/specs/0026-pengukuran-kinerja-sesi.md": {
     "mtime": 1798290567.6764987,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798382277.5311117,
-    "seen": 1798382295.404584,
-    "ast_hash": "0363db24976537e92db261ce75a89299",
-    "semantic_hash": "0363db24976537e92db261ce75a89299"
+    "mtime": 1798414396.3241377,
+    "seen": 1798414468.9766479,
+    "ast_hash": "14157db2b71dde7dadb3a794919bb3e1",
+    "semantic_hash": "14157db2b71dde7dadb3a794919bb3e1"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -1924,5 +1924,89 @@
     "seen": 1798412880.343245,
     "ast_hash": "9045c3db52a15534558dbb4bfb6ea2b0",
     "semantic_hash": "9045c3db52a15534558dbb4bfb6ea2b0"
+  },
+  "desktop_probe.blood": {
+    "mtime": 1798413139.4678705,
+    "seen": 1798414468.976637,
+    "ast_hash": "1d0c95a202671f3c306ba214abcd2ac4",
+    "semantic_hash": "1d0c95a202671f3c306ba214abcd2ac4"
+  },
+  "scripts/desktop-browser.mjs": {
+    "mtime": 1798413944.6948695,
+    "seen": 1798414468.9766378,
+    "ast_hash": "0d91f62786d20a95d2104e9356f7444e",
+    "semantic_hash": "0d91f62786d20a95d2104e9356f7444e"
+  },
+  "scripts/desktop-evidence.mjs": {
+    "mtime": 1798414106.863471,
+    "seen": 1798414468.976639,
+    "ast_hash": "3d75081c3c3af447e267fa4b72a3e971",
+    "semantic_hash": "3d75081c3c3af447e267fa4b72a3e971"
+  },
+  "scripts/desktop-evidence.test.mjs": {
+    "mtime": 1798414106.867381,
+    "seen": 1798414468.976639,
+    "ast_hash": "3991fdc8e088e47655804ba408c5dd92",
+    "semantic_hash": "3991fdc8e088e47655804ba408c5dd92"
+  },
+  "scripts/desktop-page.mjs": {
+    "mtime": 1798414106.8633182,
+    "seen": 1798414468.976639,
+    "ast_hash": "9c211dc8af0a6ea878917631ef52ae5c",
+    "semantic_hash": "9c211dc8af0a6ea878917631ef52ae5c"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/bugs/BUG-001.md": {
+    "mtime": 1798413495.7369835,
+    "seen": 1798414468.97664,
+    "ast_hash": "37e93c040d21800aebbbd22c16ce1a56",
+    "semantic_hash": "37e93c040d21800aebbbd22c16ce1a56"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/bugs/BUG-002.md": {
+    "mtime": 1798413704.4764838,
+    "seen": 1798414468.9766452,
+    "ast_hash": "798fe56b6c605119564ff293e891712b",
+    "semantic_hash": "798fe56b6c605119564ff293e891712b"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/bugs/BUG-003.md": {
+    "mtime": 1798413963.1274135,
+    "seen": 1798414468.976646,
+    "ast_hash": "6a275e147ab43c4c4080bf02c3834e16",
+    "semantic_hash": "6a275e147ab43c4c4080bf02c3834e16"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/bugs/BUG-004.md": {
+    "mtime": 1798413963.1296124,
+    "seen": 1798414468.976646,
+    "ast_hash": "8a83531e3b0760398af4f90c1e1a26e6",
+    "semantic_hash": "8a83531e3b0760398af4f90c1e1a26e6"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/bugs/BUG-005.md": {
+    "mtime": 1798414106.8697262,
+    "seen": 1798414468.976646,
+    "ast_hash": "57b86f9cffc269eabe606135b90f07de",
+    "semantic_hash": "57b86f9cffc269eabe606135b90f07de"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/development-report.md": {
+    "mtime": 1798414164.0386136,
+    "seen": 1798414468.976647,
+    "ast_hash": "d0fbecd8a254f1241b8059f93b7aedf3",
+    "semantic_hash": "d0fbecd8a254f1241b8059f93b7aedf3"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/final-report.md": {
+    "mtime": 1798414396.3275094,
+    "seen": 1798414468.976647,
+    "ast_hash": "e2993dba6b87fab796335708846a6407",
+    "semantic_hash": "e2993dba6b87fab796335708846a6407"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/review-report.md": {
+    "mtime": 1798414225.0281577,
+    "seen": 1798414468.976647,
+    "ast_hash": "3b297bb6e808fa3f7e279d2eceefe263",
+    "semantic_hash": "3b297bb6e808fa3f7e279d2eceefe263"
+  },
+  "docs/scope/0025-interoperabilitas-browser-desktop/test-report.md": {
+    "mtime": 1798414372.3851967,
+    "seen": 1798414468.9766479,
+    "ast_hash": "a1646e12fa2db5a596092687868f7a77",
+    "semantic_hash": "a1646e12fa2db5a596092687868f7a77"
   }
 }

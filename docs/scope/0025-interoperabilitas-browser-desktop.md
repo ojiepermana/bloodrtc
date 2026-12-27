@@ -16,6 +16,16 @@ Penerima sasaran adalah Chrome, Firefox dan Safari desktop sesuai ketersediaanny
 * [ ] Verifikasi · `/check verify Interoperabilitas browser desktop`
 * [ ] Uji · `/test Interoperabilitas browser desktop`
 
+## Penerimaan terbatas pada macOS
+
+Pengujian mencakup M1, M2 dan M3 pada satu Mac. Linux dan Windows ditunda. Syarat lintas sistem pada bagian Tahapan tetap terbuka.
+
+* [x] Pengembangan dan [verifikasi macOS](0025-interoperabilitas-browser-desktop/development-report.md) untuk AC-1 sampai AC-5.
+* [x] [Ulasan independen](0025-interoperabilitas-browser-desktop/review-report.md) atas implementasi macOS dan perbaikan temuan.
+* [x] [Uji akhir macOS](0025-interoperabilitas-browser-desktop/test-report.md) pada revisi yang diulas.
+
+[Hasil dan batas penerimaan macOS](0025-interoperabilitas-browser-desktop/final-report.md)
+
 [Spesifikasi 0025](../specs/0025-interoperabilitas-browser-desktop.md)
 
 ## Target kompatibilitas
