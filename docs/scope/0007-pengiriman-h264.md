@@ -1,4 +1,4 @@
-# 0007. Pengiriman H.264 · in-progress
+# 0007. Pengiriman H.264 · done
 
 [Indeks scope](index.md) · Media dan umpan balik · Fase 3. Video
 
@@ -16,7 +16,7 @@ H.264 menjadi pilihan awal bila tersedia dalam `packetization-mode=1`. Aplikasi 
 * [x] Verifikasi · `/check verify Pengiriman H.264`
 * [x] Uji · `/test Pengiriman H.264`
 
-[Spesifikasi 0007](../specs/0007-pengiriman-h264.md)
+[Spesifikasi 0007](../specs/0007-pengiriman-h264.md) · [Pemaket](../../video.blood) · [Verifikasi](0007-pengiriman-h264/development-report.md) · [Ulasan](0007-pengiriman-h264/review-report.md) · [Hasil uji](0007-pengiriman-h264/test-report.md)
 
 ## Batas media
 

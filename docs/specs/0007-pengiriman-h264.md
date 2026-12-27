@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0007](../scope/0007-pengiriman-h264.md) · Beta
 
