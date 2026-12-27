@@ -274,3 +274,36 @@ test "0012 AC-3 allow a shared reference when only the history slot has wrapped"
         assert s.bwe.received == 2 && s.bwe.acked_bytes == 300
     }
 }
+
+test "0012 AC-3 BUG-001 withhold ambiguous first feedback after number reuse without a reference" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        video_datagram_sent(mut s, 1, 700, 1000, false)
+        video_datagram_sent(mut s, 65537, 800, 20000000, true)
+        let old = arrival_report(1, 1, 10, 0x2001, [4u8])
+        for _ in 0..2 {
+            let _ = twcc_feedback(mut s, old, 20001000)
+            assert s.bwe.received == 0 && s.bwe.acked_bytes == 0
+            assert !s.bwe.path.started && stats(s).target_bitrate_bps == 4000000
+        }
+        let newer = arrival_report(1, 1, 323, 0x2001, [4u8])
+        let _ = twcc_feedback(mut s, newer, 20002000)
+        assert s.bwe.received == 1 && s.bwe.acked_bytes == 800
+    }
+}
+
+test "0012 AC-3 BUG-001 a slightly newer old report cannot bridge a long gap between generations" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        video_datagram_sent(mut s, 1, 700, 1000, false)
+        video_datagram_sent(mut s, 2, 300, 2000, false)
+        let _ = twcc_feedback(mut s, arrival_report(2, 1, 11, 0x2001, [4u8]), 66000)
+        video_datagram_sent(mut s, 65537, 800, 20000000, true)
+        let _ = twcc_feedback(mut s, arrival_report(1, 1, 12, 0x2001, [4u8]), 20001000)
+        assert s.bwe.received == 1 && s.bwe.acked_bytes == 300
+        let _ = twcc_feedback(mut s, arrival_report(1, 1, 323, 0x2001, [4u8]), 20002000)
+        assert s.bwe.received == 2 && s.bwe.acked_bytes == 1100
+    }
+}

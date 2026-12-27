@@ -16,3 +16,5 @@ Chromium diuji kembali pada tahap uji independen karena perubahan terakhir menam
 ## Pemeriksaan setelah perbaikan
 
 [BUG-001](bugs/BUG-001.md) mengungkap kasus laporan pertama yang terlambat setelah satu putaran penuh. Sol 6.2 high memperbaiki pencocokan generasi. Astra 6.3 high memeriksa ulang reproduksi. Pada sumber terintegrasi, `blood check`, `blood lint`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (103/103), `scripts/video-test.sh --main10` (12/12) dan transport (5/5) lulus. Laporan lama mempertahankan 300 byte hingga laporan baru mengakui tambahan 800 byte.
+
+Setelah peninjauan kedua, pengujian tambahan mencakup nomor yang dipakai kembali tanpa acuan dan laporan lama dengan acuan sedikit lebih baru setelah jeda panjang. Kedua kasus gagal sebelum perbaikan dan lulus sesudahnya. Pemeriksaan Blood, lint, 105/105 tes tanpa cache, 12/12 tes penerima dan 5/5 tes transport berhasil di sumber yang sama.

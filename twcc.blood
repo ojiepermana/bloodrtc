@@ -3,7 +3,7 @@ namespace bloodrtc
 // Keep membership separate from packet details. A number skipped on a
 // failed send must not become a loss when a later report spans that gap.
 @derive(Copy, Eq)
-priv enum Delivery { Unreported, Missing, Received }
+priv enum Delivery { AwaitingReference, Unreported, Missing, Received }
 
 @derive(Copy)
 priv struct DeliverySlot {
@@ -24,8 +24,18 @@ priv fn track_transport_send(mut b: Bandwidth, number: u64, bytes: u64, sent_us:
         // even if their feedback never arrived before the slot was reused.
         let bit = 1u64 << ((number % 65536) / 16384)
         let sent_mask = b.slots[index].sent_mask
-        let prior_ref = if (sent_mask & bit) != 0 && b.last_ref.is_some() { b.ref_us } else { std.i64.MIN }
-        b.slots[index] = DeliverySlot { number, loss_until: sent_us + 1500000,
+        let state = Delivery.Unreported
+        let prior_ref = std.i64.MIN
+        if (sent_mask & bit) != 0 {
+            if b.last_ref.is_none() { state = .AwaitingReference }
+            else {
+                // Project the peer clock to this send. Its reference is
+                // rounded down to a 64 ms tick, so allow one tick of slack.
+                let elapsed = sent_us - std.num.min(sent_us, b.ref_seen_us)
+                prior_ref = b.ref_us + std.num.max(64000u64, elapsed).to_i64() - 64000
+            }
+        }
+        b.slots[index] = DeliverySlot { number, state, loss_until: sent_us + 1500000,
             prior_ref, sent_mask: sent_mask | bit }
     }
     b.sent_bps = update_rate(mut b.sent, sent_us, bytes)
@@ -85,15 +95,24 @@ priv fn twcc_reference(b: Bandwidth, reference: u32) -> i64 {
     b.ref_us + ticks * 64000
 }
 
-priv fn match_delivery(mut b: Bandwidth, sequence: u16, status: u8, ref_us: i64, now_us: u64) -> Option<u64> {
+priv fn match_delivery(mut b: Bandwidth, sequence: u16, status: u8, reference: u32, ref_us: i64, now_us: u64) -> Option<u64> {
     let age = (b.newest.to_u16().to_u64() + 65536 - sequence.to_u64()) % 65536
     if age >= 16384 || age > b.newest { return .None }
     let number = b.newest - age
     let index = number % 16384
     let slot = b.slots[index]
     if slot.number != number || slot.state == .Received { return .None }
-    // Freeze the reference at send time so later feedback for nearby
-    // packets cannot invalidate a correction in this generation.
+    if slot.state == .AwaitingReference {
+        // The first report for this number is ambiguous. Keep its tick
+        // as a floor even if nearby numbers have since received feedback.
+        b.slots[index].state = .Unreported
+        b.slots[index].prior_ref = ref_us
+        if b.last_ref.is_none() {
+            b.last_ref = .Some(reference)
+            b.ref_seen_us = now_us
+        }
+        return .None
+    }
     if ref_us <= slot.prior_ref { return .None }
     if status == 0 {
         if slot.state == .Missing { return .None }
@@ -136,7 +155,7 @@ priv fn twcc_feedback(mut s: Session, packet: [u8], now_us: u64) -> bool {
             at += 2
         }
         let seq = (base + i).to_u16()
-        let .Some(number) = match_delivery(mut s.bwe, seq, status, ref_us, now_us) else { continue }
+        let .Some(number) = match_delivery(mut s.bwe, seq, status, reference, ref_us, now_us) else { continue }
         changed = true
         if status == 0 { continue }
         let sent = s.twcc_history[number % 4096]
@@ -149,6 +168,7 @@ priv fn twcc_feedback(mut s: Session, packet: [u8], now_us: u64) -> bool {
     if s.bwe.last_ref.is_none() || ref_us > s.bwe.ref_us {
         s.bwe.last_ref = .Some(reference)
         s.bwe.ref_us = ref_us
+        s.bwe.ref_seen_us = now_us
     }
     s.bwe.acked_bytes = add_total(s.bwe.acked_bytes, bytes)
     if bytes > 0 { s.bwe.acked_bps = update_rate(mut s.bwe.acked, now_us, bytes) }

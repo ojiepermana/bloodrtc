@@ -14,6 +14,7 @@ priv struct Bandwidth {
     newest: u64 = 0
     last_ref: Option<u32> = .None
     ref_us: i64 = 0
+    ref_seen_us: u64 = 0
     received: u64 = 0
     acked_bytes: u64 = 0
     sent: RateWindow = RateWindow {}
