@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798331783.9547126,
-    "seen": 1798332511.2125518,
-    "ast_hash": "4f8abb06a4a16392dbf1d6af816a73d7",
-    "semantic_hash": "4f8abb06a4a16392dbf1d6af816a73d7"
+    "mtime": 1798346932.733004,
+    "seen": 1798347713.3821282,
+    "ast_hash": "4e782282b7052ca8b1d24cf7bd7c931e",
+    "semantic_hash": "4e782282b7052ca8b1d24cf7bd7c931e"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -456,10 +456,10 @@
     "semantic_hash": "f4f93c11ce3d251afb70f2a7ebc9672b"
   },
   "docs/scope/0005-identitas-peer-dan-proteksi-transport.md": {
-    "mtime": 1798291116.517879,
-    "seen": 1798292167.368989,
-    "ast_hash": "f4b251e743cc739ed180de20ce8e1bef",
-    "semantic_hash": "f4b251e743cc739ed180de20ce8e1bef"
+    "mtime": 1798347604.0914123,
+    "seen": 1798347713.3821282,
+    "ast_hash": "c2981126fe2b8a9ca8bf71dddf3a4a9a",
+    "semantic_hash": "c2981126fe2b8a9ca8bf71dddf3a4a9a"
   },
   "docs/scope/0006-penutupan-dan-kegagalan-sesi.md": {
     "mtime": 1798291144.0362742,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798332339.503439,
-    "seen": 1798332511.212561,
-    "ast_hash": "93cfebb5b47166ba35e1e2f7ddb7fcd1",
-    "semantic_hash": "93cfebb5b47166ba35e1e2f7ddb7fcd1"
+    "mtime": 1798347604.0919178,
+    "seen": 1798347713.3821309,
+    "ast_hash": "1cedc52bb4782b19e6ebc8379cc31dbb",
+    "semantic_hash": "1cedc52bb4782b19e6ebc8379cc31dbb"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -612,10 +612,10 @@
     "semantic_hash": "15e744fdd5afd25878d2de31d89f2906"
   },
   "docs/specs/0005-identitas-peer-dan-proteksi-transport.md": {
-    "mtime": 1798290567.6782253,
-    "seen": 1798292167.368997,
-    "ast_hash": "e0e29a8ef8f74c1f8175ed0521551894",
-    "semantic_hash": "e0e29a8ef8f74c1f8175ed0521551894"
+    "mtime": 1798347604.091705,
+    "seen": 1798347713.3821309,
+    "ast_hash": "31445477de9b00a86c5be144d2f4f19e",
+    "semantic_hash": "31445477de9b00a86c5be144d2f4f19e"
   },
   "docs/specs/0006-penutupan-dan-kegagalan-sesi.md": {
     "mtime": 1798290583.5371892,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798332339.5035594,
-    "seen": 1798332511.2125618,
-    "ast_hash": "13d53711bdc54c517c55e52f0e5df267",
-    "semantic_hash": "13d53711bdc54c517c55e52f0e5df267"
+    "mtime": 1798347604.0921202,
+    "seen": 1798347713.3821309,
+    "ast_hash": "698ad1b31091b757c8c84e4345f591ea",
+    "semantic_hash": "698ad1b31091b757c8c84e4345f591ea"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -816,10 +816,10 @@
     "semantic_hash": "a8541ebb822a7123688ca7e5809f9423"
   },
   "native/transport.c": {
-    "mtime": 1798292189.5773108,
-    "seen": 1798293734.798672,
-    "ast_hash": "d7abb4f9adbd75e9f8367fb9869e9cb2",
-    "semantic_hash": "d7abb4f9adbd75e9f8367fb9869e9cb2"
+    "mtime": 1798347163.5922387,
+    "seen": 1798347713.382126,
+    "ast_hash": "acaa1bd36835ccc3e8c6a45afb8f9edb",
+    "semantic_hash": "acaa1bd36835ccc3e8c6a45afb8f9edb"
   },
   "package.blood": {
     "mtime": 1798292222.5338116,
@@ -828,16 +828,16 @@
     "semantic_hash": "0764b0f72858f8e3497b29692751ce67"
   },
   "probe.blood": {
-    "mtime": 1798331436.146455,
-    "seen": 1798332511.21255,
-    "ast_hash": "7c2f3b5461fb16c74d720b97ac62f166",
-    "semantic_hash": "7c2f3b5461fb16c74d720b97ac62f166"
+    "mtime": 1798346709.6352978,
+    "seen": 1798347713.38212,
+    "ast_hash": "2ab60439546e9e4116f0caf7e1e28ae2",
+    "semantic_hash": "2ab60439546e9e4116f0caf7e1e28ae2"
   },
   "scripts/browser-ipv4.mjs": {
-    "mtime": 1798331436.1469085,
-    "seen": 1798332511.2125509,
-    "ast_hash": "7725830009f3a8942edf6a3e798f659c",
-    "semantic_hash": "7725830009f3a8942edf6a3e798f659c"
+    "mtime": 1798346740.9080853,
+    "seen": 1798347713.382127,
+    "ast_hash": "73371be552605837d900c45c9f01bc47",
+    "semantic_hash": "73371be552605837d900c45c9f01bc47"
   },
   "scripts/prepare-rtc.sh": {
     "mtime": 1798292273.8388917,
@@ -852,10 +852,10 @@
     "semantic_hash": "9c67e058acbcbff2d048890cbf27daf4"
   },
   "session.blood": {
-    "mtime": 1798331732.072596,
-    "seen": 1798332511.2125509,
-    "ast_hash": "b37bd9d672d5f51b221d1801126dd566",
-    "semantic_hash": "b37bd9d672d5f51b221d1801126dd566"
+    "mtime": 1798347148.196854,
+    "seen": 1798347713.38212,
+    "ast_hash": "a50864978803e0c38dc251d5fe39001f",
+    "semantic_hash": "a50864978803e0c38dc251d5fe39001f"
   },
   "session_tests.blood": {
     "mtime": 1798293118.5702224,
@@ -870,22 +870,22 @@
     "semantic_hash": "ff31cb3a61af5512fe707879ede0e2bd"
   },
   "transport.blood": {
-    "mtime": 1798292997.614382,
-    "seen": 1798293734.798675,
-    "ast_hash": "35f4d1911ddd3cc2bd1d4904641860d5",
-    "semantic_hash": "35f4d1911ddd3cc2bd1d4904641860d5"
+    "mtime": 1798335106.5712564,
+    "seen": 1798347713.3821208,
+    "ast_hash": "42ed3e03829159205cff80099d466bf5",
+    "semantic_hash": "42ed3e03829159205cff80099d466bf5"
   },
   "video.blood": {
-    "mtime": 1798329640.5448434,
-    "seen": 1798330855.587113,
-    "ast_hash": "f229e475fc17f348a10c1ba3bef30adc",
-    "semantic_hash": "f229e475fc17f348a10c1ba3bef30adc"
+    "mtime": 1798335132.185361,
+    "seen": 1798347713.382122,
+    "ast_hash": "17a781a315438148bab89f3cfd624b90",
+    "semantic_hash": "17a781a315438148bab89f3cfd624b90"
   },
   "sdp_answer.blood": {
-    "mtime": 1798329613.6980753,
-    "seen": 1798330855.587106,
-    "ast_hash": "8c8a3e2c92de42bfd0ddd076dbe8b38b",
-    "semantic_hash": "8c8a3e2c92de42bfd0ddd076dbe8b38b"
+    "mtime": 1798347148.1963437,
+    "seen": 1798347713.38212,
+    "ast_hash": "e60f39cc7f42c5121385666138f89cdb",
+    "semantic_hash": "e60f39cc7f42c5121385666138f89cdb"
   },
   "sdp_media.blood": {
     "mtime": 1798330320.8500435,
@@ -1006,5 +1006,77 @@
     "seen": 1798332511.212561,
     "ast_hash": "c714035dc2e4e2093f0b06cb4bae8b07",
     "semantic_hash": "c714035dc2e4e2093f0b06cb4bae8b07"
+  },
+  "media.blood": {
+    "mtime": 1798347148.1957033,
+    "seen": 1798347713.382118,
+    "ast_hash": "5ebf42111c937e402a94be6610b7bce1",
+    "semantic_hash": "5ebf42111c937e402a94be6610b7bce1"
+  },
+  "transport_tests.blood": {
+    "mtime": 1798347169.6307867,
+    "seen": 1798347713.3821208,
+    "ast_hash": "8fe6b2accad6da6ac57437282dd3ee43",
+    "semantic_hash": "8fe6b2accad6da6ac57437282dd3ee43"
+  },
+  "scripts/transport_test.c": {
+    "mtime": 1798346850.8126583,
+    "seen": 1798347713.382127,
+    "ast_hash": "b43382b2bffc5076b8581fe2553ddf21",
+    "semantic_hash": "b43382b2bffc5076b8581fe2553ddf21"
+  },
+  "CHANGELOG.md": {
+    "mtime": 1798347604.0922465,
+    "seen": 1798347713.3821282,
+    "ast_hash": "8bb16a9458d4db808eecc099fb2142fc",
+    "semantic_hash": "8bb16a9458d4db808eecc099fb2142fc"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/bugs/BUG-001.md": {
+    "mtime": 1798347212.0253694,
+    "seen": 1798347713.382129,
+    "ast_hash": "cc12332a7183a7b6c623c5119a80a2da",
+    "semantic_hash": "cc12332a7183a7b6c623c5119a80a2da"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/bugs/BUG-002.md": {
+    "mtime": 1798347212.0279255,
+    "seen": 1798347713.382129,
+    "ast_hash": "a9787866918dfde0be71ae981a64c53b",
+    "semantic_hash": "a9787866918dfde0be71ae981a64c53b"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/bugs/BUG-003.md": {
+    "mtime": 1798347212.0308473,
+    "seen": 1798347713.382129,
+    "ast_hash": "455b55f5b2492ea2ea4acfd793c3723d",
+    "semantic_hash": "455b55f5b2492ea2ea4acfd793c3723d"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/development-report.md": {
+    "mtime": 1798347352.7272246,
+    "seen": 1798347713.382129,
+    "ast_hash": "00a979df0cf784fb632229f7be9e5217",
+    "semantic_hash": "00a979df0cf784fb632229f7be9e5217"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/final-report.md": {
+    "mtime": 1798347615.678158,
+    "seen": 1798347713.38213,
+    "ast_hash": "81e3f649a72667b34fbe4c9dc7edd88a",
+    "semantic_hash": "81e3f649a72667b34fbe4c9dc7edd88a"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/resume-report.md": {
+    "mtime": 1798346644.55502,
+    "seen": 1798347713.38213,
+    "ast_hash": "c609ddf516b3136f920270126ad30084",
+    "semantic_hash": "c609ddf516b3136f920270126ad30084"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/review-report.md": {
+    "mtime": 1798347453.2662868,
+    "seen": 1798347713.38213,
+    "ast_hash": "c07082d69199e0e175210428985b9733",
+    "semantic_hash": "c07082d69199e0e175210428985b9733"
+  },
+  "docs/scope/0005-identitas-peer-dan-proteksi-transport/test-report.md": {
+    "mtime": 1798347589.849712,
+    "seen": 1798347713.38213,
+    "ast_hash": "1bb82ae80a7a5c55c4f3d53c300ef5ea",
+    "semantic_hash": "1bb82ae80a7a5c55c4f3d53c300ef5ea"
   }
 }
