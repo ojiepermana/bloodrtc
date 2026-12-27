@@ -9,11 +9,11 @@ Satu jawaban SDP menyatukan video, audio opsional dan DataChannel opsional pada 
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Jawaban SDP untuk beberapa bagian media`
-* [ ] Kembangkan · `/develop Jawaban SDP untuk beberapa bagian media`
-    * [ ] Pertahankan posisi bagian media dan urutan MID dalam BUNDLE saat menyusun jawaban. (AC-1, AC-2)
-    * [ ] Gunakan arah, PT dan ekstensi hasil negosiasi sejak paket pertama. (AC-3)
-    * [ ] Bedakan penolakan satu bagian dari kegagalan seluruh tawaran. Izinkan percobaan ulang. (AC-1, AC-4)
-* [ ] Verifikasi · `/check verify Jawaban SDP untuk beberapa bagian media`
+* [x] Kembangkan · `/develop Jawaban SDP untuk beberapa bagian media`
+    * [x] Pertahankan posisi bagian media dan urutan MID dalam BUNDLE saat menyusun jawaban. (AC-1, AC-2)
+    * [x] Gunakan arah, PT dan ekstensi hasil negosiasi sejak paket pertama. (AC-3)
+    * [x] Bedakan penolakan satu bagian dari kegagalan seluruh tawaran. Izinkan percobaan ulang. (AC-1, AC-4)
+* [x] Verifikasi · `/check verify Jawaban SDP untuk beberapa bagian media`
 * [ ] Uji · `/test Jawaban SDP untuk beberapa bagian media`
 
 [Spesifikasi 0003](../specs/0003-jawaban-sdp-untuk-beberapa-bagian-media.md)
