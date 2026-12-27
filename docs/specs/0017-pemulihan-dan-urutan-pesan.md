@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: In Progress
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0017](../scope/0017-pemulihan-dan-urutan-pesan.md) · Beta
 

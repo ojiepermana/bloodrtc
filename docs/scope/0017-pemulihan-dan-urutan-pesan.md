@@ -1,4 +1,4 @@
-# 0017. Pemulihan dan urutan pesan · in-progress
+# 0017. Pemulihan dan urutan pesan · done
 
 [Indeks scope](index.md) · DataChannel · Fase 6. Pesan
 
@@ -14,7 +14,7 @@ Pesan keluar dikirim secara andal dan berurutan pada kanal terpilih. Konfirmasi 
     * [x] Tangani perubahan SACK dan pengiriman ulang tanpa menggandakan beban kiriman. (AC-1, AC-5)
     * [x] Jaga urutan tiap aliran saat ada celah, nomor berputar atau peer meninggalkan data. (AC-3, AC-4, AC-5)
 * [x] Verifikasi · `/check verify Pemulihan dan urutan pesan`
-* [ ] Uji · `/test Pemulihan dan urutan pesan`
+* [x] Uji · `/test Pemulihan dan urutan pesan`
 
 [Spesifikasi 0017](../specs/0017-pemulihan-dan-urutan-pesan.md)
 
