@@ -26637,6 +26637,22 @@
       "source_url": null
     },
     {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_ac_3_dan_ac_5_ipv6_pada_bridge_virtual_linux",
+      "label": "AC-3 dan AC-5. IPv6 pada bridge virtual Linux",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "ac-3 dan ac-5. ipv6 pada bridge virtual linux",
+      "rationale": "Empat skenario lulus. Rute ULA lokal melalui lo dalam satu namespace membatasi bukti pada alamat antarmuka virtual.",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L102",
+      "source_url": null
+    },
+    {
       "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_consent_clock",
       "label": "Jam kontinu untuk izin pengiriman",
       "_origin": "semantic",
@@ -26864,6 +26880,22 @@
       "norm_label": "checkpoint develop 0024",
       "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
       "source_location": "L3",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_uji_jaringan_virtual_linux_dari_88fed07",
+      "label": "Uji jaringan virtual Linux dari 88fed07",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "uji jaringan virtual linux dari 88fed07",
+      "rationale": "Pengujian IPv6 non-loopback Linux selesai. Develop menunggu build MSVC dan eksekusi Windows.",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
+      "source_location": "L15",
       "source_url": null
     },
     {
@@ -133323,6 +133355,17 @@
       "weight": 1.0
     },
     {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_ac_3_dan_ac_5_ipv6_pada_bridge_virtual_linux",
+      "target": "scripts_browser_ipv4",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L108",
+      "weight": 1.0
+    },
+    {
       "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
       "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_doc",
       "relation": "cites",
@@ -133441,6 +133484,17 @@
       "confidence_score": 1.0,
       "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
       "source_location": "L91",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_uji_jaringan_virtual_linux_dari_88fed07",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_ac_3_dan_ac_5_ipv6_pada_bridge_virtual_linux",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
+      "source_location": "L19",
       "weight": 1.0
     },
     {
@@ -160109,6 +160163,17 @@
     },
     {
       "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_ac_3_dan_ac_5_ipv6_pada_bridge_virtual_linux",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L102",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
       "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_linux",
       "relation": "references",
       "_origin": "semantic",
@@ -160373,6 +160438,17 @@
     },
     {
       "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_uji_jaringan_virtual_linux_dari_88fed07",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
+      "source_location": "L15",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_doc",
       "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_develop",
       "relation": "references",
       "_origin": "semantic",
@@ -160402,6 +160478,17 @@
       "confidence_score": 1.0,
       "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
       "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_uji_jaringan_virtual_linux_dari_88fed07",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_remaining_evidence",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
+      "source_location": "L17",
       "weight": 1.0
     },
     {
@@ -174791,5 +174878,5 @@
       "source_file": "docs/specs/0026-pengukuran-kinerja-sesi.md"
     }
   ],
-  "built_at_commit": "df96d5d76cb85e78fa1839621fc9c69a4a930c77"
+  "built_at_commit": "88fed0772b2970f1164ba0292f10d01cdc5df076"
 }

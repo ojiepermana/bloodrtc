@@ -11,3 +11,9 @@ Windows masih belum tersedia. Lanjutkan dari tahap pengembangan dengan membawa p
 Koordinator meminta port yang dapat diperiksa tanpa menjalankan Windows. Pada awal lanjutan ini, main bersih dan empat commit lokal belum dikirim. Developer memeriksa batas FFI dan toolchain. Leader mengintegrasikan port dan menjalankan [cross-build serta regresi](windows-cross.md). Pencarian host tidak diulang.
 
 Tahap Develop tetap terbuka. Berikutnya verifikasi build MSVC dan jalankan pengirim di Windows, lalu lengkapi bukti IPv6 LAN Linux. Seluruh gate tetap berlaku sebelum push dan penerusan ke 0025.
+
+## Uji jaringan virtual Linux dari 88fed07
+
+Cabang main bersih saat dilanjutkan. Tujuh commit lokal hingga `88fed07` menyimpan implementasi dan bukti parsial. Rancangan tetap selesai. Pengujian sebelumnya memakai kontainer tanpa IPv6 non-loopback. Percobaan membuat bridge internal sempat berhenti sebelum kontainer uji berjalan karena engine Kiri berhenti. Pengguna kini mengizinkan Kiri menyala. Langkah berikutnya adalah menguji `--dual` dengan ULA di bridge sementara. Build MSVC dan eksekusi Windows tetap tertunda.
+
+[Pengujian bridge virtual](development-report.md#ac-3-dan-ac-5-ipv6-pada-bridge-virtual-linux) lulus pada keempat skenario. Rute menuju ULA lokal melalui lo membatasi bukti pada satu namespace. Kontainer dan jaringan uji sudah dihapus. Lanjutkan Develop dengan build MSVC dan pengujian langsung di Windows sesuai [daftar prasyarat](windows-cross.md). Verifikasi, ulasan dan uji akhir tetap tertunda.

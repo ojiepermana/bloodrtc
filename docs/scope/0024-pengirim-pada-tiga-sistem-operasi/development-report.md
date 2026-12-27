@@ -98,3 +98,15 @@ node scripts/browser-ipv4.mjs --dual --release
 ```
 
 Harness menyediakan penghitung `HandleCount` melalui PowerShell. Jalur ini belum dijalankan. Uji Windows tetap memerlukan bukti kedua peran dan tiga profil, kondisi `WSAEWOULDBLOCK` dan `WSAENOBUFS`, pelepasan pegangan, izin setelah tidur, serta hasil siklus browser. Pengujian WSL tidak memenuhi bukti Windows.
+
+## AC-3 dan AC-5. IPv6 pada bridge virtual Linux
+
+Pengujian lanjutan memakai sumber Git `88fed0772b2970f1164ba0292f10d01cdc5df076` pada Apple M4 Pro melalui Kiri 0.3.4. Kontainer `node:26.10.0-bookworm-slim` menjalankan Debian 12.15 aarch64, kernel 6.18.58, Blood 0.0.23 (`2104e071`), Clang 19.1.7, Node.js 26.10.0, Playwright 1.66.1 dan Chromium Debian 156.0.8078.159. Penyedia lokal dari `JOBS=8 sh scripts/prepare-rtc.sh` memakai OpenSSL 3.5.10 dan libSRTP 2.8.3.
+
+Untuk mengulang, siapkan kontainer uji dengan dependensi seperti pada pengujian Linux awal. Buat bridge dengan `docker network create --driver bridge --internal --ipv6 --subnet "$ULA" "$NET"` memakai prefiks ULA /64 yang tidak tumpang tindih. Lepaskan hanya kontainer uji dari jaringan bawaan dengan `docker network disconnect bridge "$CONTAINER"`, lalu hubungkan lewat `docker network connect "$NET" "$CONTAINER"`. Periksa alamat dengan `ip -br addr` dan jalankan `node scripts/browser-ipv4.mjs --dual --release` di akar paket dalam kontainer.
+
+Saat pengujian, satu-satunya jaringan Docker adalah bridge internal. Antarmuka eth0 memiliki IPv4 privat, IPv6 ULA dengan scopeid 0 dan IPv6 link-local. Pengirim dan Chromium berbagi namespace jaringan. Perintah `ip -6 route get` untuk ULA milik eth0 menunjukkan rute lokal melalui lo. Label LAN pada [harness](../../../scripts/browser-ipv4.mjs) mengacu pada alamat antarmuka virtual. Hasil ini tidak membuktikan transit paket melintasi bridge, komunikasi antarhost atau LAN fisik.
+
+Hasil lokal `run_id a4dea81a-57df-4880-9144-5f4de743185c` selesai dengan kode 0. Keempat skenario lulus, yaitu `loopback/IPv4/input`, `loopback/IPv6/input`, `LAN/IPv4/input` dan `LAN/IPv6/input`. Harness memeriksa dua kandidat host satu port, menyingkirkan kandidat alternatif sebelum ICE dan mencocokkan alamat serta port tujuan. Setiap sesi menghasilkan `pixels=AB decoded=2 reverse=true`, satu input beserta balasan dan `CLOSED 2 1`. Pengikatan ulang port berhasil lewat UDP4 saat proses masih hidup. Audio dan pengikatan ulang UDP6 tidak diuji oleh mode ini.
+
+Di kontainer yang sama, `blood check` dan `BLOOD_NO_VERDICT_CACHE=1 blood test` lulus (139/139). Kontainer serta bridge sementara sudah dihapus dan Kiri dibiarkan aktif. Bukti ini melengkapi hasil Linux terdahulu untuk alamat IPv6 non-loopback. Tahap pengembangan masih menunggu verifikasi Windows.
