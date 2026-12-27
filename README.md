@@ -31,9 +31,15 @@ Uji browser memerlukan Node.js, npm dan antarmuka LAN IPv4 aktif. Opsi `--browse
 node scripts/browser-ipv4.mjs
 ```
 
-[Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Tunggu `ChannelOpened("input")` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
+[Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Periksa `stats(session).datachannel_open` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
+
+## Memilih kanal balasan
+
+Setelah `Connected`, `stats(session).sctp_connected` menunjukkan apakah asosiasi pesan sudah siap. Peer dapat membuka beberapa kanal. Aplikasi menerima `ChannelOpened(label)` sekali per pembukaan setelah konfirmasi masuk antrean. Label peka terhadap huruf besar kecil.
+
+Kanal `mouse` dapat mengirim pesan masuk meskipun `send_text` masih menghasilkan `NotReady`. [Mesin](datachannel.blood) memilih kanal pertama selain `mouse`. Ketika `input` terbuka, balasan berikutnya memakai kanal itu. Jika peer menutup kanal terpilih, tunggu pembukaan baru. Ketika asosiasi berakhir, kedua penanda data menjadi salah dan video dapat terus berjalan.
 
 ## Menutup sesi
 
@@ -171,7 +177,7 @@ python3.11 -m venv .blood/hevc
 
 [Scope 0004](docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md) memungkinkan sesi memilih jalur IPv4 dari permintaan STUN yang sah atau balasan atas pemeriksaan kandidat SDP. Browser memegang peran `controlling`. Sesi mempertahankan alamat yang terpilih sampai ditutup.
 
-Gunakan [`stats(session)`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sudah ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan `ChannelOpened("input")` sebelum membalas pesan.
+Gunakan [`stats(session)`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sudah ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan periksa `datachannel_open` sebelum membalas pesan.
 
 `consent_until` memakai jam monoton `Rtc.now()`. Batas awalnya 30 detik sejak jalur dipilih. Hanya balasan sukses yang sah dari IP dan port aktif untuk transaksi yang masih berlaku yang memperpanjang izin 30 detik. Penolakan 403 yang sah dari calon menghapus calon itu. Penolakan yang sama dari tujuan aktif menutup sesi dengan `ConsentRevoked`. Saat tenggat tercapai, sesi ditutup dengan `ConsentExpired`.
 

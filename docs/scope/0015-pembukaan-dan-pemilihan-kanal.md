@@ -9,11 +9,11 @@ Peer menawarkan DataChannel dalam SDP awal. Koneksi transport, pembentukan asosi
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pembukaan dan pemilihan kanal`
-* [ ] Kembangkan · `/develop Pembukaan dan pemilihan kanal`
-    * [ ] Bentuk asosiasi SCTP pada kedua peran DTLS dan pulihkan kehilangan saat pembentukan. (AC-1)
-    * [ ] Konfirmasi pembukaan kanal sekali dan pilih kanal balasan dengan prioritas untuk input. (AC-2, AC-3)
-    * [ ] Tolak pembukaan yang cacat dan akhiri asosiasi data tanpa menghentikan media yang sehat. (AC-2, AC-4)
-* [ ] Verifikasi · `/check verify Pembukaan dan pemilihan kanal`
+* [x] Kembangkan · `/develop Pembukaan dan pemilihan kanal`
+    * [x] Bentuk asosiasi SCTP pada kedua peran DTLS dan pulihkan kehilangan saat pembentukan. (AC-1)
+    * [x] Konfirmasi pembukaan kanal sekali dan pilih kanal balasan dengan prioritas untuk input. (AC-2, AC-3)
+    * [x] Tolak pembukaan yang cacat dan akhiri asosiasi data tanpa menghentikan media yang sehat. (AC-2, AC-4)
+* [x] Verifikasi · `/check verify Pembukaan dan pemilihan kanal`
 * [ ] Uji · `/test Pembukaan dan pemilihan kanal`
 
 [Spesifikasi 0015](../specs/0015-pembukaan-dan-pemilihan-kanal.md)
