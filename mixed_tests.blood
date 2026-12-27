@@ -1,0 +1,148 @@
+namespace bloodrtc
+
+priv fn mixed_pair(mut s: Session, mut peer: Session) needs { Rtc } fails { RtcError, DisconnectReason } {
+    let offer = revision_channel(mut s, mut peer)?
+    let _ = renegotiate(mut s, with_audio(offer), [ipv4("127.0.0.1")?])?
+    for _ in 0..4 {
+        assert poll(mut s, 1)?.is_none()
+        assert poll(mut peer, 1)?.is_none()
+    }
+}
+
+priv fn fill_lanes(mut s: Session) needs { Rtc } fails { RtcError } {
+    let frame = VideoFrame { data: tiny_units(2048), timestamp_90khz: 90000 }
+    assert send_video(mut s, frame)? == 2048
+    for i in 0..64 { send_audio(mut s, [i.to_u8()], i.to_u32() * 960)? }
+    for i in 0..32 { send_binary(mut s, [i.to_u8(), 42])? }
+    assert (try send_video(mut s, frame)) is .Err(.QueueFull)
+    assert (try send_audio(mut s, [7u8], 0)) is .Err(.QueueFull)
+    assert (try send_text(mut s, "overflow")) is .Err(.QueueFull)
+}
+
+priv fn publish_lane(p: Producer, lane: u32) needs { Rtc } fails { RtcError } {
+    for i in 0..8 {
+        let tag = i.to_u8() + 10
+        if lane == 0 {
+            let frame = VideoFrame { data: [0u8, 0, 1, 0x65, tag], timestamp_90khz: i.to_u32() * 3000 }
+            assert p.send_video(frame)? == 1
+        } else if lane == 1 {
+            p.send_audio([0xf8u8, tag], i.to_u32() * 960)?
+        } else if lane == 2 {
+            p.send_text("input-$i")?
+            p.send_binary([tag, 255, 0])?
+        } else if lane == 3 {
+            if i % 2 == 0 { p.set_bitrate_limits(1000000, 2000000)? }
+            else { p.set_bitrate_limits(3000000, 4000000)? }
+        } else {
+            let snapshot = p.stats()?
+            assert snapshot.connected && snapshot.datachannel_open
+            assert snapshot.video_packets_sent <= 8 && snapshot.audio_packets_sent <= 8
+        }
+    }
+}
+
+test "0022 AC-1 AC-2 concurrent media, messages, limits and snapshots on one owner" {
+    provide { Rtc, std.tasks.PoolTasks } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        mixed_pair(mut s, mut peer)?
+        let p = producer(s)?
+        defer Producer.release(move p)
+        let records = drive_lanes(mut s, mut peer, p)
+        assert poll(mut s, 0)?.is_none()
+        assert s.config.min_bps == 3000000 && s.config.max_bps == 4000000
+        assert records == 16 && stats(s).video_packets_sent == 8 && stats(s).audio_packets_sent == 8
+    }
+}
+
+priv fn drive_lanes(mut s: Session, mut peer: Session, p: Producer) -> u64 needs { Rtc, std.tasks.Tasks } {
+    let initial = s.config.min_bps
+    let ceiling = s.config.max_bps
+    let done = std.sync.Atomic.new(0u32)
+    let records = 0u64
+    scope {
+        let video = fork { let r = try publish_lane(p, 0); let _ = done.fetch_add(1, .Release); r }
+        let audio = fork { let r = try publish_lane(p, 1); let _ = done.fetch_add(1, .Release); r }
+        let input = fork { let r = try publish_lane(p, 2); let _ = done.fetch_add(1, .Release); r }
+        let limits = fork { let r = try publish_lane(p, 3); let _ = done.fetch_add(1, .Release); r }
+        let reader = fork { let r = try publish_lane(p, 4); let _ = done.fetch_add(1, .Release); r }
+        let until = Rtc.now() + 3000
+        while Rtc.now() < until && (done.load(.Acquire) != 5 || records != 16) {
+            assert (try poll(mut s, 2)) is .Ok(.None)
+            assert (s.config.min_bps == initial && s.config.max_bps == ceiling) ||
+                (s.config.min_bps == 1000000 && s.config.max_bps == 2000000) ||
+                (s.config.min_bps == 3000000 && s.config.max_bps == 4000000)
+            if (try poll(mut peer, 1)) is .Ok(.Some(event)) {
+                let .Message(body) = event else { break }
+                let index = records / 2
+                if records % 2 == 0 { assert std.bytes.eq(body, "input-$index") }
+                else { assert std.bytes.eq(body, [index.to_u8() + 10, 255, 0]) }
+                records += 1
+            }
+        }
+        if done.load(.Acquire) != 5 { let _ = close(mut s) }
+        assert std.tasks.Task.join_ok(move video) is .Ok(_)
+        assert std.tasks.Task.join_ok(move audio) is .Ok(_)
+        assert std.tasks.Task.join_ok(move input) is .Ok(_)
+        assert std.tasks.Task.join_ok(move limits) is .Ok(_)
+        assert std.tasks.Task.join_ok(move reader) is .Ok(_)
+    }
+    records
+}
+
+priv fn stop_waiter(mut s: Session, p: Producer) needs { Rtc, std.tasks.Tasks } {
+    scope {
+        let task = fork { try p.send_text("pending") }
+        let until = Rtc.now() + 2000
+        while s.requests.len() == 0 && Rtc.now() < until {}
+        let pending = s.requests.len()
+        assert close(mut s) == .Complete
+        assert std.tasks.Task.join_ok(move task) is .Err(.Closed)
+        assert pending == 1
+    }
+}
+
+test "0022 AC-1 AC-4 closing wakes an unpublished producer" {
+    provide { Rtc, std.tasks.PoolTasks } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        mixed_pair(mut s, mut peer)?
+        let p = producer(s)?
+        defer Producer.release(move p)
+        stop_waiter(mut s, p)
+        assert (try p.stats()) is .Err(.Closed)
+    }
+}
+
+priv fn disable_while_waiting(mut s: Session, p: Producer, offer: str, ips: [IpAddress])
+    needs { Rtc, std.tasks.Tasks } {
+    scope {
+        let task = fork { try p.send_audio([23u8], 0) }
+        let until = Rtc.now() + 2000
+        while s.requests.len() == 0 && Rtc.now() < until {}
+        assert s.requests.len() == 1
+        assert (try renegotiate(mut s, offer, ips)) is .Ok(_)
+        assert (try poll(mut s, 0)) is .Ok(.None)
+        assert std.tasks.Task.join_ok(move task) is .Err(.Disabled)
+    }
+}
+
+test "0022 AC-1 validate a waiting producer against the latest audio direction" {
+    provide { Rtc, std.tasks.PoolTasks } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let initial = revision_channel(mut s, mut peer)?
+        let ips = [ipv4("127.0.0.1")?]
+        let _ = renegotiate(mut s, with_audio(initial), ips)?
+        let p = producer(s)?
+        defer Producer.release(move p)
+        disable_while_waiting(mut s, p, initial, ips)
+        assert s.audio_queue.is_empty() && stats(s).audio_packets_sent == 0
+    }
+}

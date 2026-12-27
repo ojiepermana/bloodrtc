@@ -52,8 +52,31 @@ void brtc_stall(int32_t kind) {
     identical = 0;
 }
 int32_t brtc_retry_status(void) { return identical ? attempts : -attempts; }
+static _Thread_local int busy_fd = -1, audio_drops, video_blocks, held_state;
+static _Thread_local uint8_t held[2048];
+static _Thread_local size_t held_size;
+void brtc_unblock(void) { busy_fd = -1; }
+int32_t brtc_blocked(void) { return held_state; }
+int32_t brtc_blocked_video(void) { return video_blocks; }
+int32_t brtc_dropped_audio(void) { return audio_drops; }
 static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
                            const struct sockaddr *addr, socklen_t len) {
+    const uint8_t *p = data;
+    if (fd == busy_fd && n >= 12) {
+        if (p[0] == 23) {
+            if (!held_state && n <= sizeof held) {
+                memcpy(held, p, n);
+                held_size = n;
+                held_state = 1;
+            }
+            if (n != held_size || memcmp(held, p, n)) held_state = -1;
+        } else if ((p[1] & 127) == 111) ++audio_drops;
+        else if ((p[1] & 127) == 104) ++video_blocks;
+        errno = ENOBUFS;
+        return -1;
+    }
+    if (held_state == 1 && n && p[0] == 23)
+        held_state = n == held_size && !memcmp(held, p, n) ? 2 : -1;
     if (fault == 5 && n >= 12 && (((const uint8_t *)data)[1] & 127) == 111) {
         fault = 0;
         errno = EAGAIN;
@@ -75,9 +98,37 @@ static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
     return sendto(fd, data, n, flags, addr, len);
 }
 #define sendto test_sendto
+#define brtc_recv real_recv
 #define brtc_write real_write
 #include "transport.inc"
 #undef brtc_write
+#undef brtc_recv
+static _Thread_local Transport *observed;
+static _Thread_local int media_count[2], bad_media;
+void brtc_observe_media(Transport *t) {
+    observed = t;
+    media_count[0] = media_count[1] = bad_media = 0;
+}
+int32_t brtc_media_ok(void) {
+    observed = NULL;
+    return !bad_media && media_count[0] == 8 && media_count[1] == 8;
+}
+int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *src, uint32_t ms) {
+    int n = real_recv(t, data, cap, src, ms);
+    if (t != observed || n < 12 || data[0] != 128) return n;
+    int pt = data[1] & 127;
+    if (pt != 111 && pt != 104) return n;
+    int audio = pt == 111;
+    if (srtp_unprotect(t->rx, data, &n) != srtp_err_status_ok || n != 14 ||
+        data[12] != (audio ? 0xf8 : 0x65) || data[13] != 10 + media_count[audio]) bad_media = 1;
+    ++media_count[audio];
+    return 0;
+}
+void brtc_block_lanes(Transport *t) {
+    busy_fd = t->fd;
+    held_state = video_blocks = audio_drops = 0;
+    held_size = 0;
+}
 #include <usrsctp.h>
 
 // Exercise loss and closure inside DTLS, without adding production switches.
@@ -93,6 +144,10 @@ void brtc_track(Transport *peer) {
 void brtc_untrack(void) { sender = NULL; }
 int32_t brtc_losses(void) { return dropped; }
 int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
+    if (n == 1 && data[0] == 0xaa) {
+        if (fault == 22) { fault = 0; return 0; }
+        return 1;
+    }
     // Emulate a lost middle fragment after the SCTP sender hands it off.
     if (fault == 17 && n >= 28 && data[12] == 0 && !(data[13] & 7)) {
         fault = 0;
@@ -137,9 +192,27 @@ int32_t brtc_open_video(Transport *t, uint8_t *data, size_t cap, int32_t n) {
 C
 mv native/sctp.c native/sctp.inc
 cat >native/sctp.c <<'C'
+#define brtc_sctp_prepare real_prepare
+#define brtc_sctp_accepted real_accepted
 #define brtc_sctp_send real_enqueue
 #include "sctp.inc"
 #undef brtc_sctp_send
+#undef brtc_sctp_prepare
+#undef brtc_sctp_accepted
+// Keep a synthetic control backlog ready independently of the DATA window.
+// Count commits, including the case where DTLS accepts zero bytes.
+static _Thread_local int remaining;
+void brtc_backlog(int32_t count) { remaining = count; }
+int32_t brtc_remaining(void) { return remaining; }
+int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
+    if (!remaining) return real_prepare(a, out, cap);
+    out[0] = 0xaa;
+    return 1;
+}
+void brtc_sctp_accepted(Association *a) {
+    if (remaining) --remaining;
+    else real_accepted(a);
+}
 static _Thread_local int pressure;
 void brtc_pressure(int32_t enabled) { pressure = enabled; }
 int32_t brtc_sctp_send(Association *a, uint16_t id, uint32_t ppid, const uint8_t *data, size_t n) {
@@ -151,6 +224,15 @@ C
 cat >> video_tests.blood <<'BLOOD'
 
 priv extern service Receiver {
+    fn observe_media(n: Native) = "brtc_observe_media"
+    fn media_ok() -> i32 = "brtc_media_ok"
+    fn backlog(count: i32) = "brtc_backlog"
+    fn remaining() -> i32 = "brtc_remaining"
+    fn block_lanes(n: Native) = "brtc_block_lanes"
+    fn unblock() = "brtc_unblock"
+    fn blocked() -> i32 = "brtc_blocked"
+    fn blocked_video() -> i32 = "brtc_blocked_video"
+    fn dropped_audio() -> i32 = "brtc_dropped_audio"
     fn pressure(enabled: i32) = "brtc_pressure"
     fn track(peer: Native) = "brtc_track"
     fn untrack() = "brtc_untrack"
@@ -307,6 +389,101 @@ priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool, pt: u8 =
     assert std.bytes.load_u32_be(packet, 4) == 90000
     assert std.bytes.load_u32_be(packet, 8) == sender.ssrc
     packet.slice(12, len.to_u64())
+}
+
+test "0022 receiver AC-1 authenticate both producer sequences while SCTP delivers input" {
+    provide { Rtc, Receiver, std.tasks.PoolTasks } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        mixed_pair(mut s, mut peer)?
+        let p = producer(s)?
+        defer Producer.release(move p)
+        Receiver.observe_media(peer.transport)
+        assert drive_lanes(mut s, mut peer, p) == 16
+        for _ in 0..20 {
+            assert poll(mut s, 0)?.is_none()
+            assert poll(mut peer, 1)?.is_none()
+        }
+        assert Receiver.media_ok() == 1
+    }
+}
+
+test "0022 receiver AC-2 AC-4 yield to video, ICE and close before SCTP drains" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        mixed_pair(mut s, mut peer)?
+        Receiver.advance(0)
+        defer Receiver.advance(-1)
+        Receiver.backlog(200)
+        defer Receiver.backlog(0)
+        Receiver.stall(22)
+        assert poll(mut s, 0)?.is_none()
+        assert Receiver.remaining() == 200
+        Receiver.advance(2)
+        let frame = VideoFrame { data: tiny_units(70), timestamp_90khz: 90000 }
+        assert send_video(mut s, frame)? == 70
+        s.ice.next_check = Rtc.now()
+        assert poll(mut s, 0)?.is_none()
+        assert Receiver.remaining() == 136 && s.ice.next_check > Rtc.now()
+        assert stats(s).video_packets_sent == 64
+        assert poll(mut s, 0)?.is_none()
+        assert Receiver.remaining() == 72 && stats(s).video_packets_sent == 70
+        assert close(mut s) == .Complete && Receiver.remaining() == 72
+    }
+}
+
+test "0022 receiver AC-2 AC-3 hold DTLS through a full backlog and resume in order" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        mixed_pair(mut s, mut peer)?
+        Receiver.advance(0)
+        defer Receiver.advance(-1)
+        fill_lanes(mut s)?
+        s.pacer.tokens = -500.0
+        s.pacer.refilled_at = .Some(Rtc.now())
+        Receiver.block_lanes(s.transport)
+        defer Receiver.unblock()
+        let _ = poll(mut s, 0)?
+        assert Receiver.blocked() == 1 && Receiver.dropped_audio() == 64
+        assert stats(s).video_packets_sent == 0 && stats(s).audio_packets_sent == 0
+        Receiver.advance(5)
+        let _ = poll(mut s, 0)?
+        assert Receiver.blocked_video() == 1
+        Receiver.advance(151)
+        let _ = poll(mut s, 0)?
+        assert queued_video(s) == 0 && stats(s).slab_drops >= 2048
+        Receiver.unblock()
+        Receiver.advance(5)
+        send_audio(mut s, [0xf8u8, 17], 72000)?
+        let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 19], timestamp_90khz: 90000, keyframe: true }
+        assert send_video(mut s, frame)? == 1
+        send_text(mut s, "last")?
+        let _ = poll(mut s, 0)?
+        let audio = read_datagram(peer, s)?
+        assert audio.len() == 24 && Receiver.open_video(peer.transport, mut audio, 24) == 14
+        assert (audio[1] & 127) == 111 && audio[13] == 17
+        assert Receiver.blocked() == 2 && stats(s).video_packets_sent == 1
+        Receiver.advance(-1)
+        let received = 0u64
+        for _ in 0..128 {
+            let _ = poll(mut s, 1)?
+            if poll(mut peer, 2)? is .Some(event) {
+                let .Message(body) = event else { fail RtcError.WrongState }
+                if received < 32 { assert std.bytes.eq(body, [received.to_u8(), 42]) }
+                else { assert received == 32 && std.bytes.eq(body, "last") }
+                received += 1
+            }
+        }
+        assert received == 33
+    }
 }
 
 test "0021 receiver AC-1 AC-2 AC-3 AC-5 revise a live stream and preserve both directions of input" {

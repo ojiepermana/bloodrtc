@@ -376,6 +376,43 @@ test "0006 fixture BUG-004 only a failed active send terminates the session" {
     }
 }
 
+priv fn stop_busy(expired: bool, external: bool = false) needs { Rtc, Fixture } fails { RtcError, DisconnectReason } {
+    let s = create(Config {}, .None)?
+    defer release(move s)
+    let peer = create(Config {}, .None)?
+    defer release(move peer)
+    mixed_pair(mut s, mut peer)?
+    let port = local_port(s)?
+    fill_lanes(mut s)?
+    for _ in 0..80 { assert Rtc.send(peer.transport, loopback_peer(s), [99u8]) == 1 }
+    let ended = 0u32
+    if external { assert Fixture.hold(s.transport) == 1 }
+    else if expired { s.ice.deadline = Rtc.now() }
+    else { set_bitrate_limits(mut s, 200000, 200000)? }
+    poll_with(mut s, 25) { mut owner, event =>
+        if event is .TargetBitrate(_) {
+            assert !expired && stats(owner).connected
+            assert close(mut owner) == .Deferred
+        }
+        if event is .Disconnected(reason) {
+            assert reason == (if expired { DisconnectReason.ConsentExpired } else { DisconnectReason.LocalClose })
+            ended += 1
+        }
+    }?
+    if external { assert Fixture.join_callers() == 1 }
+    assert ended == 1 && Fixture.rebind(port) == 1
+    assert stats(s).video_packets_sent == 0 && stats(s).audio_packets_sent == 0
+    assert s.messages.is_empty() && s.audio_queue.is_empty() && s.video_queue.is_empty()
+    assert (try poll(mut s, 0)) is .Err(.Closed)
+}
+
+test "0022 fixture AC-4 close or expire with queued input and three full lanes" {
+    provide { Rtc, Fixture } {
+        stop_busy(true)?
+        stop_busy(false)?
+    }
+}
+
 test "0021 fixture AC-5 external close wins between serialization and publication" {
     provide { Rtc, Fixture } {
         let s = create(Config {}, .None)?
