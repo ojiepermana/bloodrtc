@@ -147,15 +147,10 @@ priv fn fir_entries(mut s: Session, packet: [u8]) -> bool {
         let at = 12 + 8 * i
         if std.bytes.load_u32_be(packet, at) != s.ssrc { continue }
         let number = packet[at + 4]
-        // Keep the 16 most recent requesters for this video. Even a
-        // duplicate moves its requester to the end of insertion order.
-        let previous = s.last_fir.shift_remove(requester)
-        if s.last_fir.len() == 16 {
-            let oldest = s.last_fir.keys_view()[0]
-            let _ = s.last_fir.shift_remove(oldest)
-        }
+        // The session has one video SSRC, so the requester identifies the pair.
+        if s.last_fir.lookup(requester) == .Some(number) { continue }
         s.last_fir.insert(requester, number)
-        if previous != .Some(number) { changed = true }
+        changed = true
     }
     changed
 }

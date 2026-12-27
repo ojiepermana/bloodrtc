@@ -260,6 +260,8 @@ test "0009 AC-3 BUG-001 new FIR requester after a full compound history" {
         assert !control_feedback(mut s, oldest, now + 300, 0)
         assert !control_feedback(mut s, next, now + 300, 0)
         assert !control_feedback(mut s, recent, now + 301, 0)
+        let second = refresh_command(2, s.ssrc, 7)
+        assert !control_feedback(mut s, second, now + 302, 0)
         assert stats(s).fir_count == 2
     }
 }

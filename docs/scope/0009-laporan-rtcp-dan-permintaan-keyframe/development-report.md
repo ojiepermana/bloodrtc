@@ -16,3 +16,5 @@ Riwayat memakai 64 SR video dan maksimal 16 peminta FIR per sesi sesuai batas su
 ## Perbaikan setelah ulasan
 
 [BUG-001](bugs/BUG-001.md) mengoreksi penanganan peminta ke-17 ketika 16 peminta sebelumnya mengisi riwayat dalam satu datagram gabungan. Riwayat sekarang mengikuti urutan aktivitas. Tes terarah lulus, termasuk pengulangan yang memperbarui urutan. `blood check`, `blood lint` dan `BLOOD_NO_VERDICT_CACHE=1 blood test` lulus dengan kode 0, 78/78 termasuk tujuh tes 0009. Saran VideoFrame tetap ada.
+
+Ulasan kedua membuktikan bahwa penggantian entri masih meloloskan pengulangan dari peminta kedua. Tes tambahan gagal sebelum perbaikan dan lulus setelahnya. Versi akhir mempertahankan satu nomor per SSRC peminta sepanjang sesi. Batas 16 konteks SRTCP tetap berlaku pada penyedia. Peminta di dalam datagram gabungan dapat berjumlah lebih banyak. Pemeriksaan, lint dan 78 tes tanpa cache kembali lulus.
