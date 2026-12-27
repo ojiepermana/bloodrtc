@@ -32,10 +32,11 @@ priv fn video_lines(mut text: str, s: Session, video: Video) {
     if video.rtx_pt.is_some() { source_lines(mut text, s.rtx_ssrc, "video") }
 }
 
-priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, client: i32, local_ips: [IpAddress]) -> str needs { Rtc } fails { RtcError } {
+priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, client: i32, local_ips: [IpAddress],
+    version: u64) -> str needs { Rtc } fails { RtcError } {
     let ip = address_text(local_ips[0])?
     let family = if local_ips[0].v6 == 0 { "IP4" } else { "IP6" }
-    let sdp = "v=0\r\no=- ${s.origin} 2 IN $family $ip\r\ns=-\r\nt=0 0\r\n"
+    let sdp = "v=0\r\no=- ${s.origin} $version IN $family $ip\r\ns=-\r\nt=0 0\r\n"
     if !selected.mids.is_empty() { sdp.push("a=group:BUNDLE ${std.text.join(selected.mids, " ")}\r\n") }
     sdp.push("a=msid-semantic: WMS bloodrtc\r\n")
     let role = if client == 1 { "active" } else { "passive" }

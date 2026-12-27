@@ -15,7 +15,7 @@ extern uint64_t brtc_now(void);
 enum { DATA_BYTES = 1024, DATA_SLOTS = 512, GAP_SLOTS = 128, RX_CAPACITY = 262144 };
 
 typedef struct Fragment {
-    uint32_t ppid;
+    uint32_t ppid, record_size;
     uint16_t sid, ssn, size;
     uint8_t flags, gap_ack, misses;
     uint8_t data[DATA_BYTES];
@@ -882,12 +882,14 @@ int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
         !(a->resetting & (UINT64_C(1) << sid)) && a->next_tsn - a->base + slots <= DATA_SLOTS;
     if (accepted) {
         uint16_t ssn = a->outgoing[sid]++;
+        uint32_t record_size = (uint32_t)n;
         for (unsigned i = 0; i < slots; i++) {
             Fragment *f = &a->tx[a->next_tsn++ % DATA_SLOTS];
             size_t bytes = n < DATA_BYTES ? n : DATA_BYTES;
             f->sid = sid;
             f->ssn = ssn;
             f->ppid = ppid;
+            f->record_size = record_size;
             f->size = (uint16_t)bytes;
             f->flags = (i == 0 ? 2 : 0) | (i + 1 == slots ? 1 : 0);
             f->gap_ack = f->misses = 0;
@@ -898,4 +900,20 @@ int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
     }
     pthread_mutex_unlock(&lock);
     return accepted;
+}
+
+// Keep the original size on every fragment, even after a cumulative ACK
+// retires the start of a record. Gap ACKs can still be revoked.
+int32_t brtc_sctp_exceeds(Association *a, uint32_t limit) {
+    int exceeds = 0;
+    pthread_mutex_lock(&lock);
+    for (uint32_t tsn = a->base; tsn != a->next_tsn; ++tsn) {
+        const Fragment *f = &a->tx[tsn % DATA_SLOTS];
+        if ((f->ppid == 51 || f->ppid == 53) && f->record_size > limit) {
+            exceeds = 1;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&lock);
+    return exceeds;
 }

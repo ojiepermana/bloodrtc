@@ -132,7 +132,7 @@ priv fn extension_id(line: str, mut ids: Vec<str>) -> Option<u64> fails { RtcErr
     .Some(id)
 }
 
-priv fn video_attributes(mut video: Video, part: Section, mut ids: Vec<str>) fails { RtcError } {
+priv fn video_attributes(mut video: Video, part: Section, mut ids: Vec<str>, pinned: Video) fails { RtcError } {
     let pt = "a=rtcp-fb:${video.pt} "
     for line in part.lines {
         if line.starts_with("a=rtcp-fb:* ") || line.starts_with(pt) {
@@ -142,7 +142,13 @@ priv fn video_attributes(mut video: Video, part: Section, mut ids: Vec<str>) fai
             else if value == "ccm fir" { video.fb_ccm_fir = true }
             else if value == "transport-cc" { video.fb_transport_cc = true }
         } else if extension_id(line, mut ids)? is .Some(id) {
-            if !video.enabled { continue }
+            // A paused sender still reserves its original extension IDs.
+            // Additional mappings cannot displace those in use.
+            if pinned.mid.is_empty() {
+                if !video.enabled { continue }
+            } else if pinned.playout_delay_ext_id != .Some(id.to_u8()) && pinned.twcc_ext_id != .Some(id.to_u8()) {
+                continue
+            }
             let uri = ids[id]
             if uri == playout_uri() { video.playout_delay_ext_id = .Some(id.to_u8()) }
             if uri == twcc_uri() { video.twcc_ext_id = .Some(id.to_u8()) }
@@ -150,11 +156,38 @@ priv fn video_attributes(mut video: Video, part: Section, mut ids: Vec<str>) fai
     }
 }
 
-priv fn video_choice(session: Section, part: Section, config: Config, mut ids: Vec<str>) -> Video fails { RtcError } {
+priv fn supports_video(offered: Video, pinned: Video) -> bool {
+    if offered.mid != pinned.mid || offered.codec != pinned.codec || offered.pt != pinned.pt ||
+        offered.rtx_pt != pinned.rtx_pt || offered.h265_profile_id != pinned.h265_profile_id ||
+        offered.playout_delay_ext_id != pinned.playout_delay_ext_id || offered.twcc_ext_id != pinned.twcc_ext_id ||
+        (pinned.fb_nack && !offered.fb_nack) || (pinned.fb_nack_pli && !offered.fb_nack_pli) ||
+        (pinned.fb_ccm_fir && !offered.fb_ccm_fir) || (pinned.fb_transport_cc && !offered.fb_transport_cc) {
+        return false
+    }
+    // Both sets contain only supported, normalized parameters. Their order
+    // does not matter. A new H.264 asymmetry option may remain unused.
+    let params = offered.fmtp.split(";")
+    let required = pinned.fmtp.split(";")
+    if pinned.codec == .H265 && params.len() != required.len() { return false }
+    for param in required {
+        if !params.contains(param) { return false }
+    }
+    true
+}
+
+priv fn video_choice(session: Section, part: Section, s: Session, mut ids: Vec<str>) -> Video fails { RtcError } {
+    let config = s.config
+    let pinned = s.negotiated.video
     let choice = Video {}
     let best = 0u64
     let pts = payloads(part)
+    // Rank all formats once. Later offers must still carry both selected
+    // payloads, even if a higher ranked codec or lower RTX PT appears.
+    if s.version != 0 {
+        pts.retain(|pt| pt == pinned.pt || pinned.rtx_pt == .Some(pt))
+    }
     for pt in pts {
+        if s.version != 0 && pt != pinned.pt { continue }
         let codec = std.text.ascii_upper_str(attribute(part, "a=rtpmap:$pt ")?)
         if codec != "H264/90000" && codec != "H265/90000" { continue }
         let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
@@ -166,16 +199,27 @@ priv fn video_choice(session: Section, part: Section, config: Config, mut ids: V
         best = score
         choice = entry.0
     }
-    if best == 0 { fail .NoVideo }
+    if best == 0 {
+        if s.version != 0 { fail .IncompatibleOffer }
+        fail .NoVideo
+    }
     choice.mid = if part.mid.is_empty() { "0" } else { part.mid.clone() }
     choice.enabled = send_enabled(session, part)?
     choice.rtx_pt = rtx_pair(part, pts, choice.pt)?
-    video_attributes(mut choice, session, mut ids)?
-    video_attributes(mut choice, part, mut ids)?
+    video_attributes(mut choice, session, mut ids, pinned)?
+    video_attributes(mut choice, part, mut ids, pinned)?
+    if s.version != 0 {
+        if !supports_video(choice, pinned) { fail .IncompatibleOffer }
+        let retained = pinned.clone()
+        retained.enabled = choice.enabled
+        return retained
+    }
     choice
 }
 
+@derive(Eq)
 priv struct Opus {
+    mid: str
     pt: u8
     enabled: bool
     stereo: bool = false
@@ -193,7 +237,7 @@ priv fn audio_choice(session: Section, part: Section, video: Video) -> Option<Op
         let pt = n.to_u8()
         if pt == video.pt || video.rtx_pt == .Some(pt) { continue }
         if attribute(part, "a=rtpmap:$pt ")? != fields[1] { continue }
-        let audio = Opus { pt, enabled: send_enabled(session, part)? }
+        let audio = Opus { mid: part.mid.clone(), pt, enabled: send_enabled(session, part)? }
         let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
         let params: Vec<str> = []
         let stereo = false

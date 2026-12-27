@@ -1,0 +1,81 @@
+namespace bloodrtc
+
+// Only the I/O owner can lend the session for publication. Preparing an
+// answer borrows it read only, including the original transport identity.
+priv struct Revision {
+    token: u64
+    base: u64
+    answer: Answer
+    opus: Option<Opus>
+}
+
+priv fn prepare_revision(s: Session, offer: str, local_ips: [IpAddress]) -> Revision
+    needs { Rtc } fails { RtcError } {
+    let addresses = local_addresses(local_ips, s.dual)?
+    let parts = parse_sections(offer)?
+    let selected = select_sections(parts, s)?
+    let (remote, client) = transport_identity(parts, selected, s.client)?
+    if remote.ufrag != s.remote.ufrag || remote.password != s.remote.password ||
+        Rtc.equal(remote.digest, s.remote.digest) != 1 || client != s.client {
+        fail .IncompatibleOffer
+    }
+    if s.version == std.u64.MAX { fail .AnswerFailed }
+    let sdp = render_answer(s, parts, selected, client, addresses, s.version + 1)?
+    Revision { token: s.close_token, base: s.version, opus: selected.opus,
+        answer: Answer { sdp, negotiated: selected.negotiated } }
+}
+
+// The SCTP window retains messages after the owner has submitted them.
+// Check both queues at publication, including sends since preparation.
+priv fn check_message_limit(s: Session, next: Negotiated) needs { Rtc } fails { RtcError } {
+    let .Some(limit) = next.peer_max_message_size else { return }
+    if limit >= (s.negotiated.peer_max_message_size ?? 262144) { return }
+    for m in s.messages {
+        if m.data.len() > limit.to_u64() { fail .Busy }
+    }
+    if s.association.raw != 0 && Rtc.exceeds(s.association, limit) != 0 { fail .Busy }
+}
+
+priv fn apply_revision(mut s: Session, move revision: Revision) -> Answer needs { Rtc } fails { RtcError } {
+    live(s)?
+    if s.phase != .Connected { fail .WrongState }
+    if s.close_token != revision.token || s.version != revision.base { fail .Busy }
+    let next = revision.answer.negotiated.clone()
+    check_message_limit(s, next)?
+    // This atomic stop read orders publication against CloseHandle.close.
+    // No fallible work or callbacks remain. Sends, stats and poll all need
+    // this same owner and can only observe the complete revision.
+    live(s)?
+    if s.opus != revision.opus {
+        s.audio_queue.clear()
+        s.audio_version += 1
+    }
+    if s.negotiated.video.enabled != next.video.enabled {
+        if !next.video.enabled {
+            let count = queued_video(s)
+            retire_video(mut s, count, false)
+            s.rtx.requested.clear()
+            s.pacer.oversized = false
+        }
+        // Resume via the normal keyframe throttle on the next poll.
+        s.pacer.recovery = next.video.enabled
+        s.pacer.urgent = next.video.enabled
+    }
+    s.opus = move revision.opus
+    s.negotiated = move next
+    s.version += 1
+    if !s.negotiated.audio_enabled && s.playout_audio { update_video_playout(mut s, Rtc.media_now_ns()) }
+    move revision.answer
+}
+
+/// Apply a new offer on the connected I/O owner. The previous answer stays
+/// in effect on failure. Retry Busy after pending messages are acknowledged.
+pub fn renegotiate(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer needs { Rtc } fails { RtcError } {
+    live(s)?
+    if s.phase != .Connected { fail .WrongState }
+    if s.revising { fail .Busy }
+    s.revising = true
+    defer { s.revising = false }
+    let revision = prepare_revision(s, offer, local_ips)?
+    apply_revision(mut s, move revision)?
+}

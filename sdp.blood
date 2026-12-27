@@ -81,7 +81,7 @@ priv fn fingerprint(digest: [u8]) -> str {
     text
 }
 
-priv fn credentials(session: Section, part: Section) -> (Identity, i32) fails { RtcError } {
+priv fn credentials(session: Section, part: Section, current_role: i32) -> (Identity, i32) fails { RtcError } {
     let ufrag = effective(session, part, "a=ice-ufrag:")?
     let password = effective(session, part, "a=ice-pwd:")?
     if ufrag.len() < 4 || password.len() < 22 || ufrag.len() > 256 || password.len() > 256 { fail .InvalidOffer }
@@ -90,7 +90,7 @@ priv fn credentials(session: Section, part: Section) -> (Identity, i32) fails { 
     }
     let setup = effective(session, part, "a=setup:")?
     if setup != "active" && setup != "passive" && setup != "actpass" { fail .InvalidOffer }
-    let client = if setup == "passive" { 1i32 } else { 0i32 }
+    let client = if setup == "actpass" { current_role } else if setup == "passive" { 1i32 } else { 0i32 }
     let fp = std.text.ascii_upper_str(effective(session, part, "a=fingerprint:")?)
     if !fp.starts_with("SHA-256 ") || fp.len() != 103 { fail .InvalidOffer }
     let digest = std.enc.hex_decode_vec(fp[8..].clone().replace(":", "")) ?? []
@@ -150,7 +150,7 @@ priv fn select_application(mut selected: Selection, part: Section) fails { RtcEr
     selected.negotiated.peer_max_message_size = .Some(if max > 262144 || max == 0 { 262144 } else { max.to_u32() })
 }
 
-priv fn select_sections(parts: Vec<Section>, config: Config) -> Selection fails { RtcError } {
+priv fn select_sections(parts: Vec<Section>, s: Session) -> Selection fails { RtcError } {
     let group = bundle(parts)?
     let vi = 0u64
     let audio = 0u64
@@ -166,8 +166,16 @@ priv fn select_sections(parts: Vec<Section>, config: Config) -> Selection fails 
     }
     if vi == 0 { fail .NoVideo }
     if parts.len() > 2 && parts[vi].mid.is_empty() { fail .InvalidOffer }
+    if s.version != 0 {
+        if vi != s.video_index { fail .IncompatibleOffer }
+        // Reject a new data section before choosing the transport owner.
+        if !s.negotiated.has_application { application = 0 }
+        else if application == 0 || !group.contains(parts[vi].mid) || parts[application].mid != s.application_mid {
+            fail .IncompatibleOffer
+        }
+    }
     let extension_ids = Vec.filled<str>(15, "")
-    let video = video_choice(parts[0], parts[vi], config, mut extension_ids)?
+    let video = video_choice(parts[0], parts[vi], s, mut extension_ids)?
     let selected = Selection { video: vi, owner: vi, negotiated: Negotiated { video } }
     if !group.contains(parts[vi].mid) { return selected }
     if audio != 0 {
@@ -185,6 +193,7 @@ priv fn select_sections(parts: Vec<Section>, config: Config) -> Selection fails 
     }
     if application != 0 {
         select_application(mut selected, parts[application])?
+        if s.version != 0 && selected.sctp != s.sctp_port { fail .IncompatibleOffer }
         selected.application = application
     }
     // The first accepted tag owns the shared transport, independently of
@@ -219,9 +228,9 @@ priv fn add_candidates(mut candidates: Vec<Endpoint>, part: Section, s: Session)
     }
 }
 
-priv fn transport_identity(parts: Vec<Section>, selected: Selection) -> (Identity, i32) fails { RtcError } {
+priv fn transport_identity(parts: Vec<Section>, selected: Selection, current_role: i32) -> (Identity, i32) fails { RtcError } {
     let owner = parts[selected.owner]
-    let (remote, client) = credentials(parts[0], owner)?
+    let (remote, client) = credentials(parts[0], owner, current_role)?
     for i in [selected.video, selected.audio, selected.application] {
         if i == 0 || i == selected.owner { continue }
         // A bundled m-line may omit transport attributes entirely. Explicit
@@ -243,8 +252,8 @@ pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer need
     if s.phase != .Bound { fail .WrongState }
     let addresses = local_addresses(local_ips, s.dual)?
     let parts = parse_sections(offer)?
-    let selected = select_sections(parts, s.config)?
-    let (remote, client) = transport_identity(parts, selected)?
+    let selected = select_sections(parts, s)?
+    let (remote, client) = transport_identity(parts, selected, s.client)?
     let candidates: Vec<Endpoint> = []
     add_candidates(mut candidates, parts[0], s)
     for i in 1..parts.len() {
@@ -252,7 +261,8 @@ pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer need
             add_candidates(mut candidates, parts[i], s)
         }
     }
-    let sdp = render_answer(s, parts, selected, client, addresses)?
+    let version = 2u64
+    let sdp = render_answer(s, parts, selected, client, addresses, version)?
     // Rendering can be retried on the same port. Once provider setup begins,
     // failure closes the still Bound session without any active event.
     if Rtc.role(s.transport, client) != 1 {
@@ -268,6 +278,10 @@ pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer need
     s.remote = remote
     s.ice.candidates = candidates
     s.client = client
+    s.version = version
+    s.video_index = selected.video
+    s.application_mid = parts[selected.application].mid.clone()
+    s.opus = move selected.opus
     s.sctp_port = selected.sctp
     s.negotiated = selected.negotiated.clone()
     s.audio_version += 1

@@ -4,7 +4,7 @@ namespace bloodrtc
 pub enum RtcError {
     InvalidConfig, InvalidOffer, NoVideo, NoAddress, WrongState, AnswerFailed,
     InvalidFrame, CodecMismatch, FrameTooLarge, TooLarge, QueueFull, Disabled,
-    NotReady, Closed, Io, Protection, InvalidAudio
+    NotReady, Closed, Io, Protection, InvalidAudio, IncompatibleOffer, Busy
 }
 @derive(Copy, Eq, Show)
 pub enum Phase { Bound, Checking, Securing, Connected, Closing, Closed }
@@ -80,6 +80,11 @@ pub linear struct Session {
     priv pending_disconnect: Option<Event> = .None
     priv observe: Option<fn(Event) -> ()>
     priv negotiated: Negotiated = Negotiated {}
+    priv version: u64 = 0
+    priv revising: bool = false
+    priv video_index: u64 = 0
+    priv application_mid: str = ""
+    priv opus: Option<Opus> = .None
     priv client: i32 = 0
     priv protected: bool = false
     priv ssrc: u32
