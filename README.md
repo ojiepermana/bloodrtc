@@ -80,6 +80,14 @@ Setelah paket RTP pertama berhasil dikirim, sesi mengirim SR untuk sumber itu la
 
 Jika SDP mengizinkan PLI atau FIR, tangani `RequestKeyframe` dengan meminta encoder menghasilkan gambar acuan baru. Aplikasi tetap mengirim gambar lewat `send_video`. Kedua jenis permintaan berbagi jeda 300 ms. Permintaan selama jeda tidak diputar ulang. `pli_count` dan `fir_count` menghitung tiap jenis yang sah sekali per datagram, termasuk yang tertahan oleh jeda. Sesi menyimpan nomor FIR terakhir untuk setiap SSRC peminta yang menargetkan video ini. Pengulangan nomor yang sama dari peminta itu diabaikan, termasuk setelah peminta lain mengirim FIR.
 
+## Mengatur antrean dan laju video
+
+Atur `Config.mtu` sebelum `create`. Nilai 0 memilih 1.200 byte. Nilai 1 sampai 40 menghasilkan `InvalidConfig`. Anggaran muatan video berkurang saat peer menyepakati ekstensi RTP. Sisakan ruang untuk proteksi saat memilih MTU. Dengan MTU 1.200 dan kedua ekstensi, datagram UDP bisa mencapai 1.202 byte untuk video atau 1.204 byte untuk RTX.
+
+`send_video` mengembalikan jumlah paket yang diterima antrean. Jika frame memerlukan lebih dari 2.048 slot, `FrameTooLarge` menandai penurunan target pada putaran I/O berikutnya. Sesuaikan encoder saat menerima `TargetBitrate`. Jika hanya ruang tersisa yang kurang, `QueueFull` menolak seluruh frame tanpa mengubah nomor RTP. Terus jalankan `poll` atau `poll_with` agar pengirim dapat mengosongkan antrean dan mencoba kembali datagram yang tertahan.
+
+Video dan RTX berbagi anggaran kirim. Setelah pembuangan atau penolakan, tangani `RequestKeyframe` saat antrean turun ke 1.024 paket atau kurang. Hambatan soket lebih dari 150 ms dapat memicu pemulihan lebih awal. Satu permintaan pemulihan antrean yang tertahan oleh jeda 300 ms tetap menunggu. `stats(session).slab_drops` bertambah satu per frame yang ditolak karena kapasitas dan satu per paket yang dibuang saat pengiriman. `target_bitrate_bps` menunjukkan target encoder saat ini.
+
 ## Memulihkan paket video dengan RTX
 
 Jika peer menawarkan NACK umum dan `rtx/90000` dengan `apt` yang menunjuk PT video terpilih, jawaban SDP memasangkan kedua SSRC melalui `FID`. Terus panggil `poll` atau `poll_with`. Sesi menangani NACK untuk SSRC video asli dan mengirim ulang muatan melalui SRTP. Peer membaca nomor urut asli dari dua byte pertama muatan RTX.

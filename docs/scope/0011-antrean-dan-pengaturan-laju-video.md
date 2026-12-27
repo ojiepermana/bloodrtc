@@ -9,11 +9,11 @@ Aplikasi dapat mengatur MTU dan mengetahui berapa paket dari satu frame yang mas
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Antrean dan pengaturan laju video`
-* [ ] Kembangkan · `/develop Antrean dan pengaturan laju video`
-    * [ ] Hitung kebutuhan slot sesuai MTU dan ekstensi sebelum menerima satu frame utuh. (AC-1, AC-2)
-    * [ ] Atur laju dan ulangi kiriman saat soket sibuk tanpa menghitung keberhasilan dua kali. (AC-3)
-    * [ ] Lepaskan antrean yang terlalu lama dan picu pemulihan gambar atau penyesuaian target. (AC-4)
-* [ ] Verifikasi · `/check verify Antrean dan pengaturan laju video`
+* [x] Kembangkan · `/develop Antrean dan pengaturan laju video`
+    * [x] Hitung kebutuhan slot sesuai MTU dan ekstensi sebelum menerima satu frame utuh. (AC-1, AC-2)
+    * [x] Atur laju dan ulangi kiriman saat soket sibuk tanpa menghitung keberhasilan dua kali. (AC-3)
+    * [x] Lepaskan antrean yang terlalu lama dan picu pemulihan gambar atau penyesuaian target. (AC-4)
+* [x] Verifikasi · `/check verify Antrean dan pengaturan laju video`
 * [ ] Uji · `/test Antrean dan pengaturan laju video`
 
 [Spesifikasi 0011](../specs/0011-antrean-dan-pengaturan-laju-video.md)
