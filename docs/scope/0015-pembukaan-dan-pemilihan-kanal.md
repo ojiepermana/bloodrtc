@@ -1,4 +1,4 @@
-# 0015. Pembukaan dan pemilihan kanal · in-progress
+# 0015. Pembukaan dan pemilihan kanal · done
 
 [Indeks scope](index.md) · DataChannel · Fase 6. Pesan
 
@@ -14,9 +14,9 @@ Peer menawarkan DataChannel dalam SDP awal. Koneksi transport, pembentukan asosi
     * [x] Konfirmasi pembukaan kanal sekali dan pilih kanal balasan dengan prioritas untuk input. (AC-2, AC-3)
     * [x] Tolak pembukaan yang cacat dan akhiri asosiasi data tanpa menghentikan media yang sehat. (AC-2, AC-4)
 * [x] Verifikasi · `/check verify Pembukaan dan pemilihan kanal`
-* [ ] Uji · `/test Pembukaan dan pemilihan kanal`
+* [x] Uji · `/test Pembukaan dan pemilihan kanal`
 
-[Spesifikasi 0015](../specs/0015-pembukaan-dan-pemilihan-kanal.md)
+[Spesifikasi 0015](../specs/0015-pembukaan-dan-pemilihan-kanal.md) · [Kanal](../../datachannel.blood) · [Asosiasi](../../native/sctp.c) · [Verifikasi](0015-pembukaan-dan-pemilihan-kanal/development-report.md) · [Ulasan](0015-pembukaan-dan-pemilihan-kanal/review-report.md) · [Hasil uji](0015-pembukaan-dan-pemilihan-kanal/test-report.md)
 
 ## Batas kanal
 

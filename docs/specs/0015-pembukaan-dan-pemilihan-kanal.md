@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: In Progress
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0015](../scope/0015-pembukaan-dan-pemilihan-kanal.md) · Beta
 
