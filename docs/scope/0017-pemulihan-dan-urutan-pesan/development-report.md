@@ -24,3 +24,9 @@ Semua perintah berikut keluar dengan kode 0. Log sementara ada di `/tmp/17reg4` 
 * Pada `node scripts/browser-ipv4.mjs` dengan Chromium 161.0.8219.4, ID `19fc7485-5356-4bc6-974c-0fbf7d2b819f`, enam skenario pesan mengembalikan 6, 6, 7, 7, 32 dan 2 pesan. Kedua skenario kanal juga lulus. Log sementara ada di `/tmp/17all4`. Gangguan SCTP terkendali diuji pada pasangan native dan sesi Blood, bukan melalui jaringan publik.
 
 Verifikasi AC-1 hingga AC-5 lulus. Kotak Kembangkan, tiga langkah dan Verifikasi dicentang. Ulasan independen dan tes masih diperlukan pada tahap ini.
+
+## Perbaikan setelah ulasan
+
+Regresi Chromium awal selesai dengan 38 skenario lulus. Ulasan pertama kemudian menemukan [BUG-001](bugs/BUG-001.md) pada AC-4. Tes tambahan membuktikan pesan berikutnya pada aliran yang sama hilang jika masih berada dalam batas kumulatif yang baru. Metadata Codex mengonfirmasi debug17 dan dev17b memakai Sol 6.2 high. Debugger mengubah urutan pemrosesan SSN. Developer baru memeriksa hasilnya dan mengulangi reproduksi dengan sukses. Uji native dengan sanitizer lulus kembali, termasuk kasus satu dan dua fragmen.
+
+Pemimpin mengulangi perintah regresi di atas setelah perbaikan. Log `/tmp/17reg5` mencatat 118 tes Blood, 20 uji penerima, delapan uji sesi, 11 skenario SCTP, lima uji transport dan pembanding SDP lulus. Log sanitizer ada di `/tmp/17asan5`.

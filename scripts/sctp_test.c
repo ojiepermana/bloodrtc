@@ -302,6 +302,21 @@ static void abandon(void) {
     inject(x, SCTP_FORWARD_CUM_TSN, 4, 4, 1, 0, 0);
     expect_record(x.s, 0, NULL);
     release_pair(x);
+    // The new cumulative TSN covers SSN 1 too, but only SSN 0 was
+    // abandoned. Preserve SSN 1 whether it occupies one slot or two.
+    for (unsigned end = 1; end <= 2; ++end) {
+        x = connect_pair();
+        inject(x, SCTP_DATA, 1, 2, 1, end == 1 ? 3 : 2, 'b');
+        if (end == 2) inject(x, SCTP_DATA, 2, 2, 1, 1, 'c');
+        expect_record(x.s, 0, NULL);
+        inject(x, SCTP_FORWARD_CUM_TSN, end, 2, 0, 0, 0);
+        expect_record(x.s, 2, end == 1 ? "b" : "bc");
+        inject(x, SCTP_FORWARD_CUM_TSN, end, 2, 0, 0, 0);
+        inject(x, SCTP_DATA, end + 1, 2, 2, 3, 'd');
+        expect_record(x.s, 2, "d");
+        expect_record(x.s, 0, NULL);
+        release_pair(x);
+    }
     // Jump beyond the last saved slot. The missing suffix invalidates
     // the start fragment even when the skipped stream is different.
     x = connect_pair();

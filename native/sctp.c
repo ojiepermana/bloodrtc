@@ -616,6 +616,20 @@ static void forward_tsn(Association *a, const uint8_t *d, unsigned len) {
         if (read16(d + pos) >= a->stream_count) return;
     }
     if ((int32_t)(end - a->cumulative) > 0) {
+        // The new cumulative TSN can cover saved records after a skipped
+        // SSN on the same stream. Make them eligible before assembly.
+        for (unsigned pos = 8; pos < len; pos += 4) {
+            unsigned sid = read16(d + pos);
+            uint16_t ssn = read16(d + pos + 2);
+            if ((int16_t)(ssn - a->incoming[sid]) >= 0) {
+                a->incoming[sid] = (uint16_t)(ssn + 1);
+                Message *m = a->assembly;
+                if (m && m->sid == sid && !(m->flags & 4) && (int16_t)(ssn - m->ssn) >= 0) {
+                    discard(a, m);
+                    a->assembly = NULL;
+                }
+            }
+        }
         // Walk only the bounded region which can contain saved fragments.
         // A contiguous run over the new boundary can still finish later.
         unsigned steps = end - a->cumulative;
@@ -634,18 +648,6 @@ static void forward_tsn(Association *a, const uint8_t *d, unsigned len) {
             discard(a, a->assembly);
             a->assembly = NULL;
             a->cumulative = end;
-        }
-        for (unsigned pos = 8; pos < len; pos += 4) {
-            unsigned sid = read16(d + pos);
-            uint16_t ssn = read16(d + pos + 2);
-            if ((int16_t)(ssn - a->incoming[sid]) >= 0) {
-                a->incoming[sid] = (uint16_t)(ssn + 1);
-                Message *m = a->assembly;
-                if (m && m->sid == sid && !(m->flags & 4) && (int16_t)(ssn - m->ssn) >= 0) {
-                    discard(a, m);
-                    a->assembly = NULL;
-                }
-            }
         }
         drain(a);
     }
