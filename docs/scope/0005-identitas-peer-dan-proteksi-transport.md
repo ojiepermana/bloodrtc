@@ -9,11 +9,11 @@ Peran klien atau server DTLS mengikuti penawaran. Sesi memakai identitas sementa
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Identitas peer dan proteksi transport`
-* [ ] Kembangkan · `/develop Identitas peer dan proteksi transport`
-    * [ ] Lindungi media, laporan kontrol dan pesan pada kedua peran DTLS. (AC-1, AC-3)
-    * [ ] Pulihkan fragmen yang hilang. Wajibkan sertifikat peer yang cocok, profil yang disepakati dan pemasangan kunci yang berhasil sebelum koneksi aktif. (AC-1, AC-2)
-    * [ ] Pisahkan proteksi tiap arah dan sumber. Tolak paket kontrol rusak atau berulang tanpa efek pada sesi. (AC-3, AC-4)
-* [ ] Verifikasi · `/check verify Identitas peer dan proteksi transport`
+* [x] Kembangkan · `/develop Identitas peer dan proteksi transport`
+    * [x] Lindungi media, laporan kontrol dan pesan pada kedua peran DTLS. (AC-1, AC-3)
+    * [x] Pulihkan fragmen yang hilang. Wajibkan sertifikat peer yang cocok, profil yang disepakati dan pemasangan kunci yang berhasil sebelum koneksi aktif. (AC-1, AC-2)
+    * [x] Pisahkan proteksi tiap arah dan sumber. Tolak paket kontrol rusak atau berulang tanpa efek pada sesi. (AC-3, AC-4)
+* [x] Verifikasi · `/check verify Identitas peer dan proteksi transport`
 * [ ] Uji · `/test Identitas peer dan proteksi transport`
 * [ ] Tinjau secara independen · `/check review Identitas peer dan proteksi transport`
 * [ ] Dokumentasikan · `/document Identitas peer dan proteksi transport`

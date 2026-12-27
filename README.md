@@ -6,9 +6,11 @@
 >
 > [Lewis Orton](https://lewiso.com/about) mengembangkan TailRTC sebagai bagian dari [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote). Proyek bloodrtc mengacu pada [kode sumber TailRTC di commit `1ee59df1`](https://github.com/LewisOrton/tailremote/tree/1ee59df171ee3bb47fc11d02872c69a93b304280/tailrtc) yang dirilis dengan lisensi [GNU AGPL-3.0](LICENSE).
 
-**Sesi pertama.** [Scope 0002](docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4.md) menghubungkan satu pengirim Blood dengan satu browser melalui IPv4. Pengirim menerima penawaran SDP, mengirim H.264 dan dapat membalas pesan pada kanal `input` melalui port UDP yang sama. Audio, pemulihan paket dan perluasan platform mengikuti [urutan pengembangan](docs/scope/index.md).
+**Sesi pertama.** [Scope 0002](docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4.md) menghubungkan satu pengirim Blood dengan satu browser melalui IPv4. Pengirim menerima penawaran SDP, mengirim H.264 dan dapat membalas pesan pada kanal `input` melalui port UDP yang sama. Pemulihan paket dan perluasan platform mengikuti [urutan pengembangan](docs/scope/index.md).
 
 **Negosiasi media.** [Scope 0003](docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media.md) menambahkan [jawaban SDP](sdp.blood) untuk video, Opus dan DataChannel pada satu transport. Posisi setiap bagian mengikuti tawaran, termasuk bagian yang ditolak dengan port nol. Urutan MID di BUNDLE menentukan pemilik kandidat. Audio berport nol dengan `bundle-only` tetap bisa diterima jika MID ada di grup.
+
+**Proteksi transport.** [Scope 0005](docs/scope/0005-identitas-peer-dan-proteksi-transport.md) mengikat sertifikat peer pada sidik SHA-256 dari SDP. Video dan Opus memakai SRTP, laporan kontrol memakai SRTCP, dan DataChannel membawa pesan SCTP melalui DTLS 1.2.
 
 ## Menjalankan sesi IPv4
 
@@ -31,6 +33,33 @@ node scripts/browser-ipv4.mjs
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
 
+## Mengaktifkan transport terlindungi
+
+Kirim SDP melalui signaling yang sudah diautentikasi oleh aplikasi. Jika pihak lain bisa mengganti SDP, ia juga bisa mengganti sidik yang dipakai untuk memeriksa sertifikat. Batasi akses ke SDP mentah dan jangan mencatatnya di log. Setiap `create` menghasilkan identitas sementara baru.
+
+Tawaran `passive` membuat sesi lokal bertindak sebagai klien DTLS. Tawaran `active` atau `actpass` menjadikannya server. Selama `Securing`, terus panggil `poll`. Sesi menerbitkan `Connected` sekali setelah izin ICE aktif, sertifikat cocok, profil `SRTP_AES128_CM_SHA1_80` disepakati dan kedua konteks proteksi terpasang. Saat itu `stats(session).dtls_connected` dan `connected` bernilai benar.
+
+| Hasil | Langkah aplikasi |
+| --- | --- |
+| `InvalidOffer` dari `answer` | Periksa peran dan format sidik SHA-256, yaitu 32 pasangan heksadesimal yang dipisahkan titik dua. Perbaiki tawaran saat sesi masih `Bound`. |
+| `Disconnected(IdentityMismatch)` | Periksa identitas di kedua ujung dan asal SDP. Ketiadaan sertifikat atau penolakan awal server sebelum menyerahkan identitas juga bisa menghasilkan alasan ini. |
+| `Disconnected(Protection)` | Periksa dukungan DTLS, kesepakatan profil dan keberhasilan pemasangan konteks. |
+| `Disconnected(HandshakeTimeout)` | Periksa keterjangkauan peer dan jadwal `poll`. Batas pertukaran DTLS adalah 30 detik sejak `Securing`. |
+
+Setelah `Disconnected`, lepaskan sesi dan buat sesi baru untuk mencoba lagi. [Penyedia native](native/transport.c) menyimpan kunci di sisi C, menghapus salinan sementara hasil ekspor dan melepas konteks saat sesi ditutup. Jika pengiriman mendeteksi kegagalan proteksi, ambil peristiwa terakhir lewat `poll`.
+
+Bila `answer` mengaktifkan audio, gunakan [`send_audio(mut session, opus, timestamp_48khz)`](media.blood) setelah `Connected`. Satu panggilan menerima satu paket Opus berukuran 1 sampai 1200 byte. Timestamp menandai sampel pertama pada jam 48 kHz, sehingga paket 20 ms berikutnya maju 960 tick. Antrean menampung 64 paket. Saat soket sedang sibuk paket audio dapat dibuang.
+
+`sr_attempts` menghitung upaya kirim Sender Report (SR) setelah ada media terkirim, paling sering sekali setiap 500 ms per sumber. `rr_received` menghitung datagram sah yang memuat Receiver Report (RR). Sesi menyimpan riwayat 64 indeks per sumber untuk maksimal 16 sumber per arah. Laporan dari alamat lain, laporan rusak dan salinan yang sudah diterima tidak menambah hitungan.
+
+Untuk memeriksa penyedia secara terpisah setelah `blood test`, jalankan perintah berikut dari akar paket. [Uji native](scripts/transport_test.c) memakai vektor publik libSRTP dan menyimulasikan kegagalan pemasangan kunci hanya di program uji.
+
+```sh
+cc -std=c11 -I.rtc-deps/include -Wall -Wextra -Werror scripts/transport_test.c \
+  -L.rtc-deps/lib -lsrtp2 -lssl -lcrypto -lz -o .blood/transport_test
+.blood/transport_test
+```
+
 ## Memantau persetujuan ICE
 
 [Scope 0004](docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md) memungkinkan sesi memilih jalur IPv4 dari permintaan STUN yang sah atau balasan atas pemeriksaan kandidat SDP. Browser memegang peran `controlling`. Sesi mempertahankan alamat yang terpilih sampai ditutup.
@@ -47,7 +76,7 @@ Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada
 
 Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu coba lagi dengan sesi yang sama. `NoVideo` berarti video tidak cocok. `InvalidOffer` mencakup MID ganda dan identitas transport yang bertentangan. [Tes negosiasi](sdp_tests.blood) mencakup batas masukan dan percobaan ulang.
 
-`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengiriman Opus dan pengiriman ulang RTX mengikuti tahap berikutnya. Jalur HEVC saat ini hanya menerima unit NAL Annex B utuh yang muat dalam satu paket. Uji Chromium menggunakan video H.264.
+`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengaturan lanjutan Opus dan pengiriman ulang RTX mengikuti tahap berikutnya. Jalur HEVC saat ini hanya menerima unit NAL Annex B utuh yang muat dalam satu paket. Uji Chromium menggunakan video H.264.
 
 ## Urutan kerja
 
