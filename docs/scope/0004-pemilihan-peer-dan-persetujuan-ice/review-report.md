@@ -117,3 +117,26 @@ Tinjauan ini menelusuri kedua diff, kode lengkap dan bukti [pengujian terintegra
 Pada jam uji, A dan B menerima pemeriksaan pada 1.000 ms. A terpilih pada 1.012 ms. Dengan batas tunggu 25 ms, `ice_wait` mengembalikan 25 ms pada 1.049 ms dan 10 ms pada 1.240 ms. Soket B tetap kosong setelah pemeriksaan pada 1.050 dan 1.249 ms. B menerima ID transaksi baru pada 1.250 ms.
 
 Saya menelusuri perubahan dan [bukti verifikasi pengembang](development-report.md#verifikasi-revisi-3807aa5). Tes BUG-005 gagal pada kode lama dan lulus setelah perbaikan. Laporan mencatat 49 tes Blood lulus di tiap mode tanpa cache dan 22 skenario Chromium lulus pada revisi `3807aa5`.
+
+---
+
+# Review keempat, main, 2026-12-27
+
+**Reviewed by**: GPT-6.2 Sol (high), subagent independen `review_docs` (penulis GPT-6.3 Astra)
+
+**Scope**: 4 berkas, `main` terhadap revisi dasar `3a552387ffa364bf464a454b0e364d6c733ee629` hingga `c89dca0fc3428bc35afae5beff5cb4bf391b10bb`. Ulasan mencakup scope 0004, spesifikasi 0004 dan kedua indeks.
+
+**Verdict**: Approve
+
+## Summary
+
+Status `done` pada [scope 0004](../0004-pemilihan-peer-dan-persetujuan-ice.md) dan `Accepted` pada [spesifikasi 0004](../../specs/0004-pemilihan-peer-dan-persetujuan-ice.md) sesuai dengan tujuh kotak yang dicentang dan bukti untuk AC-1 sampai AC-4. Saya mencocokkan judul dan status tiap berkas dengan kedua indeks. Dari 26 scope, satu demo berstatus `existing`, tiga fitur berstatus `done` dan 22 berstatus `in-progress`. Dari 25 spesifikasi, 0002 sampai 0004 berstatus `Accepted` dan 0005 sampai 0026 berstatus `Proposed`.
+
+## Strengths
+
+* Seluruh 118 tautan lokal pada empat dokumen memiliki tujuan yang tersedia. Scope 0004 menghubungkan pembaca langsung ke [verifikasi](development-report.md), ulasan dan [hasil uji](test-report.md).
+* [Indeks spesifikasi](../../specs/index.md#operasi-publik) mencatat status ICE, izin dan RTT STUN sejak 0004 sesuai dengan [SessionStats](../../../session.blood#L135). Kontrak statistik lengkap tetap terdaftar pada 0023.
+
+## Test coverage
+
+Saya mencocokkan status dengan persetujuan ulasan ketiga pada `b8ea2f0` dan [hasil pengujian](test-report.md) pada `3e16a11`. Laporan mencatat 49 tes Blood lulus di tiap mode, termasuk 14 tes khusus 0004, serta 22 skenario Chromium lulus. Pemeriksaan tautan, jumlah status dan `git diff --check` lulus pada revisi dokumentasi ini.
