@@ -1,0 +1,236 @@
+namespace bloodrtc
+
+// One chunk, with status deltas in units of 250 microseconds and RTCP alignment.
+priv fn arrival_report(base: u16, count: u16, reference: u32, chunk: u16, deltas: [u8]) -> Vec<u8> {
+    let size = (25 + deltas.len()) / 4 * 4
+    let data = Vec.filled<u8>(size, 0)
+    data.put_u16_be(0, 0x8fcd)
+    data.put_u16_be(2, (size / 4 - 1).to_u16())
+    data.put_u32_be(4, 42)
+    data.put_u16_be(12, base)
+    data.put_u16_be(14, count)
+    data.put_u32_be(16, reference << 8)
+    data.put_u16_be(20, chunk)
+    for i in 0..deltas.len() { data[22 + i] = deltas[i] }
+    data
+}
+
+test "0012 AC-1 apply a pair at answer, retain zero sides and stop accepting changes on close" {
+    provide { Rtc } {
+        let s = create(Config { min_bps: 800000 }, .None)?
+        defer release(move s)
+        set_bitrate_limits(mut s, 0, 500000)?
+        let _ = answer(mut s, h264_offer(), [ipv4("127.0.0.1")?])?
+        assert stats(s).target_bitrate_bps == 800000
+        set_bitrate_limits(mut s, 5000000, 6000000)?
+        let seen = 0u32
+        poll_with(mut s, 0) { mut owner, event =>
+            if event is .TargetBitrate(value) {
+                assert stats(owner).target_bitrate_bps == value
+                seen = value
+            }
+        }?
+        assert seen == 5000000
+        set_bitrate_limits(mut s, 0, 0)?
+        let _ = poll(mut s, 0)?
+        assert stats(s).available_outgoing_bitrate_bps == seen
+        assert close(mut s) == .Complete
+        assert (try set_bitrate_limits(mut s, 1, 2)) is .Err(.Closed)
+    }
+}
+
+priv fn bandwidth_session() -> Session needs { Rtc } fails { RtcError } {
+    let s = create(Config { max_bps: 20000000 }, .None)?
+    errdefer release(move s)
+    let _ = answer(mut s, repair_offer(), [ipv4("127.0.0.1")?])?
+    move s
+}
+
+test "0012 AC-3 reject incomplete deltas atomically across wrap and correct late losses once" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        for i in 0..4 { video_datagram_sent(mut s, 65534 + i, 100 + i, 1000000 + i * 1000, i == 3) }
+        // Status 1, 2, 0, 3 needs three delta bytes. Two are insufficient.
+        let bad = arrival_report(65534, 4, 7, 0xd8c0, [200u8, 255])
+        let invalid = arrival_report(65534, 4, 7, 0x2005, [1u8, 2, 3, 4, 5])
+        let padding = arrival_report(65534, 4, 7, 0x2004, [1u8, 2, 3, 4])
+        padding[0] = 0xaf
+        padding[27] = 8
+        for packet in [bad, invalid, padding] {
+            let _ = twcc_feedback(mut s, packet, 1010000)
+            assert s.bwe.received == 0 && s.bwe.missing == 0 && s.bwe.last_ref.is_none()
+            assert s.bwe.acked_bytes == 0 && stats(s).target_bitrate_bps == 4000000
+        }
+        let mixed = arrival_report(65534, 4, 0xffffff, 0xd8c0, [200u8, 255, 252])
+        let _ = twcc_feedback(mut s, mixed, 1010000)
+        assert s.bwe.received == 3 && s.bwe.missing == 1 && s.bwe.acked_bytes == 304
+        assert s.bwe.path.last_arrival_us == s.bwe.ref_us + 49000
+        let anchor = s.bwe.ref_us
+        let late = arrival_report(0, 2, 0, 0xb000, [4u8, 4])
+        let _ = twcc_feedback(mut s, late, 1020000)
+        assert s.bwe.ref_us == anchor + 64000
+        let target = stats(s).target_bitrate_bps
+        for _ in 0..2 {
+            let _ = twcc_feedback(mut s, late, 1030000)
+            let _ = twcc_feedback(mut s, mixed, 1040000)
+            assert s.bwe.received == 4 && s.bwe.missing == 0 && s.bwe.acked_bytes == 406
+            assert s.bwe.ref_us == anchor + 64000 && stats(s).target_bitrate_bps == target
+        }
+    }
+}
+
+test "0012 AC-3 distinguish overwritten detail from unsent, stale and future packets" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        video_datagram_sent(mut s, 40, 500, 1000, false)
+        video_datagram_sent(mut s, 4136, 700, 2000, true)
+        for _ in 0..2 {
+            let _ = twcc_feedback(mut s, arrival_report(40, 2, 1, 0x6002, []), 3000)
+            let _ = twcc_feedback(mut s, arrival_report(4137, 1, 1, 0x6001, []), 3000)
+            assert s.bwe.received == 1 && s.bwe.acked_bytes == 0
+        }
+        let _ = twcc_feedback(mut s, arrival_report(4136, 1, 1, 1, []), 1502000)
+        assert s.bwe.missing == 0
+        let _ = twcc_feedback(mut s, arrival_report(4136, 1, 1, 0x6001, []), 1503000)
+        assert s.bwe.received == 2 && s.bwe.acked_bytes == 700
+    }
+}
+
+// Reproduce the three bursts from TailRTC test_trendline_overuse_and_recovery.
+test "0012 AC-4 send and arrival clocks drive congestion and recovery within limits" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        let number = 1u64
+        let sent = 1000000u64
+        let arrival = 1020000u64
+        let clean = 0u32
+        let slow = 0u32
+        let pace = 0.0
+        for round in 0..115 {
+            let congested = round >= 20 && round < 55
+            let count = if congested { 4u64 } else if round < 20 { 10u64 } else { 6u64 }
+            let gap = if congested { 25000u64 } else if round < 20 { 20000u64 } else { 30000u64 }
+            let deltas = Vec.filled<u8>(count, if congested { 16u8 } else { 4u8 })
+            deltas[0] = ((arrival % 64000) / 250).to_u8()
+            let report = arrival_report(number.to_u16(), count.to_u16(), (arrival / 64000).to_u32(),
+                0x2000 + count.to_u16(), deltas)
+            for _ in 0..count {
+                video_datagram_sent(mut s, number, 1200, sent, false)
+                number += 1
+                sent += 1000
+                arrival += if congested { 4000u64 } else { 1000u64 }
+            }
+            sent += gap
+            arrival += gap
+            let _ = twcc_feedback(mut s, report, sent)
+            let target = stats(s).target_bitrate_bps
+            assert target >= 300000 && target <= 20000000
+            if round == 19 {
+                clean = target
+                pace = video_rate(s).bytes_ms
+                assert clean > 4000000
+            }
+            if round == 54 {
+                slow = target
+                assert slow < clean && video_rate(s).bytes_ms < pace
+            }
+        }
+        assert stats(s).target_bitrate_bps > slow
+        assert s.bwe.received == 700 && s.bwe.acked_bytes == 840000
+    }
+}
+
+test "0012 AC-4 only explicit sustained loss cuts the estimate" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        for i in 0..100 { video_datagram_sent(mut s, i, 1200, 1000000 + i * 10000, false) }
+        assert stats(s).target_bitrate_bps == 4000000 && s.bwe.missing == 0
+        for i in 0..10 {
+            let report = arrival_report((10 * i).to_u16(), 10, 0, 10, [])
+            let _ = twcc_feedback(mut s, report, 2000000 + i * 40000)
+        }
+        assert s.bwe.loss_rate == 1.0 && s.bwe.received == 0
+        assert stats(s).target_bitrate_bps < 4000000 && stats(s).target_bitrate_bps >= 300000
+    }
+}
+
+test "0012 AC-1 AC-4 notify at five percent or after two hundred milliseconds" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        s.pacer.target_bps = 4000001
+        assert bitrate_due(s, 0)
+        s.bwe.notified_ms = .Some(100)
+        s.pacer.target_bps = 4199999
+        assert !bitrate_due(s, 299) && bitrate_due(s, 300)
+        s.pacer.target_bps = 3800000
+        assert bitrate_due(s, 101)
+        s.pacer.target_bps = 4000000
+        assert !bitrate_due(s, 500)
+    }
+}
+
+test "0012 AC-3 require both negotiated attributes and a successful send" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        let packet = arrival_report(1, 1, 1, 0x2001, [4u8])
+        let _ = twcc_feedback(mut s, packet, 5000)
+        assert s.bwe.received == 0
+        video_datagram_sent(mut s, 1, 1200, 6000, false)
+        s.negotiated.video.fb_transport_cc = false
+        let _ = twcc_feedback(mut s, packet, 7000)
+        s.negotiated.video.fb_transport_cc = true
+        s.negotiated.video.twcc_ext_id = .None
+        let _ = twcc_feedback(mut s, packet, 8000)
+        assert s.bwe.received == 0 && s.bwe.last_ref.is_none()
+        s.negotiated.video.twcc_ext_id = .Some(3)
+        let _ = twcc_feedback(mut s, packet, 9000)
+        assert s.bwe.received == 1 && s.bwe.acked_bytes == 1200
+    }
+}
+
+// Compare the two OWD traces in test_owd_slow_queue_ramp_vs_route_shift.
+test "0012 AC-4 distinguish a slow queue ramp from a route step and encoder idle" {
+    provide { Rtc } {
+        for ramp in [true, false] {
+            let s = bandwidth_session()?
+            defer release(move s)
+            let rounds = if ramp { 101u64 } else { 19u64 }
+            for i in 0..rounds {
+                let sent = 1000000 + i * 50000
+                let extra = if ramp { 2000 * i } else if i == 0 { 0u64 }
+                    else if i % 2 == 1 { 81000u64 } else { 79000u64 }
+                let arrival = sent + 20000 + extra
+                let delta = ((arrival % 64000) / 250).to_u8()
+                video_datagram_sent(mut s, i, 1200, sent, false)
+                let report = arrival_report(i.to_u16(), 1, (arrival / 64000).to_u32(), 0x2001, [delta])
+                let _ = twcc_feedback(mut s, report, sent)
+            }
+            if ramp { assert s.pacer.queue_delay_ms >= 180.0 }
+            else { assert s.pacer.queue_delay_ms <= 5.0 && !s.pacer.overuse }
+            video_datagram_sent(mut s, rounds, 1200, 9000000, false)
+            let _ = twcc_feedback(mut s, arrival_report(rounds.to_u16(), 1, 155, 0x2001, [1u8]), 9100000)
+            assert s.pacer.queue_delay_ms == 0.0 && !s.pacer.overuse
+        }
+    }
+}
+
+test "0012 AC-3 ignore ambiguous feedback when a transport number returns after a full cycle" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        let old = arrival_report(1, 1, 10, 0x2001, [4u8])
+        video_datagram_sent(mut s, 1, 700, 1000, false)
+        let _ = twcc_feedback(mut s, old, 2000)
+        video_datagram_sent(mut s, 65537, 800, 65000, true)
+        let _ = twcc_feedback(mut s, old, 66000)
+        assert s.bwe.received == 1 && s.bwe.acked_bytes == 700
+        let _ = twcc_feedback(mut s, arrival_report(1, 1, 11, 0x2001, [4u8]), 67000)
+        assert s.bwe.received == 2 && s.bwe.acked_bytes == 1500
+    }
+}

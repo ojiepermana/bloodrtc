@@ -116,6 +116,106 @@ priv fn reassemble(peer: Session, sender: Session, seq: u16, count: u16, last: b
     assert at == expected.len()
 }
 
+priv fn verify_initial_rate(delay: i32) needs { Rtc, Receiver } fails { RtcError, DisconnectReason } {
+    let limit = if delay == 9 { 30000000u32 } else { 25000000u32 }
+    let expected = match delay {
+        8 => 12000000u32,
+        9 => 18000000u32,
+        15 => 10000000u32,
+        _ => 4000000u32
+    }
+    let s = create(Config { max_bps: limit }, .None)?
+    defer release(move s)
+    let peer = create(Config {}, .None)?
+    defer release(move peer)
+    Receiver.advance(0)
+    defer Receiver.advance(-1)
+    let held = secure_offer(mut s, mut peer, h264_offer())?
+    assert stats(s).target_bitrate_bps == 4000000
+    Receiver.advance(delay)
+    assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+    let connected = false
+    let announced = 0u32
+    poll_with(mut s, 25) { mut owner, event =>
+        if event is .TargetBitrate(value) {
+            assert !connected && stats(owner).target_bitrate_bps == value
+            announced = value
+        }
+        if event is .Connected { connected = true }
+    }?
+    assert connected && stats(s).target_bitrate_bps == expected
+    if expected > 4000000 { assert announced == expected }
+    if delay == 8 {
+        set_bitrate_limits(mut s, 0, 6000000)?
+        assert stats(s).target_bitrate_bps == expected
+        poll_with(mut s, 0) { mut owner, event =>
+            if event is .TargetBitrate(value) {
+                assert stats(owner).available_outgoing_bitrate_bps == value
+                announced = value
+            }
+        }?
+        assert announced == 6000000 && video_rate(s).bytes_ms == 1875.0
+        let huge = tiny_units(2049)
+        assert (try send_video(mut s, VideoFrame { data: huge, timestamp_90khz: 90 })) is .Err(.FrameTooLarge)
+        poll_with(mut s, 0) { mut owner, event =>
+            if event is .TargetBitrate(value) { announced = value }
+        }?
+        assert announced == 4500000 && stats(s).target_bitrate_bps == announced
+        s.sequence = 72
+        let data = tiny_units(1)
+        assert send_video(mut s, VideoFrame { data, timestamp_90khz: 90000 })? == 1
+        flush_video(mut s)?
+        assert std.bytes.eq(payload(peer, s, 72, true)?, [0x61u8, 2])
+        assert s.twcc_history.is_empty() && stats(s).target_bitrate_bps == announced
+    }
+}
+
+test "0012 receiver AC-1 AC-2 apply verified RTT before Connected and pace without TWCC" {
+    provide { Rtc, Receiver } {
+        for delay in [0i32, 8, 15, 20, 9] {
+            verify_initial_rate(delay)?
+        }
+    }
+}
+
+test "0012 receiver AC-3 AC-4 authenticated loss changes the encoder and pacer once" {
+    provide { Rtc, Receiver } {
+        let s = create(Config { max_bps: 4000000 }, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        s.twcc_sequence = 65530
+        let data = tiny_units(40)
+        assert send_video(mut s, VideoFrame { data, timestamp_90khz: 90 })? == 40
+        flush_video(mut s)?
+        for i in 0..40 {
+            let packet = read_datagram(peer, s)?
+            let n = packet.len().to_i32()
+            assert Receiver.open_video(peer.transport, mut packet, n) == 22
+            assert std.bytes.load_u16_be(packet, 17) == (65530 + i).to_u16()
+        }
+        send_reports(mut s, Rtc.now())?
+        let before = video_rate(s).bytes_ms
+        let seen = 0u32
+        let calls = 0u32
+        for i in 0..3 {
+            let base = if i == 0 { 65530u16 } else { 14u16 }
+            let report = seal_feedback(peer, arrival_report(base, 20, 1, 20, []))?
+            assert Rtc.send(peer.transport, loopback_peer(s), report) == 1
+            poll_with(mut s, 25) { mut owner, event =>
+                if event is .TargetBitrate(value) {
+                    assert stats(owner).target_bitrate_bps == value
+                    seen = value
+                    calls += 1
+                }
+            }?
+        }
+        assert calls == 1 && seen < 4000000 && seen >= 300000
+        assert stats(s).available_outgoing_bitrate_bps == seen && video_rate(s).bytes_ms < before
+    }
+}
+
 test "0011 receiver AC-1 AC-2 count FU packets and include extensions in the MTU" {
     provide { Rtc, Receiver } {
         for need in [20u64, 26, 30] {
@@ -234,7 +334,7 @@ test "0011 receiver AC-3 AC-4 release stalled slots at 151 ms and resume on fres
 test "0011 receiver AC-3 AC-4 discard stale backlog only past the limit and retain throttled recovery" {
     provide { Rtc, Receiver } {
         for overloaded in [true, false] {
-            let s = create(Config {}, .None)?
+            let s = create(Config { max_bps: 4000000 }, .None)?
             defer release(move s)
             let peer = create(Config {}, .None)?
             defer release(move peer)
@@ -313,6 +413,14 @@ test "0010 receiver AC-2 recover three distinct NALs across wrap from one authen
                     assert packet[20] == 0x61 && packet[21] == (11 + i).to_u8()
                 }
             }
+        }
+        // The first report covers all originals and repairs. Fresh SRTCP
+        // protection on the duplicate exercises estimator deduplication.
+        for _ in 0..2 {
+            let feedback = seal_feedback(peer, arrival_report(100, 6, 1, 0x2006, [1u8, 2, 3, 4, 5, 6]))?
+            assert Rtc.send(peer.transport, loopback_peer(s), feedback) == 1
+            let _ = poll(mut s, 25)?
+            assert s.bwe.received == 6 && s.bwe.acked_bytes == 198
         }
     }
 }
