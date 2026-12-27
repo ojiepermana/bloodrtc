@@ -113,6 +113,50 @@ test "0010 receiver AC-2 recover three distinct NALs across wrap from one authen
     }
 }
 
+test "0010 receiver AC-2 recover without TWCC on bare RTP and playout delay alone" {
+    provide { Rtc, Receiver } {
+        for delay in [false, true] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            let offer = repair_offer().split("a=rtcp-fb:108 transport-cc")[0]
+            if delay { offer.push("a=extmap:7 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n") }
+            let held = secure_offer(mut s, mut peer, offer)?
+            assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+            assert poll(mut s, 25)? is .Some(.Connected)
+            assert s.negotiated.video.twcc_ext_id.is_none()
+            let transport = s.twcc_sequence
+            s.rtx_sequence = 177
+            send_original(mut s, 513)?
+            let original = read_datagram(peer, s)?
+            send_reports(mut s, Rtc.now())?
+            let sr = read_datagram(peer, s)?
+            assert Rtc.control(peer.transport, mut sr) == 48
+            let nack = seal_feedback(peer, loss_report(s.ssrc, 513, 0))?
+            assert Rtc.send(peer.transport, loopback_peer(s), nack) == 1
+            assert poll(mut s, 25)?.is_none()
+            let packet = read_datagram(peer, s)?
+            let size = packet.len().to_i32()
+            let len = Receiver.open_video(peer.transport, mut packet, size)
+            let header = if delay { 20u64 } else { 12u64 }
+            assert len == (header + 4).to_i32()
+            assert packet[0] == (if delay { 0x90u8 } else { 0x80u8 })
+            assert packet[1] == (128 | 109)
+            assert std.bytes.load_u16_be(packet, 2) == 177
+            assert std.bytes.load_u32_be(packet, 4) == 9
+            assert std.bytes.load_u32_be(packet, 8) == s.rtx_ssrc
+            if delay {
+                assert packet[16] == 0x72
+                assert std.bytes.eq(packet.view_of()[12..20], original.view_of()[12..20])
+            }
+            assert std.bytes.load_u16_be(packet, header) == 513
+            assert packet[header + 2] == 0x61 && packet[header + 3] == 2
+            assert s.twcc_sequence == transport && s.twcc_history.is_empty()
+        }
+    }
+}
+
 test "0007 receiver AC-1 AC-2 AC-4 formats, invalid tail, MTU and sequence rollover" {
     provide { Rtc, Receiver } {
         let s = create(Config {}, .None)?

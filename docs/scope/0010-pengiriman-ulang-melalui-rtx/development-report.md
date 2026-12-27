@@ -14,3 +14,7 @@ Tugas rtx pada main, basis 43f27f0. Metadata Codex mengonfirmasi Developer Sol 6
 Pembatas memakai target awal yang dibatasi konfigurasi. Sinyal penundaan dan beban diuji dengan nilai terkendali. Penjadwalan video serta estimator langsung mengikuti 0011 dan 0012.
 
 Regresi Chromium via `node scripts/browser-ipv4.mjs` memperlihatkan dua gambar terdekode dan 50 paket audio pada activeBundle. Bukti nomor asli berasal dari peer SRTP terisolasi.
+
+## TEST-001 · RTX tanpa TWCC
+
+Ulasan pertama menemukan celah cakupan pada AC-2. Astra menambah dua variasi pada uji penerima. Setelah membuka SRTP, peer membaca OSN 513 sesudah header 12 byte dan sesudah header 20 byte dengan playout delay saja. Nomor RTX 177, SSRC, timestamp, marker dan muatan cocok. TWCC tidak maju dan riwayatnya tetap kosong. Developer Sol 6.2 medium memeriksa tambahan ini tanpa mengubah produksi. `scripts/video-test.sh` (5/5), `blood check` dan `BLOOD_NO_VERDICT_CACHE=1 blood test` (85/85) keluar dengan kode 0. Regresi Chromium selesai dengan 30/30 skenario pada kode produksi yang sama.
