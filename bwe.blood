@@ -1,0 +1,208 @@
+namespace bloodrtc
+
+// Adapted from TailRTC src/bwe.c and src/bwe/{rate,trend,owd,loss}.h
+// (Lewis Orton), AGPL-3.0. Local clocks are monotonic microseconds. Only
+// differences between peer and local intervals have physical meaning.
+priv struct Bandwidth {
+    pending: Option<BitrateLimits> = .None
+    delay_bps: u32 = 4000000
+    loss_bps: u32 = 25000000
+    notified_bps: u32 = 0
+    notified_ms: Option<u64> = .None
+    activated: bool = false
+    slots: Vec<DeliverySlot> = []
+    newest: u64 = 0
+    last_ref: Option<u32> = .None
+    ref_us: i64 = 0
+    received: u64 = 0
+    acked_bytes: u64 = 0
+    sent: RateWindow = RateWindow {}
+    acked: RateWindow = RateWindow {}
+    sent_bps: f64 = 0.0
+    acked_bps: f64 = 0.0
+    path: DelayPath = DelayPath {}
+    window: u64 = 1
+    window_start: Option<u64> = .None
+    window_received: u64 = 0
+    missing: u64 = 0
+    loss_rate: f64 = 0.0
+    adjusted_at: Option<u64> = .None
+    decreased_at: Option<u64> = .None
+    pressure_since: Option<u64> = .None
+}
+
+@derive(Copy)
+priv struct RateBucket { at: u64, bytes: u64 }
+priv struct RateWindow {
+    buckets: Vec<RateBucket> = []
+    started: u64 = 0
+    rate: f64 = 0.0
+}
+
+// Group sends into 20 ms buckets. Exclude the first bucket's bytes: its
+// timestamp starts the interval, so those bytes precede the measurement.
+priv fn update_rate(mut w: RateWindow, now: u64, bytes: u64) -> f64 {
+    if !w.buckets.is_empty() {
+        let last = w.buckets.len() - 1
+        if now < w.started { return w.rate }
+        if now - w.started < 20000 {
+            w.buckets[last].bytes += bytes
+            w.buckets[last].at = now
+            return w.rate
+        }
+        if now - w.buckets[last].at > 1000000 {
+            w.buckets.clear()
+            w.rate = 0.0
+        }
+    }
+    w.started = now
+    while w.buckets.len() > 1 && now - w.buckets[0].at > 350000 {
+        let _ = w.buckets.try_remove(0)
+    }
+    w.buckets.push(RateBucket { at: now, bytes })
+    let span = now - w.buckets[0].at
+    if span >= 40000 {
+        let total = 0u64
+        for i in 1..w.buckets.len() { total += w.buckets[i].bytes }
+        let measured = total.to_f64() * 8000000.0 / span.to_f64()
+        let weight = if w.rate == 0.0 { 1.0 } else if measured < w.rate { 0.55 } else { 0.35 }
+        w.rate += weight * (measured - w.rate)
+    }
+    w.rate
+}
+
+priv struct DelayPath {
+    started: bool = false
+    last_sent_us: u64 = 0
+    last_arrival_us: i64 = 0
+    group_sent: u64 = 0
+    group_arrival: i64 = 0
+    baseline: i64 = 0
+    anchor: i64 = 0
+    changed_at: u64 = 0
+    step: bool = false
+    trend: f64 = 0.0
+    queue_ms: f64 = 0.0
+}
+
+priv fn observe_arrival(mut p: DelayPath, sent: u64, arrival: i64, now: u64) -> bool {
+    if p.started && sent < p.last_sent_us { return false }
+    let transit = arrival - sent.to_i64()
+    if !p.started || sent - p.last_sent_us >= 1000000 {
+        p = DelayPath { started: true, last_sent_us: sent, last_arrival_us: arrival,
+            group_sent: sent, group_arrival: arrival, baseline: transit, anchor: transit, changed_at: now }
+        return true
+    }
+    // Compare burst intervals, rather than interpreting packet spacing
+    // within a burst as a change in the delivery rate.
+    let elapsed = sent - p.group_sent
+    let spacing = arrival - p.group_arrival
+    if elapsed > 5000 || spacing > 35000 {
+        let growth = spacing - elapsed.to_i64()
+        p.trend = 0.8 * p.trend + 0.2 * growth.to_f64()
+        if growth >= 25000 && p.queue_ms < 20.0 { p.step = true }
+        p.group_sent = sent
+        p.group_arrival = arrival
+    }
+    p.last_sent_us = sent
+    p.last_arrival_us = arrival
+    p.baseline = std.num.min(p.baseline, transit)
+    p.queue_ms = (transit - p.baseline).to_f64() / 1000.0
+    if transit > p.anchor + 3000 || transit < p.anchor - 3000 {
+        if transit < p.anchor + 25000 || p.anchor - p.baseline >= 20000 { p.step = false }
+        p.anchor = transit
+        p.changed_at = now
+    }
+    true
+}
+
+// Close the current window only on fresh feedback. A delayed receipt may
+// undo a missing sample in that window, never in a later window.
+priv fn update_loss(mut b: Bandwidth, now: u64, queue_ms: f64) -> bool {
+    let start = b.window_start ?? now
+    b.window_start = .Some(start)
+    let total = b.window_received + b.missing
+    let age = now - std.num.min(now, start)
+    if total < 100 && age < 500000 && !(total >= 20 && (age >= 250000 || b.missing >= 10)) {
+        return false
+    }
+    let loss = b.missing.to_f64() / total.to_f64()
+    let enough = total >= 15 && b.missing >= 3
+    if enough || loss < b.loss_rate { b.loss_rate = loss }
+    b.window += 1
+    b.missing = 0
+    b.window_received = 0
+    b.window_start = .Some(now)
+    enough && (loss > 0.10 || (loss > 0.06 && queue_ms >= 30.0))
+}
+
+priv fn bounded_rate(config: Config, rate: f64) -> u32 {
+    std.num.clamp(rate, config.min_bps.to_f64(), config.max_bps.to_f64()).to_u32()
+}
+
+// A step followed by a plateau is a new path. A growing queue keeps
+// moving the anchor, even when growth is just a few ms per report.
+priv fn settle_path(mut path: DelayPath, now: u64, overuse: bool) {
+    if !(path.step || overuse) || now < path.changed_at || now - path.changed_at < 600000 { return }
+    path.baseline = path.last_arrival_us - path.last_sent_us.to_i64()
+    path.queue_ms = 0.0
+    path.trend = 0.0
+    path.step = false
+}
+
+priv fn adjust_bandwidth(mut s: Session, now: u64, timed: bool) {
+    let sent = s.bwe.sent_bps
+    let acked = s.bwe.acked_bps
+    let target = s.pacer.target_bps.to_f64()
+    let lagging = sent >= 600000.0 && acked > 0.0 && acked * 1.25 < sent
+    let loss = update_loss(mut s.bwe, now, s.bwe.path.queue_ms)
+    if timed && !lagging && s.bwe.loss_rate < 0.02 {
+        settle_path(mut s.bwe.path, now, s.pacer.overuse)
+    }
+    let queue = s.bwe.path.queue_ms
+    s.pacer.queue_delay_ms = queue
+    let idle = sent > 0.0 && sent < 500000.0 && sent < target * 0.5
+    let growth = queue >= 20.0 && (s.bwe.path.trend > 500.0 || queue > 95.0)
+    let pressure = !idle && ((growth && (!s.bwe.path.step || lagging)) || (lagging && acked < sent * 0.5))
+    if timed {
+        if pressure {
+            if s.bwe.pressure_since.is_none() { s.bwe.pressure_since = .Some(now) }
+        } else {
+            s.bwe.pressure_since = .None
+        }
+    }
+    let since = s.bwe.pressure_since ?? now
+    let sustained = pressure && now >= since && now - since >= 85000
+    let elapsed = now - std.num.min(now, s.bwe.adjusted_at ?? 0)
+    let ready = s.bwe.decreased_at.is_none() || now - std.num.min(now, s.bwe.decreased_at ?? 0) >= 200000
+    if loss || (timed && sustained) {
+        s.pacer.overuse = true
+        if ready {
+            if loss {
+                let factor = std.num.clamp(1.0 - 0.5 * s.bwe.loss_rate, 0.72, 0.88)
+                s.bwe.loss_bps = bounded_rate(s.config, target * factor)
+                s.bwe.delay_bps = std.num.min(s.bwe.delay_bps, s.bwe.loss_bps)
+            }
+            if sustained {
+                let base = if acked > 0.0 { std.num.min(acked, target) } else { target }
+                s.bwe.delay_bps = bounded_rate(s.config, base * 0.85)
+            }
+            s.bwe.adjusted_at = .Some(now)
+            s.bwe.decreased_at = .Some(now)
+        }
+    } else if timed && !pressure && queue < 25.0 && s.bwe.loss_rate < 0.02 {
+        s.pacer.overuse = false
+        if s.bwe.adjusted_at.is_none() { s.bwe.adjusted_at = .Some(now) }
+        else if elapsed >= 100000 && !idle && acked > 0.0 && !lagging && s.bwe.missing == 0 {
+            s.bwe.loss_bps = s.config.max_bps
+            s.bwe.delay_bps = bounded_rate(s.config, target * 1.05 + 25000.0)
+            s.bwe.adjusted_at = .Some(now)
+        }
+    }
+    let combined = std.num.min(s.bwe.delay_bps, s.bwe.loss_bps)
+    if sustained && lagging {
+        let drain = std.num.max(0.55 * combined.to_f64(), 0.85 * acked)
+        combined = std.num.min(combined, bounded_rate(s.config, drain))
+    }
+    s.pacer.target_bps = std.num.clamp(combined, s.config.min_bps, s.config.max_bps)
+}

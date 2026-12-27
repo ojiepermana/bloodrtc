@@ -275,7 +275,7 @@ pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails 
         packets: Vec.with_capacity<Vec<u8>>(required),
         entries: Vec.with_capacity<Original>(required)
     }
-    s.playout_delay = update_playout_delay(s.playout_delay, session_rtt(s) ?? 0.0)
+    s.playout_delay = video_playout_delay(s)
     let time = frame.timestamp_90khz
     if aggregate {
         emit_rtp(mut s, mut batch, time, false, .None, parameter_packet(frame))?

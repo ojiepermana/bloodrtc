@@ -6,6 +6,7 @@ namespace bloodrtc.probe
 priv struct Input {
     address: str, offer: str, a: str, b: str, sps: str, pps: str, close_at: str,
     large: u64 = 0, consent_loss: bool = false, retry: bool = false
+    min_bps: u32 = 0, max_bps: u32 = 0
 }
 
 priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
@@ -33,6 +34,7 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     let session = bloodrtc.create(bloodrtc.Config {}, .None)?
     defer bloodrtc.release(move session)
     bloodrtc.set_preferred_codec(mut session, .H264)?
+    bloodrtc.set_bitrate_limits(mut session, input.min_bps, input.max_bps)?
     // Main10 must not override the H.264 preference in a mixed offer.
     bloodrtc.set_prefer_h265_main10(mut session, true)?
     early(mut session, red)?

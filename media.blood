@@ -157,7 +157,7 @@ priv fn fir_entries(mut s: Session, packet: [u8]) -> bool {
 
 // Rtc.control authenticates and validates the entire compound, including
 // each report count, feedback length and the final padding, before this pass.
-priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) -> bool {
+priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) -> bool needs { Rtc } {
     let rr = false
     let pli = false
     let fir = false
@@ -172,6 +172,8 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) ->
         if kind == 201 {
             rr = true
             receiver_blocks(mut s, packet, arrival)
+        } else if kind == 205 && format == 15 {
+            let _ = twcc_feedback(mut s, plain[at..end], Rtc.now_us())
         } else if kind == 205 && format == 1 && s.negotiated.video.enabled &&
             s.negotiated.video.fb_nack && s.negotiated.video.rtx_pt.is_some() &&
             std.bytes.load_u32_be(packet, 8) == s.ssrc {

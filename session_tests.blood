@@ -29,17 +29,12 @@ test "AC-1 and AC-5 a second session keeps its own socket when the first closes 
     }
 }
 
-test "AC-1 creation rejects inverted bitrate limits" {
+test "0012 AC-1 normalize inverted creation limits to the minimum" {
     provide { Rtc } {
-        let rejected = try {
-            let s = create(Config { min_bps: 2, max_bps: 1 }, .None)?
-            release(move s)
-            false
-        } catch {
-            RtcError.InvalidConfig => true,
-            err => { fail err }
-        }
-        assert rejected
+        let s = create(Config { min_bps: 2, max_bps: 1 }, .None)?
+        defer release(move s)
+        let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+        assert stats(s).target_bitrate_bps == 2 && stats(s).available_outgoing_bitrate_bps == 2
     }
 }
 

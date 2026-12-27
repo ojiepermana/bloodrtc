@@ -91,6 +91,7 @@ pub linear struct Session {
     priv twcc_sequence: u16
     priv twcc_cycle: u64 = 0
     priv twcc_history: Vec<TransportSend> = []
+    priv bwe: Bandwidth = Bandwidth {}
     priv pacer: VideoBudget = VideoBudget {}
     priv rtx: Repairs = Repairs {}
     priv playout_delay: u32 = 0
@@ -120,10 +121,14 @@ pub linear struct Session {
 /// Poll and send on one owner. Always defer release(move session), even
 /// when calling close earlier to wait for the UDP port to be released.
 pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs { Rtc } fails { RtcError } {
-    if config.tailscale_only ||
-        (config.mtu != 0 && config.mtu <= 40) || config.min_bps == 0 || config.max_bps < config.min_bps {
+    if config.tailscale_only || (config.mtu != 0 && config.mtu <= 40) {
         fail .InvalidConfig
     }
+    let effective = config
+    let defaults = Config {}
+    if effective.min_bps == 0 { effective.min_bps = defaults.min_bps }
+    if effective.max_bps == 0 { effective.max_bps = defaults.max_bps }
+    effective.max_bps = std.num.max(effective.min_bps, effective.max_bps)
     let .Some(transport) = Rtc.bind_udp() else { fail .Io }
     let port = Rtc.local_port(transport)
     let seed = Vec.filled<u8>(62, 0)
@@ -148,9 +153,7 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     let ice = Ice { tie: reader.u64_be() ?? 0 }
     let audio_sequence = reader.u16_be() ?? 0
     let rtx_sequence = reader.u16_be() ?? 0
-    let target_bps = std.num.min(config.max_bps, std.num.max(config.min_bps, 4000000u32))
-    let pacer = VideoBudget { target_bps }
-    Session { transport, port, local, config, observe, origin, ssrc, audio_ssrc, rtx_ssrc, pacer,
+    Session { transport, port, local, config: effective, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
         sequence, audio_sequence, rtx_sequence, twcc_sequence, ice }
 }
 
@@ -188,6 +191,7 @@ pub struct SessionStats {
     nack_count: u64
     slab_drops: u64
     target_bitrate_bps: u32
+    available_outgoing_bitrate_bps: u32
     video_packets_sent: u64
     video_bytes_sent: u64
     rtx_packets_sent: u64
@@ -208,6 +212,7 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
     let selected = s.ice.active != 0
     let live_path = selected && state != .Closing && state != .Closed
     let connected = state == .Connected
+    let bitrate = if s.close_token == 0 { 0u32 } else { s.pacer.target_bps }
     SessionStats {
         phase: state, negotiated: if s.close_token == 0 { .None } else { .Some(s.negotiated.clone()) },
         ice_connected: selected, nominated: s.ice.nominated,
@@ -219,7 +224,7 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
         sr_attempts: s.sr_attempts, rr_received: s.rr_received,
         pli_count: s.pli_count, fir_count: s.fir_count, nack_count: s.rtx.nack_count,
         slab_drops: s.pacer.slab_drops,
-        target_bitrate_bps: if s.close_token == 0 { 0u32 } else { s.pacer.target_bps },
+        target_bitrate_bps: bitrate, available_outgoing_bitrate_bps: bitrate,
         video_packets_sent: s.pacer.video_packets_sent, video_bytes_sent: s.pacer.video_bytes_sent,
         rtx_packets_sent: s.rtx.packets_sent, rtx_bytes_sent: s.rtx.bytes_sent
     }
@@ -301,6 +306,7 @@ priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, E
     s.rtx.history.clear()
     s.rtx.requested.clear()
     s.twcc_history.clear()
+    s.bwe = Bandwidth {}
     s.video_head = 0
     s.channel = .None
     let transport = s.transport
@@ -519,6 +525,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             s.association = a
             deadlines(s, Rtc.now())?
         }
+        initial_bitrate(mut s, s.ice.first_rtt_ms)
         s.phase = .Connected
         return .Some(.Connected)
     }
@@ -554,11 +561,16 @@ priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> (
     }
     if s.phase == .Closing { fail .Closed }
     if s.phase == .Bound || s.in_callback { fail .WrongState }
+    if (try deadlines(s, Rtc.now())) is .Err(reason) { return .Some(finish(mut s, reason, handle)) }
+    if apply_bitrate_limits(mut s) { notify_bitrate(mut s, handle) }
+    if phase(s) == .Connected && lower_video_target(mut s) { notify_bitrate(mut s, handle) }
     let event = try { step(mut s, wait_ms)? } catch {
         reason => { return .Some(finish(mut s, reason, handle)) }
     }
-    if s.phase == .Connected && (event is .Some(.Connected) || lower_video_target(mut s)) {
-        notify(mut s, .TargetBitrate(s.pacer.target_bps), handle)
+    let activation = event is .Some(.Connected) &&
+        (s.bwe.notified_ms.is_none() || s.bwe.notified_bps != s.pacer.target_bps)
+    if s.phase == .Connected && (activation || bitrate_due(s, Rtc.now())) {
+        notify_bitrate(mut s, handle)
     }
     if event is .Some(e) {
         if phase(s) != .Closing { notify(mut s, e, handle) }

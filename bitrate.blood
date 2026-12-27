@@ -1,0 +1,80 @@
+namespace bloodrtc
+
+@derive(Copy)
+priv struct BitrateLimits { min_bps: u32, max_bps: u32 }
+
+/// Stage a complete pair on the session owner. Zero keeps that side of the
+/// latest request, even when several requests arrive between I/O turns.
+pub fn set_bitrate_limits(mut s: Session, min_bps: u32, max_bps: u32) needs { Rtc } fails { RtcError } {
+    live(s)?
+    let limits = s.bwe.pending ?? BitrateLimits { min_bps: s.config.min_bps, max_bps: s.config.max_bps }
+    if min_bps != 0 { limits.min_bps = min_bps }
+    if max_bps != 0 { limits.max_bps = max_bps }
+    limits.max_bps = std.num.max(limits.min_bps, limits.max_bps)
+    s.bwe.pending = .Some(limits)
+}
+
+priv fn apply_bitrate_limits(mut s: Session) -> bool {
+    let .Some(limits) = std.mem.replace(mut s.bwe.pending, .None) else { return false }
+    let lo = limits.min_bps
+    let hi = limits.max_bps
+    s.bwe.delay_bps = std.num.clamp(s.bwe.delay_bps, lo, hi)
+    s.bwe.loss_bps = if s.bwe.loss_bps == s.config.max_bps { hi }
+        else { std.num.clamp(s.bwe.loss_bps, lo, hi) }
+    s.config.min_bps = lo
+    s.config.max_bps = hi
+    let previous = s.pacer.target_bps
+    s.pacer.target_bps = std.num.clamp(previous, lo, hi)
+    s.pacer.target_bps != previous
+}
+
+priv fn start_bitrate(mut s: Session) {
+    let _ = apply_bitrate_limits(mut s)
+    let start = std.num.clamp(4000000u32, s.config.min_bps, s.config.max_bps)
+    s.pacer.target_bps = start
+    s.bwe = Bandwidth { delay_bps: start, loss_bps: s.config.max_bps, notified_bps: start }
+}
+
+// Only a verified reverse ICE check can supply the activation sample.
+priv fn initial_bitrate(mut s: Session, rtt_ms: u64) {
+    if s.bwe.activated { return }
+    s.bwe.activated = true
+    if rtt_ms == 0 || rtt_ms >= 20 || s.bwe.path.started || s.pacer.overuse { return }
+    let start = if rtt_ms >= 15 { 10000000u32 }
+        else if s.config.max_bps >= 30000000 { 18000000u32 }
+        else { 12000000u32 }
+    let next = std.num.min(start, s.config.max_bps)
+    if next <= s.bwe.delay_bps { return }
+    s.bwe.delay_bps = next
+    s.pacer.target_bps = std.num.min(next, s.bwe.loss_bps)
+}
+
+priv fn bitrate_due(s: Session, now: u64) -> bool {
+    let prev = s.bwe.notified_bps
+    let next = s.pacer.target_bps
+    if next == prev { return false }
+    let difference = std.num.max(prev, next) - std.num.min(prev, next)
+    if difference.to_u64() * 20 >= prev.to_u64() { return true }
+    let .Some(last) = s.bwe.notified_ms else { return true }
+    now >= last && now - last >= 200
+}
+
+priv fn notify_bitrate(mut s: Session, handle: (mut Session, Event) -> ()) needs { Rtc } {
+    let bps = s.pacer.target_bps
+    s.bwe.notified_bps = bps
+    s.bwe.notified_ms = .Some(Rtc.now())
+    notify(mut s, .TargetBitrate(bps), handle)
+}
+
+priv fn path_impaired(s: Session) -> bool {
+    s.pacer.overuse || s.pacer.queue_delay_ms >= 35.0 || s.bwe.loss_rate >= 0.02
+}
+
+priv fn video_playout_delay(s: Session) -> u32 {
+    let rtt = session_rtt(s) ?? 0.0
+    if rtt <= 0.0 || !path_impaired(s) { return update_playout_delay(s.playout_delay, rtt) }
+    let ms = std.num.clamp(3.0 * rtt + s.pacer.queue_delay_ms + 60.0, 100.0, 350.0)
+    let units = (ms / 10.0).to_u32()
+    if units.to_f64() * 10.0 < ms { units += 1 }
+    pack_playout_delay(0, units)
+}

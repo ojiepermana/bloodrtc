@@ -1,0 +1,155 @@
+namespace bloodrtc
+
+// Keep membership separate from packet details. A number skipped on a
+// failed send must not become a loss when a later report spans that gap.
+@derive(Copy, Eq)
+priv enum Delivery { Unreported, Missing, Received }
+
+@derive(Copy)
+priv struct DeliverySlot {
+    number: u64 = std.u64.MAX
+    state: Delivery = .Unreported
+    loss_until: u64 = 0
+    loss_window: u64 = 0
+    prior_ref: i64 = std.i64.MIN
+    reported_ref: i64 = std.i64.MIN
+}
+
+priv fn track_transport_send(mut b: Bandwidth, number: u64, bytes: u64, sent_us: u64) {
+    if b.slots.is_empty() { b.slots = Vec.filled<DeliverySlot>(16384, DeliverySlot {}) }
+    b.newest = std.num.max(b.newest, number)
+    if b.newest - number < 16384 {
+        let index = number % 16384
+        let prior_ref = b.slots[index].reported_ref
+        b.slots[index] = DeliverySlot { number, loss_until: sent_us + 1500000,
+            prior_ref, reported_ref: prior_ref }
+    }
+    b.sent_bps = update_rate(mut b.sent, sent_us, bytes)
+}
+
+// Decode the entire status stream before committing any samples. The
+// provider also validates every member of a compound before dispatch.
+priv struct TwccReport {
+    statuses: Vec<u8>
+    delta_at: u64
+}
+
+priv fn decode_twcc(packet: [u8]) -> Option<TwccReport> {
+    if packet.len() < 24 || (packet[0] & 0xdf) != 0x8f || packet[1] != 205 ||
+        (std.bytes.load_u16_be(packet, 2).to_u64() + 1) * 4 != packet.len() { return .None }
+    let count = std.bytes.load_u16_be(packet, 14).to_u64()
+    if count == 0 || count > 4096 { return .None }
+    let end = packet.len()
+    if (packet[0] & 32) != 0 {
+        let pad = packet[end - 1].to_u64()
+        if pad == 0 || pad > end - 22 { return .None }
+        end -= pad
+    }
+    let statuses = Vec.with_capacity<u8>(count)
+    let at = 20u64
+    while statuses.len() < count {
+        if at + 2 > end { return .None }
+        let chunk = std.bytes.load_u16_be(packet, at)
+        at += 2
+        let left = count - statuses.len()
+        if chunk < 0x8000 {
+            let run = (chunk & 0x1fff).to_u64()
+            if run == 0 || run > left { return .None }
+            for _ in 0..run { statuses.push((chunk >> 13).to_u8()) }
+        } else {
+            let bits = if chunk < 0xc000 { 1u64 } else { 2u64 }
+            let mask = if bits == 1 { 1u16 } else { 3u16 }
+            for i in 0..std.num.min(left, 14 / bits) {
+                let shift = 14 - (i + 1) * bits
+                statuses.push(((chunk >> shift.to_u16()) & mask).to_u8())
+            }
+        }
+    }
+    let delta_at = at
+    for status in statuses {
+        if status == 1 || status == 2 { at += status.to_u64() }
+    }
+    if at > end || end - at > 3 || (end % 4 != 0 && at != end) { return .None }
+    for i in at..end { if packet[i] != 0 { return .None } }
+    .Some(TwccReport { statuses, delta_at })
+}
+
+priv fn twcc_reference(b: Bandwidth, reference: u32) -> i64 {
+    let previous = b.last_ref ?? reference
+    let diff = (reference + 0x1000000 - previous) & 0xffffff
+    let ticks = if diff >= 0x800000 { diff.to_i64() - 16777216 } else { diff.to_i64() }
+    b.ref_us + ticks * 64000
+}
+
+priv fn match_delivery(mut b: Bandwidth, sequence: u16, status: u8, ref_us: i64, now_us: u64) -> Option<u64> {
+    let age = (b.newest.to_u16().to_u64() + 65536 - sequence.to_u64()) % 65536
+    if age >= 16384 || age > b.newest { return .None }
+    let number = b.newest - age
+    let index = number % 16384
+    let slot = b.slots[index]
+    if slot.number != number || slot.state == .Received { return .None }
+    // After a full wire wrap, a report no newer than the previous
+    // occupant's feedback cannot identify the new generation reliably.
+    if number >= 65536 && ref_us <= slot.prior_ref { return .None }
+    if status == 0 {
+        if slot.state == .Missing { return .None }
+        b.slots[index].state = .Missing
+        b.slots[index].reported_ref = ref_us
+        if now_us >= slot.loss_until { return .None }
+        b.slots[index].loss_window = b.window
+        b.missing += 1
+    } else {
+        if slot.state == .Missing && slot.loss_window == b.window { b.missing -= 1 }
+        b.slots[index].state = .Received
+        b.slots[index].reported_ref = std.num.max(slot.reported_ref, ref_us)
+        b.received = add_total(b.received, 1)
+        b.window_received += 1
+    }
+    .Some(number)
+}
+
+priv fn twcc_feedback(mut s: Session, packet: [u8], now_us: u64) -> bool {
+    let video = s.negotiated.video
+    if !video.enabled || !video.fb_transport_cc || !valid_ext_id(video.twcc_ext_id ?? 0) ||
+        s.bwe.slots.is_empty() { return false }
+    let .Some(report) = decode_twcc(packet) else { return false }
+    let base = std.bytes.load_u16_be(packet, 12).to_u64()
+    let reference = std.bytes.load_u32_be(packet, 16) >> 8
+    let ref_us = twcc_reference(s.bwe, reference)
+    let arrival = ref_us
+    let at = report.delta_at
+    let bytes = 0u64
+    let changed = false
+    let timed = false
+    for i in 0..report.statuses.len() {
+        let status = report.statuses[i]
+        // Even a duplicate carries a delta relative to the preceding arrival.
+        if status == 1 {
+            arrival += packet[at].to_i64() * 250
+            at += 1
+        } else if status == 2 {
+            let value = std.bytes.load_u16_be(packet, at).to_i64()
+            let delta = if value >= 32768 { value - 65536 } else { value }
+            arrival += delta * 250
+            at += 2
+        }
+        let seq = (base + i).to_u16()
+        let .Some(number) = match_delivery(mut s.bwe, seq, status, ref_us, now_us) else { continue }
+        changed = true
+        if status == 0 { continue }
+        let sent = s.twcc_history[number % 4096]
+        if sent.number != number || sent.bytes == 0 { continue }
+        bytes += sent.bytes
+        if status == 3 { continue }
+        if observe_arrival(mut s.bwe.path, sent.sent_us, arrival, now_us) { timed = true }
+    }
+    if !changed { return false }
+    if s.bwe.last_ref.is_none() || ref_us > s.bwe.ref_us {
+        s.bwe.last_ref = .Some(reference)
+        s.bwe.ref_us = ref_us
+    }
+    s.bwe.acked_bytes = add_total(s.bwe.acked_bytes, bytes)
+    if bytes > 0 { s.bwe.acked_bps = update_rate(mut s.bwe.acked, now_us, bytes) }
+    adjust_bandwidth(mut s, now_us, timed)
+    true
+}

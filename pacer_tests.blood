@@ -77,6 +77,7 @@ test "0011 AC-4 reject 2049 packets and apply one target cut on the next I/O tur
         let peer = create(Config {}, .None)?
         defer release(move peer)
         repair_pair(mut s, mut peer)?
+        let initial = stats(s).target_bitrate_bps
         let data = tiny_units(2049)
         let before = s.sequence
         for _ in 0..2 {
@@ -84,14 +85,14 @@ test "0011 AC-4 reject 2049 packets and apply one target cut on the next I/O tur
             assert (try send_video(mut s, frame)) is .Err(.FrameTooLarge)
         }
         assert s.video_queue.is_empty() && s.sequence == before
-        assert stats(s).slab_drops == 2 && stats(s).target_bitrate_bps == 4000000
+        assert stats(s).slab_drops == 2 && stats(s).target_bitrate_bps == initial
         let target = 0u32
         let requests = 0u32
         poll_with(mut s, 0) { mut owner, event =>
             if event is .TargetBitrate(value) && stats(owner).target_bitrate_bps == value { target = value }
             if event is .RequestKeyframe { requests += 1 }
         }?
-        assert target == 3000000 && requests == 1
+        assert target == initial * 3 / 4 && requests == 1
         assert poll(mut s, 0)?.is_none() && stats(s).target_bitrate_bps == target
     }
 }
@@ -147,7 +148,7 @@ test "0011 AC-2 AC-4 reclaim sent slots and defer recovery until half full" {
 
 test "0011 AC-3 only a clean LAN may finish a frame on negative credit" {
     provide { Rtc } {
-        let s = create(Config {}, .None)?
+        let s = create(Config { max_bps: 4000000 }, .None)?
         defer release(move s)
         let peer = create(Config {}, .None)?
         defer release(move peer)

@@ -29,6 +29,7 @@ priv struct Ice {
     // initial path, even if the corresponding transaction was consumed.
     last_sent: Map<u64, u64> = Map.new<u64, u64>()
     rtt_ms: u64 = 0
+    first_rtt_ms: u64 = 0
     pending: Vec<Check> = []
 }
 
@@ -309,6 +310,7 @@ priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) ne
         }
         s.ice.confirmed = true
         s.ice.rtt_ms = now - sent
+        if s.ice.first_rtt_ms == 0 { s.ice.first_rtt_ms = s.ice.rtt_ms }
         s.ice.deadline = now + 30000
         return
     }

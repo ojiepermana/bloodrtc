@@ -52,6 +52,7 @@ priv fn video_datagram_sent(mut s: Session, number: u64, bytes: u64, sent_us: u6
     s.pacer.video_packets_sent = add_total(s.pacer.video_packets_sent, 1)
     s.pacer.video_bytes_sent = add_total(s.pacer.video_bytes_sent, bytes)
     if s.negotiated.video.twcc_ext_id.is_none() { return }
+    track_transport_send(mut s.bwe, number, bytes, sent_us)
     let index = number % 4096
     if s.twcc_history.is_empty() { s.twcc_history = Vec.filled<TransportSend>(4096, TransportSend {}) }
     // A stalled original can be older than a repair already in this slot.

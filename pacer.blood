@@ -27,7 +27,7 @@ priv fn video_rate(s: Session) -> VideoRate {
     let rtt = session_rtt(s) ?? 0.0
     let rate = std.num.max(target * 1.75, 1800000.0) / 8000.0
     let capacity = std.num.clamp(rate * 12.0, 6144.0, 49152.0)
-    let lan = !s.pacer.overuse && rtt > 0.0 && rtt < 15.0 && s.pacer.queue_delay_ms < 35.0
+    let lan = !path_impaired(s) && rtt > 0.0 && rtt < 15.0
     if s.pacer.overuse {
         rate = std.num.max(target * 1.4, 1200000.0) / 8000.0
         capacity = std.num.clamp(rate * 10.0, 4096.0, 8192.0)
@@ -62,6 +62,8 @@ priv fn lower_video_target(mut s: Session) -> bool {
     if !s.pacer.oversized { return false }
     s.pacer.oversized = false
     let next = std.num.max(s.config.min_bps, (s.pacer.target_bps.to_u64() * 3 / 4).to_u32())
+    s.bwe.delay_bps = std.num.min(s.bwe.delay_bps, next)
+    s.bwe.loss_bps = std.num.min(s.bwe.loss_bps, next)
     if next >= s.pacer.target_bps { return false }
     s.pacer.target_bps = next
     true
