@@ -1,3 +1,5 @@
+**Verdict akhir: Approve** — BUG-001 dan BUG-002 telah diverifikasi; riwayat review tetap tersedia di bawah.
+
 # Review, main, 2026-12-27
 
 **Reviewed by**: GPT-6 (author: Sol 6.2 produksi, Astra 6.3 pengujian)
@@ -30,3 +32,17 @@ Perubahan menambahkan parameter SPS/PPS ke pengiriman H.264 dan membuktikan pema
 ## Test coverage
 
 Negosiasi profil, format Annex B dan AVCC, ekor rusak, STAP-A, parameter terpisah, FU-A, serta marker dan nomor urut dicakup. Cabang validasi parameter rusak dan batas reservasi antrean baru belum dicakup. Review ini menggunakan bukti pengujian pada laporan pengembangan; pengujian tidak dijalankan ulang.
+
+
+## Verifikasi perbaikan, 2026-12-27
+
+**Reviewed by**: GPT-6 (author: Sol 6.2 produksi, Astra 6.3 pengujian)
+**Scope**: 4 berkas, perubahan 8377900 terhadap 9ce96eb; verifikasi BUG-001 dan BUG-002
+**Verdict**: Approve
+
+Kedua temuan sebelumnya terselesaikan oleh pengujian perilaku. Tidak ada temuan baru dalam lingkup verifikasi ini.
+
+- **BUG-001 — selesai**: Empat kombinasi menguji tipe salah dan forbidden bit untuk SPS maupun PPS. Setiap penolakan memeriksa `InvalidFrame`, nomor urut, panjang antrean, dan byte paket yang sudah menunggu.
+- **BUG-002 — selesai**: SPS terfragmentasi menguji kebutuhan 2049 paket, tepat 2048 paket, dan penolakan ketika satu slot telah digunakan. Pengujian memeriksa kesalahan, nomor urut, panjang antrean, dan penerimaan setelah antrean dikosongkan.
+
+**Cakupan pengujian**: `BLOOD_NO_VERDICT_CACHE=1 blood test -k 0007` dijalankan ulang: 4/4 lulus. Perubahan produksi tidak diperlukan untuk kedua temuan tersebut.
