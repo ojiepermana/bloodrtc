@@ -38943,6 +38943,50 @@
       "source_file": "docs/scope/0026-pengukuran-kinerja-sesi.md",
       "source_location": "L1",
       "source_url": null
+    },
+    {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "label": "Pengujian awal pengirim pada tiga sistem operasi",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L1",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "norm_label": "pengujian awal pengirim pada tiga sistem operasi",
+      "_origin": "semantic",
+      "file_type": "document"
+    },
+    {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_macos",
+      "label": "Pengujian pengirim pada macOS 27.3.1",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L9",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "norm_label": "pengujian pengirim pada macos 27.3.1",
+      "_origin": "semantic",
+      "file_type": "document"
+    },
+    {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_linux",
+      "label": "Pengujian pengirim pada Linux dalam Kiri",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L20",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "norm_label": "pengujian pengirim pada linux dalam kiri",
+      "_origin": "semantic",
+      "file_type": "document"
+    },
+    {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_windows",
+      "label": "Pengujian pengirim pada Windows terhambat",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L32",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "norm_label": "pengujian pengirim pada windows terhambat",
+      "_origin": "semantic",
+      "file_type": "document"
     }
   ],
   "links": [
@@ -170579,6 +170623,61 @@
       "source_file": "docs/scope/0001-demo-header-rtp-dan-jeda-pemutaran/architecture-report.md",
       "source_location": "L9",
       "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_macos",
+      "relation": "contains",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L9",
+      "_origin": "semantic",
+      "weight": 1.0,
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_linux",
+      "relation": "contains",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L20",
+      "_origin": "semantic",
+      "weight": 1.0,
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_windows",
+      "relation": "contains",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L32",
+      "_origin": "semantic",
+      "weight": 1.0,
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_doc",
+      "relation": "cites",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L3",
+      "_origin": "semantic",
+      "weight": 1.0,
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "target": "docs_specs_0024_pengirim_pada_tiga_sistem_operasi_doc",
+      "relation": "cites",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L3",
+      "_origin": "semantic",
+      "weight": 1.0,
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0
     }
   ],
   "hyperedges": [
@@ -170762,5 +170861,5 @@
       "source_file": "docs/specs/0026-pengukuran-kinerja-sesi.md"
     }
   ],
-  "built_at_commit": "2285dcfe9cb336dbd86d70aa07b1dc2c9cb4d72e"
+  "built_at_commit": "76d91a8bb530ae8392cc1d912851cb1f758e9747"
 }
