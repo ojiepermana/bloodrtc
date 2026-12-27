@@ -336,16 +336,16 @@
     "semantic_hash": "4842989dc092b33b3343122730b754d5"
   },
   "AGENTS.md": {
-    "mtime": 1798292350.6401122,
-    "seen": 1798292397.9580128,
-    "ast_hash": "af148c094e796dfb43bf19014c719ab8",
-    "semantic_hash": "af148c094e796dfb43bf19014c719ab8"
+    "mtime": 1798331503.5695503,
+    "seen": 1798332511.2125518,
+    "ast_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5",
+    "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798329777.3129163,
-    "seen": 1798330855.587114,
-    "ast_hash": "1bffa881a61ece93fdf6a3dee7c509c8",
-    "semantic_hash": "1bffa881a61ece93fdf6a3dee7c509c8"
+    "mtime": 1798331783.9547126,
+    "seen": 1798332511.2125518,
+    "ast_hash": "4f8abb06a4a16392dbf1d6af816a73d7",
+    "semantic_hash": "4f8abb06a4a16392dbf1d6af816a73d7"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -450,10 +450,10 @@
     "semantic_hash": "bac57375cf36d1a802244e12a77ac479"
   },
   "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md": {
-    "mtime": 1798291097.692417,
-    "seen": 1798292167.368989,
-    "ast_hash": "bdb9db8c0300c817e066b59d8f6a1d3e",
-    "semantic_hash": "bdb9db8c0300c817e066b59d8f6a1d3e"
+    "mtime": 1798332339.5032184,
+    "seen": 1798332511.212557,
+    "ast_hash": "f4f93c11ce3d251afb70f2a7ebc9672b",
+    "semantic_hash": "f4f93c11ce3d251afb70f2a7ebc9672b"
   },
   "docs/scope/0005-identitas-peer-dan-proteksi-transport.md": {
     "mtime": 1798291116.517879,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798330717.1465874,
-    "seen": 1798330855.587117,
-    "ast_hash": "7196e913963670e56c3e749ab4287be5",
-    "semantic_hash": "7196e913963670e56c3e749ab4287be5"
+    "mtime": 1798332339.503439,
+    "seen": 1798332511.212561,
+    "ast_hash": "93cfebb5b47166ba35e1e2f7ddb7fcd1",
+    "semantic_hash": "93cfebb5b47166ba35e1e2f7ddb7fcd1"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -606,10 +606,10 @@
     "semantic_hash": "ae84af492ddaf00f3befd9ff4ea987ac"
   },
   "docs/specs/0004-pemilihan-peer-dan-persetujuan-ice.md": {
-    "mtime": 1798290567.6776533,
-    "seen": 1798292167.3689961,
-    "ast_hash": "360a1a4045cf841b5b6fde9a2fdf422d",
-    "semantic_hash": "360a1a4045cf841b5b6fde9a2fdf422d"
+    "mtime": 1798332339.5033185,
+    "seen": 1798332511.2125618,
+    "ast_hash": "15e744fdd5afd25878d2de31d89f2906",
+    "semantic_hash": "15e744fdd5afd25878d2de31d89f2906"
   },
   "docs/specs/0005-identitas-peer-dan-proteksi-transport.md": {
     "mtime": 1798290567.6782253,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798330576.0732055,
-    "seen": 1798330855.5871181,
-    "ast_hash": "eb90cb7931079439bfe7ca294d466486",
-    "semantic_hash": "eb90cb7931079439bfe7ca294d466486"
+    "mtime": 1798332339.5035594,
+    "seen": 1798332511.2125618,
+    "ast_hash": "13d53711bdc54c517c55e52f0e5df267",
+    "semantic_hash": "13d53711bdc54c517c55e52f0e5df267"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -804,10 +804,10 @@
     "semantic_hash": "894af978f3aa154dc11edc87b34947e1"
   },
   "ice.blood": {
-    "mtime": 1798329512.6310468,
-    "seen": 1798330855.587103,
-    "ast_hash": "01d431c0ba36b3cd70aa96b1806caf48",
-    "semantic_hash": "01d431c0ba36b3cd70aa96b1806caf48"
+    "mtime": 1798331990.7490437,
+    "seen": 1798332511.2125492,
+    "ast_hash": "7734f1959e67996f759358b48ecb3927",
+    "semantic_hash": "7734f1959e67996f759358b48ecb3927"
   },
   "native/sctp.c": {
     "mtime": 1798292997.6139073,
@@ -828,16 +828,16 @@
     "semantic_hash": "0764b0f72858f8e3497b29692751ce67"
   },
   "probe.blood": {
-    "mtime": 1798329744.9101856,
-    "seen": 1798330855.587105,
-    "ast_hash": "988188006c8dfc3b4e921ecf519ff1a0",
-    "semantic_hash": "988188006c8dfc3b4e921ecf519ff1a0"
+    "mtime": 1798331436.146455,
+    "seen": 1798332511.21255,
+    "ast_hash": "7c2f3b5461fb16c74d720b97ac62f166",
+    "semantic_hash": "7c2f3b5461fb16c74d720b97ac62f166"
   },
   "scripts/browser-ipv4.mjs": {
-    "mtime": 1798329750.6228592,
-    "seen": 1798330855.587105,
-    "ast_hash": "cd770b938ca59c7718a69bd0fae3af83",
-    "semantic_hash": "cd770b938ca59c7718a69bd0fae3af83"
+    "mtime": 1798331436.1469085,
+    "seen": 1798332511.2125509,
+    "ast_hash": "7725830009f3a8942edf6a3e798f659c",
+    "semantic_hash": "7725830009f3a8942edf6a3e798f659c"
   },
   "scripts/prepare-rtc.sh": {
     "mtime": 1798292273.8388917,
@@ -852,10 +852,10 @@
     "semantic_hash": "9c67e058acbcbff2d048890cbf27daf4"
   },
   "session.blood": {
-    "mtime": 1798329512.6301742,
-    "seen": 1798330855.587112,
-    "ast_hash": "d7222aa30c608f9a7f17ef00f6db7469",
-    "semantic_hash": "d7222aa30c608f9a7f17ef00f6db7469"
+    "mtime": 1798331732.072596,
+    "seen": 1798332511.2125509,
+    "ast_hash": "b37bd9d672d5f51b221d1801126dd566",
+    "semantic_hash": "b37bd9d672d5f51b221d1801126dd566"
   },
   "session_tests.blood": {
     "mtime": 1798293118.5702224,
@@ -946,5 +946,65 @@
     "seen": 1798330855.587117,
     "ast_hash": "a8ada5452fca2d1fe13d1b9e56f1c1dc",
     "semantic_hash": "a8ada5452fca2d1fe13d1b9e56f1c1dc"
+  },
+  "ice_tests.blood": {
+    "mtime": 1798332001.7743397,
+    "seen": 1798332511.21255,
+    "ast_hash": "85168e63cd784dc5acd2a23f83667f0b",
+    "semantic_hash": "85168e63cd784dc5acd2a23f83667f0b"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/bugs/BUG-001.md": {
+    "mtime": 1798331765.999973,
+    "seen": 1798332511.212558,
+    "ast_hash": "19036cb0fa6ad0128bad9cd55ca9c3b7",
+    "semantic_hash": "19036cb0fa6ad0128bad9cd55ca9c3b7"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/bugs/BUG-002.md": {
+    "mtime": 1798331766.0025358,
+    "seen": 1798332511.2125592,
+    "ast_hash": "deb5085654848a31d9260c7013f82581",
+    "semantic_hash": "deb5085654848a31d9260c7013f82581"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/bugs/BUG-003.md": {
+    "mtime": 1798331766.0046692,
+    "seen": 1798332511.2125592,
+    "ast_hash": "59db689224c1ceac2584e3eb64128c0c",
+    "semantic_hash": "59db689224c1ceac2584e3eb64128c0c"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/bugs/BUG-004.md": {
+    "mtime": 1798331766.006871,
+    "seen": 1798332511.2125592,
+    "ast_hash": "3b2a84788e8bc6c6507c5f5883f7d6c1",
+    "semantic_hash": "3b2a84788e8bc6c6507c5f5883f7d6c1"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/bugs/BUG-005.md": {
+    "mtime": 1798332016.010791,
+    "seen": 1798332511.21256,
+    "ast_hash": "618a44c74f89efd674348f2c5e84ca69",
+    "semantic_hash": "618a44c74f89efd674348f2c5e84ca69"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/development-report.md": {
+    "mtime": 1798332099.791681,
+    "seen": 1798332511.21256,
+    "ast_hash": "f68ea02770724ebf6dd28f18df138eea",
+    "semantic_hash": "f68ea02770724ebf6dd28f18df138eea"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/final-report.md": {
+    "mtime": 1798332407.9504018,
+    "seen": 1798332511.21256,
+    "ast_hash": "4047cbbc30f936fd76affe0d0883dd75",
+    "semantic_hash": "4047cbbc30f936fd76affe0d0883dd75"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/review-report.md": {
+    "mtime": 1798332394.420741,
+    "seen": 1798332511.212561,
+    "ast_hash": "c20084f42ff0d302d748e96c2d46469d",
+    "semantic_hash": "c20084f42ff0d302d748e96c2d46469d"
+  },
+  "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/test-report.md": {
+    "mtime": 1798332310.2828574,
+    "seen": 1798332511.212561,
+    "ast_hash": "c714035dc2e4e2093f0b06cb4bae8b07",
+    "semantic_hash": "c714035dc2e4e2093f0b06cb4bae8b07"
   }
 }
