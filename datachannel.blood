@@ -1,12 +1,52 @@
 namespace bloodrtc
 
 // Each DCEP OPEN belongs to one generation of a bidirectional SCTP stream.
-// Only the provider holds accepted outgoing messages. Its outgoing reset
-// barrier prevents reuse until that generation has drained.
+// A reset drops pending replies for that generation. The provider drains
+// any replies it already accepted before allowing reuse of the stream.
 priv struct Channel {
     label: str
     kind: u8
     reliability: u32
+}
+
+priv struct PendingMessage {
+    sid: u16
+    ppid: u32
+    data: Vec<u8>
+}
+
+priv fn queue_message(mut s: Session, ppid: u32, data: [u8]) needs { Rtc } fails { RtcError } {
+    live(s)?
+    let limit = s.negotiated.peer_max_message_size ?? 262144
+    if data.len() > limit.to_u64() { fail .TooLarge }
+    ready(mut s)?
+    let .Some(sid) = s.channel else { fail .NotReady }
+    if s.messages.len() >= 32 { fail .QueueFull }
+    let used = data.len()
+    for message in s.messages { used += message.data.len() }
+    if used > 524288 { fail .QueueFull }
+    s.messages.push(PendingMessage { sid, ppid, data: data.to_vec() })
+}
+
+/// Queue a copy of one UTF-8 message. The negotiated limit counts bytes.
+pub fn send_text(mut s: Session, message: str) needs { Rtc } fails { RtcError } {
+    queue_message(mut s, if message.is_empty() { 56 } else { 51 }, message)?
+}
+
+/// Queue a copy of one binary message. Success does not imply delivery.
+pub fn send_binary(mut s: Session, data: [u8]) needs { Rtc } fails { RtcError } {
+    queue_message(mut s, if data.is_empty() { 57 } else { 53 }, data)?
+}
+
+priv fn flush_messages(mut s: Session) needs { Rtc } {
+    while !s.messages.is_empty() {
+        let m = s.messages[0]
+        // Only the wire representation of an empty message uses a byte.
+        let sent = if m.data.is_empty() { Rtc.enqueue(s.association, m.sid, m.ppid, [0u8]) }
+            else { Rtc.enqueue(s.association, m.sid, m.ppid, m.data) }
+        if sent != 1 { break }
+        let _ = s.messages.try_remove(0)
+    }
 }
 
 priv fn decode_open(bytes: [u8]) -> Option<Channel> {
@@ -51,6 +91,7 @@ priv fn opened(mut s: Session, sid: u16, bytes: [u8]) -> Option<Event> needs { R
 }
 
 priv fn reset_channel(mut s: Session, sid: u16) {
+    s.messages.retain(|m| m.sid != sid)
     let _ = s.opening.shift_remove(sid)
     let _ = s.channels.remove(sid)
     if s.channel is .Some(selected) && selected == sid { s.channel = .None }
@@ -61,6 +102,7 @@ priv fn reset_channel(mut s: Session, sid: u16) {
 }
 
 priv fn end_data(mut s: Session, draining: bool) needs { Rtc } {
+    s.messages.clear()
     if s.streams != 0 {
         s.streams = 0
         s.channel = .None
@@ -116,6 +158,11 @@ priv fn next_message(mut s: Session) -> Option<Event> needs { Rtc } {
     let ppid = 0u32
     let eor = 0i32
     let n = Rtc.message(s.association, mut s.incoming, mut sid, mut ppid, mut eor)
+    if n == -3 {
+        s.partial.bytes.truncate_zeroize(0)
+        s.partial = PartialMessage { discard: eor == 0 }
+        return .None
+    }
     if n == -2 {
         // A single notification may reset an arbitrary subset of streams.
         for i in 0..64 {
@@ -132,7 +179,9 @@ priv fn next_message(mut s: Session) -> Option<Event> needs { Rtc } {
     let .Some(bytes) = assemble(mut s.partial, sid, ppid, data, eor != 0) else { return .None }
     if ppid == 50 { return opened(mut s, sid, bytes) }
     if !s.channels.contains(sid) { return .None }
-    if ppid == 51 && std.bytes.is_valid_utf8_range(bytes, 0, bytes.len()) { return .Some(.Message(bytes)) }
-    if ppid == 56 && bytes.len() == 1 && bytes[0] == 0 { return .Some(.Message([])) }
+    if ppid == 53 || (ppid == 51 && std.bytes.is_valid_utf8_range(bytes, 0, bytes.len())) {
+        return .Some(.Message(bytes))
+    }
+    if (ppid == 56 || ppid == 57) && bytes.len() == 1 && bytes[0] == 0 { return .Some(.Message([])) }
     .None
 }

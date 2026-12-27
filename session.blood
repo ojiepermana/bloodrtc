@@ -110,6 +110,7 @@ pub linear struct Session {
     priv incoming: Vec<u8> = Vec.filled<u8>(65536, 0)
     priv outgoing: Vec<u8> = Vec.filled<u8>(16384, 0)
     priv partial: PartialMessage = PartialMessage {}
+    priv messages: Vec<PendingMessage> = []
     priv sr_attempts: u64 = 0
     priv rr_received: u64 = 0
     priv pli_count: u64 = 0
@@ -427,7 +428,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             }
         }
     }
-    if !s.audio_queue.is_empty() {
+    if !s.audio_queue.is_empty() || !s.messages.is_empty() {
         // Still receive pending revocations, without sleeping for video credit.
         wait = 0
     } else if s.phase == .Connected {
@@ -488,6 +489,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     receive_dtls(mut s)?
     flush_audio(mut s)?
     if s.association.raw != 0 && event.is_none() { event = next_message(mut s) }
+    flush_messages(mut s)
     while s.association.raw != 0 {
         deadlines(s, Rtc.now())?
         let len = Rtc.packet(s.association, mut s.incoming)
@@ -540,17 +542,6 @@ priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> (
 /// If a send closed the session, return that final event once before Closed.
 pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
     dispatch(mut s, wait_ms, ignore_event)?
-}
-
-pub fn send_text(mut s: Session, message: str) needs { Rtc } fails { RtcError } {
-    live(s)?
-    let limit = s.negotiated.peer_max_message_size ?? 262144
-    if message.len() > limit.to_u64() { fail .TooLarge }
-    ready(mut s)?
-    let .Some(sid) = s.channel else { fail .NotReady }
-    let sent = if message.is_empty() { Rtc.enqueue(s.association, sid, 56, [0u8]) }
-        else { Rtc.enqueue(s.association, sid, 51, message) }
-    if sent != 1 { fail .QueueFull }
 }
 
 /// Lend the owner for each callback. A failed send outside poll leaves one

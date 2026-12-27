@@ -11,6 +11,17 @@
 
 extern uint64_t brtc_now(void);
 
+enum { DATA_BYTES = 1024, DATA_SLOTS = 512 };
+
+// recvv reports only the first PPID. Keep the headers of consecutive DATA
+// fragments together so the rest can be checked before delivering a record.
+typedef struct DataRun {
+    uint32_t first, last, ppid;
+    uint16_t sid, ssn;
+    uint8_t flags;
+    size_t bytes;
+} DataRun;
+
 typedef struct Packet {
     struct Packet *next;
     size_t len;
@@ -25,6 +36,14 @@ typedef struct Association {
     void *token;
     uint16_t port;
     uint64_t resetting, interactive;
+    unsigned unsent;
+    uint32_t last_tsn;
+    int sent_data;
+    uint32_t local_tag;
+    DataRun runs[DATA_SLOTS];
+    unsigned newest;
+    size_t partial;
+    uint32_t first_tsn;
     int immediate;
 } Association;
 
@@ -39,6 +58,36 @@ static void advance_timers(void) {
     uint64_t elapsed = now - last_ms;
     last_ms = now;
     usrsctp_handle_timers(elapsed > 60000 ? 60000 : (uint32_t)elapsed);
+}
+
+static unsigned read16(const uint8_t *p) {
+    return ((unsigned)p[0] << 8) | p[1];
+}
+
+static uint32_t read32(const uint8_t *p) {
+    return ((uint32_t)read16(p) << 16) | read16(p + 2);
+}
+
+// SCTP_STATUS counts transmitted chunks only once. Track the rest of the
+// reservation until the provider emits each new TSN under the same lock.
+static void emitted(Association *a, const uint8_t *packet, size_t n) {
+    for (size_t pos = 12; pos + 4 <= n; ) {
+        const uint8_t *chunk = packet + pos;
+        unsigned len = read16(chunk + 2);
+        if (len < 4 || len > n - pos) break;
+        if ((chunk[0] == SCTP_INITIATION || chunk[0] == SCTP_INITIATION_ACK) && len >= 20 &&
+            (a->listener || !a->local_tag))
+            a->local_tag = read32(chunk + 4);
+        if (chunk[0] == SCTP_DATA && len > 16) {
+            uint32_t tsn = read32(chunk + 4);
+            if (!a->sent_data || (int32_t)(tsn - a->last_tsn) > 0) {
+                a->last_tsn = tsn;
+                a->sent_data = 1;
+                if (a->unsent) a->unsent--;
+            }
+        }
+        pos += (len + 3u) & ~3u;
+    }
 }
 
 static int output(void *addr, void *buf, size_t n, uint8_t tos, uint8_t df) {
@@ -56,6 +105,7 @@ static int output(void *addr, void *buf, size_t n, uint8_t tos, uint8_t df) {
     else a->head = p;
     a->tail = p;
     a->queued += n;
+    emitted(a, p->data, n);
     return 0;
 }
 
@@ -83,10 +133,12 @@ void brtc_sctp_free(Association *a) {
 
 static int configure(struct socket *s) {
     int one = 1;
+    int capacity = DATA_SLOTS * DATA_BYTES;
     int interleave = 0; // Deliver one record through MSG_EOR before starting another.
     struct linger abortive = {1, 0};
     struct sctp_event event = {.se_type = SCTP_STREAM_RESET_EVENT, .se_on = 1};
     return usrsctp_set_non_blocking(s, 1) == 0 &&
+        usrsctp_setsockopt(s, SOL_SOCKET, SO_SNDBUF, &capacity, sizeof(capacity)) == 0 &&
         usrsctp_setsockopt(s, SOL_SOCKET, SO_LINGER, &abortive, sizeof(abortive)) == 0 &&
         usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_NODELAY, &one, sizeof(one)) == 0 &&
         usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_EVENT, &event, sizeof(event)) == 0 &&
@@ -126,7 +178,8 @@ Association *brtc_sctp_new(uint16_t port, int32_t client) {
                                 .sinit_max_init_timeo = 1000};
     struct sctp_assocparams params = {.sasoc_cookie_life = 60000};
     struct sctp_assoc_value reset = {.assoc_value = SCTP_ENABLE_RESET_STREAM_REQ};
-    struct sctp_paddrparams path = {.spp_flags = SPP_PMTUD_DISABLE, .spp_pathmtu = 1100};
+    // AF_CONN adds the common SCTP header. This MTU includes the DATA header.
+    struct sctp_paddrparams path = {.spp_flags = SPP_PMTUD_DISABLE, .spp_pathmtu = 16 + DATA_BYTES};
     path.spp_address.ss_family = AF_CONN;
     struct socket *s = usrsctp_socket(AF_CONN, SOCK_STREAM, IPPROTO_SCTP, NULL, NULL, 0, NULL);
     a->socket = s;
@@ -151,10 +204,6 @@ fail:
     dispose(a);
     pthread_mutex_unlock(&lock);
     return NULL;
-}
-
-static unsigned read16(const uint8_t *p) {
-    return ((unsigned)p[0] << 8) | p[1];
 }
 
 // Validate the entire record before the provider can act on an early chunk.
@@ -199,6 +248,63 @@ static int framed(const uint8_t *data, size_t n, uint16_t port, uint64_t *stream
     return 1;
 }
 
+static const DataRun *find_run(const Association *a, uint32_t tsn) {
+    unsigned i = a->newest;
+    do {
+        const DataRun *r = &a->runs[i];
+        if (!r->bytes) break;
+        if (tsn - r->first <= r->last - r->first) return r;
+        i = (i + DATA_SLOTS - 1) % DATA_SLOTS;
+    } while (i != a->newest);
+    return NULL;
+}
+
+// This is metadata only. usrsctp handles duplicate suppression, ordering,
+// reassembly and acknowledgements. Don't let a bad CRC or tag alter the
+// metadata of another record. The input is a borrowed DTLS record.
+static void remember_data(Association *a, const uint8_t *data, size_t n) {
+    uint8_t copy[16384];
+    if (read32(data + 4) != a->local_tag || n > sizeof(copy)) return;
+    memcpy(copy, data, n);
+    memset(copy + 8, 0, 4);
+    uint32_t crc = usrsctp_crc32c(copy, n);
+    if (memcmp(&crc, data + 8, 4)) return;
+    for (size_t pos = 12; pos < n;) {
+        const uint8_t *d = data + pos;
+        unsigned len = read16(d + 2);
+        pos += (len + 3u) & ~3u;
+        if (d[0] != SCTP_DATA) continue;
+        uint32_t tsn = read32(d + 4), ppid = read32(d + 12);
+        uint16_t sid = read16(d + 8), ssn = read16(d + 10);
+        DataRun *r = &a->runs[a->newest];
+        // A retransmission of the first fragment must not hide a longer run.
+        if (find_run(a, tsn)) continue;
+        if (r->bytes && r->last + 1 == tsn && !(r->flags & 1) && !(d[1] & 2) &&
+            r->sid == sid && r->ssn == ssn && r->ppid == ppid) {
+            r->last = tsn;
+            r->flags |= d[1] & 1;
+            r->bytes += len - 16;
+        } else {
+            a->newest = (a->newest + 1) % DATA_SLOTS;
+            a->runs[a->newest] = (DataRun){tsn, tsn, ppid, sid, ssn, d[1], len - 16};
+        }
+    }
+}
+
+static int valid_record(const Association *a, const struct sctp_rcvinfo *info, size_t bytes) {
+    uint32_t tsn = info->rcv_tsn;
+    while (bytes) {
+        const DataRun *r = find_run(a, tsn);
+        if (!r || r->first != tsn) return 0;
+        if (r->sid != info->rcv_sid || r->ssn != info->rcv_ssn || r->ppid != ntohl(info->rcv_ppid) ||
+            r->bytes > bytes || !!(r->flags & 2) != (tsn == info->rcv_tsn) ||
+            !!(r->flags & 1) != (r->bytes == bytes)) return 0;
+        bytes -= r->bytes;
+        tsn = r->last + 1;
+    }
+    return 1;
+}
+
 void brtc_sctp_interactive(Association *a, uint16_t sid) {
     if (sid >= 64) return;
     pthread_mutex_lock(&lock);
@@ -211,6 +317,7 @@ void brtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
     if (!framed(data, n, a->port, &streams)) return;
     pthread_mutex_lock(&lock);
     advance_timers();
+    if (streams) remember_data(a, data, n);
     int immediate = (a->interactive & streams) != 0;
     if (streams && a->socket && immediate != a->immediate) {
         struct sctp_sack_info sack = {.sack_freq = immediate ? 1 : 2};
@@ -332,6 +439,11 @@ int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap,
         *sid = info.rcv_sid;
         *ppid = ntohl(info.rcv_ppid);
         *eor = (flags & MSG_EOR) != 0;
+        if (!a->partial) a->first_tsn = info.rcv_tsn;
+        a->partial += (size_t)n;
+        if ((flags & MSG_TRUNC) || info.rcv_tsn != a->first_tsn ||
+            (*eor && !valid_record(a, &info, a->partial))) n = -3;
+        if (*eor || n == -3) a->partial = 0;
     }
 done:
     pthread_mutex_unlock(&lock);
@@ -340,12 +452,24 @@ done:
 
 int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
                        const uint8_t *data, size_t n) {
+    if (!n || n > DATA_SLOTS * DATA_BYTES || sid >= 64) return 0;
+    unsigned slots = (unsigned)((n + DATA_BYTES - 1) / DATA_BYTES);
     struct sctp_sndinfo info = {.snd_sid = sid, .snd_ppid = htonl(ppid)};
+    struct sctp_status status = {0};
+    socklen_t len = sizeof(status);
     pthread_mutex_lock(&lock);
     ssize_t result = -1;
-    if (a->socket && sid < 64 && !(a->resetting & (UINT64_C(1) << sid)))
+    if (a->socket && !(a->resetting & (UINT64_C(1) << sid)) &&
+        !usrsctp_getsockopt(a->socket, IPPROTO_SCTP, SCTP_STATUS, &status, &len) &&
+        status.sstat_state == SCTP_ESTABLISHED &&
+        status.sstat_unackdata + a->unsent + slots <= DATA_SLOTS) {
+        // Without explicit EOR the nonblocking socket accepts one entire
+        // message or none. Reserve first because sendv may emit immediately.
+        a->unsent += slots;
         result = usrsctp_sendv(a->socket, data, n, NULL, 0, &info, sizeof(info),
                                SCTP_SENDV_SNDINFO, 0);
+        if (result < 0) a->unsent -= slots;
+    }
     pthread_mutex_unlock(&lock);
     return result == (ssize_t)n;
 }
