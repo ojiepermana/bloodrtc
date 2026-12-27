@@ -342,10 +342,10 @@
     "semantic_hash": "af148c094e796dfb43bf19014c719ab8"
   },
   "README.md": {
-    "mtime": 1798292577.1418095,
-    "seen": 1798293734.7986612,
-    "ast_hash": "afa11b987dee84788d76cec3b211a63e",
-    "semantic_hash": "afa11b987dee84788d76cec3b211a63e"
+    "mtime": 1798329777.3129163,
+    "seen": 1798330855.587114,
+    "ast_hash": "1bffa881a61ece93fdf6a3dee7c509c8",
+    "semantic_hash": "1bffa881a61ece93fdf6a3dee7c509c8"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -444,10 +444,10 @@
     "semantic_hash": "119bb5b9acae1d0c4512be06be97ca66"
   },
   "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media.md": {
-    "mtime": 1798291097.6923592,
-    "seen": 1798292167.368989,
-    "ast_hash": "c39d4f2644967e326e3d88fd64af8b33",
-    "semantic_hash": "c39d4f2644967e326e3d88fd64af8b33"
+    "mtime": 1798330576.0722787,
+    "seen": 1798330855.587114,
+    "ast_hash": "bac57375cf36d1a802244e12a77ac479",
+    "semantic_hash": "bac57375cf36d1a802244e12a77ac479"
   },
   "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md": {
     "mtime": 1798291097.692417,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798293562.5715475,
-    "seen": 1798293734.79867,
-    "ast_hash": "80d07a4d50412d6f2adf321fc0201def",
-    "semantic_hash": "80d07a4d50412d6f2adf321fc0201def"
+    "mtime": 1798330717.1465874,
+    "seen": 1798330855.587117,
+    "ast_hash": "7196e913963670e56c3e749ab4287be5",
+    "semantic_hash": "7196e913963670e56c3e749ab4287be5"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -600,10 +600,10 @@
     "semantic_hash": "2c16f39ceab2ae6f8ab310d41eff6066"
   },
   "docs/specs/0003-jawaban-sdp-untuk-beberapa-bagian-media.md": {
-    "mtime": 1798290583.5156298,
-    "seen": 1798292167.3689961,
-    "ast_hash": "b5485c811eb0af1e2bea293c5b71cda2",
-    "semantic_hash": "b5485c811eb0af1e2bea293c5b71cda2"
+    "mtime": 1798330576.0724018,
+    "seen": 1798330855.587117,
+    "ast_hash": "ae84af492ddaf00f3befd9ff4ea987ac",
+    "semantic_hash": "ae84af492ddaf00f3befd9ff4ea987ac"
   },
   "docs/specs/0004-pemilihan-peer-dan-persetujuan-ice.md": {
     "mtime": 1798290567.6776533,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798293562.5720584,
-    "seen": 1798293734.798671,
-    "ast_hash": "4090e24bf106e7222ae1bb25141e021a",
-    "semantic_hash": "4090e24bf106e7222ae1bb25141e021a"
+    "mtime": 1798330576.0732055,
+    "seen": 1798330855.5871181,
+    "ast_hash": "eb90cb7931079439bfe7ca294d466486",
+    "semantic_hash": "eb90cb7931079439bfe7ca294d466486"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -804,10 +804,10 @@
     "semantic_hash": "894af978f3aa154dc11edc87b34947e1"
   },
   "ice.blood": {
-    "mtime": 1798292556.599019,
-    "seen": 1798293734.798671,
-    "ast_hash": "d20810740415fd1b78ddfa966edcd92e",
-    "semantic_hash": "d20810740415fd1b78ddfa966edcd92e"
+    "mtime": 1798329512.6310468,
+    "seen": 1798330855.587103,
+    "ast_hash": "01d431c0ba36b3cd70aa96b1806caf48",
+    "semantic_hash": "01d431c0ba36b3cd70aa96b1806caf48"
   },
   "native/sctp.c": {
     "mtime": 1798292997.6139073,
@@ -828,16 +828,16 @@
     "semantic_hash": "0764b0f72858f8e3497b29692751ce67"
   },
   "probe.blood": {
-    "mtime": 1798293019.9753118,
-    "seen": 1798293734.798673,
-    "ast_hash": "92c07536ec5d3c6de4e5623444c4c864",
-    "semantic_hash": "92c07536ec5d3c6de4e5623444c4c864"
+    "mtime": 1798329744.9101856,
+    "seen": 1798330855.587105,
+    "ast_hash": "988188006c8dfc3b4e921ecf519ff1a0",
+    "semantic_hash": "988188006c8dfc3b4e921ecf519ff1a0"
   },
   "scripts/browser-ipv4.mjs": {
-    "mtime": 1798293118.5938945,
-    "seen": 1798293734.798673,
-    "ast_hash": "b80b1fda50fc4fe1b2c36dacbe1f2338",
-    "semantic_hash": "b80b1fda50fc4fe1b2c36dacbe1f2338"
+    "mtime": 1798329750.6228592,
+    "seen": 1798330855.587105,
+    "ast_hash": "cd770b938ca59c7718a69bd0fae3af83",
+    "semantic_hash": "cd770b938ca59c7718a69bd0fae3af83"
   },
   "scripts/prepare-rtc.sh": {
     "mtime": 1798292273.8388917,
@@ -846,16 +846,16 @@
     "semantic_hash": "776252077970d49f7bc0a928d7b644b5"
   },
   "sdp.blood": {
-    "mtime": 1798292556.599124,
-    "seen": 1798293734.7986739,
-    "ast_hash": "165fc77384e1534d323074fbddc93819",
-    "semantic_hash": "165fc77384e1534d323074fbddc93819"
+    "mtime": 1798330316.2332704,
+    "seen": 1798330855.587106,
+    "ast_hash": "9c67e058acbcbff2d048890cbf27daf4",
+    "semantic_hash": "9c67e058acbcbff2d048890cbf27daf4"
   },
   "session.blood": {
-    "mtime": 1798292997.6148145,
-    "seen": 1798293734.7986739,
-    "ast_hash": "fad2de210232149690a4355b7c654643",
-    "semantic_hash": "fad2de210232149690a4355b7c654643"
+    "mtime": 1798329512.6301742,
+    "seen": 1798330855.587112,
+    "ast_hash": "d7222aa30c608f9a7f17ef00f6db7469",
+    "semantic_hash": "d7222aa30c608f9a7f17ef00f6db7469"
   },
   "session_tests.blood": {
     "mtime": 1798293118.5702224,
@@ -876,9 +876,75 @@
     "semantic_hash": "35f4d1911ddd3cc2bd1d4904641860d5"
   },
   "video.blood": {
-    "mtime": 1798292556.5988967,
-    "seen": 1798293734.798676,
-    "ast_hash": "72cf1a7542605572a3419025aeb00df1",
-    "semantic_hash": "72cf1a7542605572a3419025aeb00df1"
+    "mtime": 1798329640.5448434,
+    "seen": 1798330855.587113,
+    "ast_hash": "f229e475fc17f348a10c1ba3bef30adc",
+    "semantic_hash": "f229e475fc17f348a10c1ba3bef30adc"
+  },
+  "sdp_answer.blood": {
+    "mtime": 1798329613.6980753,
+    "seen": 1798330855.587106,
+    "ast_hash": "8c8a3e2c92de42bfd0ddd076dbe8b38b",
+    "semantic_hash": "8c8a3e2c92de42bfd0ddd076dbe8b38b"
+  },
+  "sdp_media.blood": {
+    "mtime": 1798330320.8500435,
+    "seen": 1798330855.5871072,
+    "ast_hash": "fd926bbaf884bab3b63e880713da8334",
+    "semantic_hash": "fd926bbaf884bab3b63e880713da8334"
+  },
+  "sdp_tests.blood": {
+    "mtime": 1798330344.712676,
+    "seen": 1798330855.5871072,
+    "ast_hash": "5ecdb5be89b9c66dd32b27ce4576c097",
+    "semantic_hash": "5ecdb5be89b9c66dd32b27ce4576c097"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/bugs/BUG-001.md": {
+    "mtime": 1798330126.5130484,
+    "seen": 1798330855.587115,
+    "ast_hash": "3111036a7beadf27930141a8a4a4e9ab",
+    "semantic_hash": "3111036a7beadf27930141a8a4a4e9ab"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/bugs/BUG-002.md": {
+    "mtime": 1798330126.515958,
+    "seen": 1798330855.587115,
+    "ast_hash": "6f61e4730d013cee950c7f570f444501",
+    "semantic_hash": "6f61e4730d013cee950c7f570f444501"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/bugs/BUG-003.md": {
+    "mtime": 1798330074.3514335,
+    "seen": 1798330855.587115,
+    "ast_hash": "b35685f2042b565214edb143cfb8b983",
+    "semantic_hash": "b35685f2042b565214edb143cfb8b983"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/bugs/BUG-004.md": {
+    "mtime": 1798330370.7223876,
+    "seen": 1798330855.587116,
+    "ast_hash": "af34e4c40162c324af6f6c17599424ce",
+    "semantic_hash": "af34e4c40162c324af6f6c17599424ce"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/development-report.md": {
+    "mtime": 1798330370.7269697,
+    "seen": 1798330855.587116,
+    "ast_hash": "8dab354a67f96b6d31edc242165dc619",
+    "semantic_hash": "8dab354a67f96b6d31edc242165dc619"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/final-report.md": {
+    "mtime": 1798330756.613712,
+    "seen": 1798330855.587116,
+    "ast_hash": "45d9ca7edcc28e45e40a02317ed1a8ba",
+    "semantic_hash": "45d9ca7edcc28e45e40a02317ed1a8ba"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/review-report.md": {
+    "mtime": 1798330741.8416162,
+    "seen": 1798330855.587117,
+    "ast_hash": "77ad5c9306efb99b002c00a90b991d16",
+    "semantic_hash": "77ad5c9306efb99b002c00a90b991d16"
+  },
+  "docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md": {
+    "mtime": 1798330556.4312394,
+    "seen": 1798330855.587117,
+    "ast_hash": "a8ada5452fca2d1fe13d1b9e56f1c1dc",
+    "semantic_hash": "a8ada5452fca2d1fe13d1b9e56f1c1dc"
   }
 }

@@ -33,7 +33,7 @@
   "31": "Header SHA1 Windows",
   "32": "Header SHA256 Windows",
   "33": "Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)",
-  "35": "Bukti yang masih dibutuhkan untuk 0003–0026",
+  "35": "Bukti yang masih dibutuhkan untuk 0004 sampai 0026",
   "36": "Transport native",
   "37": "Siklus hidup sesi Blood",
   "38": "Pengujian sesi Blood",
@@ -44,5 +44,6 @@
   "43": "Pengiriman video Blood",
   "44": "Negosiasi SDP Blood",
   "45": "Konfigurasi pengujian",
-  "46": "Persiapan dependensi RTC"
+  "46": "Persiapan dependensi RTC",
+  "47": "Jawaban SDP untuk beberapa bagian media"
 }
