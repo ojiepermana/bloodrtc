@@ -48,3 +48,42 @@ Jawaban mempertahankan posisi media dan mengikuti urutan MID saat menempatkan ka
 Saya memeriksa `git diff origin/main...main`, `git diff origin/main...main --check`, `git status --short` dan `git ls-files --others --exclude-standard`. Pohon kerja bersih saat tinjauan dimulai. Saya membaca 13 berkas perubahan, tes terkait, spesifikasi 0003 dan laporan verifikasi.
 
 Saya membangun `blood build bloodrtc.probe.main -o <direktori sementara>/probe` dan memberi masukan sintetis melalui pipa lokal berdasarkan fixture video di `session_tests.blood:46`. Pemeriksaan berakhir saat probe menerbitkan jawaban atau menolak tawaran. Bukti konflik berasal dari kolom media pada jawaban. Saya tidak mencatat SDP lengkap atau kredensial. Saya menjalankan `blood check` dan `blood test`. Keduanya lulus dengan 23 tes dijalankan dan enam hasil dari cache. Bukti 19 skenario Chromium berasal dari [laporan pengembangan](development-report.md). Percobaan tambahan ini hanya menguji negosiasi awal.
+
+## Tinjauan ulang main, 2026-12-27
+
+**Peninjau** GPT-6.2 Sol (high), penulis GPT-6.3 Astra
+
+**Cakupan** 17 berkas pada `main` terhadap `origin/main`, dari `aefa3d8` hingga `8ca7e2d`, dengan fokus perbaikan sejak `25b8bac`.
+
+**Putusan** Approve with nits
+
+### Ringkasan
+
+Kedua temuan Major sudah diperbaiki dan kekurangan cakupan kandidat sudah ditutup. Jawaban menjaga posisi bagian yang ditolak (AC-1), urutan grup (AC-2), pemetaan media terpilih (AC-3) dan kesempatan mengulang setelah gagal (AC-4). Ada satu kasus tepi baru saat nomor PT yang sama ditulis dalam dua bentuk.
+
+### Hasil pemeriksaan temuan awal
+
+* [BUG-001](bugs/BUG-001.md) selesai. Probe menolak slot audio dengan port nol dan menyisakan grup `v d` saat Opus berbenturan dengan H.264 96 atau RTX 111. Ketika Opus 113 juga ditawarkan, probe memilih 113 dan grup kembali berisi `v d a`.
+* [BUG-002](bugs/BUG-002.md) selesai. Probe menolak ID 3 dengan dua URI pada video dan audio aktif. ID audio 4 diterima, sedangkan video hanya memuat ID 3 untuk playout delay. Ketika audio ditolak, konflik dari bagian itu diabaikan. Uji regresi memastikan fase tetap `Bound` dan percobaan ulang berhasil pada sesi yang sama.
+* [BUG-003](bugs/BUG-003.md) selesai. Uji di `sdp_tests.blood:289` membandingkan panjang dan setiap isi daftar internal dengan 16 tujuan UDP unik pertama. Kandidat dari bagian yang ditolak, TCP, port nol, duplikat IPv4 terpetakan dan tujuan unik ke-17 tersaring.
+
+### Minor
+
+#### 🟡 Dua penulisan PT lolos sebagai pemetaan berbeda, `sdp_media.blood:190` dan `sdp_media.blood:194`
+
+**Masalah** Probe menolak dua baris `rtpmap` yang memetakan 111 ke PCMU dan Opus. Ketika nomor pada baris Opus ditulis `0111`, probe menerima Opus 111. `audio_choice` membaca angka desimal lalu mengabaikan hasil pencarian atribut yang memakai awalan teks `111 `.
+
+**Dampak** Tawaran dengan ejaan angka yang berbeda dapat menetapkan dua codec pada PT yang sama dalam satu bagian audio. Jawaban dapat memakai codec yang berbeda dari pemetaan yang dibaca peer (AC-3).
+
+**Saran perbaikan** Samakan pembacaan PT pada daftar format dan atribut codec. Bandingkan semua pemetaan nomor yang sama sebelum memilih Opus. Uji konflik `111` dan `0111`, lalu ulangi dengan satu pemetaan sah pada sesi yang sama.
+
+### Kekuatan
+
+* Pemilihan ulang Opus memeriksa PT video utama dan RTX sebelum membaca parameter stereo.
+* Validasi ekstensi audio berbagi tabel ID dengan video tanpa mengaktifkan ekstensi video dari atribut audio.
+
+### Cakupan pengujian
+
+Saya membaca kedua diff, 17 berkas perubahan, scope dan spesifikasi terkait. `git diff origin/main...main --check` lulus. `git status --short` dan `git ls-files --others --exclude-standard` kosong sebelum penulisan laporan. `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test -k '0003 AC-'` (16 dari 16 lulus) dan `node --check scripts/browser-ipv4.mjs` berhasil.
+
+Saya membangun `blood build bloodrtc.probe.main -o <direktori sementara>/probe` lalu memeriksa hasil negosiasi awal melalui pipa lokal dengan variasi fixture `bundled_offer`. Bukti paket RTP pertama dan penerimaan jawaban oleh Chromium mengacu pada [laporan pengembangan](development-report.md). Tester menjalankan ulang seluruh skenario browser secara terpisah.
