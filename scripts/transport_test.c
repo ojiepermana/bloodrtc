@@ -1,6 +1,16 @@
 // 0005. Build as a separate executable. Never link test faults into bloodrtc.
 #include <assert.h>
 #include <stdio.h>
+#ifdef _WIN32
+#include "../native/platform.h"
+static int send_error;
+static int test_sendto(SOCKET fd, const char *p, int n, int flags, const struct sockaddr *addr, int len) {
+    if (!send_error) return sendto(fd, p, n, flags, addr, len);
+    WSASetLastError(send_error);
+    return SOCKET_ERROR;
+}
+#define sendto test_sendto
+#endif
 #include <srtp2/srtp.h>
 
 static int fail_receiver;
@@ -35,7 +45,7 @@ static void known_answers(void) {
     };
     Transport t = {0};
     uint8_t packet[512];
-    pthread_once(&once, init_srtp);
+    ensure_srtp();
     assert(initialized && context(&t.tx, 1, key));
     memcpy(packet, rtp, 12);
     memset(packet + 12, 0xab, 16);
@@ -123,7 +133,13 @@ static void exchange(enum Scenario scenario) {
             }
             assert(!n);
         }
-        if (!state[0] || !state[1]) poll(NULL, 0, 5);
+        if (!state[0] || !state[1]) {
+#ifdef _WIN32
+            Sleep(5);
+#else
+            poll(NULL, 0, 5);
+#endif
+        }
     }
     if (scenario == CLIENT_ABSENT || scenario == SERVER_ABSENT) {
         assert(state[scenario == CLIENT_ABSENT] == -3);
@@ -154,7 +170,45 @@ static void exchange(enum Scenario scenario) {
     brtc_free(peers[1]);
 }
 
+#ifdef _WIN32
+static void windows_cycle(void) {
+    Transport *t = brtc_bind();
+    assert(t);
+    uint64_t id = brtc_start(t);
+    assert(id && brtc_port(t) && brtc_now() && brtc_elapsed_ms() && brtc_ntp());
+    Endpoint local = {.ip.bits = 0x7f000001, .port = brtc_port(t)}, source = {0};
+    uint8_t buf[32] = {42};
+    send_error = WSAEWOULDBLOCK;
+    assert(brtc_send_video(t, &local, buf, 1) == 0);
+    send_error = WSAENOBUFS;
+    assert(brtc_send_dtls(t, &local, buf, 1) == 2);
+    send_error = WSAEINTR;
+    assert(brtc_send_video(t, &local, buf, 1) == 3);
+    send_error = 0;
+    assert(!brtc_stopping(t));
+    brtc_wake(id);
+    uint64_t start = brtc_now();
+    assert(brtc_recv(t, buf, sizeof(buf), &source, 2000) == 0 && brtc_now() - start < 1000);
+    assert(brtc_send(t, &local, buf, 1) == 1);
+    buf[0] = 0;
+    assert(brtc_recv(t, buf, sizeof(buf), &source, 2000) == 1 && buf[0] == 42);
+    assert(source.port == local.port && !source.ip.v6 && source.ip.bits == local.ip.bits);
+    assert(brtc_enter_callback(t, 0) && !brtc_close_wait(id));
+    brtc_leave_callback(t);
+    brtc_free(t);
+    assert(brtc_close_wait(id));
+}
+#endif
+
 int main(void) {
+#ifdef _WIN32
+    windows_cycle();
+    DWORD before, after;
+    assert(GetProcessHandleCount(GetCurrentProcess(), &before));
+    for (int i = 0; i < 8; ++i) windows_cycle();
+    assert(GetProcessHandleCount(GetCurrentProcess(), &after) && before == after);
+    puts("PASS 0024 Winsock retry, wake, callback close and handle balance");
+#endif
     known_answers();
     exchange(NORMAL);
     puts("PASS AC-3 AC-4 duplex rollover and 16 sources without eviction");
