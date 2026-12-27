@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798374217.0254517,
-    "seen": 1798375038.361633,
-    "ast_hash": "dd849fb7e0dd39ee6c2b2edb9e553328",
-    "semantic_hash": "dd849fb7e0dd39ee6c2b2edb9e553328"
+    "mtime": 1798375344.4024327,
+    "seen": 1798376151.38394,
+    "ast_hash": "9373a68b8926ef42d2fe4501185cbe0b",
+    "semantic_hash": "9373a68b8926ef42d2fe4501185cbe0b"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -528,10 +528,10 @@
     "semantic_hash": "35befa51bd1b7e9e6b6b64f2b34e3ecf"
   },
   "docs/scope/0017-pemulihan-dan-urutan-pesan.md": {
-    "mtime": 1798291097.6930277,
-    "seen": 1798292167.368993,
-    "ast_hash": "90cd8bee074a91ae7207f72639001117",
-    "semantic_hash": "90cd8bee074a91ae7207f72639001117"
+    "mtime": 1798376072.9589798,
+    "seen": 1798376151.3839412,
+    "ast_hash": "356007aea5a8223849c3f2db219ce910",
+    "semantic_hash": "356007aea5a8223849c3f2db219ce910"
   },
   "docs/scope/0018-ipv6-dan-operasi-dua-keluarga-alamat.md": {
     "mtime": 1798291097.6930764,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798374957.3036826,
-    "seen": 1798375038.3616362,
-    "ast_hash": "213250ce1a6dc2aa729f1166e371a020",
-    "semantic_hash": "213250ce1a6dc2aa729f1166e371a020"
+    "mtime": 1798376072.95937,
+    "seen": 1798376151.3839512,
+    "ast_hash": "6647ec58c6f4144b0f0cbc8af9f2fcab",
+    "semantic_hash": "6647ec58c6f4144b0f0cbc8af9f2fcab"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -684,10 +684,10 @@
     "semantic_hash": "35c19facaf77bf3e64481000dd7de759"
   },
   "docs/specs/0017-pemulihan-dan-urutan-pesan.md": {
-    "mtime": 1798290567.67877,
-    "seen": 1798292167.369,
-    "ast_hash": "de209da0ab49a1d015d9d3b9d18ca2ec",
-    "semantic_hash": "de209da0ab49a1d015d9d3b9d18ca2ec"
+    "mtime": 1798376072.9591596,
+    "seen": 1798376151.3839512,
+    "ast_hash": "12ddee1c11c70578bd3330fe3831809f",
+    "semantic_hash": "12ddee1c11c70578bd3330fe3831809f"
   },
   "docs/specs/0018-ipv6-dan-operasi-dua-keluarga-alamat.md": {
     "mtime": 1798290567.6785266,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798374957.303836,
-    "seen": 1798375038.361637,
-    "ast_hash": "76da0d8f86e04f1f5542a808f0b00711",
-    "semantic_hash": "76da0d8f86e04f1f5542a808f0b00711"
+    "mtime": 1798376072.9595475,
+    "seen": 1798376151.3839512,
+    "ast_hash": "8f637d5fb6fab1f33b2f1447f9328a7f",
+    "semantic_hash": "8f637d5fb6fab1f33b2f1447f9328a7f"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -810,10 +810,10 @@
     "semantic_hash": "76b835d997b1356f79300c70437fa992"
   },
   "native/sctp.c": {
-    "mtime": 1798374385.539673,
-    "seen": 1798375038.3616269,
-    "ast_hash": "cbc19f9cf2e1c044c9d8af1d996b2a5d",
-    "semantic_hash": "cbc19f9cf2e1c044c9d8af1d996b2a5d"
+    "mtime": 1798375773.645473,
+    "seen": 1798376151.383939,
+    "ast_hash": "72fa30a53ee99c3089dac1014842f436",
+    "semantic_hash": "72fa30a53ee99c3089dac1014842f436"
   },
   "native/transport.c": {
     "mtime": 1798372454.79547,
@@ -852,10 +852,10 @@
     "semantic_hash": "19a5f0215332ad139336407f1b07661e"
   },
   "session.blood": {
-    "mtime": 1798374153.614897,
-    "seen": 1798375038.3616261,
-    "ast_hash": "851c19fd5f98fa3fd6ec3bae46a34d61",
-    "semantic_hash": "851c19fd5f98fa3fd6ec3bae46a34d61"
+    "mtime": 1798375483.7654989,
+    "seen": 1798376151.3839371,
+    "ast_hash": "ff2dd23998b9b13e89f7d49cdafd1ecb",
+    "semantic_hash": "ff2dd23998b9b13e89f7d49cdafd1ecb"
   },
   "session_tests.blood": {
     "mtime": 1798374172.1148694,
@@ -870,10 +870,10 @@
     "semantic_hash": "ff31cb3a61af5512fe707879ede0e2bd"
   },
   "transport.blood": {
-    "mtime": 1798373384.003963,
-    "seen": 1798373950.66007,
-    "ast_hash": "8106396883188716590781ba859fcff1",
-    "semantic_hash": "8106396883188716590781ba859fcff1"
+    "mtime": 1798375483.7648783,
+    "seen": 1798376151.383938,
+    "ast_hash": "c29594df2e2317c54997ab199042bf94",
+    "semantic_hash": "c29594df2e2317c54997ab199042bf94"
   },
   "video.blood": {
     "mtime": 1798372492.3547754,
@@ -1146,10 +1146,10 @@
     "semantic_hash": "95f8f77e81ab4abd8284b9d1dde359cb"
   },
   "scripts/video-test.sh": {
-    "mtime": 1798374665.996848,
-    "seen": 1798375038.361633,
-    "ast_hash": "0a2dd8e8375e3cdca9228d804b928e8b",
-    "semantic_hash": "0a2dd8e8375e3cdca9228d804b928e8b"
+    "mtime": 1798375329.6208394,
+    "seen": 1798376151.38394,
+    "ast_hash": "d743ce511dc104d85567e2384740c7ff",
+    "semantic_hash": "d743ce511dc104d85567e2384740c7ff"
   },
   "docs/scope/0007-pengiriman-h264/bugs/BUG-001.md": {
     "mtime": 1798356826.7249625,
@@ -1518,10 +1518,10 @@
     "semantic_hash": "89ef5758d4ff460072bdf745e307c899"
   },
   "scripts/sctp_test.c": {
-    "mtime": 1798374345.4264297,
-    "seen": 1798375038.361632,
-    "ast_hash": "462e5a90086f64c97c94fd973cfa51a1",
-    "semantic_hash": "462e5a90086f64c97c94fd973cfa51a1"
+    "mtime": 1798375726.1150029,
+    "seen": 1798376151.383939,
+    "ast_hash": "fb8a95754c51f5241074fd2be4072b9c",
+    "semantic_hash": "fb8a95754c51f5241074fd2be4072b9c"
   },
   "docs/scope/0015-pembukaan-dan-pemilihan-kanal/development-report.md": {
     "mtime": 1798373580.8747618,
@@ -1588,5 +1588,41 @@
     "seen": 1798375038.3616362,
     "ast_hash": "b3ac66341648f55f0e13f52a27fa7692",
     "semantic_hash": "b3ac66341648f55f0e13f52a27fa7692"
+  },
+  "docs/scope/0017-pemulihan-dan-urutan-pesan/bugs/BUG-001.md": {
+    "mtime": 1798375826.7046962,
+    "seen": 1798376151.383948,
+    "ast_hash": "a2b6244d82ac9d75d5850beed9e24120",
+    "semantic_hash": "a2b6244d82ac9d75d5850beed9e24120"
+  },
+  "docs/scope/0017-pemulihan-dan-urutan-pesan/development-report.md": {
+    "mtime": 1798375834.6855476,
+    "seen": 1798376151.383949,
+    "ast_hash": "0ffb308dd5962914f3200559a83f77fc",
+    "semantic_hash": "0ffb308dd5962914f3200559a83f77fc"
+  },
+  "docs/scope/0017-pemulihan-dan-urutan-pesan/final-report.md": {
+    "mtime": 1798376073.2854884,
+    "seen": 1798376151.383949,
+    "ast_hash": "da807fc2648b39df0d2d404d8969a2d3",
+    "semantic_hash": "da807fc2648b39df0d2d404d8969a2d3"
+  },
+  "docs/scope/0017-pemulihan-dan-urutan-pesan/resume-report.md": {
+    "mtime": 1798375174.873669,
+    "seen": 1798376151.38395,
+    "ast_hash": "42cceda77bd5a0008b652a85539ac8c4",
+    "semantic_hash": "42cceda77bd5a0008b652a85539ac8c4"
+  },
+  "docs/scope/0017-pemulihan-dan-urutan-pesan/review-report.md": {
+    "mtime": 1798375947.056824,
+    "seen": 1798376151.38395,
+    "ast_hash": "e700328c658e7065eab466ead205e893",
+    "semantic_hash": "e700328c658e7065eab466ead205e893"
+  },
+  "docs/scope/0017-pemulihan-dan-urutan-pesan/test-report.md": {
+    "mtime": 1798376052.8962626,
+    "seen": 1798376151.3839512,
+    "ast_hash": "e4a0c90fa805b50e574e36f9f53274c4",
+    "semantic_hash": "e4a0c90fa805b50e574e36f9f53274c4"
   }
 }
