@@ -1,0 +1,197 @@
+namespace bloodrtc
+
+// Use two real DTLS endpoints over loopback. Supply the selected path at
+// the ICE boundary and hold the signed reverse response until needed.
+priv fn select_peer(mut s: Session, peer: Session, role: str) -> Vec<u8>
+    needs { Rtc } fails { RtcError, DisconnectReason } {
+    let offer = video_offer().replace("actpass", role)
+    let original = offer.split("sha-256 ")[1].split("\r\n")[0]
+    let _ = answer(mut s, offer.replace(original, fingerprint(peer.local.digest)), [ipv4("127.0.0.1")?])?
+    let now = Rtc.now()
+    select_initial(mut s, loopback_peer(peer), now)
+    reverse_check(mut s, now)?
+    let request = receive_binding(peer, loopback_peer(s))?
+    peer_success(request.view_of()[8..20], s.remote.password, loopback_peer(s))?
+}
+
+priv fn secure_pair(mut server: Session, mut client: Session) -> Vec<u8>
+    needs { Rtc } fails { RtcError, DisconnectReason } {
+    let held = select_peer(mut server, client, "active")?
+    let consent = select_peer(mut client, server, "passive")?
+    binding_packet(mut client, loopback_peer(server), consent, Rtc.now())?
+    for _ in 0..32 {
+        let event = poll(mut client, 1)?
+        if poll(mut server, 1)?.is_some() { fail RtcError.WrongState }
+        if event is .Some(.Connected) { return held }
+    }
+    fail RtcError.NotReady
+}
+
+test "0005 AC-1 AC-2 DTLS and consent may finish in either order and activate only once" {
+    provide { Rtc } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let held = secure_pair(mut server, mut client)?
+        assert stats(client).connected && stats(client).confirmed && stats(client).dtls_connected
+        assert server.protected && phase(server) == .Securing && !stats(server).connected
+        assert !stats(server).dtls_connected && !stats(server).confirmed
+        assert (try send_audio(mut server, [0xf8u8, 0xff, 0xfe], 0)) is .Err(.NotReady)
+        assert (try send_text(mut server, "early")) is .Err(.NotReady)
+        server.ice.handshake_until = Rtc.now()
+        assert Rtc.send(client.transport, loopback_peer(server), held) == 1
+        assert poll(mut server, 25)? is .Some(.Connected)
+        assert stats(server).dtls_connected && stats(server).confirmed
+        assert Rtc.send(client.transport, loopback_peer(server), held) == 1
+        assert poll(mut server, 25)? is .None
+        assert poll(mut client, 0)? is .None
+        assert (try send_audio(mut server, [0xf8u8, 0xff, 0xfe], 0)) is .Err(.Disabled)
+    }
+}
+
+test "0005 AC-2 installed protection without consent expires without publishing a connection" {
+    provide { Rtc } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let held = secure_pair(mut server, mut client)?
+        assert server.protected && !stats(server).connected
+        server.ice.deadline = Rtc.now()
+        assert Rtc.send(client.transport, loopback_peer(server), held) == 1
+        assert poll(mut server, 25)? is .Some(.Disconnected(.ConsentExpired))
+        assert !stats(server).connected && !stats(server).dtls_connected
+        assert (try poll(mut server, 0)) is .Err(.Closed)
+    }
+}
+
+test "0005 AC-1 AC-2 a late ClientHello cannot restart a timed out handshake" {
+    provide { Rtc } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let consent = select_peer(mut server, client, "actpass")?
+        let _ = select_peer(mut client, server, "passive")?
+        binding_packet(mut server, loopback_peer(client), consent, Rtc.now())?
+        assert poll(mut client, 0)? is .None
+        server.ice.handshake_until = Rtc.now()
+        assert poll(mut server, 25)? is .Some(.Disconnected(.HandshakeTimeout))
+        assert !stats(server).dtls_connected && !stats(server).connected
+        assert (try poll(mut server, 0)) is .Err(.Closed)
+        assert (try send_text(mut server, "late")) is .Err(.Closed)
+    }
+}
+
+priv fn receiver_report(peer: Session, sender: u32, malformed: bool) -> Vec<u8>
+    needs { Rtc } fails { RtcError } {
+    let packet = Vec.filled<u8>(512, 0)
+    packet.put_u32_be(0, 0x80c90001)
+    packet.put_u32_be(4, sender)
+    // The preceding RR is valid, but the trailing SDES chunk has no END.
+    if malformed {
+        packet.put_u32_be(8, 0x81ca0002)
+        packet.put_u32_be(12, sender)
+        packet.put_u32_be(16, 0x01026162)
+    }
+    let n = Rtc.protect_control(peer.transport, mut packet, if malformed { 20 } else { 8 })
+    if n <= 0 { fail .Protection }
+    packet.slice(0, n.to_u64())
+}
+
+priv fn deliver_report(mut s: Session, peer: Session, packet: [u8]) -> u64
+    needs { Rtc } fails { RtcError } {
+    if Rtc.send(peer.transport, loopback_peer(s), packet) != 1 { fail .Io }
+    if poll(mut s, 25)?.is_some() { fail .WrongState }
+    stats(s).rr_received
+}
+
+test "0005 AC-3 AC-4 only an authentic new RR on the selected path changes report statistics" {
+    provide { Rtc } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        let held = secure_pair(mut server, mut client)?
+        let first = receiver_report(client, 42, false)?
+        assert deliver_report(mut server, client, first)? == 0
+        assert Rtc.send(client.transport, loopback_peer(server), held) == 1
+        assert poll(mut server, 25)? is .Some(.Connected)
+        let damaged = first.clone()
+        damaged[8] = damaged[8] ^ 1
+        assert deliver_report(mut server, other, first)? == 0
+        assert deliver_report(mut server, client, damaged)? == 0
+        let reverse = receiver_report(server, 42, false)?
+        assert deliver_report(mut server, client, reverse)? == 0
+        assert deliver_report(mut server, client, first)? == 1
+        assert deliver_report(mut server, client, first)? == 1
+        assert deliver_report(mut client, server, reverse)? == 1
+        assert deliver_report(mut server, client, receiver_report(client, 43, false)?)? == 2
+        assert deliver_report(mut server, client, receiver_report(client, 42, false)?)? == 3
+        assert stats(server).connected && stats(server).sr_attempts == 0
+    }
+}
+
+test "0005 AC-4 a damaged compound cannot move the 64 packet window or erase accepted history" {
+    provide { Rtc } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let held = secure_pair(mut server, mut client)?
+        assert Rtc.send(client.transport, loopback_peer(server), held) == 1
+        assert poll(mut server, 25)? is .Some(.Connected)
+        let first = receiver_report(client, 7, false)?
+        let old = receiver_report(client, 7, false)?
+        let inside = receiver_report(client, 7, false)?
+        assert deliver_report(mut server, client, first)? == 1
+        for _ in 0..62 { let _ = receiver_report(client, 7, false)? }
+        let latest = receiver_report(client, 7, false)?
+        assert deliver_report(mut server, client, latest)? == 2
+        for _ in 0..130 { let _ = receiver_report(client, 7, false)? }
+        let invalid = receiver_report(client, 7, true)?
+        assert deliver_report(mut server, client, invalid)? == 2
+        assert deliver_report(mut server, client, latest)? == 2
+        assert deliver_report(mut server, client, old)? == 2
+        assert deliver_report(mut server, client, inside)? == 3
+        assert deliver_report(mut server, client, inside)? == 3
+        assert deliver_report(mut server, client, receiver_report(client, 7, false)?)? == 4
+        assert stats(server).connected
+    }
+}
+
+test "0005 AC-2 AC-3 a full outbound table fails a new media source closed and reports it once" {
+    provide { Rtc } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let held = secure_pair(mut server, mut client)?
+        assert Rtc.send(client.transport, loopback_peer(server), held) == 1
+        assert poll(mut server, 25)? is .Some(.Connected)
+        for i in 0..16 {
+            let _ = receiver_report(server, server.ssrc ^ (i + 1).to_u32(), false)?
+        }
+        let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 1], timestamp_90khz: 0 }
+        assert (try send_video(mut server, frame)) is .Err(.Protection)
+        assert phase(server) == .Closed && !stats(server).dtls_connected
+        assert poll(mut server, 0)? is .Some(.Disconnected(.Protection))
+        assert (try poll(mut server, 0)) is .Err(.Closed)
+        let source = 0u64
+        assert Rtc.recv(client.transport, mut client.incoming, mut source, 0) == 0
+    }
+}
+
+test "0005 AC-2 AC-3 Opus rejects malformed or oversized input before transport readiness" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        assert (try send_audio(mut s, [], 0)) is .Err(.InvalidAudio)
+        assert (try send_audio(mut s, Vec.filled<u8>(1201, 7), 0)) is .Err(.TooLarge)
+        assert (try send_audio(mut s, Vec.filled<u8>(1200, 7), 0)) is .Err(.NotReady)
+        assert phase(s) == .Bound && stats(s).sr_attempts == 0
+    }
+}

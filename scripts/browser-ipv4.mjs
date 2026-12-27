@@ -13,8 +13,9 @@ import { crc32 } from 'node:zlib'
 const tools = resolve('.blood/rtc-tools')
 process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(tools, 'browsers')
 const { chromium } = createRequire(import.meta.url)(resolve(tools, 'node_modules/playwright'))
-const exe = resolve('.blood/probe')
-execFileSync('blood', ['build', 'bloodrtc.probe.main', '-o', exe], { stdio: 'pipe' })
+const release = process.argv.includes('--release')
+const exe = resolve(release ? '.blood/probe-release' : '.blood/probe')
+execFileSync('blood', ['build', ...(release ? ['--release'] : []), 'bloodrtc.probe.main', '-o', exe], { stdio: 'pipe' })
 
 function frame(color) {
   return execFileSync(resolve(tools, 'ffmpeg'), [
@@ -52,7 +53,8 @@ async function offer(page, app, large, mode) {
     pc.ontrack = event => {
       if (event.track.kind === 'video') video.srcObject = new MediaStream([event.track])
     }
-    const multi = mode === 'bundle' || mode === 'extra'
+    const bundle = mode === 'bundle' || mode === 'activeBundle'
+    const multi = bundle || mode === 'extra'
     if (multi) pc.addTransceiver('audio', {direction: 'recvonly'})
     const t = pc.addTransceiver('video', {direction: mode === 'inactive' ? 'sendonly' : 'recvonly'})
     const codec = RTCRtpReceiver.getCapabilities('video').codecs.find(c =>
@@ -84,7 +86,7 @@ async function offer(page, app, large, mode) {
     if (multi) {
       parts[0] = parts[0].replace('a=group:BUNDLE 0 1 2', 'a=group:BUNDLE 1 0 2')
       parts[1] = parts[1].replace('m=audio 9 ', 'm=audio 0 ')
-      if (mode === 'bundle') parts[1] = parts[1].replace('a=mid:0', 'a=mid:0\r\na=bundle-only')
+      if (bundle) parts[1] = parts[1].replace('a=mid:0', 'a=mid:0\r\na=bundle-only')
     }
     for (const [i, part] of parts.entries()) {
       if (!part.startsWith('m=video ')) continue
@@ -92,7 +94,7 @@ async function offer(page, app, large, mode) {
       const target = multi ? (i === 2 ? 112 : 116) : 96
       parts[i] = part.replace(/^(m=video \d+ UDP\/TLS\/RTP\/SAVPF )\d+/m, (_, prefix) => prefix + target)
         .replace(new RegExp('^(a=(?:rtpmap|rtcp-fb|fmtp):)' + pt + ' ', 'gm'), (_, prefix) => prefix + target + ' ')
-      if (mode === 'bundle') {
+      if (bundle) {
         parts[i] = parts[i].replace(/^a=extmap:\d+ (.*playout-delay)\r$/m, 'a=extmap:9 $1\r')
       } else if (mode === 'extra' && i === 3) {
         parts[i] = parts[i].replace(/^a=extmap:(\d+) (.*playout-delay|.*transport-wide-cc.*)\r\n/gm, '')
@@ -161,10 +163,34 @@ async function loopbackSocket() {
   return socket
 }
 
+// 0005 AC-1. Split the plaintext first ClientHello into two DTLS 1.2
+// records. Keep message_seq and the complete message length unchanged.
+function reversedHello(packet) {
+  const size = packet.readUIntBE(14, 3)
+  check(size > 1 && size + 25 === packet.length && packet.readUIntBE(19, 3) === 0 &&
+    packet.readUIntBE(22, 3) === size, 'expected one complete ClientHello')
+  function fragment(start, end, sequence) {
+    const record = Buffer.concat([packet.subarray(0, 25), packet.subarray(25 + start, 25 + end)])
+    record.writeUIntBE(sequence, 5, 6)
+    record.writeUInt16BE(12 + end - start, 11)
+    record.writeUIntBE(start, 19, 3)
+    record.writeUIntBE(end - start, 22, 3)
+    return record
+  }
+  const seq = packet.readUIntBE(5, 6)
+  const mid = Math.floor(size / 2)
+  // Reserve a separate record number inside the receive window, away
+  // from the client's next records. Repeat one fragment before completion.
+  const tail = fragment(mid, size, seq + 32)
+  return [tail, tail, fragment(0, mid, seq)]
+}
+
 // 0004 AC-1..4. A socket advertised in the offer can answer the first
 // outbound check, or act as a second candidate while the browser is active.
 async function observeConsent(senderPort, mode, password, side) {
-  const mismatch = mode === 'mismatch'
+  const mismatch = mode === 'mismatch' || mode === 'activeMismatch'
+  const hello = []
+  let split = false, serverHellos = 0, dropped = 0, dataRecords = 0
   const ip = '127.0.0.1'
   const socket = mode === 'outgoing' ? side : await loopbackSocket()
   let firstPacket, receiver, withheld = 0, handshake = false, consent = false, early = 0, media = 0
@@ -181,6 +207,20 @@ async function observeConsent(senderPort, mode, password, side) {
     if (source.port !== senderPort) {
       receiver ??= source.port
       if (receiver !== source.port) return
+      if (mode === 'fragments' && datagram[0] === 22 && datagram.readUInt16BE(3) === 0 && datagram[13] === 1) {
+        // Chromium can fragment ClientHello itself. Hold all records and deliver
+        // the last one twice before the others, including on retransmission.
+        const size = datagram.readUIntBE(14, 3)
+        const offset = datagram.readUIntBE(19, 3)
+        const length = datagram.readUIntBE(22, 3)
+        if (offset === 0) hello.length = 0
+        hello.push(datagram)
+        if (offset + length < size) return
+        const records = hello.length === 1 ? reversedHello(datagram) : [datagram, ...hello.reverse()]
+        for (const fragment of records) socket.send(fragment, senderPort, ip)
+        split = true
+        return
+      }
       if (mode === 'outgoing' && !selected && datagram.readUInt16BE() === 1) {
         heldRequests++
         return
@@ -215,6 +255,13 @@ async function observeConsent(senderPort, mode, password, side) {
       socket.send(datagram, senderPort, ip)
       return
     }
+    if (mode === 'lostFlight' && datagram[0] === 22 && datagram.readUInt16BE(3) === 0) {
+      if (datagram[13] === 2) serverHellos++
+      if (serverHellos === 1) {
+        dropped++
+        return
+      }
+    }
     const rtp = datagram[0] >= 128 && datagram[0] <= 191
     if (rtp) {
       firstPacket ??= datagram
@@ -224,7 +271,10 @@ async function observeConsent(senderPort, mode, password, side) {
     // A single datagram can hold multiple DTLS 1.2 records.
     for (let at = 0; at + 13 <= datagram.length && datagram[at] >= 20 && datagram[at] <= 63;) {
       if (datagram[at] === 22) handshake = true
-      if (datagram[at] === 23) application = true
+      if (datagram[at] === 23) {
+        application = true
+        dataRecords++
+      }
       at += 13 + datagram.readUInt16BE(at + 11)
     }
     if (application && (!consent || mismatch)) early++
@@ -241,27 +291,32 @@ async function observeConsent(senderPort, mode, password, side) {
       check(handshake && early === 0, 'application output before consent and identity')
       check(mismatch ? media === 0 : withheld === 3 && consent && (mode === 'inactive' ? media === 0 : media > 0),
         'consent probe incomplete')
-      if (mode === 'bundle' || mode === 'extra') checkFirstPacket(firstPacket, video)
+      if (['bundle', 'activeBundle', 'extra'].includes(mode)) checkFirstPacket(firstPacket, video)
       if (mode === 'expire') {
         const elapsed = stoppedAt - grantedAt
         check(renewals > 0 && elapsed >= 29999 && elapsed < 32000, 'wrong consent lifetime ' + elapsed)
       }
       if (mode === 'revoke') check(revoked && renewals === 1, '403 did not terminate the active path')
+      if (mode === 'fragments') check(split && dataRecords > 0, 'missing fragmented hello or DTLS data')
+      if (mode === 'lostFlight') check(dropped > 0 && serverHellos >= 2 && dataRecords > 0, 'missing DTLS recovery')
       if (mode === 'outgoing') check(heldRequests > 0 && selected, 'no outbound selection')
       if (mode === 'candidate403') check(rejected === 1, 'candidate was never checked or not retired')
       if (mode === 'replay') check(replayed, 'missing replay after successful transaction')
       check(late === 0, 'application output after consent loss')
-      console.log('wire withheld=' + withheld, 'early=' + early, 'media=' + media, 'renewals=' + renewals, 'late=' + late)
+      console.log('wire withheld=' + withheld, 'early=' + early, 'media=' + media, 'renewals=' + renewals, 'late=' + late,
+        'split=' + split, 'dropped=' + dropped, 'serverHellos=' + serverHellos, 'dtlsData=' + dataRecords)
     }
   }
 }
 
 async function scenario(browser, network, address, mode, inspect = false) {
   const page = await browser.newPage()
-  const multi = mode === 'bundle' || mode === 'extra'
+  const bundle = mode === 'bundle' || mode === 'activeBundle'
+  const multi = bundle || mode === 'extra'
   const app = mode !== 'video' && mode !== 'extra'
   const pt = multi ? 112 : 96
-  const bad = mode === 'mismatch'
+  const bad = mode === 'mismatch' || mode === 'activeMismatch'
+  const client = mode === 'active' || mode === 'activeMismatch' || mode === 'activeBundle'
   const large = mode === 'partial' ? 245760 : mode === 'limit' ? 262144 : 0
   const consentLoss = mode === 'expire' || mode === 'revoke'
   const label = network + '/' + mode
@@ -276,7 +331,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
     }
     // The browser allows either DTLS role. Narrow the offer sent to Blood
     // to force coverage of the local client role as well as the default server.
-    if (mode === 'active') sdp = sdp.replaceAll('a=setup:actpass', 'a=setup:passive')
+    if (client) sdp = sdp.replaceAll('a=setup:actpass', 'a=setup:passive')
     if (bad) {
       sdp = sdp.replace(/(a=fingerprint:sha-256 )([A-F\d]{2})/gi,
         (_, prefix, octet) => prefix + (octet === '00' ? '01' : '00'))
@@ -294,14 +349,13 @@ async function scenario(browser, network, address, mode, inspect = false) {
       else if (line.startsWith('SDP ')) {
         const answer = Buffer.from(line.slice(4), 'hex').toString()
         check(port > 0 && answer.includes('m=video ' + port + ' UDP/TLS/RTP/SAVPF ' + pt + '\r\n') &&
-          answer.includes(mode === 'active' ? 'a=setup:active' : 'a=setup:passive') &&
+          answer.includes(client ? 'a=setup:active' : 'a=setup:passive') &&
           answer.includes('a=rtpmap:' + pt + ' H264/90000') && answer.includes('packetization-mode=1') &&
           answer.includes(' ' + address + ' ' + port + ' typ host') &&
           answer.includes('m=application ' + port + ' UDP/DTLS/SCTP') === app, 'incorrect negotiated transport')
         const [header, ...media] = answer.split(/(?=^m=)/m)
         selectedVideo = media.find(m => m.startsWith('m=video ' + port + ' '))
         if (multi) {
-          const bundle = mode === 'bundle'
           check(media.length === 3 && media.every((m, i) => m.includes('a=mid:' + i + '\r\n')), 'lost media slots')
           check(header.includes('a=group:BUNDLE ' + (bundle ? '1 0 2' : '1') + '\r\n'), 'wrong group order')
           check(media[0].startsWith('m=audio ' + (bundle ? port : 0) + ' ') &&
@@ -337,10 +391,13 @@ async function scenario(browser, network, address, mode, inspect = false) {
       const remote = stats.find(x => x.type === 'remote-candidate' && x.id === pair?.remoteCandidateId)
       const directions = pc.getTransceivers().map(t => t.currentDirection)
       return {...observed, directions, state: pc.connectionState, remote: remote?.address,
+        audio: stats.find(x => x.type === 'inbound-rtp' && x.kind === 'audio')?.packetsReceived ?? 0,
+        reports: stats.filter(x => x.type === 'remote-outbound-rtp' && x.reportsSent > 0).map(x => x.kind),
         port: remote?.port, reverse: pair?.requestsReceived > 0, decoded: stats.find(x => x.type === 'inbound-rtp' && x.kind === 'video')?.framesDecoded ?? 0}
     })
     const diagnostics = label + ' events=' + events.join(',') + ' pixels=' + result.pixels.join('') +
-      ' state=' + result.state + ' decoded=' + result.decoded + ' reverse=' + result.reverse
+      ' state=' + result.state + ' decoded=' + result.decoded + ' reverse=' + result.reverse +
+      ' audio=' + result.audio + ' reports=' + result.reports.join('/')
     wire?.verify(selectedVideo)
     if (mode === 'outgoing') check(events.includes('ICE nominated=false confirmed=true'), 'wrong first response state ' + diagnostics)
     if (mode === 'candidate403' || mode === 'replay') {
@@ -348,7 +405,10 @@ async function scenario(browser, network, address, mode, inspect = false) {
         'initial check granted consent ' + diagnostics)
     }
     if (multi) check(events.includes('RETRIED'), 'missing retry after invalid offer')
-    if (mode === 'bundle') check(result.directions.join(',') === 'recvonly,recvonly', 'browser rejected audio')
+    if (bundle) {
+      check(result.directions.join(',') === 'recvonly,recvonly' && result.audio >= 2, 'missing Opus ' + diagnostics)
+      check(result.reports.includes('audio') && result.reports.includes('video'), 'missing sender reports ' + diagnostics)
+    }
     check(status === 0 && rebound, 'probe or port failure ' + diagnostics)
     check(events.includes('EARLY Bound Checking'), 'invalid pre-ICE gate ' + diagnostics)
     if (mode === 'callback') {
@@ -393,6 +453,8 @@ check(lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
 try {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  // 0005 AC-1..3. Require decoded pixels, exactly one activation, and the SCTP echo.
+  for (const mode of ['fragments', 'lostFlight', 'activeMismatch', 'activeBundle']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['outgoing', 'candidate403', 'replay']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['bundle', 'extra', 'inactive']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['partial', 'limit']) await scenario(browser, 'loopback', '127.0.0.1', mode)

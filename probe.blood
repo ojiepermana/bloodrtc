@@ -50,6 +50,7 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     let connected = 0u64
     let frames = 0u32
     let inputs = 0u32
+    let audio = 0u32
     let last = bloodrtc.phase(session)
     std.sys.Stdio.write_out("EARLY Bound Checking\n")?
     if input.close_on_connect {
@@ -115,6 +116,12 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                 },
                 _ => {}
             }
+        }
+        // 0005 AC-3. A 20 ms Opus silence packet on the negotiated track.
+        if connected != 0 && result.negotiated.audio_enabled && audio < 50 &&
+            bloodrtc.Rtc.now() - connected >= (audio.to_u64() + 1) * 20 {
+            bloodrtc.send_audio(mut session, [0xf8u8, 0xff, 0xfe], audio * 960)?
+            audio += 1
         }
         if connected != 0 && frames == 1 && bloodrtc.Rtc.now() - connected >= 800 {
             let count = bloodrtc.send_video(mut session, blue)?
