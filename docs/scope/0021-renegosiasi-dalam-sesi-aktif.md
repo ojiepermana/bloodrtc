@@ -9,11 +9,11 @@ Penawaran berikutnya dapat mengaktifkan atau menonaktifkan Opus, memperbarui PT 
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Renegosiasi dalam sesi aktif`
-* [ ] Kembangkan · `/develop Renegosiasi dalam sesi aktif`
-    * [ ] Terapkan perubahan Opus dan arah video sambil mempertahankan koneksi dan pertukaran pesan. (AC-1, AC-2)
-    * [ ] Pertahankan sesi dan versi lama bila revisi ditolak atau jawaban gagal disusun. (AC-3, AC-5)
-    * [ ] Ubah batas pesan pada asosiasi yang ada tanpa menerbitkan revisi sebagian saat pengiriman atau penutupan. (AC-4, AC-5)
-* [ ] Verifikasi · `/check verify Renegosiasi dalam sesi aktif`
+* [x] Kembangkan · `/develop Renegosiasi dalam sesi aktif`
+    * [x] Terapkan perubahan Opus dan arah video sambil mempertahankan koneksi dan pertukaran pesan. (AC-1, AC-2)
+    * [x] Pertahankan sesi dan versi lama bila revisi ditolak atau jawaban gagal disusun. (AC-3, AC-5)
+    * [x] Ubah batas pesan pada asosiasi yang ada tanpa menerbitkan revisi sebagian saat pengiriman atau penutupan. (AC-4, AC-5)
+* [x] Verifikasi · `/check verify Renegosiasi dalam sesi aktif`
 * [ ] Uji · `/test Renegosiasi dalam sesi aktif`
 
 [Spesifikasi 0021](../specs/0021-renegosiasi-dalam-sesi-aktif.md)

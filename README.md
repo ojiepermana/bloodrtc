@@ -43,6 +43,12 @@ Dalam blok `provide { Rtc }`, gunakan `ip_address(text)?` untuk IP numerik atau 
 
 Setelah penyiapan browser, `node scripts/browser-ipv4.mjs --dual` menguji video dan input lewat loopback serta alamat LAN di satu komputer. Uji ini membutuhkan kedua keluarga alamat. `scripts/session-test.sh` menyimulasikan kegagalan bind secara terpisah.
 
+## Mengubah sesi aktif
+
+Saat fase `Connected`, panggil `renegotiate(mut session, offer, local_ips)?` pada pemilik I/O yang menjalankan `poll`. Kirim `Answer.sdp` baru lewat signaling tepercaya. Periksa kembali `negotiated` untuk PT dan stereo Opus, izin kirim video serta batas pesan. Saat video kembali aktif, tanggapi `RequestKeyframe`. Kanal dan port tetap sama. Bagian DataChannel baru pada sesi tanpa SCTP mendapat port nol.
+
+`Busy` dapat berarti ada pesan yang melebihi batas baru dan masih menunggu konfirmasi. Lanjutkan `poll`, lalu coba lagi. `IncompatibleOffer` menandai perubahan seperti PT video atau kredensial ICE baru. Jika revisi gagal, versi jawaban dan konfigurasi lama tetap berlaku. Jika pengiriman jawaban yang sudah diterbitkan gagal dan kedua sisi tidak dapat diselaraskan, tutup sesi.
+
 ## Membatasi alamat peer
 
 Secara bawaan, sesi menerima LAN dan loopback. Untuk membatasi peer, gunakan `Config { tailscale_only: true }` saat membuat sesi atau panggil `set_tailscale_only(mut session, true)?` sebelum `answer`. Pemilik sesi dapat mengganti pilihan selama fase `Bound`, termasuk setelah tawaran gagal divalidasi. Setelah jawaban berhasil, setter menghasilkan `WrongState`. Buat sesi baru untuk mengubah pilihan.
