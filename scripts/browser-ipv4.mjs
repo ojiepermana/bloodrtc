@@ -29,8 +29,8 @@ function check(ok, reason) {
   if (!ok) throw new Error(reason)
 }
 
-async function offer(page, app, large) {
-  return page.evaluate(async ({app, large}) => {
+async function offer(page, app, large, mode) {
+  return page.evaluate(async ({app, large, mode}) => {
     const pc = new RTCPeerConnection({iceServers: []})
     const video = document.createElement('video')
     video.muted = true
@@ -49,13 +49,18 @@ async function offer(page, app, large) {
       if (color && observed.pixels.at(-1) !== color) observed.pixels.push(color)
     }
     requestAnimationFrame(sample)
-    pc.ontrack = event => { video.srcObject = new MediaStream([event.track]) }
-    const t = pc.addTransceiver('video', {direction: 'recvonly'})
+    pc.ontrack = event => {
+      if (event.track.kind === 'video') video.srcObject = new MediaStream([event.track])
+    }
+    const multi = mode === 'bundle' || mode === 'extra'
+    if (multi) pc.addTransceiver('audio', {direction: 'recvonly'})
+    const t = pc.addTransceiver('video', {direction: mode === 'inactive' ? 'sendonly' : 'recvonly'})
     const codec = RTCRtpReceiver.getCapabilities('video').codecs.find(c =>
       c.mimeType === 'video/H264' && c.sdpFmtpLine.includes('packetization-mode=1') &&
       c.sdpFmtpLine.includes('profile-level-id=42e01f'))
     if (!codec) throw new Error('H.264 baseline unavailable')
     t.setCodecPreferences([codec])
+    if (mode === 'extra') pc.addTransceiver('video', {direction: 'recvonly'}).setCodecPreferences([codec])
     if (app) {
       const input = pc.createDataChannel('input')
       const expected = large ? ['pong:' + large, 'pong:17'] : ['pong:17']
@@ -73,12 +78,53 @@ async function offer(page, app, large) {
       window.rtc.input = input
     }
     const desc = await pc.createOffer()
-    const pt = desc.sdp.match(/a=rtpmap:(\d+) H264\/90000/i)[1]
-    desc.sdp = desc.sdp.replace(/^(m=video \d+ UDP\/TLS\/RTP\/SAVPF )\d+/m, '$196')
-      .replace(new RegExp('^(a=(?:rtpmap|rtcp-fb|fmtp):)' + pt + ' ', 'gm'), '$196 ')
+    const parts = desc.sdp.split(/(?=^m=)/m)
+    // AC-1, AC-2. Media order is audio, video, then SCTP or another video.
+    // The first negotiated video owns the transport in both cases.
+    if (multi) {
+      parts[0] = parts[0].replace('a=group:BUNDLE 0 1 2', 'a=group:BUNDLE 1 0 2')
+      parts[1] = parts[1].replace('m=audio 9 ', 'm=audio 0 ')
+      if (mode === 'bundle') parts[1] = parts[1].replace('a=mid:0', 'a=mid:0\r\na=bundle-only')
+    }
+    for (const [i, part] of parts.entries()) {
+      if (!part.startsWith('m=video ')) continue
+      const pt = part.match(/a=rtpmap:(\d+) H264\/90000/i)[1]
+      const target = multi ? (i === 2 ? 112 : 116) : 96
+      parts[i] = part.replace(/^(m=video \d+ UDP\/TLS\/RTP\/SAVPF )\d+/m, (_, prefix) => prefix + target)
+        .replace(new RegExp('^(a=(?:rtpmap|rtcp-fb|fmtp):)' + pt + ' ', 'gm'), (_, prefix) => prefix + target + ' ')
+      if (mode === 'bundle') {
+        parts[i] = parts[i].replace(/^a=extmap:\d+ (.*playout-delay)\r$/m, 'a=extmap:9 $1\r')
+      } else if (mode === 'extra' && i === 3) {
+        parts[i] = parts[i].replace(/^a=extmap:(\d+) (.*playout-delay|.*transport-wide-cc.*)\r\n/gm, '')
+          .replace('a=mid:2', 'a=mid:2\r\na=extmap:9 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay')
+      }
+    }
+    desc.sdp = parts.join('')
     await pc.setLocalDescription(desc)
     return desc.sdp
-  }, {app, large})
+  }, {app, large, mode})
+}
+
+// AC-3. Read only the clear RTP header on the way to Chromium.
+function checkFirstPacket(packet, video) {
+  check(packet && (packet[1] & 127) === 112 && packet.readUInt32BE(4) === 90000, 'wrong first PT or timestamp')
+  check((packet[0] & 0x1f) === 16 && packet.readUInt16BE(12) === 0xbede, 'missing one-byte RTP extensions')
+  const end = 16 + 4 * packet.readUInt16BE(14)
+  check(end <= packet.length, 'truncated RTP header')
+  const entries = new Map()
+  for (let at = 16; at < end;) {
+    const tag = packet[at++]
+    if (tag === 0) continue
+    const id = tag >> 4, size = (tag & 15) + 1
+    check(id > 0 && id < 15 && at + size <= end && !entries.has(id), 'invalid extension')
+    entries.set(id, size)
+    at += size
+  }
+  const idFor = name => Number(video.split('\r\n').find(line =>
+    line.startsWith('a=extmap:') && line.includes(name))?.match(/extmap:(\d+)/)[1])
+  const delay = idFor('playout-delay'), twcc = idFor('transport-wide-cc')
+  check(entries.size === 2 && entries.get(delay) === 3 && entries.get(twcc) === 2, 'extension mismatch')
+  console.log('first RTP PT=112 playout-delay=' + delay, 'TWCC=' + twcc)
 }
 
 async function rebind(port, child) {
@@ -116,7 +162,7 @@ async function observeConsent(senderPort, mode, password) {
   const ip = '127.0.0.1'
   socket.bind(0, ip)
   await once(socket, 'listening')
-  let receiver, withheld = 0, handshake = false, consent = false, early = 0, media = 0
+  let firstPacket, receiver, withheld = 0, handshake = false, consent = false, early = 0, media = 0
   let grantedAt, stoppedAt, renewals = 0, late = 0, revoked = false
   socket.on('message', (datagram, source) => {
     if (source.port !== senderPort) {
@@ -142,7 +188,10 @@ async function observeConsent(senderPort, mode, password) {
       return
     }
     const rtp = datagram[0] >= 128 && datagram[0] <= 191
-    if (rtp) media++
+    if (rtp) {
+      firstPacket ??= datagram
+      media++
+    }
     let application = rtp
     // A single datagram can hold multiple DTLS 1.2 records.
     for (let at = 0; at + 13 <= datagram.length && datagram[at] >= 20 && datagram[at] <= 63;) {
@@ -158,9 +207,11 @@ async function observeConsent(senderPort, mode, password) {
     port: socket.address().port,
     stopped() { stoppedAt = performance.now() },
     close: () => socket.close(),
-    verify() {
+    verify(video) {
       check(handshake && early === 0, 'application output before consent and identity')
-      check(mismatch ? media === 0 : withheld === 3 && consent && media > 0, 'consent probe incomplete')
+      check(mismatch ? media === 0 : withheld === 3 && consent && (mode === 'inactive' ? media === 0 : media > 0),
+        'consent probe incomplete')
+      if (mode === 'bundle' || mode === 'extra') checkFirstPacket(firstPacket, video)
       if (mode === 'expire') {
         const elapsed = stoppedAt - grantedAt
         check(renewals > 0 && elapsed >= 29999 && elapsed < 32000, 'wrong consent lifetime ' + elapsed)
@@ -174,14 +225,16 @@ async function observeConsent(senderPort, mode, password) {
 
 async function scenario(browser, network, address, mode, inspect = false) {
   const page = await browser.newPage()
-  const app = mode !== 'video'
+  const multi = mode === 'bundle' || mode === 'extra'
+  const app = mode !== 'video' && mode !== 'extra'
+  const pt = multi ? 112 : 96
   const bad = mode === 'mismatch'
   const large = mode === 'partial' ? 245760 : mode === 'limit' ? 262144 : 0
   const consentLoss = mode === 'expire' || mode === 'revoke'
   const label = network + '/' + mode
-  let child, wire
+  let child, wire, selectedVideo
   try {
-    let sdp = await offer(page, app, large)
+    let sdp = await offer(page, app, large, mode)
     // The browser allows either DTLS role. Narrow the offer sent to Blood
     // to force coverage of the local client role as well as the default server.
     if (mode === 'active') sdp = sdp.replaceAll('a=setup:actpass', 'a=setup:passive')
@@ -193,7 +246,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
     const done = once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, close_on_connect: mode === 'callback', large, consent_loss: consentLoss}) + '\n')
+    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, close_on_connect: mode === 'callback', large, consent_loss: consentLoss, retry: multi}) + '\n')
     const lines = createInterface({input: child.stdout})
     let port, rebound = false
     const events = []
@@ -201,11 +254,26 @@ async function scenario(browser, network, address, mode, inspect = false) {
       if (line.startsWith('BOUND ')) port = Number(line.slice(6))
       else if (line.startsWith('SDP ')) {
         const answer = Buffer.from(line.slice(4), 'hex').toString()
-        check(port > 0 && answer.includes('m=video ' + port + ' UDP/TLS/RTP/SAVPF 96\r\n') &&
+        check(port > 0 && answer.includes('m=video ' + port + ' UDP/TLS/RTP/SAVPF ' + pt + '\r\n') &&
           answer.includes(mode === 'active' ? 'a=setup:active' : 'a=setup:passive') &&
-          answer.includes('a=rtpmap:96 H264/90000') && answer.includes('packetization-mode=1') &&
+          answer.includes('a=rtpmap:' + pt + ' H264/90000') && answer.includes('packetization-mode=1') &&
           answer.includes(' ' + address + ' ' + port + ' typ host') &&
           answer.includes('m=application ' + port + ' UDP/DTLS/SCTP') === app, 'incorrect negotiated transport')
+        const [header, ...media] = answer.split(/(?=^m=)/m)
+        selectedVideo = media.find(m => m.startsWith('m=video ' + port + ' '))
+        if (multi) {
+          const bundle = mode === 'bundle'
+          check(media.length === 3 && media.every((m, i) => m.includes('a=mid:' + i + '\r\n')), 'lost media slots')
+          check(header.includes('a=group:BUNDLE ' + (bundle ? '1 0 2' : '1') + '\r\n'), 'wrong group order')
+          check(media[0].startsWith('m=audio ' + (bundle ? port : 0) + ' ') &&
+            (!bundle || media[0].includes('a=sendonly\r\n')), 'wrong audio status')
+          check(answer.split('a=candidate:').length === 2 && media[1].includes('a=candidate:'), 'candidate owner')
+          if (!bundle) check(media[2].startsWith('m=video 0 UDP/TLS/RTP/SAVPF 116\r\n'), 'extra video accepted')
+          for (const line of selectedVideo.split('\r\n').filter(l => l.startsWith('a=extmap:'))) {
+            check(sdp.split('m=video ')[1].includes(line.replace('/sendonly ', ' ') + '\r\n'), 'unoffered extension')
+          }
+        }
+        if (mode === 'inactive') check(selectedVideo.includes('a=inactive\r\n'), 'video still active')
         if (app) check(answer.includes('a=max-message-size:262144\r\n'), 'incorrect receive limit')
         if (inspect) wire = await observeConsent(port, mode, sdp.match(/^a=ice-pwd:(\S+)/m)[1])
         const remote = wire ? answer.replaceAll(' ' + port + ' ', ' ' + wire.port + ' ') : answer
@@ -226,12 +294,15 @@ async function scenario(browser, network, address, mode, inspect = false) {
       const stats = [...(await pc.getStats()).values()]
       const pair = stats.find(x => x.type === 'candidate-pair' && x.nominated)
       const remote = stats.find(x => x.type === 'remote-candidate' && x.id === pair?.remoteCandidateId)
-      return {...observed, state: pc.connectionState, remote: remote?.address,
-        port: remote?.port, reverse: pair?.requestsReceived > 0, decoded: stats.find(x => x.type === 'inbound-rtp')?.framesDecoded ?? 0}
+      const directions = pc.getTransceivers().map(t => t.currentDirection)
+      return {...observed, directions, state: pc.connectionState, remote: remote?.address,
+        port: remote?.port, reverse: pair?.requestsReceived > 0, decoded: stats.find(x => x.type === 'inbound-rtp' && x.kind === 'video')?.framesDecoded ?? 0}
     })
     const diagnostics = label + ' events=' + events.join(',') + ' pixels=' + result.pixels.join('') +
       ' state=' + result.state + ' decoded=' + result.decoded + ' reverse=' + result.reverse
-    wire?.verify()
+    wire?.verify(selectedVideo)
+    if (multi) check(events.includes('RETRIED'), 'missing retry after invalid offer')
+    if (mode === 'bundle') check(result.directions.join(',') === 'recvonly,recvonly', 'browser rejected audio')
     check(status === 0 && rebound, 'probe or port failure ' + diagnostics)
     check(events.includes('EARLY Bound Checking'), 'invalid pre-ICE gate ' + diagnostics)
     if (mode === 'callback') {
@@ -247,7 +318,10 @@ async function scenario(browser, network, address, mode, inspect = false) {
     } else {
       check(events.includes('EARLY BeforeOpen') && events.filter(x => x === 'CONNECTED').length === 1 && result.reverse &&
         result.remote === address && result.port === (wire?.port ?? port), 'wrong candidate or consent ' + diagnostics)
-      check(result.pixels.join('') === 'AB' && result.decoded >= 2, 'missing frames ' + diagnostics)
+      if (mode === 'inactive') {
+        check(events.includes('DISABLED') && !result.decoded && !result.pixels.length &&
+          result.directions[0] === 'inactive', 'disabled video sent ' + diagnostics)
+      } else check(result.pixels.join('') === 'AB' && result.decoded >= 2, 'missing frames ' + diagnostics)
       if (consentLoss) {
         const reason = mode === 'expire' ? 'ConsentExpired' : 'ConsentRevoked'
         check(events.includes('STOPPED') && events.filter(x => x.startsWith('DISCONNECTED ')).length === 1 &&
@@ -255,7 +329,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
       }
       const messages = large ? 2 : Number(app)
       check(events.filter(x => x === 'OPEN').length === Number(app) &&
-        events.includes('CLOSED 2 ' + messages) && result.opens === Number(app) &&
+        events.includes('CLOSED ' + (mode === 'inactive' ? 0 : 2) + ' ' + messages) && result.opens === Number(app) &&
         result.messages === messages && result.reply === app, 'data channel mismatch ' + diagnostics)
     }
     console.log('PASS', diagnostics, 'port-rebound=true')
@@ -272,6 +346,7 @@ check(lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
 try {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  for (const mode of ['bundle', 'extra', 'inactive']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['partial', 'limit']) await scenario(browser, 'loopback', '127.0.0.1', mode)
   for (const [network, address] of [['loopback', '127.0.0.1'], ['LAN', lan]]) {
     for (const mode of ['callback', 'input', 'video', 'mismatch', 'active']) await scenario(browser, network, address, mode)

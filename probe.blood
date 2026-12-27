@@ -5,7 +5,7 @@ namespace bloodrtc.probe
 @derive(std.Json)
 priv struct Input {
     address: str, offer: str, a: str, b: str, close_on_connect: bool,
-    large: u64 = 0, consent_loss: bool = false
+    large: u64 = 0, consent_loss: bool = false, retry: bool = false
 }
 
 priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
@@ -33,6 +33,16 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     early(mut session, red)?
     let address = bloodrtc.ipv4(input.address)?
     let port = bloodrtc.local_port(session)?
+    // AC-4. Both failures must leave the same socket available for Chromium.
+    if input.retry {
+        let ambiguous = input.offer.replace("a=mid:1", "a=mid:0")
+        let bad = try bloodrtc.answer(mut session, ambiguous, [address])
+        let unsupported = input.offer.replace("UDP/TLS/RTP/SAVPF", "RTP/AVP")
+        let no_video = try bloodrtc.answer(mut session, unsupported, [address])
+        if !(bad is .Err(.InvalidOffer)) || !(no_video is .Err(.NoVideo)) ||
+            bloodrtc.phase(session) != .Bound || bloodrtc.local_port(session)? != port { fail .WrongState }
+        std.sys.Stdio.write_out("RETRIED\n")?
+    }
     let result = bloodrtc.answer(mut session, input.offer, [address])?
     early(mut session, red)?
     std.sys.Stdio.write_out("BOUND $port\nSDP ${std.enc.hex_str(result.sdp)}\n")?
@@ -65,9 +75,15 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                     if !(sent is .Err(.NotReady)) { fail .WrongState }
                     connected = bloodrtc.Rtc.now()
                     std.sys.Stdio.write_out("CONNECTED\nEARLY BeforeOpen\n")?
-                    let count = bloodrtc.send_video(mut session, red)?
-                    std.sys.Stdio.write_out("A $count\n")?
-                    frames += 1
+                    if result.negotiated.video.enabled {
+                        let count = bloodrtc.send_video(mut session, red)?
+                        std.sys.Stdio.write_out("A $count\n")?
+                        frames += 1
+                    } else {
+                        let disabled = try bloodrtc.send_video(mut session, red)
+                        if !(disabled is .Err(.Disabled)) { fail .WrongState }
+                        std.sys.Stdio.write_out("DISABLED\n")?
+                    }
                 },
                 .ChannelOpened(label) => {
                     if label != "input" { fail .WrongState }

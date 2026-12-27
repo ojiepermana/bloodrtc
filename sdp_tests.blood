@@ -1,0 +1,238 @@
+namespace bloodrtc
+
+// 0003 fixtures share the browser transport and H.264 mapping from 0002.
+priv fn bundled_offer() -> str {
+    let audio = "m=audio 0 UDP/TLS/RTP/SAVPF 111 0\r\na=mid:a\r\na=bundle-only\r\n"
+    audio.push("a=rtcp-mux\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n")
+    input_offer().replace("a=group:BUNDLE v d", "a=group:BUNDLE v d a").replace("m=video", "${audio}m=video")
+}
+
+test "0003 AC-1 AC-2 audio keeps the first slot while video owns the transport" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let port = local_port(s)?
+        let a = answer(mut s, bundled_offer().replace("\r\n", "\n"), [ipv4("127.0.0.1")?])?
+        let parts = a.sdp.split("\r\nm=")
+        assert parts.len() == 4
+        assert parts[0].contains("a=group:BUNDLE v d a\r\n")
+        assert parts[1].starts_with("audio $port UDP/TLS/RTP/SAVPF 111\r\n")
+        assert parts[1].contains("a=mid:a\r\n") && parts[1].contains("a=sendonly\r\n")
+        assert parts[2].starts_with("video $port ") && parts[2].contains("a=candidate:")
+        assert parts[3].starts_with("application $port ") && parts[3].contains("a=mid:d\r\n")
+        assert a.sdp.split("a=candidate:").len() == 2
+        assert a.sdp.ends_with("\r\n") && !a.sdp.replace("\r\n", "").contains("\n")
+        assert a.negotiated.audio_enabled && a.negotiated.audio_pt is .Some(111)
+        assert a.negotiated.audio_stereo && a.negotiated.has_application
+        assert a.negotiated.peer_max_message_size is .Some(1024)
+    }
+}
+
+test "0003 AC-1 AC-3 rejected tracks keep their MID and first format without leaking attributes" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = bundled_offer().replace("a=bundle-only\r\n", "").replace("v d a", "a x d v")
+        offer.push("m=video 9 UDP/TLS/RTP/SAVPF 122 123\r\na=mid:x\r\na=ice-ufrag:other\r\n")
+        offer.push("a=rtpmap:122 H264/90000\r\na=fmtp:122 packetization-mode=1\r\na=rtcp-fb:* nack pli\r\n")
+        offer.push("a=extmap:7 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\na=x-private:value\r\n")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        let parts = a.sdp.split("\r\nm=")
+        assert parts.len() == 5 && parts[0].contains("a=group:BUNDLE d v\r\n")
+        assert parts[1].starts_with("audio 0 UDP/TLS/RTP/SAVPF 111\r\n") && parts[1].contains("a=mid:a")
+        assert parts[3].contains("a=candidate:") && !parts[2].contains("a=candidate:")
+        assert parts[4].starts_with("video 0 UDP/TLS/RTP/SAVPF 122\r\n") && parts[4].contains("a=mid:x")
+        assert !a.sdp.contains("x-private") && !a.sdp.contains("other") && !a.sdp.contains("a=rtpmap:122")
+        assert !a.negotiated.audio_enabled && a.negotiated.audio_pt.is_none()
+        assert a.negotiated.video.pt == 96 && !a.negotiated.video.fb_nack_pli
+        assert a.negotiated.video.playout_delay_ext_id.is_none()
+    }
+}
+
+test "0003 AC-1 AC-2 a standalone video cannot acquire an unrelated BUNDLE transport" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = bundled_offer().replace("v d a", "d a")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert a.negotiated.video.enabled && !a.negotiated.audio_enabled && !a.negotiated.has_application
+        assert !a.sdp.contains("a=group:") && a.sdp.contains("m=application 0 ")
+        assert a.sdp.contains("m=audio 0 ") && a.sdp.contains("a=mid:v\r\n")
+        assert a.sdp.split("a=candidate:").len() == 2
+    }
+}
+
+test "0003 AC-1 AC-4 an earlier unsupported profile does not displace a supported section" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = video_offer().replace("m=video", "m=video 9 RTP/AVP 98 99\r\na=mid:legacy\r\nm=video")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert a.sdp.contains("m=video 0 RTP/AVP 98\r\n")
+        assert a.sdp.contains("a=mid:legacy\r\n")
+        assert a.negotiated.video.mid == "v" && a.negotiated.video.pt == 96
+    }
+}
+
+test "0003 AC-3 media direction overrides inherited direction and disables audio metadata" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = bundled_offer().replace("a=group:", "a=sendonly\r\na=group:")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        let parts = a.sdp.split("\r\nm=")
+        assert parts[1].contains("a=inactive\r\n") && !parts[1].contains("a=ssrc:")
+        assert !a.negotiated.audio_enabled && a.negotiated.audio_pt.is_none() && !a.negotiated.audio_stereo
+        assert parts[2].contains("a=sendonly\r\n") && a.negotiated.video.enabled
+    }
+}
+
+test "0003 AC-3 only listed PTs and the RTX pair for the winning H.264 profile count" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = video_offer().replace("SAVPF 96", "SAVPF 96 109 107 105")
+        offer.push("a=rtpmap:101 H264/90000\r\na=fmtp:101 packetization-mode=1;profile-level-id=640033\r\n")
+        offer.push("a=rtpmap:109 H264/90000\r\na=fmtp:109 packetization-mode=1;profile-level-id=64001f\r\n")
+        offer.push("a=rtpmap:107 rtx/90000\r\na=fmtp:107 apt=109\r\na=rtpmap:105 rtx/90000\r\na=fmtp:105 apt=96\r\n")
+        offer.push("a=rtcp-fb:* nack\r\na=rtcp-fb:109 nack pli\r\na=rtcp-fb:96 ccm fir\r\n")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        let v = a.negotiated.video
+        assert v.pt == 109 && v.rtx_pt is .Some(107)
+        assert v.fb_nack && v.fb_nack_pli && !v.fb_ccm_fir
+        assert a.sdp.contains("SAVPF 109 107\r\n") && a.sdp.contains("a=fmtp:107 apt=109\r\n")
+        assert a.sdp.contains("a=rtcp-fb:109 nack\r\n") && !a.sdp.contains("ccm fir")
+    }
+}
+
+test "0003 AC-3 TWCC extension without feedback and PLI without RTX stay independent" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = video_offer().replace("m=video", "a=rtcp-fb:* ccm fir\r\nm=video")
+        offer.push("a=rtcp-fb:96 nack\r\na=rtcp-fb:* nack pli\r\na=rtcp-fb:99 transport-cc\r\n")
+        offer.push("a=extmap:14/recvonly http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\n")
+        offer.push("a=extmap:4/sendonly http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n")
+        offer.push("a=extmap:15 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay\r\n")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        let v = a.negotiated.video
+        assert v.twcc_ext_id is .Some(14) && !v.fb_transport_cc && v.playout_delay_ext_id.is_none()
+        assert v.fb_ccm_fir && v.fb_nack_pli && !v.fb_nack && v.rtx_pt.is_none()
+        assert !a.sdp.contains("a=rtcp-fb:96 nack\r\n") && a.sdp.contains("a=rtcp-fb:96 nack pli\r\n")
+        assert !a.sdp.contains("playout-delay") && !a.sdp.contains("transport-cc")
+    }
+}
+
+test "0003 AC-3 an unsupported HEVC mode cannot win over a compatible HEVC fallback" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = video_offer().replace("SAVPF 96", "SAVPF 100 102")
+        offer.push("a=rtpmap:100 H265/90000\r\na=fmtp:100 profile-id=1;sprop-max-don-diff=1\r\n")
+        offer.push("a=rtpmap:102 H265/90000\r\na=fmtp:102 profile-id=2;level-id=120\r\n")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert a.negotiated.video.codec == .H265 && a.negotiated.video.pt == 102
+        assert a.negotiated.video.h265_profile_id is .Some(2)
+        assert a.sdp.contains("a=rtpmap:102 H265/90000\r\n") && !a.sdp.contains("a=rtpmap:96 ")
+    }
+}
+
+priv fn padded_line(prefix: str, size: u64) -> str {
+    let text = prefix.clone()
+    while text.len() < size { text.push("x") }
+    text
+}
+
+test "0003 AC-4 invalid identities and malformed lines leave the bound port reusable" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let port = local_port(s)?
+        let ip = [ipv4("127.0.0.1")?]
+        let offer = bundled_offer()
+        let long_mid = padded_line("", 32)
+        let long_line = padded_line("a=x:", 1024)
+        let conflict = "a=extmap:1 urn:example:alpha\r\na=extmap:1 urn:example:beta\r\n"
+        for bad in [
+            offer.replace("a=mid:a", "a=mid:v"),
+            offer.replace("v d a", "v d v"),
+            offer.replace("v d a", "v d missing"),
+            offer.replace("v d a", "v d a\r\na=group:BUNDLE v"),
+            offer.replace("a=mid:a", "a=mid:a\r\na=ice-ufrag:fake"),
+            offer.replace("a=ice-pwd:", "a=x:"),
+            offer.replace("a=setup:actpass\r\n", ""),
+            offer.replace("a=fingerprint:", "a=other:"),
+            offer.replace("m=video 9 ", "m=video 65536 "),
+            offer.replace("m=audio 0 ", "m=audio -1 "),
+            offer.replace("a=mid:v", "a=mid:v\r\n$conflict"),
+            video_offer().replace("a=mid:v", "a=mid:$long_mid"),
+            video_offer().replace("a=mid:v", "a=mid:v\r\n$long_line"),
+            offer.replace("a=mid:v", "a=mid:v\tx"),
+            offer.replace("a=mid:v", "a=mid:v\ra=sendrecv")
+        ] {
+            assert (try answer(mut s, bad, ip)) is .Err(.InvalidOffer)
+            assert phase(s) == .Bound && local_port(s)? == port
+        }
+        let a = answer(mut s, offer, ip)?
+        assert phase(s) == .Checking && a.negotiated.video.enabled
+    }
+}
+
+test "0003 AC-1 AC-4 exact line, MID, port and section limits are inclusive" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let mid = padded_line("v", 31)
+        let offer = video_offer().replace("a=mid:v", "a=mid:$mid").replace("m=video 9 ", "m=video 65535 ")
+        offer.push(padded_line("a=x:", 1023))
+        offer.push("\r\n")
+        for i in 1..8 { offer.push("m=text 0 RTP/AVP 98\r\na=mid:t$i\r\n") }
+        let nine = offer.clone()
+        nine.push("m=audio 0 RTP/AVP 0\r\n")
+        assert (try answer(mut s, nine, ip)) is .Err(.InvalidOffer)
+        let a = answer(mut s, offer, ip)?
+        assert a.sdp.split("\r\nm=").len() == 9 && a.negotiated.video.mid == mid
+        assert a.sdp.contains("a=mid:t7\r\n")
+    }
+}
+
+test "0003 AC-4 failed serialization publishes no partial negotiation" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let fmtp = padded_line("a=fmtp:111 minptime=", 1023)
+        let offer = bundled_offer().replace("a=fmtp:111 stereo=1", fmtp)
+        assert (try answer(mut s, offer, ip)) is .Err(.AnswerFailed)
+        assert phase(s) == .Bound
+        let a = answer(mut s, video_offer(), ip)?
+        assert !a.negotiated.audio_enabled && !a.negotiated.has_application
+    }
+}
+
+test "0003 AC-4 unsupported video and audio alone allow retry without MID or group" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let offer = video_offer().replace("a=mid:v\r\n", "")
+        for bad in [
+            offer.replace("video", "audio").replace("H264/90000", "opus/48000/2"),
+            offer.replace("mode=1", "mode=0"),
+            offer.replace("UDP/TLS/RTP/SAVPF", "RTP/AVP"),
+            offer.replace("SAVPF 96", "SAVPF 97"),
+            offer.replace("m=video 9", "m=video 0").replace("a=recvonly", "a=bundle-only")
+        ] {
+            assert (try answer(mut s, bad, ip)) is .Err(.NoVideo)
+            assert phase(s) == .Bound
+        }
+        assert (try answer(mut s, offer, [])) is .Err(.NoAddress)
+        let a = answer(mut s, offer, ip)?
+        assert a.negotiated.video.mid == "0" && a.sdp.contains("a=mid:0\r\n")
+        assert !a.sdp.contains("a=group:BUNDLE")
+        let origin = a.sdp.lines()[1].split(" ")
+        let id = std.num.parse_u64(origin[1])?
+        assert id > 0 && id <= 0x7fffffffffffffff && origin[2] == "2"
+    }
+}

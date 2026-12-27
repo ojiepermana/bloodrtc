@@ -8,6 +8,8 @@
 
 **Sesi pertama.** [Scope 0002](docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4.md) menghubungkan satu pengirim Blood dengan satu browser melalui IPv4. Pengirim menerima penawaran SDP, mengirim H.264 dan dapat membalas pesan pada kanal `input` melalui port UDP yang sama. Audio, pemulihan paket dan perluasan platform mengikuti [urutan pengembangan](docs/scope/index.md).
 
+**Negosiasi media.** [Scope 0003](docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media.md) menambahkan [jawaban SDP](sdp.blood) untuk video, Opus dan DataChannel pada satu transport. Posisi setiap bagian mengikuti tawaran, termasuk bagian yang ditolak dengan port nol. Urutan MID di BUNDLE menentukan pemilik kandidat. Audio berport nol dengan `bundle-only` tetap bisa diterima jika MID ada di grup.
+
 ## Menjalankan sesi IPv4
 
 Lingkungan uji awal memakai macOS arm64 dengan Blood 0.0.23, Command Line Tools, Perl, `curl`, `shasum` dan `uv`. [Skrip penyiapan](scripts/prepare-rtc.sh) memeriksa SHA-256 arsip sumber dan membangun OpenSSL 3.5.10, libSRTP 2.8.3 dan usrsctp 0.9.5.0 di `.rtc-deps/`. Lisensi masing-masing ikut disimpan di `.rtc-deps/licenses/`. Jalankan dari akar repositori.
@@ -28,6 +30,14 @@ node scripts/browser-ipv4.mjs
 [Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Tunggu `ChannelOpened("input")` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Pada jalur ini, browser memulai pemeriksaan ICE dan sesi mempertahankan alamat peer yang terpilih. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
+
+## Membaca jawaban SDP
+
+`answer` menghasilkan `Answer.sdp` untuk browser dan `Answer.negotiated` untuk aplikasi. Periksa `video.enabled` sebelum mengirim. Video yang dijawab `inactive` membuat `send_video` mengembalikan `Disabled` setelah terhubung. Paket pertama memakai `video.pt` serta ID `playout_delay_ext_id` dan `twcc_ext_id` yang disepakati. Izin umpan balik `fb_transport_cc` terpisah dari ID TWCC.
+
+Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu coba lagi dengan sesi yang sama. `NoVideo` berarti video tidak cocok. `InvalidOffer` mencakup MID ganda dan identitas transport yang bertentangan. [Tes negosiasi](sdp_tests.blood) mencakup batas masukan dan percobaan ulang.
+
+`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengiriman Opus dan pengiriman ulang RTX mengikuti tahap berikutnya. Jalur HEVC saat ini hanya menerima unit NAL Annex B utuh yang muat dalam satu paket. Uji Chromium menggunakan video H.264.
 
 ## Urutan kerja
 
