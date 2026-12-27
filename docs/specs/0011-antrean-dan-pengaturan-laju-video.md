@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: In Progress
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0011](../scope/0011-antrean-dan-pengaturan-laju-video.md) · Beta
 
