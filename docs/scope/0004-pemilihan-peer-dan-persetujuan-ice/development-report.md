@@ -39,3 +39,9 @@ Subagent Developer GPT-6.3 Astra (high) memperbaiki dua jalur produksi di `3961c
 * [BUG-004](bugs/BUG-004.md) mempertahankan penundaan publikasi DTLS sesuai spesifikasi 0023 dan menambahkan tes keadaan sebelum izin, sesudah izin dan setelah ditutup.
 
 Pengulangan `node scripts/browser-ipv4.mjs` pada sumber `71968ed` berakhir dengan kode 0. Percobaan `39177824-cdb1-4b3d-a9ea-e6a840816b2e` meluluskan 22 dari 22 skenario. Jalur `outgoing` terpilih sebelum nominasi. Pada `candidate403` dan `replay` kedua gambar dan balasan pesan sampai. Jalur `revoke` dan `expire` masing-masing menerbitkan satu pemberitahuan putus tanpa datagram aplikasi yang terlambat.
+
+## Verifikasi revisi 3807aa5
+
+Subagent Developer GPT-6.3 Astra (high) mengatasi [BUG-005](bugs/BUG-005.md). Leader menambahkan tes dua tujuan. Sebelum perubahan, waktu tunggu pada 1.049 ms turun ke 1 ms karena jadwal lama masih terpasang. Setelah perbaikan, kedua arah pemilihan mempertahankan batas berikutnya pada 1.250 ms. Pengujian mencakup waktu tunggu dan datagram yang diterima B.
+
+Kedua mode Blood menjalankan **49 tes tanpa cache**, termasuk 14 tes khusus 0004. Semua lulus tanpa kegagalan atau tes yang dilewati. Pemeriksaan C, `blood check`, `blood lint`, `node --check scripts/browser-ipv4.mjs` dan `node scripts/browser-ipv4.mjs` berakhir dengan kode 0. Percobaan Chromium `9e8fb269-f4dd-4b58-bb37-8c72bcb74380` meluluskan seluruh 22 skenario, termasuk pemilihan keluar, penolakan calon dan transaksi berulang. Pencabutan dan kedaluwarsa masing-masing menghasilkan satu pemberitahuan putus dan nol datagram aplikasi terlambat.
