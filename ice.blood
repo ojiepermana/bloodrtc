@@ -16,7 +16,7 @@ priv struct Check {
 priv struct Ice {
     tie: u64
     candidates: Vec<u64> = []
-    next_candidates: u64 = 0
+    last_candidate_round: Option<u64> = .None
     active: u64 = 0
     generation: u64 = 0
     nominated: bool = false
@@ -68,12 +68,18 @@ priv fn consent_interval(sample: u16) -> u64 {
     4000 + ((sample.to_u64() * 2001) >> 16)
 }
 
+// Selection changes the interval even when a candidate round is already pending.
+priv fn next_candidates(ice: Ice) -> u64 {
+    let .Some(last) = ice.last_candidate_round else { return 0 }
+    last + (if ice.active == 0 { 50u64 } else { 250u64 })
+}
+
 // Polling may wake for inbound traffic earlier. Never deliberately sleep
 // through a scheduled probe or the consent boundary while the peer is idle.
 priv fn ice_wait(ice: Ice, now: u64, wait_ms: u32) -> u32 {
     let due = ice.deadline
     if ice.active != 0 { due = std.num.min(due, ice.next_check) }
-    if !ice.candidates.is_empty() { due = std.num.min(due, ice.next_candidates) }
+    if !ice.candidates.is_empty() { due = std.num.min(due, next_candidates(ice)) }
     // When a check is already due, give an arriving 403 one receive turn
     // before sending. Nonblocking callers still never wait.
     if due <= now { return std.num.min(wait_ms, 1) }
@@ -137,8 +143,8 @@ priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { Disconnect
         s.ice.next_check = now + 250
         check(mut s, active, now, .Active)?
     }
-    if now < s.ice.next_candidates || s.ice.candidates.is_empty() { return }
-    s.ice.next_candidates = now + (if active == 0 { 50u64 } else { 250u64 })
+    if s.ice.candidates.is_empty() || now < next_candidates(s.ice) { return }
+    s.ice.last_candidate_round = .Some(now)
     for i in 0..s.ice.candidates.len() {
         let endpoint = s.ice.candidates[i]
         check(mut s, endpoint, now, .Candidate)?

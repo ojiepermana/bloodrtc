@@ -497,3 +497,47 @@ test "0004 AC-2 AC-3 AC-4 BUG-002 signed malformed attributes do not consume a l
         assert stats(s).confirmed && (stats(s).rtt_ms ?? -1.0) == 12.0
     }
 }
+
+test "0004 AC-1 AC-2 BUG-005 selecting A slows the next probe of B from the preceding round" {
+    provide { Rtc } {
+        for outgoing in [true, false] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let a = create(Config {}, .None)?
+            defer release(move a)
+            let b = create(Config {}, .None)?
+            defer release(move b)
+            let offer = video_offer()
+            offer.push("a=candidate:1 1 udp 123 127.0.0.1 ${a.port} typ host\r\n")
+            offer.push("a=candidate:2 1 udp 122 127.0.0.1 ${b.port} typ host\r\n")
+            let _ = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+            let local = loopback_peer(s)
+            let active = loopback_peer(a)
+            reverse_check(mut s, 1000)?
+            let first = receive_binding(a, local)?
+            let previous = receive_binding(b, local)?
+            if outgoing {
+                let success = peer_success(first.view_of()[8..20], s.remote.password, local)?
+                binding_packet(mut s, active, success, 1012)?
+                assert s.ice.next_check >= 5000 && s.ice.next_check <= 7000
+            } else {
+                let request = peer_check("${s.local.ufrag}:peer", s.local.password, false)?
+                binding_packet(mut s, active, request, 1012)?
+                let _ = receive_binding(a, local)?
+                let reverse = receive_binding(a, local)?
+                assert std.bytes.load_u16_be(reverse, 0) == 1 && s.ice.next_check == 1262
+            }
+            let due = s.ice.next_check
+            assert ice_wait(s.ice, 1049, 25) == 25
+            assert ice_wait(s.ice, 1240, 25) == 10
+            let source = 0u64
+            reverse_check(mut s, 1050)?
+            reverse_check(mut s, 1249)?
+            assert Rtc.recv(b.transport, mut b.incoming, mut source, 0) == 0
+            reverse_check(mut s, 1250)?
+            let next = receive_binding(b, local)?
+            assert !std.bytes.eq(next.view_of()[8..20], previous.view_of()[8..20])
+            assert s.ice.next_check == due && s.ice.active == active
+        }
+    }
+}
