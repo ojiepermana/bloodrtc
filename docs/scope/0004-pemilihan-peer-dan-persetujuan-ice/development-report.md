@@ -28,3 +28,14 @@ Semua perintah berikut berakhir dengan kode 0. Gunakan [lingkungan uji lokal](..
 | `node scripts/browser-ipv4.mjs` | 22 dari 22 lulus pada Chromium 161.0.8219.4, percobaan `1245a3ad-8f7f-4f6d-bd2b-934b8152d023` |
 
 Delapan tes Blood dan tiga skenario Chromium ditambahkan. Tes kedelapan memeriksa pencabutan melalui `poll` di dua soket. Penambahan tes itu tidak mengubah probe atau kode produksi. Pemeriksaan terminal mencakup video dan DataChannel yang tersedia saat ini. Pengiriman Opus, RTX dan laporan kontrol keluar mengikuti scope masing-masing. Pengujian berjalan pada satu Mac dengan IPv4.
+
+## Perbaikan setelah ulasan pertama
+
+Subagent Developer GPT-6.3 Astra (high) memperbaiki dua jalur produksi di `3961c23`. Leader menambahkan lima tes regresi di `71968ed`. Pada salinan `161fc27` dengan tes baru, dua kasus pemberitahuan dan satu kasus jadwal gagal. Kedua mode Blood pada kode perbaikan menjalankan 48 tes tanpa cache. Seluruhnya lulus, termasuk 13 tes 0004. Pemeriksaan C, `blood check`, `blood lint` dan pemeriksaan sintaks JavaScript kembali lulus dengan kode 0.
+
+* [BUG-001](bugs/BUG-001.md) memastikan satu peristiwa terminal tetap tersedia saat fungsi kirim mendeteksi kedaluwarsa sebelum pemanggilan `poll` berikutnya atau di dalam callback.
+* [BUG-002](bugs/BUG-002.md) menguji lima bentuk atribut STUN yang cacat dengan integritas dan fingerprint yang dihitung ulang.
+* [BUG-003](bugs/BUG-003.md) memisahkan waktu percobaan terakhir untuk jadwal, waktu transaksi yang dijawab untuk RTT dan waktu penerimaan untuk batas izin.
+* [BUG-004](bugs/BUG-004.md) mempertahankan penundaan publikasi DTLS sesuai spesifikasi 0023 dan menambahkan tes keadaan sebelum izin, sesudah izin dan setelah ditutup.
+
+Pengulangan `node scripts/browser-ipv4.mjs` pada sumber `71968ed` berakhir dengan kode 0. Percobaan `39177824-cdb1-4b3d-a9ea-e6a840816b2e` meluluskan 22 dari 22 skenario. Jalur `outgoing` terpilih sebelum nominasi. Pada `candidate403` dan `replay` kedua gambar dan balasan pesan sampai. Jalur `revoke` dan `expire` masing-masing menerbitkan satu pemberitahuan putus tanpa datagram aplikasi yang terlambat.
