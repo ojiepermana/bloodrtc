@@ -41,6 +41,19 @@ Setelah `Connected`, `stats(session).sctp_connected` menunjukkan apakah asosiasi
 
 Kanal `mouse` dapat mengirim pesan masuk meskipun `send_text` masih menghasilkan `NotReady`. [Mesin](datachannel.blood) memilih kanal pertama selain `mouse`. Ketika `input` terbuka, balasan berikutnya memakai kanal itu. Jika peer menutup kanal terpilih, tunggu pembukaan baru. Ketika asosiasi berakhir, kedua penanda data menjadi salah dan video dapat terus berjalan.
 
+## Mengirim teks dan biner
+
+Gunakan [`send_text(mut session, "é")` atau `send_binary(mut session, [0u8, 255, 0])`](datachannel.blood). Keduanya menerima pesan kosong. Saat panggilan berhasil, sesi sudah menyalin isi dan mencatat kanal tujuan. Anda bisa langsung memakai ulang buffer. Terus panggil `poll` untuk mengirim antrean. Keberhasilan panggilan belum menjamin peer menerima pesan.
+
+Batas keluar ada di `negotiated.peer_max_message_size`. Tanpa atribut ukuran pada tawaran DataChannel, batasnya 65.536 byte. Nilai nol atau di atas 262.144 memakai batas lokal 262.144 byte. Teks dihitung dalam byte UTF-8. Aplikasi menerima satu `Message(bytes)` per pesan utuh, termasuk nol byte untuk pesan kosong. Jika Anda membutuhkan jenis pesan saat menerima, sepakati formatnya dengan peer.
+
+* `TooLarge` berarti ukuran melebihi batas. Perkecil pesan sebelum mencoba lagi.
+* `NotReady` berarti sesi atau kanal belum siap membalas.
+* `QueueFull` berarti pesan tidak muat dalam 32 entri atau 524.288 byte antrean. Coba lagi setelah `poll` memajukan pengiriman. Pesan kosong tetap memakai satu entri.
+* `Closed` berarti sesi sudah mulai ditutup.
+
+Untuk menguji [pertukaran pesan](docs/specs/0016-pesan-teks-dan-biner.md) saja setelah menyiapkan browser, jalankan `node scripts/browser-ipv4.mjs --messages`.
+
 ## Menutup sesi
 
 Satu pemilik menjalankan I/O. Pasang `defer release(move session)` segera setelah `create` berhasil. Pemilik boleh memanggil `close(mut session)` berulang kali. Hasil `Complete` berarti callback sudah kembali, antrean dibuang dan port UDP sudah dilepas. Sesi yang ditutup sebelum `answer` berhasil tidak mengirim pemberitahuan.

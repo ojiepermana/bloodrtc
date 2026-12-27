@@ -9,11 +9,11 @@ Aplikasi dapat mengirim teks UTF-8 atau biner, termasuk pesan kosong, dan meneri
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pesan teks dan biner`
-* [ ] Kembangkan · `/develop Pesan teks dan biner`
-    * [ ] Kirim dan terima teks serta biner, termasuk pesan kosong dan ukuran maksimum. (AC-1, AC-2)
-    * [ ] Cadangkan ruang untuk semua fragmen dan rakit kembali isi sesuai urutan tiap aliran. (AC-3)
-    * [ ] Bedakan kegagalan ukuran, kesiapan dan kapasitas tanpa mengubah antrean. (AC-2, AC-4)
-* [ ] Verifikasi · `/check verify Pesan teks dan biner`
+* [x] Kembangkan · `/develop Pesan teks dan biner`
+    * [x] Kirim dan terima teks serta biner, termasuk pesan kosong dan ukuran maksimum. (AC-1, AC-2)
+    * [x] Cadangkan ruang untuk semua fragmen dan rakit kembali isi sesuai urutan tiap aliran. (AC-3)
+    * [x] Bedakan kegagalan ukuran, kesiapan dan kapasitas tanpa mengubah antrean. (AC-2, AC-4)
+* [x] Verifikasi · `/check verify Pesan teks dan biner`
 * [ ] Uji · `/test Pesan teks dan biner`
 
 [Spesifikasi 0016](../specs/0016-pesan-teks-dan-biner.md)
