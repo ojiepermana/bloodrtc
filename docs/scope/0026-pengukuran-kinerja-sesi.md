@@ -9,11 +9,11 @@ Pengembang perlu dapat membandingkan kelancaran video, latensi pesan, kehilangan
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pengukuran kinerja sesi`
-* [ ] Kembangkan · `/develop Pengukuran kinerja sesi`
-    * [ ] Tetapkan lingkungan, beban, titik ukur dan rumus yang dapat diperiksa dengan data acuan. (AC-1, AC-2)
-    * [ ] Ukur media, pesan dan sumber daya proses selama kondisi stabil, gangguan dan pemulihan. (AC-2, AC-3, AC-4)
-    * [ ] Bandingkan percobaan yang setara dan laporkan kegagalan serta data hilang dalam catatan lokal. (AC-1, AC-4, AC-5)
-* [ ] Verifikasi · `/check verify Pengukuran kinerja sesi`
+* [x] Kembangkan · `/develop Pengukuran kinerja sesi`
+    * [x] Tetapkan lingkungan, beban, titik ukur dan rumus yang dapat diperiksa dengan data acuan. (AC-1, AC-2)
+    * [x] Ukur media, pesan dan sumber daya proses selama kondisi stabil, gangguan dan pemulihan. (AC-2, AC-3, AC-4)
+    * [x] Bandingkan percobaan yang setara dan laporkan kegagalan serta data hilang dalam catatan lokal. (AC-1, AC-4, AC-5)
+* [x] Verifikasi · `/check verify Pengukuran kinerja sesi`
 * [ ] Uji · `/test Pengukuran kinerja sesi`
 
 [Spesifikasi 0026](../specs/0026-pengukuran-kinerja-sesi.md)
