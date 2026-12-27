@@ -43,3 +43,55 @@ test "0007 AC-2 invalid tails and empty NALs fail before readiness" {
         }
     }
 }
+
+test "0007 BUG-001 malformed SPS or PPS preserves queued data and sequence" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let consent = secure_pair(mut s, mut peer)?
+        assert Rtc.send(peer.transport, loopback_peer(s), consent) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        let data: Vec<u8> = [0, 0, 1, 0x65, 1]
+        assert send_video(mut s, VideoFrame { data, timestamp_90khz: 0 })? == 1
+        let original = s.video_queue[0].clone()
+        let sequence = s.sequence
+        for headers in ["6868", "6767", "e768", "67e8"] {
+            let bytes = std.enc.hex_decode_vec(headers)?
+            let frame = VideoFrame { data, timestamp_90khz: 1, keyframe: true,
+                sps: bytes.view_of()[..1], pps: bytes.view_of()[1..] }
+            assert (try send_video(mut s, frame)) is .Err(.InvalidFrame)
+            assert s.sequence == sequence && s.video_queue.len() == 1
+            assert std.bytes.eq(s.video_queue[0], original)
+        }
+    }
+}
+
+test "0007 BUG-002 reserve every SPS fragment before admitting the frame" {
+    provide { Rtc } {
+        let s = create(Config { mtu: 41 }, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let consent = secure_pair(mut s, mut peer)?
+        assert Rtc.send(peer.transport, loopback_peer(s), consent) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        s.sequence = 10
+        let data: Vec<u8> = [0, 0, 1, 0x65, 1]
+        let pps: Vec<u8> = [0x68, 2]
+        // P = 21. Each FU-A carries 19 bytes after the original NAL header.
+        let sps = Vec.filled<u8>(2 + 2046 * 19, 0x11)
+        sps[0] = 0x67
+        let oversized = VideoFrame { data, keyframe: true, sps, pps, timestamp_90khz: 1 }
+        assert (try send_video(mut s, oversized)) is .Err(.FrameTooLarge)
+        assert s.sequence == 10 && s.video_queue.is_empty()
+        let exact = VideoFrame { data, keyframe: true, sps: sps.view_of()[..sps.len() - 1], pps, timestamp_90khz: 1 }
+        assert send_video(mut s, VideoFrame { data, timestamp_90khz: 0 })? == 1
+        assert (try send_video(mut s, exact)) is .Err(.QueueFull)
+        assert s.sequence == 11 && s.video_queue.len() == 1
+        flush_video(mut s)?
+        assert send_video(mut s, exact)? == 2048
+        assert s.sequence == 2059 && s.video_queue.len() == 2048
+    }
+}

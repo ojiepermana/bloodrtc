@@ -13,3 +13,7 @@ Astra 6.3 memeriksa jalur pengiriman di main sampai 4057b2c. Developer Sol 6.2 m
 `blood check`, `blood lint`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (65/65), kedua uji penerima dan `git diff --check` selesai dengan kode 0. Lint menyarankan menghapus Copy pada VideoFrame berukuran 72 byte. Copy dipertahankan agar kode pemanggil lama tetap berlaku. Buffer gambar dan parameter tetap dipinjam. Probe kini memilih H.264 secara eksplisit, sedangkan tes negosiasi juga memeriksa pilihan bawaan.
 
 Mode release juga lulus 2/2 uji penerima dan 30/30 skenario Chromium pada probe akhir. Perintah `./scripts/video-test.sh --release --engine native` dan `node scripts/browser-ipv4.mjs --release` selesai dengan kode 0.
+
+## Perbaikan cakupan
+
+Astra menambahkan [BUG-001](bugs/BUG-001.md) dan [BUG-002](bugs/BUG-002.md). Sol memeriksa perhitungan dan menjalankan `BLOOD_NO_VERDICT_CACHE=1 blood test --release --engine native -k 0007` dengan hasil 4/4. Pengujian Blood tanpa cache lulus 67/67, penerima SRTP 2/2 dan `blood check` lulus. Semua kode keluar 0. Kode produksi dan probe tetap sama.
