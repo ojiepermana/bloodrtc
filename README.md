@@ -20,6 +20,7 @@ Lingkungan uji awal memakai macOS arm64 dengan Blood 0.0.23, Command Line Tools,
 ./scripts/prepare-rtc.sh
 blood check
 blood test
+./scripts/session-test.sh
 ```
 
 Uji browser memerlukan Node.js, npm dan antarmuka LAN IPv4 aktif. Opsi `--browser` menyiapkan Playwright, Chromium dan FFmpeg secara lokal. Uji menggunakan dua gambar sintetis dan tidak menangkap layar.
@@ -32,6 +33,16 @@ node scripts/browser-ipv4.mjs
 [Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Tunggu `ChannelOpened("input")` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
+
+## Menutup sesi
+
+Satu pemilik menjalankan I/O. Pasang `defer release(move session)` segera setelah `create` berhasil. Pemilik boleh memanggil `close(mut session)` berulang kali. Hasil `Complete` berarti callback sudah kembali, antrean dibuang dan port UDP sudah dilepas. Sesi yang ditutup sebelum `answer` berhasil tidak mengirim pemberitahuan.
+
+* **Dari callback** gunakan `poll_with` untuk meminjam sesi dan panggil `close(mut owner)`. Hasilnya `Deferred`. Kembalilah dari callback agar pemilik dapat menyelesaikan penutupan. Menutup dari `TargetBitrate` awal membatalkan pemberitahuan `Connected`. Setiap sesi yang dimulai berakhir dengan satu `Disconnected(reason)`. Menutup lagi di dalam pemberitahuan ini juga menghasilkan `Deferred`.
+* **Dari thread lain** salin `close_handle(session)?` setelah `answer` berhasil. Panggilan `handle.close()` membangunkan pemilik dan menunggu `Complete`. Terus jalankan `poll` atau `poll_with` di pemilik hingga selesai. Jangan menunggu thread penutup dari callback atau memakai handle untuk menunggu di thread pemilik. Callback yang tidak pernah kembali menahan semua penunggu.
+* **Saat aktivasi gagal** perbaiki tawaran atau alamat lalu ulangi pada port yang sama jika sesi masih `Bound`, termasuk setelah `AnswerFailed`. Jika persiapan proteksi atau I/O gagal, `answer` mengembalikan `Protection` atau `Io` tanpa SDP. Buat sesi baru.
+
+`phase`, `stats` dan `local_port` kini memerlukan layanan `Rtc` untuk mendeteksi permintaan tutup dari luar. [Uji sesi](scripts/session-test.sh) menyalin paket ke direktori sementara agar simulasi kegagalan hanya berlaku selama pengujian.
 
 ## Mengaktifkan transport terlindungi
 

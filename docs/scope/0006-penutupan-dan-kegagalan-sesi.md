@@ -9,11 +9,11 @@ Aplikasi dapat membuat sesi, membaca port UDP yang dipilih sistem dan menutup se
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Penutupan dan kegagalan sesi`
-* [ ] Kembangkan · `/develop Penutupan dan kegagalan sesi`
-    * [ ] Kelola soket dari pembuatan hingga port dapat dipakai kembali, termasuk saat pembuatan gagal. (AC-1, AC-4)
-    * [ ] Terbitkan `Connected` paling banyak sekali dan `Disconnected` sekali saat sesi yang sudah dimulai berakhir. Izinkan penutupan dari callback. (AC-2, AC-3)
-    * [ ] Selesaikan penutupan berulang atau serentak tanpa menyisakan kiriman maupun callback. (AC-1, AC-3, AC-4)
-* [ ] Verifikasi · `/check verify Penutupan dan kegagalan sesi`
+* [x] Kembangkan · `/develop Penutupan dan kegagalan sesi`
+    * [x] Kelola soket dari pembuatan hingga port dapat dipakai kembali, termasuk saat pembuatan gagal. (AC-1, AC-4)
+    * [x] Terbitkan `Connected` paling banyak sekali dan `Disconnected` sekali saat sesi yang sudah dimulai berakhir. Izinkan penutupan dari callback. (AC-2, AC-3)
+    * [x] Selesaikan penutupan berulang atau serentak tanpa menyisakan kiriman maupun callback. (AC-1, AC-3, AC-4)
+* [x] Verifikasi · `/check verify Penutupan dan kegagalan sesi`
 * [ ] Uji · `/test Penutupan dan kegagalan sesi`
 
 [Spesifikasi 0006](../specs/0006-penutupan-dan-kegagalan-sesi.md)
