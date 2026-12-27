@@ -103,7 +103,10 @@ pub linear struct Session {
     priv ice: Ice
     priv sctp_port: u16 = 0
     priv association: Native = Native { raw: 0 }
+    priv streams: u16 = 0
     priv channel: Option<u16> = .None
+    priv channels: Map<u16, Channel> = Map.new<u16, Channel>()
+    priv opening: Map<u16, Channel> = Map.new<u16, Channel>()
     priv incoming: Vec<u8> = Vec.filled<u8>(65536, 0)
     priv outgoing: Vec<u8> = Vec.filled<u8>(16384, 0)
     priv partial: PartialMessage = PartialMessage {}
@@ -191,6 +194,8 @@ pub struct SessionStats {
     consent_until: Option<u64>
     rtt_ms: Option<f64>
     dtls_connected: bool
+    sctp_connected: bool
+    datachannel_open: bool
     connected: bool
     sr_attempts: u64
     rr_received: u64
@@ -222,6 +227,7 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
     let selected = s.ice.active != 0
     let live_path = selected && state != .Closing && state != .Closed
     let connected = state == .Connected
+    let sctp_connected = connected && s.streams != 0
     let bitrate = if s.close_token == 0 { 0u32 } else { s.pacer.target_bps }
     SessionStats {
         phase: state, negotiated: if s.close_token == 0 { .None } else { .Some(s.negotiated.clone()) },
@@ -231,6 +237,7 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
         rtt_ms: session_rtt(s),
         // Publish DTLS only once consent allows the installed protection to be used.
         dtls_connected: connected && s.protected, connected,
+        sctp_connected, datachannel_open: sctp_connected && s.channel.is_some(),
         sr_attempts: s.sr_attempts, rr_received: s.rr_received,
         pli_count: s.pli_count, fir_count: s.fir_count, nack_count: s.rtx.nack_count,
         slab_drops: s.pacer.slab_drops,
@@ -303,12 +310,10 @@ priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, E
     let event = Event.Disconnected(s.closing_reason ?? reason)
     if started { notify(mut s, event, handle) }
     s.observe = .None
-    if s.association.raw != 0 { Rtc.shutdown(s.association) }
-    s.association = Native { raw: 0 }
+    end_data(mut s, false)
     s.protected = false
     s.local = Identity {}
     s.remote = Identity {}
-    s.partial.bytes.truncate_zeroize(0)
     s.incoming.truncate_zeroize(0)
     s.outgoing.truncate_zeroize(0)
     s.audio_queue.clear()
@@ -319,7 +324,6 @@ priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, E
     s.twcc_history.clear()
     s.bwe = Bandwidth {}
     s.video_head = 0
-    s.channel = .None
     let transport = s.transport
     s.transport = Native { raw: 0 }
     s.phase = .Closed
@@ -397,77 +401,14 @@ priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     flush_dtls(mut s)?
 }
 
-priv fn opened(mut s: Session, sid: u16, bytes: [u8]) -> Option<Event> needs { Rtc } {
-    if s.channel.is_some() || sid >= 64 || sid % 2 != s.client.to_u16() || bytes.len() < 12 ||
-        bytes[0] != 3 || (bytes[1] & 127) > 2 { return .None }
-    if (bytes[1] & 127) == 0 && std.bytes.load_u32_be(bytes, 4) != 0 { return .None }
-    let label_end = 12 + std.bytes.load_u16_be(bytes, 8).to_u64()
-    let end = label_end + std.bytes.load_u16_be(bytes, 10).to_u64()
-    if end != bytes.len() || !std.bytes.eq(bytes[12..label_end], "input") ||
-        !std.bytes.is_valid_utf8_range(bytes, label_end, end) { return .None }
-    if Rtc.enqueue(s.association, sid, 50, [2u8]) != 1 { return .None }
-    s.channel = .Some(sid)
-    .Some(.ChannelOpened("input"))
-}
-
-// usrsctp delivers noninterleaved fragments. Drain a rejected record through
-// EOR so its suffix cannot be delivered as the next input.
-priv struct PartialMessage {
-    sid: u16 = 0
-    ppid: u32 = 0
-    bytes: Vec<u8> = []
-    discard: bool = false
-}
-
-priv fn assemble(mut part: PartialMessage, sid: u16, ppid: u32, data: [u8], end: bool) -> Option<Vec<u8>> {
-    if part.bytes.is_empty() {
-        part.sid = sid
-        part.ppid = ppid
-    }
-    if part.discard || part.sid != sid || part.ppid != ppid || data.len() > 262144 - part.bytes.len() {
-        part.bytes.truncate_zeroize(0)
-        part.discard = !end
-        return .None
-    }
-    part.bytes.push_bytes(data)
-    if !end { return .None }
-    .Some(std.mem.take(mut part.bytes))
-}
-
-priv fn next_message(mut s: Session) -> Option<Event> needs { Rtc } {
-    let sid = 0u16
-    let ppid = 0u32
-    let eor = 0i32
-    let n = Rtc.message(s.association, mut s.incoming, mut sid, mut ppid, mut eor)
-    if n < 0 {
-        Rtc.shutdown(s.association)
-        s.association = Native { raw: 0 }
-        s.channel = .None
-        s.partial.bytes.truncate_zeroize(0)
-        return .None
-    }
-    if n == 0 { return .None }
-    let data = s.incoming.view_of()[..n.to_u64()]
-    let .Some(bytes) = assemble(mut s.partial, sid, ppid, data, eor != 0) else { return .None }
-    if ppid == 50 { return opened(mut s, sid, bytes) }
-    let .Some(selected) = s.channel else { return .None }
-    if sid != selected { return .None }
-    if ppid == 51 && std.bytes.is_valid_utf8_range(bytes, 0, bytes.len()) { return .Some(.Message(bytes)) }
-    if ppid == 56 && bytes.len() == 1 && bytes[0] == 0 { return .Some(.Message([])) }
-    .None
-}
-
 priv fn receive_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     while true {
         let count = Rtc.read(s.transport, mut s.incoming)
         if count == -2 { fail .PeerClosed }
         if count < 0 { fail .Protection }
         if count == 0 { break }
-        if s.association.raw != 0 && count >= 12 {
-            let data = s.incoming.view_of()[..count.to_u64()]
-            if std.bytes.load_u16_be(data, 0) == s.sctp_port && std.bytes.load_u16_be(data, 2) == s.sctp_port {
-                Rtc.ingest(s.association, data)
-            }
+        if s.association.raw != 0 {
+            Rtc.ingest(s.association, s.incoming.view_of()[..count.to_u64()])
         }
     }
 }
