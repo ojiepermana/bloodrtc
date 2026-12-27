@@ -9,6 +9,15 @@ priv fn nominate_path(mut s: Session, peer: Session, now: u64) -> Vec<u8>
     receive_binding(peer, loopback_peer(s))?
 }
 
+priv fn received_video(peer: Session) -> bool needs { Rtc } {
+    let packet = Vec.filled<u8>(2048, 0)
+    let from = Endpoint {}
+    while Rtc.recv(peer.transport, mut packet, mut from, 10) > 0 {
+        if packet[0] >= 128 && packet[0] < 192 && packet[1] & 127 == 96 { return true }
+    }
+    false
+}
+
 test "0019 AC-1 AC-3 the first verified ClientHello fixes the path until DTLS finishes" {
     provide { Rtc } {
         for choose_b in [false, true] {
@@ -48,6 +57,11 @@ test "0019 AC-1 AC-3 the first verified ClientHello fixes the path until DTLS fi
             assert connected && s.ice.active == winner
             binding_packet(mut s, loopback_peer(b), held, Rtc.now())?
             assert s.ice.active == winner && stats(s).connected
+            let data: Vec<u8> = [0, 0, 1, 0x65, 1]
+            assert send_video(mut s, VideoFrame { data, timestamp_90khz: 0 })? == 1
+            flush_video(mut s)?
+            assert received_video(a) == !choose_b
+            assert received_video(b) == choose_b
         }
     }
 }
