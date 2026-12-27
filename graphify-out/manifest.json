@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798377060.0780592,
-    "seen": 1798377719.130933,
-    "ast_hash": "e16a2803192a3a3fc3e6643bcee159d2",
-    "semantic_hash": "e16a2803192a3a3fc3e6643bcee159d2"
+    "mtime": 1798379790.0841393,
+    "seen": 1798380030.713251,
+    "ast_hash": "d48d6f3ebe9b848b65c172517fa21b37",
+    "semantic_hash": "d48d6f3ebe9b848b65c172517fa21b37"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -546,10 +546,10 @@
     "semantic_hash": "f530c046608fc49759c88558560cad09"
   },
   "docs/scope/0020-pembatasan-alamat-tailscale.md": {
-    "mtime": 1798291144.0375056,
-    "seen": 1798292167.368994,
-    "ast_hash": "634ee039c0de51b2c8ef51098fe303ed",
-    "semantic_hash": "634ee039c0de51b2c8ef51098fe303ed"
+    "mtime": 1798379991.047648,
+    "seen": 1798380030.713252,
+    "ast_hash": "76a6a08d85de2218c06e15c1aa2c5b5a",
+    "semantic_hash": "76a6a08d85de2218c06e15c1aa2c5b5a"
   },
   "docs/scope/0021-renegosiasi-dalam-sesi-aktif.md": {
     "mtime": 1798291097.69321,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798379472.6320171,
-    "seen": 1798379501.336472,
-    "ast_hash": "66d4e87aa644523b7df6b5783cc6d29b",
-    "semantic_hash": "66d4e87aa644523b7df6b5783cc6d29b"
+    "mtime": 1798379991.0481732,
+    "seen": 1798380030.713254,
+    "ast_hash": "a6ea9ec33043d10b74e1e25cdb8b7ead",
+    "semantic_hash": "a6ea9ec33043d10b74e1e25cdb8b7ead"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -702,10 +702,10 @@
     "semantic_hash": "3adfbeffcf165ca3dcb1db9917175abd"
   },
   "docs/specs/0020-pembatasan-alamat-tailscale.md": {
-    "mtime": 1798290567.6759527,
-    "seen": 1798292167.369001,
-    "ast_hash": "c91c40b3151120b776d255de0e6baa60",
-    "semantic_hash": "c91c40b3151120b776d255de0e6baa60"
+    "mtime": 1798379991.048018,
+    "seen": 1798380030.713255,
+    "ast_hash": "72c2d1e1edca3a58cff7b64943ade952",
+    "semantic_hash": "72c2d1e1edca3a58cff7b64943ade952"
   },
   "docs/specs/0021-renegosiasi-dalam-sesi-aktif.md": {
     "mtime": 1798290567.6766474,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798379472.6324756,
-    "seen": 1798379501.336473,
-    "ast_hash": "85d97db5d991fbd825f2a1704d1b59ec",
-    "semantic_hash": "85d97db5d991fbd825f2a1704d1b59ec"
+    "mtime": 1798379991.0482974,
+    "seen": 1798380030.713255,
+    "ast_hash": "2004aca51eb20c8ce762c311e04bc17c",
+    "semantic_hash": "2004aca51eb20c8ce762c311e04bc17c"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -804,10 +804,10 @@
     "semantic_hash": "894af978f3aa154dc11edc87b34947e1"
   },
   "ice.blood": {
-    "mtime": 1798379237.428004,
-    "seen": 1798379501.336462,
-    "ast_hash": "ac471607a6ee579b158ecfe75dc0a348",
-    "semantic_hash": "ac471607a6ee579b158ecfe75dc0a348"
+    "mtime": 1798379638.1313586,
+    "seen": 1798380030.713245,
+    "ast_hash": "e70e8b116011501b111b8cdbaf3cb0d7",
+    "semantic_hash": "e70e8b116011501b111b8cdbaf3cb0d7"
   },
   "native/sctp.c": {
     "mtime": 1798375773.645473,
@@ -846,16 +846,16 @@
     "semantic_hash": "776252077970d49f7bc0a928d7b644b5"
   },
   "sdp.blood": {
-    "mtime": 1798376501.2993593,
-    "seen": 1798376811.0190132,
-    "ast_hash": "1fb862600971ada6f05e0fc96671d584",
-    "semantic_hash": "1fb862600971ada6f05e0fc96671d584"
+    "mtime": 1798379638.1308756,
+    "seen": 1798380030.7132459,
+    "ast_hash": "c33b3127b825922646e07d4d3b0439b5",
+    "semantic_hash": "c33b3127b825922646e07d4d3b0439b5"
   },
   "session.blood": {
-    "mtime": 1798377384.2107532,
-    "seen": 1798377719.130931,
-    "ast_hash": "0cc7bda22fe2e4407537fdddff73e51d",
-    "semantic_hash": "0cc7bda22fe2e4407537fdddff73e51d"
+    "mtime": 1798379676.7979822,
+    "seen": 1798380030.7132459,
+    "ast_hash": "4393c7dd5ab7fe858b2fe8180ffce752",
+    "semantic_hash": "4393c7dd5ab7fe858b2fe8180ffce752"
   },
   "session_tests.blood": {
     "mtime": 1798376354.1588259,
@@ -948,10 +948,10 @@
     "semantic_hash": "a8ada5452fca2d1fe13d1b9e56f1c1dc"
   },
   "ice_tests.blood": {
-    "mtime": 1798376483.1873307,
-    "seen": 1798376811.019011,
-    "ast_hash": "c18fec8048830ca30fa7c064df837379",
-    "semantic_hash": "c18fec8048830ca30fa7c064df837379"
+    "mtime": 1798379701.8915575,
+    "seen": 1798380030.713245,
+    "ast_hash": "b0e8c1a75d8e5ee5390efa8af0572e6f",
+    "semantic_hash": "b0e8c1a75d8e5ee5390efa8af0572e6f"
   },
   "docs/scope/0004-pemilihan-peer-dan-persetujuan-ice/bugs/BUG-001.md": {
     "mtime": 1798331765.999973,
@@ -1026,10 +1026,10 @@
     "semantic_hash": "b43382b2bffc5076b8581fe2553ddf21"
   },
   "CHANGELOG.md": {
-    "mtime": 1798347604.0922465,
-    "seen": 1798347713.3821282,
-    "ast_hash": "8bb16a9458d4db808eecc099fb2142fc",
-    "semantic_hash": "8bb16a9458d4db808eecc099fb2142fc"
+    "mtime": 1798379790.084672,
+    "seen": 1798380030.713247,
+    "ast_hash": "ae8344e54d681be9f5fcc41f8261b2d7",
+    "semantic_hash": "ae8344e54d681be9f5fcc41f8261b2d7"
   },
   "docs/scope/0005-identitas-peer-dan-proteksi-transport/bugs/BUG-001.md": {
     "mtime": 1798347212.0253694,
@@ -1080,10 +1080,10 @@
     "semantic_hash": "1bb82ae80a7a5c55c4f3d53c300ef5ea"
   },
   "scripts/session-test.sh": {
-    "mtime": 1798379052.268772,
-    "seen": 1798379501.336465,
-    "ast_hash": "30fea45024ecdb9cf456461e2639a07d",
-    "semantic_hash": "30fea45024ecdb9cf456461e2639a07d"
+    "mtime": 1798379735.3198593,
+    "seen": 1798380030.7132459,
+    "ast_hash": "2c20321faf625e6acad2ab1c15d85785",
+    "semantic_hash": "2c20321faf625e6acad2ab1c15d85785"
   },
   "docs/scope/0006-penutupan-dan-kegagalan-sesi/bugs/BUG-001.md": {
     "mtime": 1798354899.9731603,
@@ -1626,10 +1626,10 @@
     "semantic_hash": "e4a0c90fa805b50e574e36f9f53274c4"
   },
   "address.blood": {
-    "mtime": 1798376501.2995358,
-    "seen": 1798376811.019009,
-    "ast_hash": "63096e94a9437bb29814b2eb7806d94a",
-    "semantic_hash": "63096e94a9437bb29814b2eb7806d94a"
+    "mtime": 1798379638.128863,
+    "seen": 1798380030.7132428,
+    "ast_hash": "f8a190b137b136d46c476cbe60f9ef46",
+    "semantic_hash": "f8a190b137b136d46c476cbe60f9ef46"
   },
   "docs/scope/0018-ipv6-dan-operasi-dua-keluarga-alamat/development-report.md": {
     "mtime": 1798376544.3666945,
@@ -1714,5 +1714,35 @@
     "seen": 1798379501.336472,
     "ast_hash": "b0621cb3d2f121837bcc1416157083fa",
     "semantic_hash": "b0621cb3d2f121837bcc1416157083fa"
+  },
+  "docs/scope/0020-pembatasan-alamat-tailscale/development-report.md": {
+    "mtime": 1798379819.1153593,
+    "seen": 1798380030.713253,
+    "ast_hash": "16a26a1886d0b442821609921cac9bc2",
+    "semantic_hash": "16a26a1886d0b442821609921cac9bc2"
+  },
+  "docs/scope/0020-pembatasan-alamat-tailscale/final-report.md": {
+    "mtime": 1798380007.2705417,
+    "seen": 1798380030.713253,
+    "ast_hash": "62636e521e6848789a85eea023e42edf",
+    "semantic_hash": "62636e521e6848789a85eea023e42edf"
+  },
+  "docs/scope/0020-pembatasan-alamat-tailscale/resume-report.md": {
+    "mtime": 1798379637.3082602,
+    "seen": 1798380030.713253,
+    "ast_hash": "af9d06ca09270d723276d7203c3df45f",
+    "semantic_hash": "af9d06ca09270d723276d7203c3df45f"
+  },
+  "docs/scope/0020-pembatasan-alamat-tailscale/review-report.md": {
+    "mtime": 1798379882.6338243,
+    "seen": 1798380030.713254,
+    "ast_hash": "60a342c5d7ecad6c9a8a5ffa06864b7e",
+    "semantic_hash": "60a342c5d7ecad6c9a8a5ffa06864b7e"
+  },
+  "docs/scope/0020-pembatasan-alamat-tailscale/test-report.md": {
+    "mtime": 1798379990.493012,
+    "seen": 1798380030.713254,
+    "ast_hash": "a63fc0d08cb64cbfb61ee1d7c0bea4fa",
+    "semantic_hash": "a63fc0d08cb64cbfb61ee1d7c0bea4fa"
   }
 }
