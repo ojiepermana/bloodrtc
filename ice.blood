@@ -25,6 +25,9 @@ priv struct Ice {
     deadline: u64 = std.u64.MAX
     handshake_until: u64 = 0
     next_check: u64 = 0
+    // Until confirmation, remember the last successful send per possible
+    // initial path, even if the corresponding transaction was consumed.
+    last_sent: Map<u64, u64> = Map.new<u64, u64>()
     rtt_ms: u64 = 0
     pending: Vec<Check> = []
 }
@@ -119,6 +122,8 @@ priv fn check(mut s: Session, endpoint: u64, now: u64, purpose: CheckPurpose) ne
     if sent <= 0 { return }
     if purpose == .Active && s.ice.confirmed {
         s.ice.next_check = now + consent_interval(std.bytes.load_u16_be(id, 0))
+    } else if purpose == .Active || s.ice.active == 0 {
+        s.ice.last_sent.insert(endpoint, now)
     }
     let generation = s.ice.generation
     remember(mut s.ice, Check { id, sent: now, endpoint, generation, purpose })
@@ -143,6 +148,7 @@ priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { Disconnect
 // Invalidate every check for a removed address, even if a subsequent
 // nomination immediately reuses the very same IP and port.
 priv fn remove_candidate(mut ice: Ice, endpoint: u64) {
+    let _ = ice.last_sent.remove(endpoint)
     if (try ice.candidates.index_of(endpoint)) is .Ok(i) {
         let _ = ice.candidates.try_remove(i)
     }
@@ -154,6 +160,7 @@ priv fn remove_candidate(mut ice: Ice, endpoint: u64) {
 priv fn select_initial(mut s: Session, endpoint: u64, now: u64) {
     s.ice.generation += 1
     s.ice.pending.clear()
+    s.ice.last_sent = Map.new<u64, u64>()
     remove_candidate(mut s.ice, endpoint)
     s.ice.active = endpoint
     s.ice.deadline = now + 30000
@@ -272,6 +279,7 @@ priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) ne
         if !reply.mapped || reply.code != 0 { return }
         let sent = tx.sent
         s.ice.pending[i].endpoint = 0
+        let latest = s.ice.last_sent.lookup(endpoint) ?? sent
         if s.ice.active == 0 {
             select_initial(mut s, endpoint, now)
         } else if !active {
@@ -281,8 +289,10 @@ priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) ne
             return
         }
         if !s.ice.confirmed {
-            // Cadence is measured between sends, consent from receipt.
-            s.ice.next_check = sent + consent_interval(std.bytes.load_u16_be(id, 0))
+            // A delayed reply measures RTT for its own transaction, but
+            // renewal cadence starts at the most recent successful retry.
+            s.ice.next_check = latest + consent_interval(std.bytes.load_u16_be(id, 0))
+            s.ice.last_sent = Map.new<u64, u64>()
         }
         s.ice.confirmed = true
         s.ice.rtt_ms = now - sent

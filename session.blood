@@ -74,6 +74,7 @@ pub linear struct Session {
     priv remote: Identity = Identity {}
     priv phase: Phase = .Bound
     priv in_callback: bool = false
+    priv pending_disconnect: Option<Event> = .None
     priv observe: Option<fn(Event) -> ()>
     priv negotiated: Negotiated = Negotiated {}
     priv client: i32 = 0
@@ -153,6 +154,7 @@ pub fn stats(s: Session) -> SessionStats {
         confirmed: live_path && s.ice.confirmed,
         consent_until: if live_path { .Some(s.ice.deadline) } else { .None },
         rtt_ms: if s.ice.confirmed { .Some(s.ice.rtt_ms.to_f64()) } else { .None },
+        // Publish DTLS only once consent allows the installed protection to be used.
         dtls_connected: connected && s.protected, connected
     }
 }
@@ -212,7 +214,10 @@ priv fn deadlines(s: Session, now: u64) fails { DisconnectReason } {
 
 priv fn ready(mut s: Session) needs { Rtc } fails { RtcError } {
     if s.ice.active != 0 && Rtc.now() >= s.ice.deadline {
-        let _ = finish(mut s, .ConsentExpired)
+        // finish notifies the observer and releases the transport immediately.
+        // Keep just the owned event for the I/O owner.
+        let last = finish(mut s, .ConsentExpired)
+        s.pending_disconnect = .Some(last)
         fail .Closed
     }
     if s.phase != .Connected || !s.ice.confirmed { fail .NotReady }
@@ -378,7 +383,11 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
 
 /// Drive the single I/O owner regularly, including while idle. Waits at most
 /// 25 ms. Notifications go to the optional observer and are returned owned.
+/// If a send detected expired consent, return that final event once before Closed.
 pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
+    if !s.in_callback && s.pending_disconnect.is_some() {
+        return std.mem.replace(mut s.pending_disconnect, .None)
+    }
     live(s)?
     if s.phase == .Bound || s.in_callback { fail .WrongState }
     let event = try { step(mut s, wait_ms)? } catch {
@@ -406,8 +415,12 @@ pub fn poll_with(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> (
     s.in_callback = true
     handle(mut s, event)
     s.in_callback = false
-    if s.phase == .Closing {
-        let last = finish(mut s, .LocalClose)
+    let terminal: Option<Event> = if s.phase == .Closing {
+        .Some(finish(mut s, .LocalClose))
+    } else {
+        std.mem.replace(mut s.pending_disconnect, .None)
+    }
+    if terminal is .Some(last) {
         s.in_callback = true
         handle(mut s, last)
         s.in_callback = false

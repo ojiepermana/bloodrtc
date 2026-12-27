@@ -37,7 +37,9 @@ Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah
 
 Gunakan [`stats(session)`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sudah ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan `ChannelOpened("input")` sebelum membalas pesan.
 
-`consent_until` memakai jam monoton `Rtc.now()`. Batas awalnya 30 detik sejak jalur dipilih. Hanya balasan sukses yang sah dari IP dan port aktif untuk transaksi yang masih berlaku yang memperpanjang izin 30 detik. Penolakan 403 dari calon menghapus calon itu. Penolakan 403 yang sah dari tujuan aktif menutup sesi dengan `ConsentRevoked`. Saat tenggat tercapai, sesi ditutup dengan `ConsentExpired`. Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada media.
+`consent_until` memakai jam monoton `Rtc.now()`. Batas awalnya 30 detik sejak jalur dipilih. Hanya balasan sukses yang sah dari IP dan port aktif untuk transaksi yang masih berlaku yang memperpanjang izin 30 detik. Penolakan 403 yang sah dari calon menghapus calon itu. Penolakan yang sama dari tujuan aktif menutup sesi dengan `ConsentRevoked`. Saat tenggat tercapai, sesi ditutup dengan `ConsentExpired`.
+
+Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada media. Jika fungsi kirim mendeteksi kedaluwarsa lebih dulu, transport langsung dilepas. Ambil `Disconnected(ConsentExpired)` sekali lewat `poll` berikutnya. Jika itu terjadi di dalam callback `poll_with`, callback menerima peristiwa terakhir sebelum `poll_with` selesai.
 
 ## Membaca jawaban SDP
 
