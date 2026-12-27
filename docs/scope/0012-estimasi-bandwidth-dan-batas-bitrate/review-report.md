@@ -1,3 +1,32 @@
+# Ulasan terkini scope 0012, main, 2026-12-27
+
+**Putusan: Blocked.** Satu penghambat AC-3 masih terbuka. Perbaikan BUG-001 menutup skenario yang diuji, tetapi belum menangani saat belum ada acuan laporan sebelum nomor jaringan dipakai kembali.
+
+**Peninjau** `gpt-6.1-terra` high. Penulis `gpt-6.3-astra` dan `gpt-6.2-sol`. **Cakupan** 21 berkas pada `main`, rentang `ebf923b..d988781`, termasuk perbaikan BUG-001.
+
+## Penghambat
+
+### Generasi tetap ambigu ketika belum ada acuan, `twcc.blood:27`
+
+**Masalah.** Kirim nomor 1, jangan terima laporan TWCC apa pun, lalu kirim nomor 65.537 yang memakai nomor jaringan 1. `sent_mask` mengenali pemakaian ulang, tetapi `last_ref` masih kosong sehingga `prior_ref` diisi `std.i64.MIN`. Laporan pertama yang terlambat untuk nomor 1 lama akan lolos pemeriksaan di `twcc.blood:97`, karena acuan pertamanya bernilai nol dan lebih besar daripada nilai minimum tersebut. `match_delivery` kemudian menandai 65.537 sebagai diterima dan memasangkan ukuran serta waktu kirim barunya dengan laporan lama. Laporan sebenarnya untuk 65.537 tidak lagi dihitung.
+
+**Dampak.** Ini melanggar AC-3 dan persyaratan mengabaikan generasi ambigu. Estimator dapat mengakui byte yang belum tiba dan mengambil sampel waktu yang salah, sehingga target dan laju kirim dapat berubah berdasarkan laporan lama.
+
+**Saran.** Pertahankan keadaan ambigu ketika nomor dipakai ulang tanpa acuan yang cukup, dan jangan mengakui generasi berdasarkan laporan yang tidak dapat dibedakan. Tambahkan uji ketika tidak ada laporan sama sekali sebelum perputaran penuh, dan periksa penghitung, byte, waktu serta target. Uji juga laporan lama yang acuannya lebih maju daripada acuan terakhir yang diketahui saat pengiriman baru, karena acuan terakhir saja tidak membuktikan waktu laporan yang tertunda.
+
+## Bukti dan cakupan
+
+* **AC-1.** Batas diterapkan sebagai pasangan, statistik dan callback memakai target yang sama. Tes mencakup normalisasi dan perubahan batas.
+* **AC-2.** Kode menghubungkan RTT ICE yang terverifikasi dengan aktivasi dan menurunkan target saat frame terlalu besar. Laporan pengembangan mencatat pengujian peer IPv4 dan keadaan tanpa TWCC.
+* **AC-3.** Dekoder memvalidasi laporan sebelum pemrosesan. `BLOOD_NO_VERDICT_CACHE=1 blood test -k 'late overlapping'` lulus 1 dari 1 pada sumber ini. Namun kedua variasi tes menerima laporan nomor 2 sebelum nomor 65.537 dikirim, sehingga tidak mencakup keadaan `last_ref` kosong. Temuan di atas berdasarkan penelusuran kode, belum direproduksi dengan tes baru dalam ulasan ini.
+* **AC-4.** Tes dan laporan pengembangan mencakup antrean bertambah, kehilangan, pemulihan serta pengaruh pada pacer. Tidak ada temuan tambahan pada peninjauan jalur ini.
+
+`git diff --check ebf923b..d988781` lulus. Riwayat di bawah adalah ulasan sebelumnya dan bukan putusan terkini.
+
+---
+
+## Riwayat ulasan sebelumnya
+
 # Ulasan scope 0012, main, 2026-12-27
 
 **Peninjau** `gpt-6.2-sol` high. `gpt-6.3-astra` menulis implementasi dan pengujian.
