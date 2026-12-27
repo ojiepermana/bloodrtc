@@ -1,6 +1,6 @@
 # Ulasan, main, 2026-12-27
 
-**Peninjau**: Codex GPT-6 (penulis produksi: Sol 6.2; tes dan dokumentasi: Astra 6.3)
+**Peninjau**: Codex Terra 6.1 high (penulis produksi: Sol 6.2; tes dan dokumentasi: Astra 6.3)
 **Cakupan**: 12 berkas, perubahan 43f27f0..e63122f
 **Putusan**: Changes requested
 
@@ -30,3 +30,13 @@ Perubahan menghubungkan NACK terautentikasi ke riwayat RTP dan mengirim paket RT
 Tes mencakup negosiasi, SSRC asing, autentikasi dan replay, deduplikasi, batas usia dan slot riwayat, jeda, anggaran serta kegagalan UDP. Jalur RTX tanpa TWCC belum dicakup seperti dijelaskan di atas. Peninjauan ini tidak menjalankan ulang tes.
 
 - [x] Ulasan independen AC-1 sampai AC-4 selesai.
+
+## Tindak lanjut independen TEST-001 · 2026-12-27
+
+**Peninjau**: Codex Terra 6.1 high (penulis produksi: Sol 6.2; tes dan dokumentasi: Astra 6.3)
+**Cakupan**: 2 berkas, perubahan 3be7cb7..c2cd295
+**Putusan**: Approve
+
+**Disposisi TEST-001**: Selesai. Uji penerima kini menegosiasikan sesi tanpa TWCC untuk RTP tanpa ekstensi dan untuk ekstensi playout delay saja. NACK terautentikasi menghasilkan paket RTX yang dibuka oleh peer; uji memeriksa posisi OSN 513, muatan, marker, timestamp, SSRC dan nomor RTX, serta memastikan urutan dan riwayat TWCC tidak berubah. Kombinasi ini menutup celah AC-2 yang ditemukan pada ulasan sebelumnya. Tidak ditemukan masalah baru dalam tindak lanjut yang diperiksa.
+
+**Bukti pengujian**: `scripts/video-test.sh` dijalankan pada c2cd295 dan berhasil: 5 dipilih, 5 dijalankan, 5 lulus, 0 gagal. Ulasan ini tidak menjalankan ulang pemeriksaan lain yang tercatat dalam laporan pengembangan.
