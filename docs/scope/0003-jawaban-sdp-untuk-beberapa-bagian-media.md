@@ -14,7 +14,7 @@ Satu jawaban SDP menyatukan video, audio opsional dan DataChannel opsional pada 
     * [x] Gunakan arah, PT dan ekstensi hasil negosiasi sejak paket pertama. (AC-3)
     * [x] Bedakan penolakan satu bagian dari kegagalan seluruh tawaran. Izinkan percobaan ulang. (AC-1, AC-4)
 * [x] Verifikasi · `/check verify Jawaban SDP untuk beberapa bagian media`
-* [ ] Uji · `/test Jawaban SDP untuk beberapa bagian media`
+* [x] Uji · `/test Jawaban SDP untuk beberapa bagian media`
 
 [Spesifikasi 0003](../specs/0003-jawaban-sdp-untuk-beberapa-bagian-media.md)
 
