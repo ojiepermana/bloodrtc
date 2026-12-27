@@ -234,3 +234,43 @@ test "0012 AC-3 ignore ambiguous feedback when a transport number returns after 
         assert s.bwe.received == 2 && s.bwe.acked_bytes == 1500
     }
 }
+
+test "0012 AC-3 BUG-001 reject late overlapping feedback before the new generation" {
+    provide { Rtc } {
+        for reported in [false, true] {
+            let s = bandwidth_session()?
+            defer release(move s)
+            video_datagram_sent(mut s, 1, 700, 1000, false)
+            video_datagram_sent(mut s, 2, 300, 2000, false)
+            if reported {
+                let _ = twcc_feedback(mut s, arrival_report(1, 1, 10, 0x2001, [4u8]), 3000)
+            }
+            let _ = twcc_feedback(mut s, arrival_report(2, 1, 11, 0x2001, [4u8]), 66000)
+            let before = s.bwe.acked_bytes
+            let original_time = s.bwe.path.last_arrival_us
+            let target = stats(s).target_bitrate_bps
+            for n in [16385u64, 32769, 49153] {
+                video_datagram_sent(mut s, n, 700, n * 250, false)
+            }
+            video_datagram_sent(mut s, 65537, 800, 20000000, true)
+            let old = arrival_report(1, 2, if reported { 11u32 } else { 10u32 }, 0x2002, [1u8, 3])
+            let _ = twcc_feedback(mut s, old, 20001000)
+            assert s.bwe.acked_bytes == before && s.bwe.path.last_arrival_us == original_time
+            assert stats(s).target_bitrate_bps == target
+            let _ = twcc_feedback(mut s, arrival_report(1, 1, 323, 0x2001, [4u8]), 20002000)
+            assert s.bwe.acked_bytes == before + 800
+        }
+    }
+}
+
+test "0012 AC-3 allow a shared reference when only the history slot has wrapped" {
+    provide { Rtc } {
+        let s = bandwidth_session()?
+        defer release(move s)
+        video_datagram_sent(mut s, 49152, 100, 1000, false)
+        let _ = twcc_feedback(mut s, arrival_report(49152, 1, 12, 0x2001, [4u8]), 2000)
+        video_datagram_sent(mut s, 65536, 200, 3000, true)
+        let _ = twcc_feedback(mut s, arrival_report(0, 1, 12, 0x2001, [16u8]), 4000)
+        assert s.bwe.received == 2 && s.bwe.acked_bytes == 300
+    }
+}

@@ -12,3 +12,7 @@ Tugas bwe pada main, basis `ebf923b`. Rancangan mengikuti [spesifikasi 0012](../
 `blood check`, `blood lint`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (101/101), `scripts/video-test.sh --main10` (12/12, Y=513), kompilasi serta eksekusi `scripts/transport_test.c` (5/5) dan program C `test_bwe` keluar 0. Lint mempertahankan saran lama untuk ukuran VideoFrame. Tes yang dahulu mengharapkan penolakan pasangan terbalik mengikuti normalisasi AC-1. Dua tes antrean membatasi maksimum ke 4 Mbps agar kredit tetap sesuai skenario meski RTT positif.
 
 Chromium diuji kembali pada tahap uji independen karena perubahan terakhir menambahkan pemeriksaan generasi nomor TWCC. Verifikasi utama di atas memakai sumber sesudah perubahan itu. Di scope, tahap pengembangan beserta tiga langkah dan verifikasi dicentang.
+
+## Pemeriksaan setelah perbaikan
+
+[BUG-001](bugs/BUG-001.md) mengungkap kasus laporan pertama yang terlambat setelah satu putaran penuh. Sol 6.2 high memperbaiki pencocokan generasi. Astra 6.3 high memeriksa ulang reproduksi. Pada sumber terintegrasi, `blood check`, `blood lint`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (103/103), `scripts/video-test.sh --main10` (12/12) dan transport (5/5) lulus. Laporan lama mempertahankan 300 byte hingga laporan baru mengakui tambahan 800 byte.

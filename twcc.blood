@@ -12,7 +12,7 @@ priv struct DeliverySlot {
     loss_until: u64 = 0
     loss_window: u64 = 0
     prior_ref: i64 = std.i64.MIN
-    reported_ref: i64 = std.i64.MIN
+    sent_mask: u64 = 0
 }
 
 priv fn track_transport_send(mut b: Bandwidth, number: u64, bytes: u64, sent_us: u64) {
@@ -20,9 +20,13 @@ priv fn track_transport_send(mut b: Bandwidth, number: u64, bytes: u64, sent_us:
     b.newest = std.num.max(b.newest, number)
     if b.newest - number < 16384 {
         let index = number % 16384
-        let prior_ref = b.slots[index].reported_ref
+        // Four wire numbers share each slot. Remember which were sent
+        // even if their feedback never arrived before the slot was reused.
+        let bit = 1u64 << ((number % 65536) / 16384)
+        let sent_mask = b.slots[index].sent_mask
+        let prior_ref = if (sent_mask & bit) != 0 && b.last_ref.is_some() { b.ref_us } else { std.i64.MIN }
         b.slots[index] = DeliverySlot { number, loss_until: sent_us + 1500000,
-            prior_ref, reported_ref: prior_ref }
+            prior_ref, sent_mask: sent_mask | bit }
     }
     b.sent_bps = update_rate(mut b.sent, sent_us, bytes)
 }
@@ -88,20 +92,18 @@ priv fn match_delivery(mut b: Bandwidth, sequence: u16, status: u8, ref_us: i64,
     let index = number % 16384
     let slot = b.slots[index]
     if slot.number != number || slot.state == .Received { return .None }
-    // After a full wire wrap, a report no newer than the previous
-    // occupant's feedback cannot identify the new generation reliably.
-    if number >= 65536 && ref_us <= slot.prior_ref { return .None }
+    // Freeze the reference at send time so later feedback for nearby
+    // packets cannot invalidate a correction in this generation.
+    if ref_us <= slot.prior_ref { return .None }
     if status == 0 {
         if slot.state == .Missing { return .None }
         b.slots[index].state = .Missing
-        b.slots[index].reported_ref = ref_us
         if now_us >= slot.loss_until { return .None }
         b.slots[index].loss_window = b.window
         b.missing += 1
     } else {
         if slot.state == .Missing && slot.loss_window == b.window { b.missing -= 1 }
         b.slots[index].state = .Received
-        b.slots[index].reported_ref = std.num.max(slot.reported_ref, ref_us)
         b.received = add_total(b.received, 1)
         b.window_received += 1
     }
