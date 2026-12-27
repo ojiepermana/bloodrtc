@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: In Progress
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0016](../scope/0016-pesan-teks-dan-biner.md) · Beta
 

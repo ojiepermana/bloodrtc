@@ -1,4 +1,4 @@
-# 0016. Pesan teks dan biner · in-progress
+# 0016. Pesan teks dan biner · done
 
 [Indeks scope](index.md) · DataChannel · Fase 6. Pesan
 
@@ -14,7 +14,9 @@ Aplikasi dapat mengirim teks UTF-8 atau biner, termasuk pesan kosong, dan meneri
     * [x] Cadangkan ruang untuk semua fragmen dan rakit kembali isi sesuai urutan tiap aliran. (AC-3)
     * [x] Bedakan kegagalan ukuran, kesiapan dan kapasitas tanpa mengubah antrean. (AC-2, AC-4)
 * [x] Verifikasi · `/check verify Pesan teks dan biner`
-* [ ] Uji · `/test Pesan teks dan biner`
+* [x] Uji · `/test Pesan teks dan biner`
+
+[Implementasi](../../datachannel.blood) · [Verifikasi](0016-pesan-teks-dan-biner/development-report.md) · [Ulasan](0016-pesan-teks-dan-biner/review-report.md) · [Pengujian](0016-pesan-teks-dan-biner/test-report.md)
 
 [Spesifikasi 0016](../specs/0016-pesan-teks-dan-biner.md)
 
