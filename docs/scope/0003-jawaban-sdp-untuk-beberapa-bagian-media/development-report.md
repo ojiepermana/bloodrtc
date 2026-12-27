@@ -29,3 +29,11 @@ Semua perintah berikut berakhir dengan kode 0 di akar paket.
 | `node --check scripts/browser-ipv4.mjs` dan `node scripts/browser-ipv4.mjs` | Sintaks valid, 19 skenario lulus termasuk LAN, penolakan 403 dan kedaluwarsa izin |
 
 Verifikasi AC-1 sampai AC-4 lulus. Kotak pengembangan, ketiga butirnya dan verifikasi ditandai pada [scope](../0003-jawaban-sdp-untuk-beberapa-bagian-media.md). Ulasan independen dan pengujian ulang berikutnya memiliki laporan tersendiri.
+
+## Perbaikan sesudah ulasan pertama
+
+Reviewer Sol menemukan dua benturan dalam grup dan satu kekurangan cakupan. Developer Astra memperbaiki pemilihan PT Opus serta validasi ID ekstensi. Leader menambahkan empat tes. Rincian ada di [BUG-001](bugs/BUG-001.md), [BUG-002](bugs/BUG-002.md) dan [BUG-003](bugs/BUG-003.md).
+
+Pada salinan sumber `25b8bac`, 3 dari 16 tes 0003 gagal sesuai temuan. Setelah perbaikan, 16 dari 16 lulus. `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test`, `BLOOD_NO_VERDICT_CACHE=1 blood test --engine native --release` dan `blood lint` berakhir dengan kode 0, masing masing suite menjalankan 33 tes tanpa cache. Lint tidak menemukan masalah.
+
+Pengulangan tiga skenario pertama dari `scripts/browser-ipv4.mjs` melalui salinan sementara `node focused.mjs` berakhir dengan kode 0 pada percobaan `70d5ec64-23c9-472f-a724-a618e32ee54e`. PT 112, ID jeda 9 lalu 5, ID TWCC 3, tampilan merah lalu biru, dan nol kiriman saat video mati tetap sesuai. Tester menjalankan seluruh suite pada revisi setelah persetujuan ulang.

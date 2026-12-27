@@ -236,3 +236,71 @@ test "0003 AC-4 unsupported video and audio alone allow retry without MID or gro
         assert id > 0 && id <= 0x7fffffffffffffff && origin[2] == "2"
     }
 }
+
+test "0003 AC-1 AC-2 BUNDLE rejects Opus when its only PT belongs to video or RTX" {
+    provide { Rtc } {
+        for rtx in [false, true] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let offer = bundled_offer()
+            if rtx {
+                offer = offer.replace("SAVPF 96\r\n", "SAVPF 96 111\r\na=rtpmap:111 rtx/90000\r\na=fmtp:111 apt=96\r\n")
+            } else { offer = offer.replace("111", "96") }
+            let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+            assert a.sdp.contains("a=group:BUNDLE v d\r\n") && a.sdp.contains("m=audio 0 ")
+            assert !a.negotiated.audio_enabled && a.negotiated.audio_pt.is_none()
+            assert a.negotiated.video.pt == 96 && a.negotiated.has_application
+            if rtx { assert a.negotiated.video.rtx_pt is .Some(111) }
+        }
+    }
+}
+
+test "0003 AC-3 BUNDLE can select another listed Opus PT without inheriting stereo" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = bundled_offer().replace("111", "96").replace("SAVPF 96 0", "SAVPF 96 112")
+        offer = offer.replace("a=fmtp:96 stereo=1", "a=fmtp:96 stereo=1\r\na=rtpmap:112 opus/48000/2")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert a.negotiated.audio_pt is .Some(112) && !a.negotiated.audio_stereo
+        assert a.sdp.contains("a=rtpmap:112 opus/48000/2") && !a.sdp.contains("a=rtpmap:96 opus/")
+    }
+}
+
+test "0003 AC-3 AC-4 BUNDLE forbids ambiguous extension IDs across accepted RTP sections" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let offer = bundled_offer().replace("a=mid:v", "a=mid:v\r\na=extmap:3 http://www.webrtc.org/experiments/rtp-hdrext/playout-delay")
+        offer = offer.replace("a=mid:a", "a=mid:a\r\na=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01")
+        assert (try answer(mut s, offer, ip)) is .Err(.InvalidOffer)
+        assert phase(s) == .Bound
+        let a = answer(mut s, offer.replace("extmap:3 http://www.ietf", "extmap:4 http://www.ietf"), ip)?
+        assert a.negotiated.audio_enabled && a.negotiated.video.playout_delay_ext_id is .Some(3)
+        assert a.negotiated.video.twcc_ext_id.is_none()
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        let b = answer(mut other, offer.replace("a=bundle-only\r\n", ""), ip)?
+        assert !b.negotiated.audio_enabled && b.negotiated.video.playout_delay_ext_id is .Some(3)
+    }
+}
+
+test "0003 AC-4 BUNDLE stores the first 16 valid unique remote UDP destinations" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = bundled_offer().replace("a=bundle-only", "a=candidate:1 1 udp 99 127.0.0.1 9000 typ host")
+        offer.push("a=candidate:2 1 tcp 99 127.0.0.1 9001 typ host\r\n")
+        offer.push("a=candidate:3 1 udp 99 127.0.0.1 0 typ host\r\n")
+        offer.push("a=candidate:4 1 udp 99 ::ffff:127.0.0.1 10000 typ host\r\n")
+        for i in 10000..10017 {
+            offer.push("a=candidate:$i 1 udp 99 127.0.0.1 $i typ host\r\n")
+        }
+        let _ = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert s.ice.candidates.len() == 16
+        for i in 0..16 {
+            assert s.ice.candidates[i] == (0x7f000001u64 << 16) + 10000 + i
+        }
+    }
+}
