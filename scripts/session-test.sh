@@ -147,11 +147,36 @@ int32_t brtc_rebind(uint16_t port) {
     close(fd);
     return ok;
 }
+// This isolated OpenSSL server requires the client to echo its fresh cookie.
+static _Thread_local unsigned char challenge[16];
+static _Thread_local int cookie_verified;
+static int fixture_generate_cookie(SSL *ssl, unsigned char *cookie, unsigned int *len) {
+    (void)ssl;
+    if (RAND_bytes(challenge, sizeof(challenge)) != 1) return 0;
+    memcpy(cookie, challenge, sizeof(challenge));
+    *len = sizeof(challenge);
+    return 1;
+}
+static int fixture_verify_cookie(SSL *ssl, const unsigned char *cookie, unsigned int len) {
+    (void)ssl;
+    cookie_verified = len == sizeof(challenge) && CRYPTO_memcmp(cookie, challenge, len) == 0;
+    return cookie_verified;
+}
+void brtc_require_cookie(Transport *t) {
+    SSL_CTX *ctx = SSL_get_SSL_CTX(t->ssl);
+    cookie_verified = 0;
+    SSL_CTX_set_cookie_generate_cb(ctx, fixture_generate_cookie);
+    SSL_CTX_set_cookie_verify_cb(ctx, fixture_verify_cookie);
+    SSL_CTX_set_options(ctx, SSL_OP_COOKIE_EXCHANGE);
+}
+int32_t brtc_cookie_verified(void) { return cookie_verified; }
 int32_t brtc_close_notify(Transport *t) { return SSL_shutdown(t->ssl); }
 C
 cat >> transport.blood <<'BLOOD'
 
 priv extern service Fixture {
+    fn require_cookie(n: Native) = "brtc_require_cookie"
+    fn cookie_verified() -> i32 = "brtc_cookie_verified"
     fn unreachable(port: u16) = "brtc_unreachable"
     fn rejected() -> i32 = "brtc_rejected"
     fn callbacks() -> i32 = "brtc_callbacks"
@@ -390,6 +415,52 @@ test "0018 fixture AC-3 failure of both binds reports Io" {
         }
         assert rejected && Fixture.families() == 64
         Fixture.fault(0)
+    }
+}
+
+test "0019 fixture BUG-002 AC-1 DTLS client follows a verified alternate through the cookie exchange" {
+    provide { Rtc, Fixture } {
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let a = create(Config {}, .None)?
+        defer release(move a)
+        let b = create(Config {}, .None)?
+        defer release(move b)
+        let offer = video_offer().replace("actpass", "passive")
+        let original = offer.split("sha-256 ")[1].split("\r\n")[0]
+        let _ = answer(mut client, offer.replace(original, fingerprint(b.local.digest)), [ipv4("127.0.0.1")?])?
+        for first in [true, false] {
+            let path = if first { loopback_peer(a) } else { loopback_peer(b) }
+            let request = if first {
+                nominate_path(mut client, a, Rtc.now())?
+            } else {
+                nominate_path(mut client, b, Rtc.now())?
+            }
+            let ok = peer_success(request.view_of()[8..20], client.remote.password, loopback_peer(client))?
+            binding_packet(mut client, path, ok, Rtc.now())?
+        }
+        let consent = select_peer(mut b, client, "active", video_offer())?
+        binding_packet(mut b, loopback_peer(client), consent, Rtc.now())?
+        Fixture.require_cookie(b.transport)
+        assert client.ice.active == loopback_peer(a) && !client.ice.dtls_rx_seen
+        assert poll(mut client, 0)? is .None
+        let initial = receive_binding(a, loopback_peer(client))?
+        assert initial[0] == 22 && initial[13] == 1
+        assert poll(mut b, 25)? is .None
+        assert Fixture.cookie_verified() == 0
+        assert poll(mut client, 25)? is .None
+        assert client.ice.dtls_rx_seen && client.ice.active == loopback_peer(b)
+        let connections = 0u64
+        for _ in 0..32 {
+            let _ = poll(mut b, 1)?
+            if poll(mut client, 1)? is .Some(.Connected) { connections += 1 }
+            if stats(b).connected && connections == 1 { break }
+        }
+        assert connections == 1 && stats(b).connected && Fixture.cookie_verified() == 1
+        let data: Vec<u8> = [0, 0, 1, 0x65, 1]
+        assert send_video(mut client, VideoFrame { data, timestamp_90khz: 0 })? == 1
+        flush_video(mut client)?
+        assert received_video(b) && !received_video(a)
     }
 }
 BLOOD

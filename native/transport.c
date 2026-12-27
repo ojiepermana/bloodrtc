@@ -448,9 +448,16 @@ int32_t brtc_opening(Transport *t, const uint8_t *data, size_t n) {
     if (!trial) return -1;
     int client = !SSL_is_server(t->ssl);
     int accepted = 0;
+    BIO *out = SSL_get_wbio(trial);
     if (client) {
         SSL_set_connect_state(trial);
         if (outcome(trial, SSL_do_handshake(trial)) != 0) goto done;
+        // Discard the trial's initial ClientHello. HelloVerifyRequest sends
+        // another ClientHello with the cookie and can leave the state unchanged.
+        if (BIO_reset(out) != 1) {
+            accepted = -1;
+            goto done;
+        }
     } else {
         SSL_set_accept_state(trial);
     }
@@ -460,7 +467,7 @@ int32_t brtc_opening(Transport *t, const uint8_t *data, size_t n) {
         goto done;
     }
     if (outcome(trial, SSL_do_handshake(trial)) == 0 &&
-        (client ? SSL_get_state(trial) != before : BIO_ctrl_pending(SSL_get_wbio(trial)) > 0)) {
+        (BIO_ctrl_pending(out) > 0 || (client && SSL_get_state(trial) != before))) {
         accepted = 1;
         if (!client) {
             SSL_free(t->ssl);

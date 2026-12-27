@@ -14,3 +14,7 @@ Pada macOS arm64, `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (127/127)
 ## Perbaikan setelah ulasan
 
 [BUG-001](bugs/BUG-001.md) direproduksi dan diperbaiki oleh tim. dev19fix Sol 6.2 high menangani sumber, Astra menambah regresi. Fragmen Hello disimpan per jalur dengan batas 16.372 byte isi dan satu fragmen per record. Validasi terpisah memakai OpenSSL sebelum memilih jalur. Pada sumber akhir, pemeriksaan Blood, 127 tes tanpa cache dan lint untuk empat berkas Blood yang berubah lulus. `node scripts/browser-ipv4.mjs --migration` keluar 0 dengan hasil yang sama untuk kedua arah, run e1662a86-f4ca-48ed-a57a-fea8a47142b8.
+
+## Pertukaran cookie pada klien DTLS
+
+dev19cookie Sol 6.2 high memperbaiki [BUG-002](bugs/BUG-002.md). Pemimpin Astra menulis uji sesi dengan server OpenSSL pada calon terverifikasi. Setelah perubahan, `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (127/127), `scripts/session-test.sh` (11/11) dan `node scripts/browser-ipv4.mjs --migration --release` (2/2, run c52ae2b0-0e8c-4402-9b34-76a6b68c96ed) keluar 0. AC-1 mencakup pengirim sebagai klien dan server.
