@@ -61,6 +61,58 @@ priv fn reassemble(peer: Session, sender: Session, seq: u16, count: u16, last: b
     assert at == expected.len()
 }
 
+test "0010 receiver AC-2 recover three distinct NALs across wrap from one authenticated NACK" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        s.sequence = 65535
+        s.twcc_sequence = 100
+        let data: Vec<u8> = [0, 0, 1, 0x61, 11, 0, 0, 1, 0x61, 12, 0, 0, 1, 0x61, 13]
+        assert send_video(mut s, VideoFrame { data, timestamp_90khz: 12345 })? == 3
+        flush_video(mut s)?
+        let first = 0u16
+        for repair in [false, true] {
+            if repair {
+                // Drain the first SR so that poll can wait for the NACK.
+                send_reports(mut s, Rtc.now())?
+                let sr = read_datagram(peer, s)?
+                assert Rtc.control(peer.transport, mut sr) == 48
+                let nack = seal_feedback(peer, loss_report(s.ssrc, 65535, 3))?
+                assert Rtc.send(peer.transport, loopback_peer(s), nack) == 1
+                assert poll(mut s, 25)?.is_none()
+                assert stats(s).nack_count == 1 && stats(s).rtx_packets_sent == 3
+            }
+            for i in 0..3 {
+                let packet = read_datagram(peer, s)?
+                let size = packet.len().to_i32()
+                let len = Receiver.open_video(peer.transport, mut packet, size)
+                let osn = (65535 + i).to_u16()
+                let seq = std.bytes.load_u16_be(packet, 2)
+                assert packet[0] == 0x90 && packet[16] == 0x31
+                assert (packet[1] >= 128) == (i == 2)
+                assert std.bytes.load_u32_be(packet, 4) == 12345
+                if repair {
+                    if i == 0 { first = seq }
+                    assert len == 24 && (packet[1] & 127) == 109
+                    assert seq == (first.to_u64() + i).to_u16()
+                    assert std.bytes.load_u32_be(packet, 8) == s.rtx_ssrc && s.rtx_ssrc != s.ssrc
+                    assert std.bytes.load_u16_be(packet, 17) == (103 + i).to_u16()
+                    assert std.bytes.load_u16_be(packet, 20) == osn
+                    assert packet[22] == 0x61 && packet[23] == (11 + i).to_u8()
+                } else {
+                    assert len == 22 && (packet[1] & 127) == 108 && seq == osn
+                    assert std.bytes.load_u32_be(packet, 8) == s.ssrc
+                    assert std.bytes.load_u16_be(packet, 17) == (100 + i).to_u16()
+                    assert packet[20] == 0x61 && packet[21] == (11 + i).to_u8()
+                }
+            }
+        }
+    }
+}
+
 test "0007 receiver AC-1 AC-2 AC-4 formats, invalid tail, MTU and sequence rollover" {
     provide { Rtc, Receiver } {
         let s = create(Config {}, .None)?

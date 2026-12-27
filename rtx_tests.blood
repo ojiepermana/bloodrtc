@@ -1,0 +1,222 @@
+namespace bloodrtc
+
+priv fn repair_offer() -> str {
+    let offer = video_offer().replace("SAVPF 96", "SAVPF 108 111 109").replace(":96 ", ":108 ")
+    offer.push("a=rtpmap:111 rtx/90000\r\na=fmtp:111 apt=108\r\n")
+    offer.push("a=rtpmap:109 rtx/90000\r\na=fmtp:109 apt=108\r\n")
+    offer.push("a=rtcp-fb:108 nack\r\na=rtcp-fb:108 nack pli\r\na=rtcp-fb:108 transport-cc\r\n")
+    offer.push("a=extmap:3 http://www.ietf.org/id/draft-holmer-rmcat-transport-wide-cc-extensions-01\r\n")
+    offer
+}
+
+priv fn repair_pair(mut s: Session, mut peer: Session) needs { Rtc } fails { RtcError, DisconnectReason } {
+    let held = secure_offer(mut s, mut peer, repair_offer())?
+    assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+    assert poll(mut s, 25)? is .Some(.Connected)
+}
+
+priv fn loss_report(source: u32, pid: u16, blp: u16) -> Vec<u8> {
+    let nack = Vec.filled<u8>(16, 0)
+    nack.put_u32_be(0, 0x81cd0003)
+    nack.put_u32_be(4, 42)
+    nack.put_u32_be(8, source)
+    nack.put_u16_be(12, pid)
+    nack.put_u16_be(14, blp)
+    nack
+}
+
+test "0010 AC-1 choose the lowest matching RTX PT and retain PLI without RTX" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let a = answer(mut s, repair_offer(), [ipv4("127.0.0.1")?])?
+        assert a.negotiated.video.pt == 108 && a.negotiated.video.rtx_pt is .Some(109)
+        assert a.negotiated.video.fb_nack && a.sdp.contains("a=ssrc-group:FID ")
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let held = secure_offer(mut other, mut peer, repair_offer().replace("apt=108", "apt=96"))?
+        assert Rtc.send(peer.transport, loopback_peer(other), held) == 1
+        assert poll(mut other, 25)? is .Some(.Connected)
+        assert other.negotiated.video.rtx_pt.is_none() && !other.negotiated.video.fb_nack
+        let pli = seal_feedback(peer, picture_loss(other.ssrc))?
+        assert Rtc.send(peer.transport, loopback_peer(other), pli) == 1
+        assert poll(mut other, 25)? is .Some(.RequestKeyframe)
+    }
+}
+
+test "0010 AC-2 AC-3 ignore foreign SSRCs and replay, deduplicate a compound loss report" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        for source in [s.audio_ssrc, s.rtx_ssrc, 0u32] {
+            let wire = seal_feedback(peer, loss_report(source, 45, 0))?
+            assert Rtc.send(peer.transport, loopback_peer(s), wire) == 1
+            assert poll(mut s, 25)?.is_none()
+        }
+        assert stats(s).nack_count == 0 && stats(s).rtx_packets_sent == 0
+        let plain = loss_report(s.ssrc, 45, 3)
+        for byte in loss_report(s.ssrc, 46, 3) { plain.push(byte) }
+        let valid = seal_feedback(peer, plain)?
+        let corrupt = valid.clone()
+        corrupt[10] = corrupt[10] ^ 1
+        assert Rtc.send(peer.transport, loopback_peer(s), corrupt) == 1
+        assert poll(mut s, 25)?.is_none()
+        assert stats(s).nack_count == 0
+        assert Rtc.send(peer.transport, loopback_peer(s), valid) == 1
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert Rtc.send(peer.transport, loopback_peer(s), valid) == 1
+        assert poll(mut s, 25)?.is_none()
+        assert stats(s).nack_count == 1 && stats(s).rtx_packets_sent == 0
+    }
+}
+
+test "0010 AC-2 PID and BLP retain first occurrence order and cap unique requests at 256" {
+    let requested: Vec<u16> = []
+    collect_nack(mut requested, loss_report(1, 65535, 3))
+    collect_nack(mut requested, loss_report(1, 0, 0x8001))
+    assert requested.len() == 4
+    assert requested[0] == 65535 && requested[1] == 0 && requested[2] == 1 && requested[3] == 16
+    for i in 0..16 { collect_nack(mut requested, loss_report(1, (100 + 17 * i).to_u16(), 65535)) }
+    assert requested.len() == 256 && requested[255] == 351
+}
+
+test "0010 AC-1 AC-3 suppress NACK without feedback and withhold history until UDP succeeds" {
+    provide { Rtc } {
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        let offer = repair_offer().replace("a=rtcp-fb:108 nack\r\n", "")
+        let _ = answer(mut other, offer, [ipv4("127.0.0.1")?])?
+        let disabled = loss_report(other.ssrc, 5, 0)
+        assert !control_feedback(mut other, disabled, 0, 0)
+        assert stats(other).nack_count == 0
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        let report = loss_report(s.ssrc, s.sequence, 0)
+        assert send_video(mut s, VideoFrame { data: [0u8, 0, 1, 0x61, 1], timestamp_90khz: 1 })? == 1
+        let wire = seal_feedback(peer, report)?
+        assert Rtc.send(peer.transport, loopback_peer(s), wire) == 1
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert stats(s).rtx_packets_sent == 0 && stats(s).video_packets_sent == 1
+        let next = seal_feedback(peer, report)?
+        assert Rtc.send(peer.transport, loopback_peer(s), next) == 1
+        assert poll(mut s, 25)?.is_none()
+        assert stats(s).rtx_packets_sent == 1
+    }
+}
+
+priv fn send_original(mut s: Session, seq: u16) needs { Rtc } fails { RtcError, DisconnectReason } {
+    s.sequence = seq
+    assert send_video(mut s, VideoFrame { data: [0u8, 0, 1, 0x61, 2], timestamp_90khz: 9 })? == 1
+    flush_video(mut s)?
+}
+
+priv fn request_one(mut s: Session, seq: u16, now: u64) -> bool needs { Rtc } fails { DisconnectReason } {
+    let report = loss_report(s.ssrc, seq, 0)
+    assert !control_feedback(mut s, report, now, 0)
+    retransmit(mut s, now)?
+}
+
+test "0010 AC-3 apply RTT cooldown and distinguish expiry from a reused ring slot" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        s.rr_rtt_ms = .Some(20.0)
+        send_original(mut s, 7)?
+        let sent = s.rtx.history[7].sent_at
+        assert !request_one(mut s, 7, sent)?
+        assert !request_one(mut s, 7, sent + 12)?
+        assert stats(s).rtx_packets_sent == 1
+        assert !request_one(mut s, 7, sent + 13)?
+        assert stats(s).rtx_packets_sent == 2
+        assert !request_one(mut s, 7, sent + 2000)?
+        assert stats(s).rtx_packets_sent == 3
+        assert request_one(mut s, 7, sent + 2001)?
+        assert stats(s).rtx_packets_sent == 3
+        send_original(mut s, 2055)?
+        assert s.rtx.history[7].sequence == 2055
+        s.last_keyframe_request = .None
+        assert request_one(mut s, 7, s.rtx.history[7].sent_at)?
+        assert stats(s).rtx_packets_sent == 3
+    }
+}
+
+test "0010 AC-3 AC-4 budget gating and failed UDP consume no success or transport sample" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        s.rr_rtt_ms = .Some(20.0)
+        s.twcc_sequence = 5
+        s.rtx_sequence = 10
+        send_original(mut s, 7)?
+        let sent = s.rtx.history[7].sent_at
+        assert s.twcc_history[5].bytes == 32 && !s.twcc_history[5].rtx
+        s.pacer.tokens = -40960.0
+        assert !request_one(mut s, 8, sent)?
+        assert !request_one(mut s, 7, sent)?
+        assert s.rtx_sequence == 10 && stats(s).rtx_packets_sent == 0
+        let dest = s.ice.active
+        // SO_BROADCAST is disabled, so sendto rejects this destination.
+        s.ice.active = 0xffffffff0001
+        s.pacer.tokens = 100.0
+        assert !request_one(mut s, 7, sent)?
+        s.ice.active = dest
+        assert s.rtx_sequence == 11 && s.twcc_sequence == 7
+        assert stats(s).video_packets_sent == 1 && stats(s).video_bytes_sent == 32
+        assert stats(s).rtx_packets_sent == 0 && stats(s).rtx_bytes_sent == 0
+        assert s.pacer.tokens == 100.0 && s.twcc_history[6].sent_us == 0
+        assert !request_one(mut s, 7, sent)?
+        assert stats(s).video_packets_sent == 2 && stats(s).video_bytes_sent == 66
+        assert stats(s).rtx_packets_sent == 1 && stats(s).rtx_bytes_sent == 34
+        assert s.pacer.tokens == 66.0 && s.twcc_history[6].sent_us == 0
+        assert s.twcc_history[7].rtx && s.twcc_history[7].bytes == 34
+    }
+}
+
+test "0010 AC-3 count successful repairs per compound and stop before an unexamined miss" {
+    provide { Rtc } {
+        for low in [true, false] {
+            for busy in [true, false] {
+                let s = create(Config {}, .None)?
+                defer release(move s)
+                let peer = create(Config {}, .None)?
+                defer release(move peer)
+                repair_pair(mut s, mut peer)?
+                s.rr_rtt_ms = if low { .Some(14.0) } else { .Some(15.0) }
+                s.pacer.queue_delay_ms = if busy { 40.0 } else { 39.0 }
+                let max = if low {
+                    if busy { 16u64 } else { 24u64 }
+                } else if busy { 24u64 } else { 40u64 }
+                for i in 0..max { send_original(mut s, i.to_u16())? }
+                let now = s.rtx.history[max - 1].sent_at
+                let report = loss_report(s.ssrc, 0, 65535)
+                for pid in [17u16, 34] {
+                    for byte in loss_report(s.ssrc, pid, 65535) { report.push(byte) }
+                }
+                assert !control_feedback(mut s, report, now, 0)
+                assert !retransmit(mut s, now)?
+                assert stats(s).rtx_packets_sent == max && stats(s).nack_count == 1
+                s.pacer.tokens = -(max.to_f64() * 1024.0) + 1.0
+                s.pacer.refilled_at = .Some(now + 20)
+                assert !retransmit(mut s, now + 20)?
+                assert stats(s).rtx_packets_sent == max + 1
+                assert s.pacer.tokens == -(max.to_f64() * 1024.0)
+                assert !request_one(mut s, 1, now + 21)?
+                assert stats(s).rtx_packets_sent == max + 2
+            }
+        }
+    }
+}
