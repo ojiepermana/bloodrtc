@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0020](../scope/0020-pembatasan-alamat-tailscale.md) · GA
 

@@ -1,4 +1,4 @@
-# 0020. Pembatasan alamat Tailscale · in-progress · GA
+# 0020. Pembatasan alamat Tailscale · done · GA
 
 [Indeks scope](index.md) · Jangkauan jaringan · Fase 7. Jaringan
 
@@ -14,9 +14,11 @@ Aplikasi dapat memilih mode `tailscale_only` sebelum negosiasi. Cakupannya melip
     * [x] Saring kandidat, pemeriksaan, datagram masuk dan migrasi agar alamat terlarang tidak menerima balasan. (AC-2, AC-3)
     * [x] Pertahankan filter saat daftar calon kosong dan tolak identitas yang salah meski alamat diizinkan. (AC-3, AC-4)
 * [x] Verifikasi · `/check verify Pembatasan alamat Tailscale`
-* [ ] Uji · `/test Pembatasan alamat Tailscale`
-* [ ] Tinjau secara independen · `/check review Pembatasan alamat Tailscale`
-* [ ] Dokumentasikan · `/document Pembatasan alamat Tailscale`
+* [x] Uji · `/test Pembatasan alamat Tailscale`
+* [x] Tinjau secara independen · `/check review Pembatasan alamat Tailscale`
+* [x] Dokumentasikan · `/document Pembatasan alamat Tailscale`
+
+[Panduan aplikasi](../../README.md#membatasi-alamat-peer) · [Verifikasi](0020-pembatasan-alamat-tailscale/development-report.md) · [Ulasan](0020-pembatasan-alamat-tailscale/review-report.md) · [Pengujian](0020-pembatasan-alamat-tailscale/test-report.md)
 
 [Spesifikasi 0020](../specs/0020-pembatasan-alamat-tailscale.md)
 
