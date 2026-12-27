@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798359882.1633592,
-    "seen": 1798360209.438581,
-    "ast_hash": "b2fe97b7853a861beb7126d277f538e4",
-    "semantic_hash": "b2fe97b7853a861beb7126d277f538e4"
+    "mtime": 1798368450.4840481,
+    "seen": 1798368826.24869,
+    "ast_hash": "a9ccb9cb466580acfc0079ffceab48af",
+    "semantic_hash": "a9ccb9cb466580acfc0079ffceab48af"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -486,10 +486,10 @@
     "semantic_hash": "cd181727a8bb76b6fe5dab7207c92409"
   },
   "docs/scope/0010-pengiriman-ulang-melalui-rtx.md": {
-    "mtime": 1798291097.692711,
-    "seen": 1798292167.368991,
-    "ast_hash": "062531e643b89f4f8ed2c07a30dd7e3b",
-    "semantic_hash": "062531e643b89f4f8ed2c07a30dd7e3b"
+    "mtime": 1798368771.166998,
+    "seen": 1798368826.2486908,
+    "ast_hash": "3602e00225b216012cd84c27ad1b1dae",
+    "semantic_hash": "3602e00225b216012cd84c27ad1b1dae"
   },
   "docs/scope/0011-antrean-dan-pengaturan-laju-video.md": {
     "mtime": 1798291097.6927595,
@@ -588,10 +588,10 @@
     "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
   },
   "docs/scope/index.md": {
-    "mtime": 1798360194.9245992,
-    "seen": 1798360209.438588,
-    "ast_hash": "ed7eb4b12313bf89c5e3694ebca5a59f",
-    "semantic_hash": "ed7eb4b12313bf89c5e3694ebca5a59f"
+    "mtime": 1798368771.1677997,
+    "seen": 1798368826.248693,
+    "ast_hash": "450fc7e35fe929530950a5fb0ccfe8ed",
+    "semantic_hash": "450fc7e35fe929530950a5fb0ccfe8ed"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -642,10 +642,10 @@
     "semantic_hash": "9716408a005cc1d86d61c511916d1736"
   },
   "docs/specs/0010-pengiriman-ulang-melalui-rtx.md": {
-    "mtime": 1798290567.6767642,
-    "seen": 1798292167.3689978,
-    "ast_hash": "c599cef38f368d0554d8bb8860245b7f",
-    "semantic_hash": "c599cef38f368d0554d8bb8860245b7f"
+    "mtime": 1798368771.1674318,
+    "seen": 1798368826.248693,
+    "ast_hash": "c4746d813c66350a8c82fe1287644126",
+    "semantic_hash": "c4746d813c66350a8c82fe1287644126"
   },
   "docs/specs/0011-antrean-dan-pengaturan-laju-video.md": {
     "mtime": 1798290567.6777685,
@@ -744,10 +744,10 @@
     "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
   },
   "docs/specs/index.md": {
-    "mtime": 1798360194.9247458,
-    "seen": 1798360209.4385889,
-    "ast_hash": "2a5df573e3b260be31b43586b53767e1",
-    "semantic_hash": "2a5df573e3b260be31b43586b53767e1"
+    "mtime": 1798368771.167978,
+    "seen": 1798368826.248693,
+    "ast_hash": "789b283999666c79b8ed8efaac2ff05d",
+    "semantic_hash": "789b283999666c79b8ed8efaac2ff05d"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -816,10 +816,10 @@
     "semantic_hash": "a8541ebb822a7123688ca7e5809f9423"
   },
   "native/transport.c": {
-    "mtime": 1798359409.9520087,
-    "seen": 1798360209.438581,
-    "ast_hash": "0e389b05ed8565551533256dc208f292",
-    "semantic_hash": "0e389b05ed8565551533256dc208f292"
+    "mtime": 1798368281.3869948,
+    "seen": 1798368826.2486851,
+    "ast_hash": "05ddd937c07f80496c04d5c64b07a6a0",
+    "semantic_hash": "05ddd937c07f80496c04d5c64b07a6a0"
   },
   "package.blood": {
     "mtime": 1798292222.5338116,
@@ -852,10 +852,10 @@
     "semantic_hash": "f6df70b060f90ebb9585d324d1ca9452"
   },
   "session.blood": {
-    "mtime": 1798359300.8046174,
-    "seen": 1798360209.43858,
-    "ast_hash": "84bef109c277e3cef0c5c0a458032990",
-    "semantic_hash": "84bef109c277e3cef0c5c0a458032990"
+    "mtime": 1798368253.5415292,
+    "seen": 1798368826.248683,
+    "ast_hash": "920a85309d230620b692aa6680415df5",
+    "semantic_hash": "920a85309d230620b692aa6680415df5"
   },
   "session_tests.blood": {
     "mtime": 1798354802.698646,
@@ -870,16 +870,16 @@
     "semantic_hash": "ff31cb3a61af5512fe707879ede0e2bd"
   },
   "transport.blood": {
-    "mtime": 1798355050.7706974,
-    "seen": 1798355384.6158159,
-    "ast_hash": "d0bd3a979faa72920f67e15de0954127",
-    "semantic_hash": "d0bd3a979faa72920f67e15de0954127"
+    "mtime": 1798368281.3864398,
+    "seen": 1798368826.248684,
+    "ast_hash": "5279a17ff3c84459475bb904fc21becb",
+    "semantic_hash": "5279a17ff3c84459475bb904fc21becb"
   },
   "video.blood": {
-    "mtime": 1798359300.805285,
-    "seen": 1798360209.43858,
-    "ast_hash": "d83aa218963a4a2af2c476424aa61efd",
-    "semantic_hash": "d83aa218963a4a2af2c476424aa61efd"
+    "mtime": 1798368281.3875928,
+    "seen": 1798368826.248684,
+    "ast_hash": "91df64e2e9c3427a5cb8457f7f41a29b",
+    "semantic_hash": "91df64e2e9c3427a5cb8457f7f41a29b"
   },
   "sdp_answer.blood": {
     "mtime": 1798347148.1963437,
@@ -1008,10 +1008,10 @@
     "semantic_hash": "c714035dc2e4e2093f0b06cb4bae8b07"
   },
   "media.blood": {
-    "mtime": 1798359932.2103837,
-    "seen": 1798360209.438578,
-    "ast_hash": "8dd87b8c5fdcffe6902e83476565f9e6",
-    "semantic_hash": "8dd87b8c5fdcffe6902e83476565f9e6"
+    "mtime": 1798368253.5418992,
+    "seen": 1798368826.2486799,
+    "ast_hash": "c7b1ccda3ea9cc2e7a9cc9bc70771083",
+    "semantic_hash": "c7b1ccda3ea9cc2e7a9cc9bc70771083"
   },
   "transport_tests.blood": {
     "mtime": 1798356488.7851963,
@@ -1146,10 +1146,10 @@
     "semantic_hash": "95f8f77e81ab4abd8284b9d1dde359cb"
   },
   "scripts/video-test.sh": {
-    "mtime": 1798358097.7962778,
-    "seen": 1798358398.8318899,
-    "ast_hash": "d43cd590fb3d03cf126319769c13572c",
-    "semantic_hash": "d43cd590fb3d03cf126319769c13572c"
+    "mtime": 1798368596.1121044,
+    "seen": 1798368826.24869,
+    "ast_hash": "09eae73e5d8a422e7e55ea47f2b8ee7c",
+    "semantic_hash": "09eae73e5d8a422e7e55ea47f2b8ee7c"
   },
   "docs/scope/0007-pengiriman-h264/bugs/BUG-001.md": {
     "mtime": 1798356826.7249625,
@@ -1282,5 +1282,47 @@
     "seen": 1798360209.438588,
     "ast_hash": "018e17467979a4ad6a418a965adb44af",
     "semantic_hash": "018e17467979a4ad6a418a965adb44af"
+  },
+  "rtx.blood": {
+    "mtime": 1798368384.1731195,
+    "seen": 1798368826.248682,
+    "ast_hash": "b7c632f5ffa6bf1a2669be7e7a9cae33",
+    "semantic_hash": "b7c632f5ffa6bf1a2669be7e7a9cae33"
+  },
+  "rtx_tests.blood": {
+    "mtime": 1798368439.4454978,
+    "seen": 1798368826.248683,
+    "ast_hash": "1d090028449b01d099992b367ef3607b",
+    "semantic_hash": "1d090028449b01d099992b367ef3607b"
+  },
+  "docs/scope/0010-pengiriman-ulang-melalui-rtx/development-report.md": {
+    "mtime": 1798368632.6595278,
+    "seen": 1798368826.2486908,
+    "ast_hash": "27a36f66df90ef08a6c829ea20cfe708",
+    "semantic_hash": "27a36f66df90ef08a6c829ea20cfe708"
+  },
+  "docs/scope/0010-pengiriman-ulang-melalui-rtx/final-report.md": {
+    "mtime": 1798368776.1060648,
+    "seen": 1798368826.248692,
+    "ast_hash": "8146b6cfb940b431f29f6e9ebb0754d1",
+    "semantic_hash": "8146b6cfb940b431f29f6e9ebb0754d1"
+  },
+  "docs/scope/0010-pengiriman-ulang-melalui-rtx/resume-report.md": {
+    "mtime": 1798368155.1196032,
+    "seen": 1798368826.248692,
+    "ast_hash": "bc5c862e61f40b73bcc68204ecba3b26",
+    "semantic_hash": "bc5c862e61f40b73bcc68204ecba3b26"
+  },
+  "docs/scope/0010-pengiriman-ulang-melalui-rtx/review-report.md": {
+    "mtime": 1798368675.5664814,
+    "seen": 1798368826.248692,
+    "ast_hash": "649aeb3aa19ffa114e05a5559a323c90",
+    "semantic_hash": "649aeb3aa19ffa114e05a5559a323c90"
+  },
+  "docs/scope/0010-pengiriman-ulang-melalui-rtx/test-report.md": {
+    "mtime": 1798368770.4307022,
+    "seen": 1798368826.248692,
+    "ast_hash": "cf825ee41e897c5371df86fbc6ea9bc7",
+    "semantic_hash": "cf825ee41e897c5371df86fbc6ea9bc7"
   }
 }
