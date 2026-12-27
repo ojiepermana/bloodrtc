@@ -35,6 +35,14 @@ node scripts/browser-ipv4.mjs
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
 
+## Menggunakan IPv4 dan IPv6
+
+Dalam blok `provide { Rtc }`, gunakan `ip_address(text)?` untuk IP numerik atau pilih `ipv4` dan `ipv6` jika keluarga alamat sudah diketahui. Misalnya, `answer(mut session, offer, [ipv6("::1")?, ipv4("127.0.0.1")?])?` menawarkan kedua alamat loopback pada port yang sama bila sistem mendukungnya. Untuk LAN, berikan alamat antarmuka yang tersedia dan dapat dijangkau peer.
+
+[Mesin sesi](address.blood) memakai paling banyak 16 alamat lokal unik sesuai urutan masukan. IPv4 dan bentuk terpetakan seperti `::ffff:127.0.0.1` dihitung sekali. Jika bind dua keluarga gagal, sesi mencoba IPv4 dan mengabaikan kandidat IPv6. Bila tidak ada alamat lokal yang sesuai, Anda bisa mengulangi `answer` pada sesi yang sama setelah menerima `NoAddress`. Alamat link local IPv6 yang memerlukan identitas antarmuka dan nama mDNS tidak didukung.
+
+Setelah penyiapan browser, `node scripts/browser-ipv4.mjs --dual` menguji video dan input lewat loopback serta alamat LAN di satu komputer. Uji ini membutuhkan kedua keluarga alamat. `scripts/session-test.sh` menyimulasikan kegagalan bind secara terpisah.
+
 ## Memilih kanal balasan
 
 Setelah `Connected`, `stats(session).sctp_connected` menunjukkan apakah asosiasi pesan sudah siap. Peer dapat membuka beberapa kanal. Aplikasi menerima `ChannelOpened(label)` sekali per pembukaan setelah konfirmasi masuk antrean. Label peka terhadap huruf besar kecil.

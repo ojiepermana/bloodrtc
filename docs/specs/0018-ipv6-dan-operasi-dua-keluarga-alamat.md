@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: In Progress
 
 [Indeks spesifikasi](index.md) · [Scope 0018](../scope/0018-ipv6-dan-operasi-dua-keluarga-alamat.md) · Beta
 

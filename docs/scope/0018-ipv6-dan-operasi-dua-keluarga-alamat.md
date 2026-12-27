@@ -9,11 +9,11 @@ Sesi dapat melayani IPv4 dan IPv6 termasuk alamat IPv4 yang terpetakan dalam IPv
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect IPv6 dan operasi dua keluarga alamat`
-* [ ] Kembangkan · `/develop IPv6 dan operasi dua keluarga alamat`
-    * [ ] Layani IPv4 dan IPv6 pada satu port serta samakan identitas alamat IPv4 yang terpetakan. (AC-1, AC-2)
-    * [ ] Saring kandidat lokal dan remote sesuai kemampuan soket yang tersedia. (AC-3, AC-4)
-    * [ ] Bedakan hasil simulasi dari konektivitas yang dibuktikan pada jaringan nyata. (AC-1, AC-3)
-* [ ] Verifikasi · `/check verify IPv6 dan operasi dua keluarga alamat`
+* [x] Kembangkan · `/develop IPv6 dan operasi dua keluarga alamat`
+    * [x] Layani IPv4 dan IPv6 pada satu port serta samakan identitas alamat IPv4 yang terpetakan. (AC-1, AC-2)
+    * [x] Saring kandidat lokal dan remote sesuai kemampuan soket yang tersedia. (AC-3, AC-4)
+    * [x] Bedakan hasil simulasi dari konektivitas yang dibuktikan pada jaringan nyata. (AC-1, AC-3)
+* [x] Verifikasi · `/check verify IPv6 dan operasi dua keluarga alamat`
 * [ ] Uji · `/test IPv6 dan operasi dua keluarga alamat`
 
 [Spesifikasi 0018](../specs/0018-ipv6-dan-operasi-dua-keluarga-alamat.md)
