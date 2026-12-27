@@ -43,6 +43,14 @@ Dalam blok `provide { Rtc }`, gunakan `ip_address(text)?` untuk IP numerik atau 
 
 Setelah penyiapan browser, `node scripts/browser-ipv4.mjs --dual` menguji video dan input lewat loopback serta alamat LAN di satu komputer. Uji ini membutuhkan kedua keluarga alamat. `scripts/session-test.sh` menyimulasikan kegagalan bind secara terpisah.
 
+## Membatasi alamat peer
+
+Secara bawaan, sesi menerima LAN dan loopback. Untuk membatasi peer, gunakan `Config { tailscale_only: true }` saat membuat sesi atau panggil `set_tailscale_only(mut session, true)?` sebelum `answer`. Pemilik sesi dapat mengganti pilihan selama fase `Bound`, termasuk setelah tawaran gagal divalidasi. Setelah jawaban berhasil, setter menghasilkan `WrongState`. Buat sesi baru untuk mengubah pilihan.
+
+[Filter alamat](docs/specs/0020-pembatasan-alamat-tailscale.md) menerima IPv4 `100.64.0.0/10`, termasuk bentuk terpetakan seperti `::ffff:100.64.0.1`, dan IPv6 `fd7a:115c:a1e0::/48`. Anda tetap memilih alamat lokal untuk SDP. Filter berlaku pada kandidat, pemeriksaan ICE, datagram masuk dan migrasi. Jika semua kandidat tersaring, sesi menunggu peer yang diizinkan atau penutupan oleh aplikasi. Jika peer aktif berhenti menanggapi pemeriksaan, persetujuan tetap kedaluwarsa.
+
+Rentang `100.64.0.0/10` juga dipakai di luar Tailscale. Alamat yang lolos tidak membuktikan keanggotaan jaringan Anda. Sesi tetap memeriksa sidik sertifikat dari SDP. Aplikasi bertanggung jawab atas keaslian signaling dan izin kendali desktop.
+
 ## Memilih kanal balasan
 
 Setelah `Connected`, `stats(session).sctp_connected` menunjukkan apakah asosiasi pesan sudah siap. Peer dapat membuka beberapa kanal. Aplikasi menerima `ChannelOpened(label)` sekali per pembukaan setelah konfirmasi masuk antrean. Label peka terhadap huruf besar kecil.

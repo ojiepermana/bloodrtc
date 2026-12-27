@@ -9,11 +9,11 @@ Aplikasi dapat memilih mode `tailscale_only` sebelum negosiasi. Cakupannya melip
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pembatasan alamat Tailscale`
-* [ ] Kembangkan · `/develop Pembatasan alamat Tailscale`
-    * [ ] Batasi alamat peer termasuk IPv4 terpetakan sesuai opsi aplikasi. Pertahankan pilihan alamat lokal serta dukungan LAN dan loopback dalam mode biasa. (AC-1, AC-4)
-    * [ ] Saring kandidat, pemeriksaan, datagram masuk dan migrasi agar alamat terlarang tidak menerima balasan. (AC-2, AC-3)
-    * [ ] Pertahankan filter saat daftar calon kosong dan tolak identitas yang salah meski alamat diizinkan. (AC-3, AC-4)
-* [ ] Verifikasi · `/check verify Pembatasan alamat Tailscale`
+* [x] Kembangkan · `/develop Pembatasan alamat Tailscale`
+    * [x] Batasi alamat peer termasuk IPv4 terpetakan sesuai opsi aplikasi. Pertahankan pilihan alamat lokal serta dukungan LAN dan loopback dalam mode biasa. (AC-1, AC-4)
+    * [x] Saring kandidat, pemeriksaan, datagram masuk dan migrasi agar alamat terlarang tidak menerima balasan. (AC-2, AC-3)
+    * [x] Pertahankan filter saat daftar calon kosong dan tolak identitas yang salah meski alamat diizinkan. (AC-3, AC-4)
+* [x] Verifikasi · `/check verify Pembatasan alamat Tailscale`
 * [ ] Uji · `/test Pembatasan alamat Tailscale`
 * [ ] Tinjau secara independen · `/check review Pembatasan alamat Tailscale`
 * [ ] Dokumentasikan · `/document Pembatasan alamat Tailscale`

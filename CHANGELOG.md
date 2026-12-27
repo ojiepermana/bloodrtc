@@ -6,6 +6,7 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 ### Added
 
+* Aplikasi dapat membatasi alamat peer ke rentang Tailscale dengan `Config.tailscale_only` atau `set_tailscale_only` sebelum negosiasi. Filter tetap berlaku saat peer berpindah alamat.
 * Aplikasi dapat mengantrekan paket Opus lewat `send_audio` setelah sesi terhubung dan audio disepakati.
 * Statistik sesi menampilkan jumlah upaya pengiriman Sender Report dan jumlah datagram sah yang memuat Receiver Report.
 
