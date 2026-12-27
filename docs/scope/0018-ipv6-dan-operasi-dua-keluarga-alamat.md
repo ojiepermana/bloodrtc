@@ -1,4 +1,4 @@
-# 0018. IPv6 dan operasi dua keluarga alamat · in-progress
+# 0018. IPv6 dan operasi dua keluarga alamat · done
 
 [Indeks scope](index.md) · Jangkauan jaringan · Fase 7. Jaringan
 
@@ -14,7 +14,7 @@ Sesi dapat melayani IPv4 dan IPv6 termasuk alamat IPv4 yang terpetakan dalam IPv
     * [x] Saring kandidat lokal dan remote sesuai kemampuan soket yang tersedia. (AC-3, AC-4)
     * [x] Bedakan hasil simulasi dari konektivitas yang dibuktikan pada jaringan nyata. (AC-1, AC-3)
 * [x] Verifikasi · `/check verify IPv6 dan operasi dua keluarga alamat`
-* [ ] Uji · `/test IPv6 dan operasi dua keluarga alamat`
+* [x] Uji · `/test IPv6 dan operasi dua keluarga alamat`
 
 [Spesifikasi 0018](../specs/0018-ipv6-dan-operasi-dua-keluarga-alamat.md)
 

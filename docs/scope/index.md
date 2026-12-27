@@ -22,7 +22,7 @@
 
 Urutan ini mencakup **satu demo yang sudah ada dan 25 fitur baru dalam sembilan fase**. Fase menunjukkan urutan perluasan kemampuan dalam satu rilis. IPv4 adalah titik awal. Dukungan IPv6, migrasi dan filter Tailscale tetap bagian dari rilis pertama.
 
-Setiap judul membuka scope dan daftar tahapannya. [Sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md), [jawaban SDP](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md), [persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice/test-report.md), [proteksi transport](0005-identitas-peer-dan-proteksi-transport/test-report.md), [penutupan sesi](0006-penutupan-dan-kegagalan-sesi/test-report.md), [pengiriman H.264](0007-pengiriman-h264/test-report.md), [pengiriman H.265](0008-pengiriman-h265-dan-main10/test-report.md), [laporan RTCP](0009-laporan-rtcp-dan-permintaan-keyframe/test-report.md), [pengiriman ulang RTX](0010-pengiriman-ulang-melalui-rtx/test-report.md), [pengaturan laju video](0011-antrean-dan-pengaturan-laju-video/test-report.md), [estimasi bandwidth](0012-estimasi-bandwidth-dan-batas-bitrate/test-report.md), [pengiriman Opus](0013-pengiriman-opus/test-report.md), [jam media](0014-jam-media-dan-jeda-pemutaran/test-report.md), [pembukaan kanal](0015-pembukaan-dan-pemilihan-kanal/test-report.md), [pesan teks dan biner](0016-pesan-teks-dan-biner/test-report.md) dan [pemulihan pesan](0017-pemulihan-dan-urutan-pesan/test-report.md) sudah lulus verifikasi, ulasan independen dan pengujian lokal. Keenam belas [spesifikasi](../specs/index.md) berstatus `Accepted`. Untuk **0018 sampai 0026**, tahap `/architect` sudah dicentang dan 9 spesifikasi berstatus `Proposed`.
+Setiap judul membuka scope dan daftar tahapannya. [Sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md), [jawaban SDP](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md), [persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice/test-report.md), [proteksi transport](0005-identitas-peer-dan-proteksi-transport/test-report.md), [penutupan sesi](0006-penutupan-dan-kegagalan-sesi/test-report.md), [pengiriman H.264](0007-pengiriman-h264/test-report.md), [pengiriman H.265](0008-pengiriman-h265-dan-main10/test-report.md), [laporan RTCP](0009-laporan-rtcp-dan-permintaan-keyframe/test-report.md), [pengiriman ulang RTX](0010-pengiriman-ulang-melalui-rtx/test-report.md), [pengaturan laju video](0011-antrean-dan-pengaturan-laju-video/test-report.md), [estimasi bandwidth](0012-estimasi-bandwidth-dan-batas-bitrate/test-report.md), [pengiriman Opus](0013-pengiriman-opus/test-report.md), [jam media](0014-jam-media-dan-jeda-pemutaran/test-report.md), [pembukaan kanal](0015-pembukaan-dan-pemilihan-kanal/test-report.md), [pesan teks dan biner](0016-pesan-teks-dan-biner/test-report.md), [pemulihan pesan](0017-pemulihan-dan-urutan-pesan/test-report.md) dan [IPv6 serta IPv4](0018-ipv6-dan-operasi-dua-keluarga-alamat/test-report.md) sudah lulus verifikasi, ulasan independen dan pengujian lokal. Ketujuh belas [spesifikasi](../specs/index.md) berstatus `Accepted`. Untuk **0019 sampai 0026**, tahap `/architect` sudah dicentang dan 8 spesifikasi berstatus `Proposed`.
 
 Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih kosong dan hanya berlaku untuk pengembangan lanjutan.
 
@@ -45,7 +45,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0015 | [Pembukaan dan pemilihan kanal](0015-pembukaan-dan-pemilihan-kanal.md) | 6. Pesan | done |
 | 0016 | [Pesan teks dan biner](0016-pesan-teks-dan-biner.md) | 6. Pesan | done |
 | 0017 | [Pemulihan dan urutan pesan](0017-pemulihan-dan-urutan-pesan.md) | 6. Pesan | done |
-| 0018 | [IPv6 dan operasi dua keluarga alamat](0018-ipv6-dan-operasi-dua-keluarga-alamat.md) | 7. Jaringan | in-progress |
+| 0018 | [IPv6 dan operasi dua keluarga alamat](0018-ipv6-dan-operasi-dua-keluarga-alamat.md) | 7. Jaringan | done |
 | 0019 | [Migrasi alamat peer](0019-migrasi-alamat-peer.md) | 7. Jaringan | in-progress |
 | 0020 | [Pembatasan alamat Tailscale](0020-pembatasan-alamat-tailscale.md) | 7. Jaringan | in-progress |
 | 0021 | [Renegosiasi dalam sesi aktif](0021-renegosiasi-dalam-sesi-aktif.md) | 8. Sesi terpadu | in-progress |
@@ -69,7 +69,7 @@ Plan 03 menunjukkan bahwa pilihan saat negosiasi mengubah jumlah paket, beban an
 
 Plan 04 membedakan saat pesan diterima antrean, diserahkan ke transport dan dikonfirmasi peer. Ketiganya penting saat input singkat bersaing dengan satu pesan besar. Plan 06 juga mencatat bahwa contoh internal belum membuktikan semua jalur publik, terutama pengiriman biner.
 
-**[Jangkauan jaringan](0018-ipv6-dan-operasi-dua-keluarga-alamat.md)** · 0018 sampai 0020 · 3 in-progress
+**[Jangkauan jaringan](0018-ipv6-dan-operasi-dua-keluarga-alamat.md)** · 0018 sampai 0020 · 1 done, 2 in-progress
 
 Plan 02 dan 05 membedakan alamat yang diumumkan, alamat yang sedang diperiksa dan tujuan pengiriman aktual. Dukungan IPv4 pada fase pertama menjadi dasar untuk membandingkan perpindahan jalur dan kebijakan alamat pada fase ini.
 
