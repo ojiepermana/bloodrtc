@@ -1,4 +1,4 @@
-# 0023. Statistik sesi untuk aplikasi · in-progress
+# 0023. Statistik sesi untuk aplikasi · done
 
 [Indeks scope](index.md) · Integrasi dan kompatibilitas · Fase 8. Sesi terpadu
 
@@ -14,9 +14,10 @@ Aplikasi dapat melihat status ICE, DTLS, sesi, SCTP dan kanal, hasil negosiasi c
     * [x] Kaitkan penghitung media, laporan, RTT dan laju dengan peristiwa sumber dan satuan yang tepat. (AC-2, AC-3)
     * [x] Jaga konsistensi salinan saat pengiriman, renegosiasi dan penutupan berlangsung bersamaan. (AC-1, AC-3, AC-4)
 * [x] Verifikasi · `/check verify Statistik sesi untuk aplikasi`
-* [ ] Uji · `/test Statistik sesi untuk aplikasi`
+* [x] Uji · `/test Statistik sesi untuk aplikasi`
+* [x] Ulasan independen · [Hasil](0023-statistik-sesi-untuk-aplikasi/review-report.md)
 
-[Spesifikasi 0023](../specs/0023-statistik-sesi-untuk-aplikasi.md)
+[Verifikasi](0023-statistik-sesi-untuk-aplikasi/development-report.md) · [Pengujian](0023-statistik-sesi-untuk-aplikasi/test-report.md) · [Spesifikasi 0023](../specs/0023-statistik-sesi-untuk-aplikasi.md)
 
 ## Cara membaca statistik
 

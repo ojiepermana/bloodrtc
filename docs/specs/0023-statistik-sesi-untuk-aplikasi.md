@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0023](../scope/0023-statistik-sesi-untuk-aplikasi.md) · Beta
 
