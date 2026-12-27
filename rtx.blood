@@ -3,6 +3,8 @@ namespace bloodrtc
 // Plain RTP is retained separately from the sealed video queue. Only a
 // completed UDP send can replace an entry in the repair history.
 priv struct Original {
+    queued_at: u64 = 0
+    frame_start: bool = false
     sequence: u16 = 0
     plain: Vec<u8> = []
     header: u64 = 0
@@ -41,40 +43,6 @@ priv fn advance_twcc(mut s: Session) {
     if s.twcc_sequence == 0 { s.twcc_cycle += 1 }
 }
 
-// Originals and repairs spend the same credit. Until estimator feedback
-// arrives, the initial encoder target and an uncongested path apply.
-@derive(Copy)
-priv struct VideoBudget {
-    tokens: f64 = 0.0
-    refilled_at: Option<u64> = .None
-    overuse: bool = false
-    queue_delay_ms: f64 = 0.0
-    video_packets_sent: u64 = 0
-    video_bytes_sent: u64 = 0
-}
-
-priv fn refill_video_budget(mut s: Session, now: u64) {
-    let target = std.num.min(s.config.max_bps, std.num.max(s.config.min_bps, 4000000u32)).to_f64()
-    let rtt = session_rtt(s) ?? 0.0
-    let rate = std.num.max(target * 1.75, 1800000.0) / 8000.0
-    let capacity = std.num.clamp(rate * 12.0, 6144.0, 49152.0)
-    if s.pacer.overuse {
-        rate = std.num.max(target * 1.4, 1200000.0) / 8000.0
-        capacity = std.num.clamp(rate * 10.0, 4096.0, 8192.0)
-    } else if rtt > 0.0 && rtt < 15.0 && s.pacer.queue_delay_ms < 35.0 {
-        rate = std.num.max(target * 2.5, 2500000.0) / 8000.0
-        capacity = std.num.max(rate * 40.0, 262144.0)
-    }
-    if s.pacer.refilled_at is .Some(last) {
-        if now <= last { return }
-        let elapsed = std.num.min(now - last, 50)
-        s.pacer.tokens = std.num.min(capacity, s.pacer.tokens + rate * elapsed.to_f64())
-    } else {
-        s.pacer.tokens = capacity
-    }
-    s.pacer.refilled_at = .Some(now)
-}
-
 priv fn add_total(total: u64, amount: u64) -> u64 {
     total + std.num.min(std.u64.MAX - total, amount)
 }
@@ -95,8 +63,7 @@ priv fn video_datagram_sent(mut s: Session, number: u64, bytes: u64, sent_us: u6
 priv fn commit_video_send(mut s: Session, bytes: u64, sent_us: u64) {
     let now = sent_us / 1000
     refill_video_budget(mut s, now)
-    let pending = !s.rtx.pending.is_empty()
-    let id = if pending { s.rtx.pending[s.video_head].transport_id } else { 0u64 }
+    let id = s.rtx.pending[s.video_head].transport_id
     video_datagram_sent(mut s, id, bytes, sent_us, false)
     if !s.negotiated.video.fb_nack { return }
     let entry = std.mem.replace(mut s.rtx.pending[s.video_head], Original {})

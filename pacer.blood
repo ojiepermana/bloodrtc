@@ -1,0 +1,180 @@
+namespace bloodrtc
+
+// Originals and repairs spend the same credit. Until estimator feedback
+// arrives, the initial encoder target and an uncongested path apply.
+priv struct VideoBudget {
+    target_bps: u32 = 4000000
+    tokens: f64 = 0.0
+    stalled_at: Option<u64> = .None
+    wait_writable: bool = false
+    retry_at: u64 = 0
+    recovery: bool = false
+    urgent: bool = false
+    oversized: bool = false
+    slab_drops: u64 = 0
+    refilled_at: Option<u64> = .None
+    overuse: bool = false
+    queue_delay_ms: f64 = 0.0
+    video_packets_sent: u64 = 0
+    video_bytes_sent: u64 = 0
+}
+
+@derive(Copy)
+priv struct VideoRate { bytes_ms: f64, capacity: f64, lan: bool }
+
+priv fn video_rate(s: Session) -> VideoRate {
+    let target = s.pacer.target_bps.to_f64()
+    let rtt = session_rtt(s) ?? 0.0
+    let rate = std.num.max(target * 1.75, 1800000.0) / 8000.0
+    let capacity = std.num.clamp(rate * 12.0, 6144.0, 49152.0)
+    let lan = !s.pacer.overuse && rtt > 0.0 && rtt < 15.0 && s.pacer.queue_delay_ms < 35.0
+    if s.pacer.overuse {
+        rate = std.num.max(target * 1.4, 1200000.0) / 8000.0
+        capacity = std.num.clamp(rate * 10.0, 4096.0, 8192.0)
+    } else if lan {
+        rate = std.num.max(target * 2.5, 2500000.0) / 8000.0
+        capacity = std.num.max(rate * 40.0, 262144.0)
+    }
+    VideoRate { bytes_ms: rate, capacity, lan }
+}
+
+priv fn refill_video_budget(mut s: Session, now: u64) {
+    let rate = video_rate(s)
+    if s.pacer.refilled_at is .Some(last) {
+        s.pacer.tokens = std.num.min(rate.capacity, s.pacer.tokens)
+        if now <= last { return }
+        let elapsed = std.num.min(now - last, 50)
+        s.pacer.tokens = std.num.min(rate.capacity, s.pacer.tokens + rate.bytes_ms * elapsed.to_f64())
+    } else {
+        s.pacer.tokens = rate.capacity
+    }
+    s.pacer.refilled_at = .Some(now)
+}
+
+priv fn reject_video(mut s: Session, oversized: bool) {
+    s.pacer.slab_drops = add_total(s.pacer.slab_drops, 1)
+    s.pacer.recovery = true
+    if oversized { s.pacer.oversized = true }
+}
+
+// Coalesce encoder pressure until the I/O owner can safely notify the app.
+priv fn lower_video_target(mut s: Session) -> bool {
+    if !s.pacer.oversized { return false }
+    s.pacer.oversized = false
+    let next = std.num.max(s.config.min_bps, (s.pacer.target_bps.to_u64() * 3 / 4).to_u32())
+    if next >= s.pacer.target_bps { return false }
+    s.pacer.target_bps = next
+    true
+}
+
+priv fn recover_video(mut s: Session, now: u64) -> bool {
+    if !s.pacer.recovery || (!s.pacer.urgent && queued_video(s) > 1024) { return false }
+    if !request_keyframe(mut s, now) { return false }
+    s.pacer.recovery = false
+    s.pacer.urgent = false
+    true
+}
+
+priv fn retire_video(mut s: Session, count: u64, lost: bool) {
+    if lost {
+        s.pacer.slab_drops = add_total(s.pacer.slab_drops, count)
+        s.pacer.recovery = true
+    }
+    s.pacer.stalled_at = .None
+    s.pacer.retry_at = 0
+    s.pacer.wait_writable = false
+    s.video_head += count
+    if s.video_head == s.video_queue.len() {
+        s.video_queue.clear()
+        s.rtx.pending.clear()
+        s.video_head = 0
+    }
+}
+
+priv fn older_than(now: u64, then: u64, limit: u64) -> bool {
+    now > then && now - then > limit
+}
+
+// Consult this before sleeping and again before sending. Only an expired
+// socket stall may discard part of a frame and preserve newer queued work.
+priv fn video_ready(mut s: Session, now: u64) -> bool {
+    if queued_video(s) == 0 { return false }
+    if s.pacer.stalled_at is .Some(start) {
+        if older_than(now, start, 150) {
+            let end = s.video_head + 1
+            while end < s.video_queue.len() && older_than(now, s.rtx.pending[end].queued_at, 150) {
+                end += 1
+            }
+            let count = end - s.video_head
+            retire_video(mut s, count, true)
+            s.pacer.urgent = true
+            if queued_video(s) == 0 { return false }
+        } else if s.pacer.wait_writable || now < s.pacer.retry_at { return false }
+    }
+    refill_video_budget(mut s, now)
+    if s.pacer.tokens >= 0.0 { return true }
+    let head = s.rtx.pending[s.video_head]
+    if !head.frame_start { return video_rate(s).lan }
+    let age = if s.pacer.overuse { 180u64 } else { 250u64 }
+    if older_than(now, head.queued_at, age) {
+        let count = queued_video(s)
+        retire_video(mut s, count, true)
+        s.pacer.tokens = 0.0
+    }
+    false
+}
+
+priv fn video_wait(mut s: Session, now: u64, limit: u32) -> u32 {
+    if video_ready(mut s, now) || s.pacer.oversized { return 0 }
+    let wait = limit.to_u64()
+    if s.pacer.recovery && (s.pacer.urgent || queued_video(s) <= 1024) {
+        let last = s.last_keyframe_request ?? 0
+        if s.last_keyframe_request.is_none() || now >= last + 300 { return 0 }
+        wait = std.num.min(wait, last + 300 - now)
+    }
+    if s.pacer.stalled_at is .Some(start) {
+        wait = std.num.min(wait, start + 151 - now)
+        if s.pacer.retry_at > now { wait = std.num.min(wait, s.pacer.retry_at - now) }
+    } else if queued_video(s) > 0 {
+        let deficit = -s.pacer.tokens / video_rate(s).bytes_ms
+        let ms = deficit.to_u64()
+        if ms.to_f64() < deficit { ms += 1 }
+        wait = std.num.min(wait, ms)
+    }
+    wait.to_u32()
+}
+
+// Transport returns 0 for EAGAIN, 1 for success, 2 for ENOBUFS and 3
+// for EINTR. The sealed slot and its numbers survive every transient result.
+priv fn video_send_result(mut s: Session, result: i32, sent_us: u64) -> bool {
+    let now = sent_us / 1000
+    if result == 3 { return true }
+    if result == 0 || result == 2 {
+        if s.pacer.stalled_at.is_none() { s.pacer.stalled_at = .Some(now) }
+        s.pacer.wait_writable = result == 0
+        s.pacer.retry_at = if result == 2 { now + 2 } else { now }
+        return false
+    }
+    if result < 0 {
+        retire_video(mut s, 1, true)
+        return true
+    }
+    let packet = s.video_queue[s.video_head].view_of()
+    let bytes = packet.len()
+    record_send(mut s.video_sender, packet, video_header_len(s.negotiated.video), now)
+    commit_video_send(mut s, bytes, sent_us)
+    retire_video(mut s, 1, false)
+    true
+}
+
+priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    while queued_video(s) > 0 {
+        let now = Rtc.now()
+        deadlines(s, now)?
+        if !video_ready(mut s, now) { return }
+        let packet = s.video_queue[s.video_head].view_of()
+        let sent = Rtc.send_video(s.transport, s.ice.active, packet)
+        if sent < 0 { deadlines(s, Rtc.now())? }
+        if !video_send_result(mut s, sent, Rtc.now_us()) { return }
+    }
+}

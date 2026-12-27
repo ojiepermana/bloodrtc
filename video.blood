@@ -102,7 +102,15 @@ priv fn write_video_header(mut s: Session, time: u32, marker: bool) -> u64 {
     header
 }
 
-priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: Option<(u16, u8)>, data: [u8]) needs { Rtc } fails { RtcError } {
+// The linear owner reserves all slots before assigning any sequence number.
+// Keep the frame private through the last fallible operation. A failed
+// protection closes this sender, whose consumed SRTP numbers cannot be reused.
+priv struct VideoBatch {
+    packets: Vec<Vec<u8>> = []
+    entries: Vec<Original> = []
+}
+
+priv fn emit_rtp(mut s: Session, mut batch: VideoBatch, time: u32, marker: bool, fu: Option<(u16, u8)>, data: [u8]) needs { Rtc } fails { RtcError } {
     ready(mut s)?
     let offset = write_video_header(mut s, time, marker)
     if fu is .Some(header) {
@@ -120,36 +128,44 @@ priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: Option<(u16, u8)>,
     // Keep an unprotected copy only for negotiated repairs. It follows the
     // wire queue until UDP accepts the matching protected datagram.
     let video = s.negotiated.video
-    if video.fb_nack || video.twcc_ext_id.is_some() {
-        let plain: Vec<u8> = if video.fb_nack { s.outgoing.slice(0, len) } else { [] }
-        let header = video_header_len(video)
-        let twcc_at = if video.twcc_ext_id.is_some() { header - 3 } else { 0u64 }
-        s.rtx.pending.push(Original { plain, header, twcc_at, transport_id: transport_id(s), sequence: s.sequence })
-    }
+    let plain: Vec<u8> = if video.fb_nack { s.outgoing.slice(0, len) } else { [] }
+    let header = video_header_len(video)
+    let twcc_at = if video.twcc_ext_id.is_some() { header - 3 } else { 0u64 }
+    batch.entries.push(Original { plain, header, twcc_at, transport_id: transport_id(s), sequence: s.sequence })
     let packet = protect_media(mut s, len)?
     s.sequence = (s.sequence.to_u32() + 1).to_u16()
     advance_twcc(mut s)
-    s.video_queue.push(move packet)
+    batch.packets.push(move packet)
 }
 
-// A transient socket stall retains the exact protected datagram. Never
-// retry encryption of the same sequence number or publish a partial frame.
-priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
-    while s.video_head < s.video_queue.len() {
-        deadlines(s, Rtc.now())?
-        let packet = s.video_queue[s.video_head].view_of()
-        let sent = Rtc.send(s.transport, s.ice.active, packet)
-        if sent < 0 { fail .Io }
-        if sent == 0 { return }
-        let sent_us = Rtc.now_us()
-        let bytes = packet.len()
-        record_send(mut s.video_sender, packet, video_header_len(s.negotiated.video), sent_us / 1000)
-        commit_video_send(mut s, bytes, sent_us)
-        s.video_head += 1
+priv fn queued_video(s: Session) -> u64 {
+    s.video_queue.len() - s.video_head
+}
+
+// Reclaim a consumed prefix only when the tail would exceed the slab.
+// Move both vectors together so a stalled datagram keeps its repair metadata.
+priv fn compact_video(mut s: Session) {
+    let packets = Vec.with_capacity<Vec<u8>>(2048)
+    let entries = Vec.with_capacity<Original>(2048)
+    for i in s.video_head..s.video_queue.len() {
+        packets.push(std.mem.take(mut s.video_queue[i]))
+        entries.push(std.mem.replace(mut s.rtx.pending[i], Original {}))
     }
-    s.video_queue.clear()
-    s.rtx.pending.clear()
+    s.video_queue = move packets
+    s.rtx.pending = move entries
     s.video_head = 0
+}
+
+priv fn publish_video(mut s: Session, move batch: VideoBatch, now: u64) {
+    if s.video_queue.len() + batch.packets.len() > 2048 { compact_video(mut s) }
+    let first = true
+    for entry in move batch.entries {
+        entry.queued_at = now
+        entry.frame_start = first
+        first = false
+        s.rtx.pending.push(move entry)
+    }
+    for packet in move batch.packets { s.video_queue.push(move packet) }
 }
 
 // Replace the original NAL header with a payload header and one FU byte.
@@ -158,9 +174,9 @@ priv fn nal_packets(len: u64, budget: u64, header: u64) -> u64 {
     1 + (len - header - 1) / (budget - header - 1)
 }
 
-priv fn emit_nal(mut s: Session, time: u32, last: bool, nal: [u8], budget: u64) needs { Rtc } fails { RtcError } {
+priv fn emit_nal(mut s: Session, mut batch: VideoBatch, time: u32, last: bool, nal: [u8], budget: u64) needs { Rtc } fails { RtcError } {
     if nal.len() <= budget {
-        emit_rtp(mut s, time, last, .None, nal)?
+        emit_rtp(mut s, mut batch, time, last, .None, nal)?
         return
     }
     let hevc = s.negotiated.video.codec == .H265
@@ -174,7 +190,7 @@ priv fn emit_nal(mut s: Session, time: u32, last: bool, nal: [u8], budget: u64) 
         let fu = kind
         if at == header { fu = fu | 128 }
         if end == nal.len() { fu = fu | 64 }
-        emit_rtp(mut s, time, last && end == nal.len(), .Some((indicator, fu)), nal[at..end])?
+        emit_rtp(mut s, mut batch, time, last && end == nal.len(), .Some((indicator, fu)), nal[at..end])?
         at = end
     }
 }
@@ -208,7 +224,13 @@ priv fn parameter_packet(frame: VideoFrame) -> Vec<u8> {
 pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails { RtcError } {
     live(s)?
     if frame.codec != s.negotiated.video.codec { fail .CodecMismatch }
-    let units = split_frame(frame)?
+    let units = try { split_frame(frame)? } catch {
+        RtcError.FrameTooLarge => {
+            if s.phase == .Connected && s.negotiated.video.enabled { reject_video(mut s, true) }
+            fail .FrameTooLarge
+        },
+        reason => { fail reason }
+    }
     let hevc = frame.codec == .H265
     let parameters = frame.keyframe && frame.sps.len() > 0 && frame.pps.len() > 0 && (!hevc || frame.vps.len() > 0)
     if parameters {
@@ -219,8 +241,16 @@ pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails 
     ready(mut s)?
     if !s.negotiated.video.enabled { fail .Disabled }
     let mtu = if s.config.mtu == 0 { 1200u64 } else { s.config.mtu.to_u64() }
-    let budget = std.num.min(mtu - 20, 1180) - (video_header_len(s.negotiated.video) - 12)
+    let header_len = video_header_len(s.negotiated.video)
+    let budget = std.num.min(mtu - 20, 1180) - (header_len - 12)
+    // Include the SRTP tag and the optional two-byte RTX original sequence.
+    if header_len + budget + 10 + 2 > 1500 { fail .InvalidConfig }
     let header = if hevc { 2u64 } else { 1u64 }
+    if parameters && (frame.sps.len() > 4194304 || frame.pps.len() > 4194304 ||
+        (hevc && frame.vps.len() > 4194304)) {
+        reject_video(mut s, true)
+        fail .FrameTooLarge
+    }
     let prefix = if hevc { 8 + frame.vps.len() } else { 5 }
     let aggregate = parameters && prefix + frame.sps.len() + frame.pps.len() <= budget
     let required = 0u64
@@ -233,20 +263,32 @@ pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails 
     for unit in units {
         required += nal_packets(unit.end - unit.start, budget, header)
     }
-    if required > 2048 { fail .FrameTooLarge }
-    if s.video_queue.len() + required > 2048 { fail .QueueFull }
+    if required > 2048 {
+        reject_video(mut s, true)
+        fail .FrameTooLarge
+    }
+    if required > 2048 - queued_video(s) {
+        reject_video(mut s, false)
+        fail .QueueFull
+    }
+    let batch = VideoBatch {
+        packets: Vec.with_capacity<Vec<u8>>(required),
+        entries: Vec.with_capacity<Original>(required)
+    }
     s.playout_delay = update_playout_delay(s.playout_delay, session_rtt(s) ?? 0.0)
     let time = frame.timestamp_90khz
     if aggregate {
-        emit_rtp(mut s, time, false, .None, parameter_packet(frame))?
+        emit_rtp(mut s, mut batch, time, false, .None, parameter_packet(frame))?
     } else if parameters {
-        if hevc { emit_nal(mut s, time, false, frame.vps, budget)? }
-        emit_nal(mut s, time, false, frame.sps, budget)?
-        emit_nal(mut s, time, false, frame.pps, budget)?
+        if hevc { emit_nal(mut s, mut batch, time, false, frame.vps, budget)? }
+        emit_nal(mut s, mut batch, time, false, frame.sps, budget)?
+        emit_nal(mut s, mut batch, time, false, frame.pps, budget)?
     }
     for unit in units {
         let last = unit.end == frame.data.len()
-        emit_nal(mut s, time, last, frame.data[unit.start..unit.end], budget)?
+        emit_nal(mut s, mut batch, time, last, frame.data[unit.start..unit.end], budget)?
     }
+    ready(mut s)?
+    publish_video(mut s, move batch, Rtc.now())
     required.to_u32()
 }

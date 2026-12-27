@@ -187,19 +187,32 @@ Transport *brtc_bind(void) {
 
 uint16_t brtc_port(Transport *t) { return t->port; }
 
-int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uint32_t ms) {
-    struct pollfd p[] = {{.fd = t->fd, .events = POLLIN},
+static int32_t receive(Transport *t, uint8_t *data, size_t cap, uint64_t *source,
+                       uint32_t ms, int32_t *writable) {
+    struct pollfd p[] = {{.fd = t->fd, .events = POLLIN | (writable ? POLLOUT : 0)},
                          {.fd = t->wake[0], .events = POLLIN}};
+    if (writable) *writable = 0;
     int ready = poll(p, 2, ms);
     if (ready <= 0) return ready < 0 && errno != EINTR ? io_failure(t) : 0;
     if (brtc_stopping(t)) return 0;
     if (p[1].revents || (p[0].revents & (POLLERR | POLLHUP | POLLNVAL))) return io_failure(t);
+    if (writable) *writable = !!(p[0].revents & POLLOUT);
+    if (!(p[0].revents & POLLIN)) return 0;
     struct sockaddr_in a;
     socklen_t len = sizeof(a);
     ssize_t n = recvfrom(t->fd, data, cap, 0, (struct sockaddr *)&a, &len);
     if (n < 0) return errno == EAGAIN || errno == EINTR ? 0 : io_failure(t);
     *source = ((uint64_t)ntohl(a.sin_addr.s_addr) << 16) | ntohs(a.sin_port);
     return (int32_t)n;
+}
+
+int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uint32_t ms) {
+    return receive(t, data, cap, source, ms, NULL);
+}
+
+int32_t brtc_recv_writable(Transport *t, uint8_t *data, size_t cap, uint64_t *source,
+                           uint32_t ms, int32_t *writable) {
+    return receive(t, data, cap, source, ms, writable);
 }
 
 static int32_t send_datagram(Transport *t, uint64_t dest, const uint8_t *data, size_t n,
@@ -214,26 +227,39 @@ static int32_t send_datagram(Transport *t, uint64_t dest, const uint8_t *data, s
         return -1;
     }
     ssize_t r = sendto(t->fd, data, n, 0, (struct sockaddr *)&a, sizeof(a));
-    int transient = r < 0 && (errno == EAGAIN || errno == ENOBUFS || errno == EINTR);
+    int error = r < 0 ? errno : 0;
     int result;
     if (r == (ssize_t)n) result = 1;
-    else if (transient) result = 0;
-    else result = fatal ? io_failure(t) : -1;
+    else if (error == EINTR) result = 3;
+    else if (error == ENOBUFS) result = 2;
+    else if (error == EAGAIN || error == EWOULDBLOCK) result = 0;
+    else result = (fatal || error == EBADF || error == ENOTSOCK) ? io_failure(t) : -1;
     pthread_mutex_unlock(&lifecycle);
     return result;
 }
 
+// Only paced originals distinguish writable, buffer and interrupt retries.
+// Other paths keep their previous sent / transient / failed contract.
+int32_t brtc_send_video(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+    return send_datagram(t, dest, data, n, 0);
+}
+
+static int32_t send_once(Transport *t, uint64_t dest, const uint8_t *data, size_t n, int fatal) {
+    int32_t result = send_datagram(t, dest, data, n, fatal);
+    return result > 1 ? 0 : result;
+}
+
 int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
-    return send_datagram(t, dest, data, n, 1);
+    return send_once(t, dest, data, n, 1);
 }
 
 int32_t brtc_send_candidate(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
-    return send_datagram(t, dest, data, n, 0);
+    return send_once(t, dest, data, n, 0);
 }
 
 // A repair is disposable. A later NACK can request a fresh packet.
 int32_t brtc_send_rtx(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
-    return send_datagram(t, dest, data, n, 0);
+    return send_once(t, dest, data, n, 0);
 }
 
 int32_t brtc_random(uint8_t *out, size_t n) { return RAND_bytes_ex(NULL, out, n, 0); }

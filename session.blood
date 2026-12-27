@@ -148,7 +148,9 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     let ice = Ice { tie: reader.u64_be() ?? 0 }
     let audio_sequence = reader.u16_be() ?? 0
     let rtx_sequence = reader.u16_be() ?? 0
-    Session { transport, port, local, config, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
+    let target_bps = std.num.min(config.max_bps, std.num.max(config.min_bps, 4000000u32))
+    let pacer = VideoBudget { target_bps }
+    Session { transport, port, local, config, observe, origin, ssrc, audio_ssrc, rtx_ssrc, pacer,
         sequence, audio_sequence, rtx_sequence, twcc_sequence, ice }
 }
 
@@ -184,6 +186,8 @@ pub struct SessionStats {
     pli_count: u64
     fir_count: u64
     nack_count: u64
+    slab_drops: u64
+    target_bitrate_bps: u32
     video_packets_sent: u64
     video_bytes_sent: u64
     rtx_packets_sent: u64
@@ -214,6 +218,8 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
         dtls_connected: connected && s.protected, connected,
         sr_attempts: s.sr_attempts, rr_received: s.rr_received,
         pli_count: s.pli_count, fir_count: s.fir_count, nack_count: s.rtx.nack_count,
+        slab_drops: s.pacer.slab_drops,
+        target_bitrate_bps: if s.close_token == 0 { 0u32 } else { s.pacer.target_bps },
         video_packets_sent: s.pacer.video_packets_sent, video_bytes_sent: s.pacer.video_bytes_sent,
         rtx_packets_sent: s.rtx.packets_sent, rtx_bytes_sent: s.rtx.bytes_sent
     }
@@ -462,7 +468,20 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             }
         }
     }
-    let count = Rtc.recv(s.transport, mut s.incoming, mut source, wait)
+    if s.phase == .Connected {
+        // As for a due ICE check, allow one receive turn for a consent
+        // revocation or NACK already in flight. poll(0) stays nonblocking.
+        let media_wait = video_wait(mut s, start, wait)
+        wait = std.num.max(std.num.min(wait, 1), media_wait)
+    }
+    let count = if s.pacer.wait_writable {
+        let writable = 0i32
+        let n = Rtc.recv_writable(s.transport, mut s.incoming, mut source, wait, mut writable)
+        if writable != 0 { s.pacer.wait_writable = false }
+        n
+    } else {
+        Rtc.recv(s.transport, mut s.incoming, mut source, wait)
+    }
     if count < 0 { fail .Io }
     let now = Rtc.now()
     deadlines(s, now)?
@@ -516,6 +535,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     flush_audio(mut s)?
     flush_video(mut s)?
     send_reports(mut s, Rtc.now())?
+    if event.is_none() && recover_video(mut s, Rtc.now()) { event = .Some(.RequestKeyframe) }
     event
 }
 
@@ -537,11 +557,10 @@ priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> (
     let event = try { step(mut s, wait_ms)? } catch {
         reason => { return .Some(finish(mut s, reason, handle)) }
     }
+    if s.phase == .Connected && (event is .Some(.Connected) || lower_video_target(mut s)) {
+        notify(mut s, .TargetBitrate(s.pacer.target_bps), handle)
+    }
     if event is .Some(e) {
-        if e is .Connected {
-            let target = std.num.min(s.config.max_bps, std.num.max(s.config.min_bps, 4000000u32))
-            notify(mut s, .TargetBitrate(target), handle)
-        }
         if phase(s) != .Closing { notify(mut s, e, handle) }
     }
     if phase(s) == .Closing { return .Some(finish(mut s, .LocalClose, handle)) }
