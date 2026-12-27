@@ -79,7 +79,7 @@ Gunakan [`stats(session)`](session.blood) untuk membaca keadaan saat operasi I/O
 
 `consent_until` memakai jam monoton `Rtc.now()`. Batas awalnya 30 detik sejak jalur dipilih. Hanya balasan sukses yang sah dari IP dan port aktif untuk transaksi yang masih berlaku yang memperpanjang izin 30 detik. Penolakan 403 yang sah dari calon menghapus calon itu. Penolakan yang sama dari tujuan aktif menutup sesi dengan `ConsentRevoked`. Saat tenggat tercapai, sesi ditutup dengan `ConsentExpired`.
 
-Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada media. Jika fungsi kirim mendeteksi kedaluwarsa lebih dulu, transport langsung dilepas. Ambil `Disconnected(ConsentExpired)` sekali lewat `poll` berikutnya. Jika itu terjadi di dalam callback `poll_with`, callback menerima peristiwa terakhir sebelum `poll_with` selesai.
+Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada media. Jika fungsi kirim mendeteksi kedaluwarsa lebih dulu, transport langsung dilepas. Ambil `Disconnected(ConsentExpired)` sekali lewat `poll` atau handler baru pada `poll_with` berikutnya, meski `close` sudah diulang. Observer yang sudah dilepas tidak dipanggil lagi. Jika itu terjadi di dalam callback `poll_with`, callback menerima peristiwa terakhir sebelum `poll_with` selesai.
 
 ## Membaca jawaban SDP
 

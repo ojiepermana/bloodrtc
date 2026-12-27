@@ -204,12 +204,15 @@ pub fn CloseHandle.close(h: CloseHandle) -> CloseResult needs { Rtc } {
     .Complete
 }
 
-// A concurrent handle can request only LocalClose. The native transition
-// orders it with the first failure recorded by the exclusive owner.
+// Until the owner records its reason, only a handle or a permanent socket
+// failure can have claimed the stop. Rtc.stop returns the previous state.
 priv fn request_close(mut s: Session, reason: DisconnectReason) needs { Rtc } {
     if s.closing_reason.is_some() { return }
-    let first = Rtc.stop(s.transport) != 0
-    s.closing_reason = .Some(if first { reason } else { DisconnectReason.LocalClose })
+    s.closing_reason = .Some(match Rtc.stop(s.transport) {
+        1 => DisconnectReason.LocalClose,
+        2 => DisconnectReason.Io,
+        _ => reason
+    })
     s.phase = .Closing
 }
 
@@ -260,11 +263,10 @@ priv fn ignore_event(mut _s: Session, _event: Event) {}
 
 pub fn close(mut s: Session) -> CloseResult needs { Rtc } {
     if s.in_callback {
-        request_close(mut s, .LocalClose)
+        if s.phase != .Closed { request_close(mut s, .LocalClose) }
         return .Deferred
     }
     if s.phase != .Closed { let _ = finish(mut s, .LocalClose, ignore_event) }
-    s.pending_disconnect = .None
     .Complete
 }
 
@@ -406,9 +408,9 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     deadlines(s, start)?
     let source = 0u64
     let count = Rtc.recv(s.transport, mut s.incoming, mut source, ice_wait(s.ice, start, wait_ms))
+    if count < 0 { fail .Io }
     let now = Rtc.now()
     deadlines(s, now)?
-    if count < 0 { fail .Io }
     if count > 0 {
         let first = s.incoming[0]
         let n = count.to_u64()
@@ -466,7 +468,16 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
 // during a callback becomes terminal only after that callback has returned.
 priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) -> Option<Event>
     needs { Rtc } fails { RtcError } {
-    if s.phase is .Closed | .Closing { fail .Closed }
+    if s.phase == .Closed {
+        // A failed send already notified the observer and released the
+        // transport. Only this call's handler can receive the saved event.
+        let .Some(last) = std.mem.replace(mut s.pending_disconnect, .None) else { fail .Closed }
+        s.in_callback = true
+        handle(mut s, last)
+        s.in_callback = false
+        return .Some(last)
+    }
+    if s.phase == .Closing { fail .Closed }
     if s.phase == .Bound || s.in_callback { fail .WrongState }
     let event = try { step(mut s, wait_ms)? } catch {
         reason => { return .Some(finish(mut s, reason, handle)) }
@@ -486,7 +497,6 @@ priv fn dispatch(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> (
 /// 25 ms. The initial bitrate is a callback before the owned Connected event.
 /// If a send closed the session, return that final event once before Closed.
 pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
-    if s.pending_disconnect.is_some() { return std.mem.replace(mut s.pending_disconnect, .None) }
     dispatch(mut s, wait_ms, ignore_event)?
 }
 
@@ -501,8 +511,8 @@ pub fn send_text(mut s: Session, message: str) needs { Rtc } fails { RtcError } 
     if sent != 1 { fail .QueueFull }
 }
 
-/// Lend the owner for each callback, including the terminal event before
-/// cleanup. A close request there defers release until the callback returns.
+/// Lend the owner for each callback. A failed send outside poll leaves one
+/// terminal event for this handler or poll, even after cleanup.
 pub fn poll_with(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) needs { Rtc } fails { RtcError } {
     let _ = dispatch(mut s, wait_ms, handle)?
 }

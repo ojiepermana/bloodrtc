@@ -351,3 +351,30 @@ test "0006 AC-2 AC-4 another thread can stop Checking and an old handle cannot s
         assert poll(mut replacement, 0)? is .None
     }
 }
+
+test "0006 BUG-001 a failed send leaves one owned reason for poll_with across repeated close" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let _ = answer(mut s, input_offer(), [ipv4("127.0.0.1")?])?
+        s.phase = .Connected
+        s.protected = true
+        s.ice.active = loopback_peer(peer)
+        s.ice.confirmed = true
+        s.ice.deadline = Rtc.now()
+        assert (try send_text(mut s, "late")) is .Err(.Closed)
+        assert close(mut s) == .Complete && close(mut s) == .Complete
+        let count = 0u32
+        poll_with(mut s, 0) { mut owner, event =>
+            assert event is .Disconnected(.ConsentExpired)
+            assert close(mut owner) == .Deferred
+            assert (try send_text(mut owner, "late")) is .Err(.Closed)
+            count += 1
+        }?
+        assert count == 1 && phase(s) == .Closed
+        assert (try poll(mut s, 0)) is .Err(.Closed)
+        assert (try poll_with(mut s, 0, ignore_event)) is .Err(.Closed)
+    }
+}
