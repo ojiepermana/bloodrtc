@@ -1,5 +1,28 @@
 # Ulasan terkini scope 0012, main, 2026-12-27
 
+**Putusan: Approve.** Tidak ditemukan penghambat atau temuan major pada rentang yang ditinjau. Dua reproduksi BUG-001 yang tercatat sudah ditangani oleh perubahan terakhir.
+
+**Peninjau** `gpt-6.1-terra` high. Penulis `gpt-6.3-astra` dan `gpt-6.2-sol`. **Cakupan** 21 berkas pada `main`, rentang `ebf923b..59e75ca`, termasuk kedua perbaikan BUG-001.
+
+- [x] Ulasan independen AC-1 sampai AC-4 selesai dan disetujui.
+
+## Bukti dan batas ulasan
+
+* **AC-1.** Pasangan batas diterapkan bersama, termasuk normalisasi dan nilai nol yang mempertahankan batas sebelumnya. Tes memeriksa perubahan, statistik, callback dan penutupan.
+* **AC-2.** Jalur aktivasi memakai RTT ICE yang diverifikasi, dan frame yang terlalu besar menurunkan kedua target internal serta target pacer. Laporan pengembangan mencatat pengujian peer IPv4 dengan RTT 0, 8, 9, 15 dan 20 ms, serta video tanpa TWCC.
+* **AC-3.** Dekoder memeriksa status, delta dan padding sebelum mencocokkan kiriman. Pengujian mencakup perputaran, laporan parsial dan rusak, koreksi kehilangan, RTX, detail yang tertimpa, laporan lama dan kedua perbaikan BUG-001. `BLOOD_NO_VERDICT_CACHE=1 blood test -k '0012 AC-3'` lulus 8 dari 8. Kasus tanpa acuan menahan laporan pertama, sedangkan kasus dengan acuan menggunakan waktu lokal yang berlalu untuk menolak laporan lama yang masih dapat dikenali.
+* **AC-4.** Jejak uji memeriksa pertumbuhan antrean, perubahan rute, kehilangan, pemulihan dan perubahan laju pacer. Laporan pengembangan mencatat pengujian penerima terlindungi dan jalur tanpa TWCC.
+
+TWCC tidak menyertakan generasi eksplisit. Setelah nomor dipakai kembali, laporan lama dan baru yang menghasilkan observasi sama tidak selalu dapat dibedakan. Perbaikan memakai acuan dan waktu lokal yang tersedia, serta dapat mengabaikan laporan yang sah ketika waktunya ambigu. Pengujian yang lulus menunjukkan kasus yang disebut di atas, bukan bukti bahwa setiap kemungkinan laporan tertunda dapat dibedakan.
+
+`git diff --check ebf923b..59e75ca` lulus. Hasil pemeriksaan penuh dan penerima berasal dari [laporan pengembangan](development-report.md), bukan dijalankan ulang dalam ulasan ini.
+
+---
+
+## Riwayat ulasan sebelumnya
+
+# Ulasan terkini scope 0012, main, 2026-12-27
+
 **Putusan: Blocked.** Satu penghambat AC-3 masih terbuka. Perbaikan BUG-001 menutup skenario yang diuji, tetapi belum menangani saat belum ada acuan laporan sebelum nomor jaringan dipakai kembali.
 
 **Peninjau** `gpt-6.1-terra` high. Penulis `gpt-6.3-astra` dan `gpt-6.2-sol`. **Cakupan** 21 berkas pada `main`, rentang `ebf923b..d988781`, termasuk perbaikan BUG-001.
