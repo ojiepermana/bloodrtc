@@ -133,3 +133,7 @@ Status `done` dan `Accepted` sesuai dengan persetujuan pengguna serta bukti AC-1
 ### Kekuatan dan cakupan pengujian
 
 Tautan langsung ke [hasil uji](test-report.md) memudahkan pemeriksaan urutan BUNDLE dan header RTP pertama. Laporan mencatat 35 tes lulus per mode Blood dan 19 skenario Chromium lulus. Sumber Blood, kode native, skrip dan konfigurasi pengujian sama dengan revisi yang disetujui pada `4526a85`.
+
+## Tindak lanjut penerimaan 0003, 2026-12-27
+
+**Putusan Sol** Approve. Temuan minor ditutup. Perubahan satu baris pada `5f229ed..7c0cfa1` menyelaraskan [ringkasan sesi dan transport](../index.md#ringkasan-per-area) dengan tabel. Status 0001 adalah `existing`, 0002 dan 0003 `done`, serta 0004–0006 `in-progress`. Sumber Blood, kode native, skrip dan konfigurasi pengujian tetap sama dengan `4526a85`.
