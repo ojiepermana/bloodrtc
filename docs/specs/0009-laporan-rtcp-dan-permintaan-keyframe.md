@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: Accepted
 
 [Indeks spesifikasi](index.md) · [Scope 0009](../scope/0009-laporan-rtcp-dan-permintaan-keyframe.md) · Beta
 

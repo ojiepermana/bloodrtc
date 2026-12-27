@@ -22,7 +22,7 @@
 
 Urutan ini mencakup **satu demo yang sudah ada dan 25 fitur baru dalam sembilan fase**. Fase menunjukkan urutan perluasan kemampuan dalam satu rilis. IPv4 adalah titik awal. Dukungan IPv6, migrasi dan filter Tailscale tetap bagian dari rilis pertama.
 
-Setiap judul membuka scope dan daftar tahapannya. [Sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md), [jawaban SDP](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md), [persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice/test-report.md), [proteksi transport](0005-identitas-peer-dan-proteksi-transport/test-report.md), [penutupan sesi](0006-penutupan-dan-kegagalan-sesi/test-report.md), [pengiriman H.264](0007-pengiriman-h264/test-report.md) dan [pengiriman H.265](0008-pengiriman-h265-dan-main10/test-report.md) sudah lulus verifikasi, ulasan independen dan pengujian lokal. Ketujuh [spesifikasi](../specs/index.md) berstatus `Accepted`. Untuk **0009 sampai 0026**, tahap `/architect` sudah dicentang dan 18 spesifikasi berstatus `Proposed`.
+Setiap judul membuka scope dan daftar tahapannya. [Sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md), [jawaban SDP](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md), [persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice/test-report.md), [proteksi transport](0005-identitas-peer-dan-proteksi-transport/test-report.md), [penutupan sesi](0006-penutupan-dan-kegagalan-sesi/test-report.md), [pengiriman H.264](0007-pengiriman-h264/test-report.md), [pengiriman H.265](0008-pengiriman-h265-dan-main10/test-report.md) dan [laporan RTCP](0009-laporan-rtcp-dan-permintaan-keyframe/test-report.md) sudah lulus verifikasi, ulasan independen dan pengujian lokal. Kedelapan [spesifikasi](../specs/index.md) berstatus `Accepted`. Untuk **0010 sampai 0026**, tahap `/architect` sudah dicentang dan 17 spesifikasi berstatus `Proposed`.
 
 Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih kosong dan hanya berlaku untuk pengembangan lanjutan.
 
@@ -36,7 +36,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0006 | [Penutupan dan kegagalan sesi](0006-penutupan-dan-kegagalan-sesi.md) | 2. Kendali sesi | done |
 | 0007 | [Pengiriman H.264](0007-pengiriman-h264.md) | 3. Video | done |
 | 0008 | [Pengiriman H.265 dan Main10](0008-pengiriman-h265-dan-main10.md) | 3. Video | done |
-| 0009 | [Laporan RTCP dan permintaan keyframe](0009-laporan-rtcp-dan-permintaan-keyframe.md) | 4. Pemulihan video | in-progress |
+| 0009 | [Laporan RTCP dan permintaan keyframe](0009-laporan-rtcp-dan-permintaan-keyframe.md) | 4. Pemulihan video | done |
 | 0010 | [Pengiriman ulang melalui RTX](0010-pengiriman-ulang-melalui-rtx.md) | 4. Pemulihan video | in-progress |
 | 0011 | [Antrean dan pengaturan laju video](0011-antrean-dan-pengaturan-laju-video.md) | 4. Pemulihan video | in-progress |
 | 0012 | [Estimasi bandwidth dan batas bitrate](0012-estimasi-bandwidth-dan-batas-bitrate.md) | 4. Pemulihan video | in-progress |
@@ -61,7 +61,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 
 Plan 01 memisahkan demo dari mesin sesi. Plan 02 dan 06 menunjukkan bahwa jawaban SDP, alamat aktif, koneksi terlindungi dan kesiapan kanal terjadi pada waktu berbeda. Karena itu jalur pertama mencakup satu sesi nyata sampai penutupan. Fase kedua memperluas kondisi yang ditangani jalur tersebut.
 
-**[Media dan umpan balik](0007-pengiriman-h264.md)** · 0007 sampai 0014 · 2 done, 6 in-progress
+**[Media dan umpan balik](0007-pengiriman-h264.md)** · 0007 sampai 0014 · 3 done, 5 in-progress
 
 Plan 03 menunjukkan bahwa pilihan saat negosiasi mengubah jumlah paket, beban antrean dan cara memperbaiki kehilangan. Urutannya mengikuti satu frame dari aplikasi sampai penerima, lalu menambahkan audio yang berbagi jam dan jaringan dengan video.
 
