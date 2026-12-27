@@ -1,4 +1,4 @@
-# 0003. Jawaban SDP untuk beberapa bagian media · in-progress
+# 0003. Jawaban SDP untuk beberapa bagian media · done
 
 [Indeks scope](index.md) · Sesi dan transport · Fase 2. Kendali sesi
 
@@ -16,6 +16,6 @@ Satu jawaban SDP menyatukan video, audio opsional dan DataChannel opsional pada 
 * [x] Verifikasi · `/check verify Jawaban SDP untuk beberapa bagian media`
 * [x] Uji · `/test Jawaban SDP untuk beberapa bagian media`
 
-[Spesifikasi 0003](../specs/0003-jawaban-sdp-untuk-beberapa-bagian-media.md)
+[Spesifikasi 0003](../specs/0003-jawaban-sdp-untuk-beberapa-bagian-media.md) · [API SDP](../../sdp.blood) · [Verifikasi](0003-jawaban-sdp-untuk-beberapa-bagian-media/development-report.md) · [Ulasan](0003-jawaban-sdp-untuk-beberapa-bagian-media/review-report.md) · [Hasil uji](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md)
 
 [Sebelumnya 0002. Video dan input dalam satu sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4.md) · [Berikutnya 0004. Pemilihan peer dan persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice.md)
