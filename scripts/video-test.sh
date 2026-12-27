@@ -93,6 +93,12 @@ void brtc_track(Transport *peer) {
 void brtc_untrack(void) { sender = NULL; }
 int32_t brtc_losses(void) { return dropped; }
 int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
+    // Emulate a lost middle fragment after the SCTP sender hands it off.
+    if (fault == 17 && n >= 28 && data[12] == 0 && !(data[13] & 7)) {
+        fault = 0;
+        ++attempts;
+        return 1;
+    }
     if (sender && n >= 16) {
         if (t == sender && data[12] == 10) memcpy(header, data, sizeof header);
         if (t != sender) {
@@ -155,6 +161,40 @@ priv extern service Receiver {
     fn stall(kind: i32) = "brtc_stall"
     fn retry_status() -> i32 = "brtc_retry_status"
     fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "brtc_open_video"
+}
+
+test "0017 receiver AC-1 recover lost DATA before the ordered marker" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        channel_pair(mut s, mut peer)?
+        dcep_event(mut s, mut peer, 0, dcep_open("input"), "input")?
+        peer.channels.insert(0, Channel { label: "input", kind: 0, reliability: 0 })
+        s.negotiated.peer_max_message_size = .Some(81920)
+        let body = Vec.filled<u8>(81920, 37)
+        Receiver.stall(17)
+        defer Receiver.stall(0)
+        send_binary(mut s, body)?
+        send_text(mut s, "end")?
+        let count = 0u32
+        let until = Rtc.now() + 4000
+        let quiet = 0u32
+        while quiet < 10 && Rtc.now() < until {
+            let _ = poll(mut s, 1)?
+            poll_with(mut peer, 1) { mut owner, event =>
+                if event is .Message(bytes) {
+                    assert stats(owner).sctp_connected
+                    if count == 0 { assert std.bytes.eq(bytes, body) }
+                    else { assert count == 1 && std.bytes.eq(bytes, "end") }
+                    count += 1
+                }
+            }?
+            if count == 2 { quiet += 1 }
+        }
+        assert Receiver.retry_status() == -1 && count == 2 && quiet == 10
+    }
 }
 
 test "0016 receiver AC-3 keep the queue head until both fragment slots are available" {
