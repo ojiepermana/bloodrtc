@@ -1,0 +1,195 @@
+namespace bloodrtc
+
+// Plain RTP is retained separately from the sealed video queue. Only a
+// completed UDP send can replace an entry in the repair history.
+priv struct Original {
+    sequence: u16 = 0
+    plain: Vec<u8> = []
+    header: u64 = 0
+    twcc_at: u64 = 0
+    transport_id: u64 = 0
+    generation: u64 = 0
+    sent_at: u64 = 0
+    last_rtx: Option<u64> = .None
+}
+
+priv struct Repairs {
+    pending: Vec<Original> = []
+    history: Vec<Original> = []
+    requested: Vec<u16> = []
+    newest: u64 = 0
+    nack_count: u64 = 0
+    packets_sent: u64 = 0
+    bytes_sent: u64 = 0
+}
+
+@derive(Copy)
+priv struct TransportSend {
+    number: u64 = 0
+    sent_us: u64 = 0
+    bytes: u64 = 0
+    rtx: bool = false
+}
+
+priv fn transport_id(s: Session) -> u64 {
+    s.twcc_cycle * 65536 + s.twcc_sequence.to_u64()
+}
+
+priv fn advance_twcc(mut s: Session) {
+    if s.negotiated.video.twcc_ext_id.is_none() { return }
+    s.twcc_sequence = (s.twcc_sequence.to_u32() + 1).to_u16()
+    if s.twcc_sequence == 0 { s.twcc_cycle += 1 }
+}
+
+// Originals and repairs spend the same credit. Until estimator feedback
+// arrives, the initial encoder target and an uncongested path apply.
+@derive(Copy)
+priv struct VideoBudget {
+    tokens: f64 = 0.0
+    refilled_at: Option<u64> = .None
+    overuse: bool = false
+    queue_delay_ms: f64 = 0.0
+    video_packets_sent: u64 = 0
+    video_bytes_sent: u64 = 0
+}
+
+priv fn refill_video_budget(mut s: Session, now: u64) {
+    let target = std.num.min(s.config.max_bps, std.num.max(s.config.min_bps, 4000000u32)).to_f64()
+    let rtt = session_rtt(s) ?? 0.0
+    let rate = std.num.max(target * 1.75, 1800000.0) / 8000.0
+    let capacity = std.num.clamp(rate * 12.0, 6144.0, 49152.0)
+    if s.pacer.overuse {
+        rate = std.num.max(target * 1.4, 1200000.0) / 8000.0
+        capacity = std.num.clamp(rate * 10.0, 4096.0, 8192.0)
+    } else if rtt > 0.0 && rtt < 15.0 && s.pacer.queue_delay_ms < 35.0 {
+        rate = std.num.max(target * 2.5, 2500000.0) / 8000.0
+        capacity = std.num.max(rate * 40.0, 262144.0)
+    }
+    if s.pacer.refilled_at is .Some(last) {
+        if now <= last { return }
+        let elapsed = std.num.min(now - last, 50)
+        s.pacer.tokens = std.num.min(capacity, s.pacer.tokens + rate * elapsed.to_f64())
+    } else {
+        s.pacer.tokens = capacity
+    }
+    s.pacer.refilled_at = .Some(now)
+}
+
+priv fn add_total(total: u64, amount: u64) -> u64 {
+    total + std.num.min(std.u64.MAX - total, amount)
+}
+
+priv fn video_datagram_sent(mut s: Session, number: u64, bytes: u64, sent_us: u64, rtx: bool) {
+    s.pacer.tokens -= bytes.to_f64()
+    s.pacer.video_packets_sent = add_total(s.pacer.video_packets_sent, 1)
+    s.pacer.video_bytes_sent = add_total(s.pacer.video_bytes_sent, bytes)
+    if s.negotiated.video.twcc_ext_id.is_none() { return }
+    let index = number % 4096
+    if s.twcc_history.is_empty() { s.twcc_history = Vec.filled<TransportSend>(4096, TransportSend {}) }
+    // A stalled original can be older than a repair already in this slot.
+    if s.twcc_history[index].number <= number {
+        s.twcc_history[index] = TransportSend { number, sent_us, bytes, rtx }
+    }
+}
+
+priv fn commit_video_send(mut s: Session, bytes: u64, sent_us: u64) {
+    let now = sent_us / 1000
+    refill_video_budget(mut s, now)
+    let pending = !s.rtx.pending.is_empty()
+    let id = if pending { s.rtx.pending[s.video_head].transport_id } else { 0u64 }
+    video_datagram_sent(mut s, id, bytes, sent_us, false)
+    if !s.negotiated.video.fb_nack { return }
+    let entry = std.mem.replace(mut s.rtx.pending[s.video_head], Original {})
+    let index = entry.sequence.to_u64() % 2048
+    if s.rtx.history.is_empty() { s.rtx.history = Vec.filled<Original>(2048, Original {}) }
+    // Extend the newest successful sequence across the 16-bit boundary.
+    let cycle = s.rtx.newest / 65536
+    if entry.sequence < s.rtx.newest.to_u16() { cycle += 1 }
+    s.rtx.newest = cycle * 65536 + entry.sequence.to_u64()
+    entry.generation = cycle
+    entry.sent_at = now
+    s.rtx.history[index] = move entry
+}
+
+priv fn collect_nack(mut requested: Vec<u16>, packet: [u8]) {
+    for i in 0..((packet.len() - 12) / 4) {
+        let at = 12 + i * 4
+        let pid = std.bytes.load_u16_be(packet, at).to_u32()
+        let mask = std.bytes.load_u16_be(packet, at + 2).to_u32()
+        for bit in 0..17 {
+            if requested.len() == 256 { return }
+            if bit > 0 && (mask & (1u32 << (bit - 1).to_u32())) == 0 { continue }
+            let seq = (pid + bit.to_u32()).to_u16()
+            if !requested.contains(seq) { requested.push(seq) }
+        }
+    }
+}
+
+@derive(Copy)
+priv struct RepairLimits { gap_ms: u64, packets: u64, debt: f64 }
+
+priv fn repair_limits(rtt_ms: f64, crowded: bool) -> RepairLimits {
+    let rtt = if rtt_ms > 0.0 { rtt_ms } else { 20.0 }
+    let gap_ms = std.num.clamp(rtt * 0.65, 10.0, 60.0).to_u64()
+    let packets = if rtt < 15.0 {
+        if crowded { 16u64 } else { 24u64 }
+    } else if crowded { 24u64 } else { 40u64 }
+    RepairLimits { gap_ms, packets, debt: packets.to_f64() * 1024.0 }
+}
+
+priv fn prepare_repair(mut s: Session, entry: Original, pt: u8) -> u64 {
+    let header = entry.header
+    let _ = std.slice.copy_bytes(mut s.outgoing.slice_mut(0, header), entry.plain.view_of()[..header])
+    s.outgoing[1] = (entry.plain[1] & 128) | pt
+    s.outgoing.put_u16_be(2, s.rtx_sequence)
+    s.outgoing.put_u32_be(8, s.rtx_ssrc)
+    if entry.twcc_at != 0 { s.outgoing.put_u16_be(entry.twcc_at, s.twcc_sequence) }
+    s.outgoing.put_u16_be(header, entry.sequence)
+    let len = entry.plain.len() + 2
+    let _ = std.slice.copy_bytes(mut s.outgoing.slice_mut(header + 2, len), entry.plain.view_of()[header..])
+    len
+}
+
+// All sequences in a compound share one success limit and one keyframe
+// decision. A suppressed or failed repair is distinct from a history miss.
+priv fn retransmit(mut s: Session, now: u64) -> bool needs { Rtc } fails { DisconnectReason } {
+    let .Some(pt) = s.negotiated.video.rtx_pt else { return false }
+    if s.rtx.requested.is_empty() { return false }
+    let crowded = s.pacer.overuse || s.pacer.queue_delay_ms >= 40.0
+    let limits = repair_limits(session_rtt(s) ?? 0.0, crowded)
+    refill_video_budget(mut s, now)
+    let sent = 0u64
+    let missing = false
+    for seq in s.rtx.requested {
+        if sent >= limits.packets || s.pacer.tokens <= -limits.debt { break }
+        let index = seq.to_u64() % 2048
+        if index >= s.rtx.history.len() { missing = true; continue }
+        let entry = s.rtx.history[index]
+        let extended = entry.generation * 65536 + seq.to_u64()
+        if entry.plain.is_empty() || entry.sequence != seq || extended > s.rtx.newest ||
+            s.rtx.newest - extended >= 2048 || now < entry.sent_at || now - entry.sent_at > 2000 {
+            missing = true
+            continue
+        }
+        if entry.last_rtx is .Some(last) {
+            if now < last || now - last < limits.gap_ms { continue }
+        }
+        let len = prepare_repair(mut s, entry, pt)
+        let wire = Rtc.protect(s.transport, mut s.outgoing, len.to_i32())
+        if wire <= 0 { fail .Protection }
+        // Protection consumed these numbers even if the socket drops the repair.
+        let number = transport_id(s)
+        s.rtx_sequence = (s.rtx_sequence.to_u32() + 1).to_u16()
+        advance_twcc(mut s)
+        deadlines(s, Rtc.now())?
+        let bytes = wire.to_u64()
+        if Rtc.send_rtx(s.transport, s.ice.active, s.outgoing.view_of()[..bytes]) <= 0 { continue }
+        video_datagram_sent(mut s, number, bytes, Rtc.now_us(), true)
+        s.pacer.tokens = std.num.max(s.pacer.tokens, -limits.debt)
+        s.rtx.history[index].last_rtx = .Some(now)
+        s.rtx.packets_sent = add_total(s.rtx.packets_sent, 1)
+        s.rtx.bytes_sent = add_total(s.rtx.bytes_sent, bytes)
+        sent += 1
+    }
+    missing && request_keyframe(mut s, now)
+}

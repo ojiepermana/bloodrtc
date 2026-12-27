@@ -161,6 +161,7 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) ->
     let rr = false
     let pli = false
     let fir = false
+    s.rtx.requested.clear()
     let at = 0u64
     while at < plain.len() {
         let end = at + (std.bytes.load_u16_be(plain, at + 2).to_u64() + 1) * 4
@@ -171,6 +172,10 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) ->
         if kind == 201 {
             rr = true
             receiver_blocks(mut s, packet, arrival)
+        } else if kind == 205 && format == 1 && s.negotiated.video.enabled &&
+            s.negotiated.video.fb_nack && s.negotiated.video.rtx_pt.is_some() &&
+            std.bytes.load_u32_be(packet, 8) == s.ssrc {
+            collect_nack(mut s.rtx.requested, packet)
         } else if kind == 206 && s.negotiated.video.enabled {
             if format == 1 && s.negotiated.video.fb_nack_pli && std.bytes.load_u32_be(packet, 8) == s.ssrc {
                 pli = true
@@ -183,7 +188,11 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) ->
     if rr && s.rr_received < std.u64.MAX { s.rr_received += 1 }
     if pli && s.pli_count < std.u64.MAX { s.pli_count += 1 }
     if fir && s.fir_count < std.u64.MAX { s.fir_count += 1 }
-    if !pli && !fir { return false }
+    if !s.rtx.requested.is_empty() && s.rtx.nack_count < std.u64.MAX { s.rtx.nack_count += 1 }
+    (pli || fir) && request_keyframe(mut s, now)
+}
+
+priv fn request_keyframe(mut s: Session, now: u64) -> bool {
     if s.last_keyframe_request is .Some(last) {
         if now < last || now - last < 300 { return false }
     }
@@ -191,12 +200,13 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) ->
     true
 }
 
-priv fn receive_control(mut s: Session, n: u64, now: u64) -> bool needs { Rtc } {
+priv fn receive_control(mut s: Session, n: u64, now: u64) -> bool needs { Rtc } fails { DisconnectReason } {
     let arrival = (Rtc.ntp() >> 16).to_u32()
     let len = Rtc.control(s.transport, mut s.incoming.slice_mut(0, n))
     if len <= 0 { return false }
     let buffer = std.mem.take(mut s.incoming)
     let request = control_feedback(mut s, buffer.view_of()[..len.to_u64()], now, arrival)
     s.incoming = move buffer
-    request
+    let recovery = retransmit(mut s, now)?
+    request || recovery
 }

@@ -125,11 +125,13 @@ void brtc_leave_callback(Transport *t) {
     pthread_mutex_unlock(&lifecycle);
 }
 
-uint64_t brtc_now(void) {
+uint64_t brtc_now_us(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+    return (uint64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
+
+uint64_t brtc_now(void) { return brtc_now_us() / 1000; }
 
 uint64_t brtc_ntp(void) {
     struct timespec t;
@@ -226,6 +228,11 @@ int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
 }
 
 int32_t brtc_send_candidate(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+    return send_datagram(t, dest, data, n, 0);
+}
+
+// A repair is disposable. A later NACK can request a fresh packet.
+int32_t brtc_send_rtx(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
     return send_datagram(t, dest, data, n, 0);
 }
 

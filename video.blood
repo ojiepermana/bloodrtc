@@ -117,11 +117,18 @@ priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: Option<(u16, u8)>,
         offset += 1
     }
     let len = offset + std.slice.copy_bytes(mut s.outgoing.slice_mut(offset, offset + data.len()), data)
+    // Keep an unprotected copy only for negotiated repairs. It follows the
+    // wire queue until UDP accepts the matching protected datagram.
+    let video = s.negotiated.video
+    if video.fb_nack || video.twcc_ext_id.is_some() {
+        let plain: Vec<u8> = if video.fb_nack { s.outgoing.slice(0, len) } else { [] }
+        let header = video_header_len(video)
+        let twcc_at = if video.twcc_ext_id.is_some() { header - 3 } else { 0u64 }
+        s.rtx.pending.push(Original { plain, header, twcc_at, transport_id: transport_id(s), sequence: s.sequence })
+    }
     let packet = protect_media(mut s, len)?
     s.sequence = (s.sequence.to_u32() + 1).to_u16()
-    if s.negotiated.video.twcc_ext_id.is_some() {
-        s.twcc_sequence = (s.twcc_sequence.to_u32() + 1).to_u16()
-    }
+    advance_twcc(mut s)
     s.video_queue.push(move packet)
 }
 
@@ -134,10 +141,14 @@ priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
         let sent = Rtc.send(s.transport, s.ice.active, packet)
         if sent < 0 { fail .Io }
         if sent == 0 { return }
-        record_send(mut s.video_sender, packet, video_header_len(s.negotiated.video), Rtc.now())
+        let sent_us = Rtc.now_us()
+        let bytes = packet.len()
+        record_send(mut s.video_sender, packet, video_header_len(s.negotiated.video), sent_us / 1000)
+        commit_video_send(mut s, bytes, sent_us)
         s.video_head += 1
     }
     s.video_queue.clear()
+    s.rtx.pending.clear()
     s.video_head = 0
 }
 

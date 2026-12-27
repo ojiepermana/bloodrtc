@@ -8,6 +8,7 @@ priv struct Native { priv raw: u64 }
 
 pub shareable extern service Rtc {
     fn now() -> u64 = "brtc_now"
+    priv fn now_us() -> u64 = "brtc_now_us"
     priv fn ntp() -> u64 = "brtc_ntp"
     priv fn bind_udp() -> Option<Native> = "brtc_bind"
     priv fn local_port(n: Native) -> u16 = "brtc_port"
@@ -15,6 +16,7 @@ pub shareable extern service Rtc {
     priv fn recv(n: Native, mut data: [u8], mut source: u64, ms: u32) -> i32 = "brtc_recv"
     priv fn send(n: Native, dest: u64, data: [u8]) -> i32 = "brtc_send"
     priv fn send_candidate(n: Native, dest: u64, data: [u8]) -> i32 = "brtc_send_candidate"
+    priv fn send_rtx(n: Native, dest: u64, data: [u8]) -> i32 = "brtc_send_rtx"
     priv fn random(mut data: [u8]) -> i32 = "brtc_random"
     priv fn crc32(data: [u8]) -> u32 = "brtc_crc32"
     priv fn hmac(key: [u8], data: [u8], mut output: [u8]) -> i32 = "brtc_hmac"

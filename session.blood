@@ -84,10 +84,15 @@ pub linear struct Session {
     priv ssrc: u32
     priv audio_ssrc: u32
     priv rtx_ssrc: u32
+    priv rtx_sequence: u16
     priv sequence: u16
     priv audio_sequence: u16
     priv audio_started: bool = false
     priv twcc_sequence: u16
+    priv twcc_cycle: u64 = 0
+    priv twcc_history: Vec<TransportSend> = []
+    priv pacer: VideoBudget = VideoBudget {}
+    priv rtx: Repairs = Repairs {}
     priv playout_delay: u32 = 0
     priv origin: u64
     priv ice: Ice
@@ -121,7 +126,7 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     }
     let .Some(transport) = Rtc.bind_udp() else { fail .Io }
     let port = Rtc.local_port(transport)
-    let seed = Vec.filled<u8>(60, 0)
+    let seed = Vec.filled<u8>(62, 0)
     defer seed.truncate_zeroize(0)
     let digest = Vec.filled<u8>(32, 0)
     if Rtc.random(mut seed) != 1 || Rtc.identity(transport, mut digest) != 1 {
@@ -142,8 +147,9 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     let twcc_sequence = reader.u16_be() ?? 0
     let ice = Ice { tie: reader.u64_be() ?? 0 }
     let audio_sequence = reader.u16_be() ?? 0
+    let rtx_sequence = reader.u16_be() ?? 0
     Session { transport, port, local, config, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
-        sequence, audio_sequence, twcc_sequence, ice }
+        sequence, audio_sequence, rtx_sequence, twcc_sequence, ice }
 }
 
 pub fn set_preferred_codec(mut s: Session, codec: VideoCodec) fails { RtcError } {
@@ -177,6 +183,11 @@ pub struct SessionStats {
     rr_received: u64
     pli_count: u64
     fir_count: u64
+    nack_count: u64
+    video_packets_sent: u64
+    video_bytes_sent: u64
+    rtx_packets_sent: u64
+    rtx_bytes_sent: u64
 }
 
 priv fn session_rtt(s: Session) -> Option<f64> {
@@ -202,7 +213,9 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
         // Publish DTLS only once consent allows the installed protection to be used.
         dtls_connected: connected && s.protected, connected,
         sr_attempts: s.sr_attempts, rr_received: s.rr_received,
-        pli_count: s.pli_count, fir_count: s.fir_count
+        pli_count: s.pli_count, fir_count: s.fir_count, nack_count: s.rtx.nack_count,
+        video_packets_sent: s.pacer.video_packets_sent, video_bytes_sent: s.pacer.video_bytes_sent,
+        rtx_packets_sent: s.rtx.packets_sent, rtx_bytes_sent: s.rtx.bytes_sent
     }
 }
 
@@ -278,6 +291,10 @@ priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, E
     s.outgoing.truncate_zeroize(0)
     s.audio_queue.clear()
     s.video_queue.clear()
+    s.rtx.pending.clear()
+    s.rtx.history.clear()
+    s.rtx.requested.clear()
+    s.twcc_history.clear()
     s.video_head = 0
     s.channel = .None
     let transport = s.transport
@@ -461,7 +478,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
                 if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
             } else if s.phase == .Connected && s.protected && s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 &&
                 s.incoming[1] >= 192 && s.incoming[1] <= 223 {
-                if receive_control(mut s, n, now) { event = .Some(.RequestKeyframe) }
+                if receive_control(mut s, n, now)? { event = .Some(.RequestKeyframe) }
             }
         }
     }
