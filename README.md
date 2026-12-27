@@ -60,8 +60,6 @@ Tawaran `passive` membuat sesi lokal bertindak sebagai klien DTLS. Tawaran `acti
 
 Setelah `Disconnected`, lepaskan sesi dan buat sesi baru untuk mencoba lagi. [Penyedia native](native/transport.c) menyimpan kunci di sisi C, menghapus salinan sementara hasil ekspor dan melepas konteks saat sesi ditutup. Jika pengiriman mendeteksi kegagalan proteksi, ambil peristiwa terakhir lewat `poll`.
 
-Bila `answer` mengaktifkan audio, gunakan [`send_audio(mut session, opus, timestamp_48khz)`](media.blood) setelah `Connected`. Satu panggilan menerima satu paket Opus berukuran 1 sampai 1200 byte. Timestamp menandai sampel pertama pada jam 48 kHz, sehingga paket 20 ms berikutnya maju 960 tick. Antrean menampung 64 paket. Saat soket sedang sibuk paket audio dapat dibuang.
-
 `sr_attempts` menghitung upaya kirim Sender Report (SR) setelah ada media terkirim, paling sering sekali setiap 500 ms per sumber. `rr_received` menghitung datagram sah yang memuat Receiver Report (RR). Sesi menyimpan riwayat 64 indeks per sumber untuk maksimal 16 sumber per arah. Laporan dari alamat lain, laporan rusak dan salinan yang sudah diterima tidak menambah hitungan.
 
 Untuk memeriksa penyedia secara terpisah setelah `blood test`, jalankan perintah berikut dari akar paket. [Uji native](scripts/transport_test.c) memakai vektor publik libSRTP dan menyimulasikan kegagalan pemasangan kunci hanya di program uji.
@@ -71,6 +69,21 @@ cc -std=c11 -I.rtc-deps/include -Wall -Wextra -Werror scripts/transport_test.c \
   -L.rtc-deps/lib -lsrtp2 -lssl -lcrypto -lz -o .blood/transport_test
 .blood/transport_test
 ```
+
+## Mengirim Opus
+
+Periksa `answer(...).negotiated.audio_enabled` sebelum menyiapkan audio. Jika peer menerima `opus/48000/2`, `audio_pt` berisi nomor format RTP. Gunakan `audio_stereo` sebagai petunjuk untuk encoder. Nilainya berasal dari `stereo=1` atau `sprop-stereo=1` pada format yang dipilih dalam tawaran. Video tetap berjalan saat audio tidak tersedia.
+
+Setelah `Connected`, panggil [`send_audio(mut session, opus, timestamp_48khz)`](media.blood) sekali untuk setiap paket Opus yang sudah dikodekan. Timestamp menandai sampel pertama. Pada jam 48 kHz, dua paket berjarak 20 ms memakai waktu 48.000 dan 48.960, misalnya. Aplikasi boleh memakai ulang buffer setelah fungsi kembali.
+
+| Hasil | Arti bagi aplikasi |
+| --- | --- |
+| `()` | Antrean sudah menyimpan salinan paket. Terus panggil `poll` agar sesi mengirimnya sebelum video, termasuk saat anggaran video negatif. |
+| `InvalidAudio` atau `TooLarge` | Paket kosong atau melebihi 1.200 byte. Sesuaikan keluaran encoder. |
+| `NotReady` atau `Disabled` | Tunggu `Connected` atau lewati audio jika negosiasi tidak mengizinkan pengiriman. |
+| `QueueFull` | Semua 64 slot terisi. Lewati paket baru dan pertahankan jam sampel. |
+
+Setiap paket mendapat satu kesempatan kirim. Jika soket sibuk, sesi melepas slot dan melanjutkan ke paket berikutnya. `stats(session).audio_packets_sent` dan `audio_bytes_sent` hanya menghitung datagram yang diterima soket. Jumlah byte mencakup header RTP dan tag SRTP. Laporan RTCP menghitung oktet Opus saja.
 
 ## Membaca laporan RTCP dan meminta keyframe
 
@@ -162,7 +175,7 @@ Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada
 
 Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu coba lagi dengan sesi yang sama. `NoVideo` berarti video tidak cocok. `InvalidOffer` mencakup MID ganda dan identitas transport yang bertentangan. [Tes negosiasi](sdp_tests.blood) mencakup batas masukan dan percobaan ulang.
 
-`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Pengaturan lanjutan Opus mengikuti tahap berikutnya. Uji Chromium menggunakan video H.264.
+`audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Lihat [pengiriman Opus](#mengirim-opus) untuk mengatur encoder dan menangani antrean penuh.
 
 ## Urutan kerja
 

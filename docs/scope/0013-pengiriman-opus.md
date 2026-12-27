@@ -9,10 +9,10 @@ Audio opsional memakai paket Opus hasil encoding hingga 1.200 byte dan waktu RTP
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pengiriman Opus`
-* [ ] Kembangkan · `/develop Pengiriman Opus`
-    * [ ] Kirim Opus sesuai negosiasi saat video tertahan dan pertahankan video saat audio nonaktif. (AC-1, AC-3)
-    * [ ] Bedakan ukuran tidak sah dari antrean penuh. Lepaskan slot setelah setiap percobaan kirim. (AC-2, AC-4)
-* [ ] Verifikasi · `/check verify Pengiriman Opus`
+* [x] Kembangkan · `/develop Pengiriman Opus`
+    * [x] Kirim Opus sesuai negosiasi saat video tertahan dan pertahankan video saat audio nonaktif. (AC-1, AC-3)
+    * [x] Bedakan ukuran tidak sah dari antrean penuh. Lepaskan slot setelah setiap percobaan kirim. (AC-2, AC-4)
+* [x] Verifikasi · `/check verify Pengiriman Opus`
 * [ ] Uji · `/test Pengiriman Opus`
 
 [Spesifikasi 0013](../specs/0013-pengiriman-opus.md)
