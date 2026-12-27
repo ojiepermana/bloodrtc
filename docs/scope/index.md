@@ -22,7 +22,7 @@
 
 Urutan ini mencakup **satu demo yang sudah ada dan 25 fitur baru dalam sembilan fase**. Fase menunjukkan urutan perluasan kemampuan dalam satu rilis. IPv4 adalah titik awal. Dukungan IPv6, migrasi dan filter Tailscale tetap bagian dari rilis pertama.
 
-Setiap judul membuka scope dan daftar tahapannya. [Sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md), [jawaban SDP](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md), [persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice/test-report.md) dan [proteksi transport](0005-identitas-peer-dan-proteksi-transport/test-report.md) sudah lulus verifikasi, ulasan independen dan pengujian lokal. Keempat [spesifikasi](../specs/index.md) berstatus `Accepted`. Untuk **0006 sampai 0026**, tahap `/architect` sudah dicentang dan 21 spesifikasi berstatus `Proposed`.
+Setiap judul membuka scope dan daftar tahapannya. [Sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md), [jawaban SDP](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md), [persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice/test-report.md), [proteksi transport](0005-identitas-peer-dan-proteksi-transport/test-report.md) dan [penutupan sesi](0006-penutupan-dan-kegagalan-sesi/test-report.md) sudah lulus verifikasi, ulasan independen dan pengujian lokal. Kelima [spesifikasi](../specs/index.md) berstatus `Accepted`. Untuk **0007 sampai 0026**, tahap `/architect` sudah dicentang dan 20 spesifikasi berstatus `Proposed`.
 
 Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih kosong dan hanya berlaku untuk pengembangan lanjutan.
 
@@ -33,7 +33,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0003 | [Jawaban SDP untuk beberapa bagian media](0003-jawaban-sdp-untuk-beberapa-bagian-media.md) | 2. Kendali sesi | done |
 | 0004 | [Pemilihan peer dan persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice.md) | 2. Kendali sesi | done |
 | 0005 | [Identitas peer dan proteksi transport](0005-identitas-peer-dan-proteksi-transport.md) | 2. Kendali sesi | done |
-| 0006 | [Penutupan dan kegagalan sesi](0006-penutupan-dan-kegagalan-sesi.md) | 2. Kendali sesi | in-progress |
+| 0006 | [Penutupan dan kegagalan sesi](0006-penutupan-dan-kegagalan-sesi.md) | 2. Kendali sesi | done |
 | 0007 | [Pengiriman H.264](0007-pengiriman-h264.md) | 3. Video | in-progress |
 | 0008 | [Pengiriman H.265 dan Main10](0008-pengiriman-h265-dan-main10.md) | 3. Video | in-progress |
 | 0009 | [Laporan RTCP dan permintaan keyframe](0009-laporan-rtcp-dan-permintaan-keyframe.md) | 4. Pemulihan video | in-progress |
@@ -57,7 +57,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 
 ## Ringkasan per area
 
-**[Sesi dan transport](0001-demo-header-rtp-dan-jeda-pemutaran.md)** · 0001 sampai 0006 · 1 existing, 4 done, 1 in-progress
+**[Sesi dan transport](0001-demo-header-rtp-dan-jeda-pemutaran.md)** · 0001 sampai 0006 · 1 existing, 5 done
 
 Plan 01 memisahkan demo dari mesin sesi. Plan 02 dan 06 menunjukkan bahwa jawaban SDP, alamat aktif, koneksi terlindungi dan kesiapan kanal terjadi pada waktu berbeda. Karena itu jalur pertama mencakup satu sesi nyata sampai penutupan. Fase kedua memperluas kondisi yang ditangani jalur tersebut.
 

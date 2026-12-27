@@ -1,4 +1,4 @@
-# 0006. Penutupan dan kegagalan sesi · in-progress
+# 0006. Penutupan dan kegagalan sesi · done
 
 [Indeks scope](index.md) · Sesi dan transport · Fase 2. Kendali sesi
 
@@ -16,6 +16,6 @@ Aplikasi dapat membuat sesi, membaca port UDP yang dipilih sistem dan menutup se
 * [x] Verifikasi · `/check verify Penutupan dan kegagalan sesi`
 * [x] Uji · `/test Penutupan dan kegagalan sesi`
 
-[Spesifikasi 0006](../specs/0006-penutupan-dan-kegagalan-sesi.md)
+[Spesifikasi 0006](../specs/0006-penutupan-dan-kegagalan-sesi.md) · [Sesi](../../session.blood) · [Verifikasi](0006-penutupan-dan-kegagalan-sesi/development-report.md) · [Ulasan](0006-penutupan-dan-kegagalan-sesi/review-report.md) · [Hasil uji](0006-penutupan-dan-kegagalan-sesi/test-report.md)
 
 [Sebelumnya 0005. Identitas peer dan proteksi transport](0005-identitas-peer-dan-proteksi-transport.md) · [Berikutnya 0007. Pengiriman H.264](0007-pengiriman-h264.md)
