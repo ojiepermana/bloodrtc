@@ -392,3 +392,27 @@ test "0015 AC-1 negotiate the default and highest SCTP port and reject invalid v
         }
     }
 }
+
+test "0016 AC-2 AC-4 binary limits precede readiness, closed takes precedence" {
+    provide { Rtc } {
+        for value in ["", "1024", "0", "300000", "18446744073709551615", "-1", "+1", "1e3", "18446744073709551616"] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let line = if value.is_empty() { "" } else { "a=max-message-size:$value\r\n" }
+            let offer = input_offer().replace("a=max-message-size:1024\r\n", line)
+            let result = try answer(mut s, offer, [ipv4("127.0.0.1")?])
+            if value == "-1" || value == "+1" || value == "1e3" || value == "18446744073709551616" {
+                assert result is .Err(.InvalidOffer) && phase(s) == .Bound
+            } else {
+                let .Ok(response) = result else { fail RtcError.InvalidOffer }
+                let limit = if value.is_empty() { 65536u64 } else if value == "1024" { 1024u64 } else { 262144u64 }
+                assert (response.negotiated.peer_max_message_size ?? 0) == limit.to_u32()
+                let bytes = Vec.filled<u8>(limit + 1, 0)
+                assert (try send_binary(mut s, bytes[0..limit])) is .Err(.NotReady)
+                assert (try send_binary(mut s, bytes)) is .Err(.TooLarge)
+                assert close(mut s) == .Complete
+                assert (try send_binary(mut s, bytes)) is .Err(.Closed)
+            }
+        }
+    }
+}

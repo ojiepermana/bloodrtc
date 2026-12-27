@@ -40,8 +40,18 @@ function check(ok, reason) {
   if (!ok) throw new Error(reason)
 }
 
-async function offer(page, app, large, mode) {
-  return page.evaluate(async ({app, large, mode}) => {
+// SDP advertised to the sender, expected outbound limit, accepted messages.
+const bursts = {
+  absent: [null, 65536, 6],
+  small: [1024, 1024, 6],
+  unlimited: [0, 262144, 7],
+  capped: [300000, 262144, 7],
+  descriptors: [1024, 1024, 32],
+  bytes: [0, 262144, 2]
+}
+
+async function offer(page, app, large, mode, limit) {
+  return page.evaluate(async ({app, large, mode, limit}) => {
     const pc = new RTCPeerConnection({iceServers: []})
     const video = document.createElement('video')
     video.muted = true
@@ -96,6 +106,30 @@ async function offer(page, app, large, mode) {
         }
       }
       window.rtc.open('mouse')
+    } else if (limit) {
+      const input = pc.createDataChannel('input')
+      input.binaryType = 'arraybuffer'
+      input.onopen = () => {
+        observed.opens++
+        input.send('start')
+      }
+      const full = new Uint8Array(limit).fill(93)
+      const expected = mode === 'descriptors' ? Array(32).fill('') :
+        mode === 'bytes' ? [full, full.slice().fill(42, 0, 1)] :
+          ['é', Uint8Array.of(0, 255, 0), '', new Uint8Array(), full]
+      if (mode !== 'descriptors' && mode !== 'bytes') {
+        if (limit >= 81920) expected.push(Uint8Array.from({length: 81920}, (_, i) => i % 251))
+        expected.push('end')
+      }
+      input.onmessage = ({data}) => {
+        const want = expected[observed.messages]
+        const bytes = data instanceof ArrayBuffer && new Uint8Array(data)
+        const matches = typeof want === 'string' ? data === want :
+          bytes && want && bytes.length === want.length && bytes.every((b, i) => b === want[i])
+        observed.reply = (!observed.messages || observed.reply) && matches
+        observed.messages++
+        if (matches) input.send(data)
+      }
     } else if (app) {
       const input = pc.createDataChannel('input')
       const expected = large ? ['pong:' + large, 'pong:17'] : ['pong:17']
@@ -137,7 +171,7 @@ async function offer(page, app, large, mode) {
     desc.sdp = parts.join('')
     await pc.setLocalDescription(desc)
     return desc.sdp
-  }, {app, large, mode})
+  }, {app, large, mode, limit})
 }
 
 // AC-3. Read only the clear RTP header on the way to Chromium.
@@ -357,7 +391,14 @@ async function scenario(browser, network, address, mode, inspect = false) {
   const label = network + '/' + mode
   let child, wire, side, selectedVideo
   try {
-    let sdp = await offer(page, app, large, mode)
+    const [advertised, message_limit, count] = bursts[mode] ?? []
+    const capacity = mode === 'descriptors' || mode === 'bytes'
+    let sdp = await offer(page, app, large, mode, message_limit)
+    if (message_limit) {
+      check(/^a=max-message-size:\d+\r$/m.test(sdp), 'missing size in Chromium SDP')
+      sdp = sdp.replace(/^a=max-message-size:\d+\r\n/m,
+        advertised === null ? '' : 'a=max-message-size:' + advertised + '\r\n')
+    }
     if (['outgoing', 'candidate403', 'replay'].includes(mode)) side = await loopbackSocket()
     if (mode === 'outgoing' || mode === 'candidate403') {
       const candidate = 'a=candidate:1 1 udp 2122260223 127.0.0.1 ' + side.address().port + ' typ host'
@@ -375,7 +416,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
     const done = once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, sps, pps, close_at, large, channels, consent_loss: consentLoss, retry: multi}) + '\n')
+    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, sps, pps, close_at, large, channels, message_limit, capacity, consent_loss: consentLoss, retry: multi}) + '\n')
     const lines = createInterface({input: child.stdout})
     let port, rebound = false
     const events = []
@@ -480,6 +521,12 @@ async function scenario(browser, network, address, mode, inspect = false) {
         console.log('PASS', diagnostics, 'replies=' + result.replies)
         return
       }
+      if (message_limit) {
+        check(result.opens === 1 && result.reply && result.messages === count &&
+          events.includes('CLOSED 2 ' + (count + 1)), 'burst mismatch ' + diagnostics)
+        console.log('PASS', diagnostics, 'echoed=' + count, 'limit=' + message_limit)
+        return
+      }
       const messages = large ? 2 : Number(app)
       check(events.filter(x => x === 'OPEN').length === Number(app) &&
         events.includes('CLOSED ' + (mode === 'inactive' ? 0 : 2) + ' ' + messages) && result.opens === Number(app) &&
@@ -496,10 +543,13 @@ async function scenario(browser, network, address, mode, inspect = false) {
 
 const lan = Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
   /^(en|eth|wlan)/.test(name) ? entries.filter(x => !x.internal && x.family === 'IPv4') : [])[0]?.address
-check(lan, 'A LAN IPv4 interface is required for this test')
+const messagesOnly = process.argv.includes('--messages')
+check(messagesOnly || lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
-try {
+async function runScenarios() {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  for (const mode of Object.keys(bursts)) await scenario(browser, 'loopback', '127.0.0.1', mode)
+  if (messagesOnly) return
   for (const mode of ['channels', 'activeChannels']) await scenario(browser, 'loopback', '127.0.0.1', mode)
   // 0005 AC-1..3. Require decoded pixels, exactly one activation, and the SCTP echo.
   for (const mode of ['fragments', 'lostFlight', 'activeMismatch', 'activeBundle']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
@@ -512,6 +562,9 @@ try {
   await scenario(browser, 'delayed-consent', '127.0.0.1', 'input', true)
   await scenario(browser, 'wire', '127.0.0.1', 'mismatch', true)
   for (const mode of ['revoke', 'expire']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
+}
+try {
+  await runScenarios()
 } finally {
   await browser.close()
 }

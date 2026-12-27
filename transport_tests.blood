@@ -445,3 +445,38 @@ test "0015 AC-3 input first retains new replies and accepts mouse messages" {
         assert s.channel is .Some(0)
     }
 }
+
+test "0016 AC-1 AC-2 AC-3 reject malformed and oversized records before the next callback" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        channel_pair(mut s, mut peer)?
+        dcep_event(mut s, mut peer, 0, dcep_open("input"), "input")?
+        // Bypass the sender's public limit to exercise the receiver's own cap.
+        assert Rtc.enqueue(peer.association, 0, 53, Vec.filled<u8>(262145, 1)) == 1
+        assert Rtc.enqueue(peer.association, 0, 51, [255u8]) == 1
+        assert Rtc.enqueue(peer.association, 0, 57, [1u8]) == 1
+        assert Rtc.enqueue(peer.association, 0, 56, [0u8, 0]) == 1
+        assert Rtc.enqueue(peer.association, 0, 53, [0u8, 255, 0]) == 1
+        assert Rtc.enqueue(peer.association, 0, 57, [0u8]) == 1
+        assert Rtc.enqueue(peer.association, 0, 56, [0u8]) == 1
+        assert Rtc.enqueue(peer.association, 0, 51, "é") == 1
+        let count = 0u32
+        let until = Rtc.now() + 4000
+        while count < 4 && Rtc.now() < until {
+            let _ = poll(mut peer, 1)?
+            poll_with(mut s, 1) { mut owner, event =>
+                if event is .Message(bytes) {
+                    assert stats(owner).datachannel_open
+                    if count == 0 { assert std.bytes.eq(bytes, [0u8, 255, 0]) }
+                    else if count == 3 { assert std.bytes.eq(bytes, "é") }
+                    else { assert bytes.is_empty() }
+                    count += 1
+                }
+            }?
+        }
+        assert count == 4
+    }
+}

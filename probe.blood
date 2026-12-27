@@ -6,6 +6,7 @@ namespace bloodrtc.probe
 priv struct Input {
     address: str, offer: str, a: str, b: str, sps: str, pps: str, close_at: str,
     large: u64 = 0, consent_loss: bool = false, retry: bool = false, channels: bool = false
+    message_limit: u64 = 0, capacity: bool = false
     min_bps: u32 = 0, max_bps: u32 = 0
 }
 
@@ -22,6 +23,58 @@ priv fn early(mut session: bloodrtc.Session, frame: bloodrtc.VideoFrame) needs {
     let v = try bloodrtc.send_video(mut session, frame)
     let t = try bloodrtc.send_text(mut session, "early")
     if !(v is .Err(.NotReady)) || !(t is .Err(.NotReady)) { fail .WrongState }
+}
+
+// 0016. Make each burst without polling, so the consumer cannot drain
+// descriptors or bytes between calls. Chromium echoes every accepted value.
+priv fn burst(mut s: bloodrtc.Session, limit: u64, capacity: bool) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
+    let data = Vec.filled<u8>(limit + 1, 93)
+    if !((try bloodrtc.send_binary(mut s, data)) is .Err(.TooLarge)) { fail .WrongState }
+    if capacity {
+        if limit == 1024 {
+            for i in 0..32 { bloodrtc.send_text(mut s, "")? }
+        } else {
+            bloodrtc.send_binary(mut s, data[0..limit])?
+            data[0] = 42
+            bloodrtc.send_binary(mut s, data[0..limit])?
+        }
+        if !((try bloodrtc.send_binary(mut s, [1u8])) is .Err(.QueueFull)) { fail .WrongState }
+        return
+    }
+    bloodrtc.send_text(mut s, "é")?
+    bloodrtc.send_binary(mut s, [0u8, 255, 0])?
+    bloodrtc.send_text(mut s, "")?
+    bloodrtc.send_binary(mut s, [])?
+    bloodrtc.send_binary(mut s, data[0..limit])?
+    if limit >= 81920 {
+        for i in 0..81920 { data[i] = (i % 251).to_u8() }
+        bloodrtc.send_binary(mut s, data[0..81920])?
+        data[0] = 99
+    }
+    bloodrtc.send_text(mut s, "end")?
+}
+
+priv fn echoed(bytes: [u8], index: u32, limit: u64, capacity: bool) -> bool {
+    if capacity && limit == 1024 { return index < 32 && bytes.is_empty() }
+    if !capacity {
+        if index == 0 { return std.bytes.eq(bytes, "é") }
+        if index == 1 { return std.bytes.eq(bytes, [0u8, 255, 0]) }
+        if index == 2 || index == 3 { return bytes.is_empty() }
+        if index == 5 && limit >= 81920 {
+            if bytes.len() != 81920 { return false }
+            for i in 0..bytes.len() {
+                if bytes[i] != (i % 251).to_u8() { return false }
+            }
+            return true
+        }
+        if index != 4 { return std.bytes.eq(bytes, "end") }
+    }
+    if bytes.len() != limit { return false }
+    for i in 0..limit {
+        let expected = if capacity && index == 1 && i == 0 { 42u8 } else { 93u8 }
+        if bytes[i] != expected { return false }
+    }
+    true
 }
 
 priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
@@ -113,7 +166,12 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                     }
                 },
                 .Message(bytes) => {
-                    if input.channels && inputs == 0 {
+                    if input.message_limit != 0 {
+                        if inputs == 0 {
+                            if !std.bytes.eq(bytes, "start") { fail .WrongState }
+                            burst(mut session, input.message_limit, input.capacity)?
+                        } else if !echoed(bytes, inputs - 1, input.message_limit, input.capacity) { fail .WrongState }
+                    } else if input.channels && inputs == 0 {
                         if !std.bytes.eq(bytes, "move") || snapshot.datachannel_open { fail .WrongState }
                     } else if input.channels && inputs == 4 {
                         if !std.bytes.eq(bytes, "after-reset") || !snapshot.sctp_connected || snapshot.datachannel_open ||
