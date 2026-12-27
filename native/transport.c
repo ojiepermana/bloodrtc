@@ -336,6 +336,40 @@ static int valid_bye(const uint8_t *p, size_t n, size_t sources) {
     return 1;
 }
 
+// Count the delta bytes required by the status chunks without retaining
+// feedback. Status 3 acknowledges receipt without a timestamp.
+static int valid_twcc(const uint8_t *p, size_t n) {
+    static const uint8_t delta_bytes[] = {0, 1, 2, 0};
+    if (n < 22) return 0;
+    size_t left = (p[14] << 8) | p[15];
+    if (!left || left > 4096) return 0;
+    size_t at = 20, deltas = 0;
+    while (left) {
+        if (n - at < 2) return 0;
+        unsigned chunk = (p[at] << 8) | p[at + 1];
+        at += 2;
+        if (!(chunk & 0x8000)) {
+            size_t run = chunk & 0x1fff;
+            if (!run || run > left) return 0;
+            deltas += run * delta_bytes[chunk >> 13];
+            left -= run;
+        } else {
+            int bits = (chunk & 0x4000) ? 2 : 1;
+            unsigned mask = (1u << bits) - 1;
+            for (int shift = 14 - bits; shift >= 0 && left; shift -= bits) {
+                deltas += delta_bytes[(chunk >> shift) & mask];
+                left--;
+            }
+        }
+    }
+    at += deltas;
+    // TWCC may use explicit RTCP padding or implicit zero word alignment.
+    if (n % 4) return at == n;
+    if (at > n || n - at > 3) return 0;
+    while (at < n) if (p[at++]) return 0;
+    return 1;
+}
+
 // Check the whole compound envelope before admitting a sender or a report.
 // Feedback interpretation belongs to the session, after authentication.
 static int valid_control(const uint8_t *p, size_t n) {
@@ -343,13 +377,14 @@ static int valid_control(const uint8_t *p, size_t n) {
         if (n < 4 || p[0] >> 6 != 2 || p[1] < 192 || p[1] > 223) return 0;
         size_t size = (((size_t)p[2] << 8) + p[3] + 1) * 4;
         if (size > n) return 0;
+        size_t count = p[0] & 31;
+        int twcc = p[1] == 205 && count == 15;
         size_t body = size;
         if (p[0] & 32) {
             size_t pad = p[size - 1];
-            if (size != n || !pad || pad % 4 || pad > size - 4) return 0;
+            if (size != n || !pad || (!twcc && pad % 4) || pad > size - 4) return 0;
             body -= pad;
         }
-        size_t count = p[0] & 31;
         if (body < 8 ||
             (p[1] == 200 && body != 28 + 24 * count) ||
             (p[1] == 201 && body != 8 + 24 * count) ||
@@ -358,7 +393,7 @@ static int valid_control(const uint8_t *p, size_t n) {
             (p[1] == 204 && body < 12) ||
             ((p[1] == 205 || p[1] == 206) && body < 12) ||
             (p[1] == 205 && count == 1 && body < 16) ||
-            (p[1] == 205 && count == 15 && body < 24) ||
+            (twcc && !valid_twcc(p, body)) ||
             (p[1] == 206 && count == 1 && body != 12) ||
             (p[1] == 206 && count == 4 && (body < 20 || (body - 12) % 8))) return 0;
         p += size;

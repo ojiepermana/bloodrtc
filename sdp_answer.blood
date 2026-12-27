@@ -1,7 +1,9 @@
 namespace bloodrtc
 
+priv fn source_cname() -> str { "bloodrtc" }
+
 priv fn source_lines(mut text: str, ssrc: u32, track: str) {
-    text.push("a=ssrc:$ssrc cname:bloodrtc\r\na=ssrc:$ssrc msid:bloodrtc $track\r\n")
+    text.push("a=ssrc:$ssrc cname:${source_cname()}\r\na=ssrc:$ssrc msid:bloodrtc $track\r\n")
 }
 
 priv fn rtp_lines(mut text: str, enabled: bool, pt: u8, codec: str, params: str) {

@@ -33,12 +33,18 @@ pub fn send_audio(mut s: Session, opus: [u8], timestamp_48khz: u32) needs { Rtc 
     s.audio_queue.push(move packet)
 }
 
+// A transient stall drops this Opus packet. Only a successful send
+// contributes to the next sender report.
+priv fn audio_send_result(mut sender: Sender, packet: [u8], sent: i32, now: u64) fails { DisconnectReason } {
+    if sent < 0 { fail .Io }
+    if sent > 0 { record_send(mut sender, packet, 12, now) }
+}
+
 priv fn flush_audio(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     for packet in s.audio_queue {
         deadlines(s, Rtc.now())?
         let sent = Rtc.send(s.transport, s.ice.active, packet)
-        if sent < 0 { fail .Io }
-        if sent > 0 { record_send(mut s.audio_sender, packet, 12, Rtc.now()) }
+        audio_send_result(mut s.audio_sender, packet, sent, Rtc.now())?
     }
     s.audio_queue.clear()
 }
@@ -72,7 +78,19 @@ priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, n
     s.outgoing.put_u32_be(16, time.to_u32())
     s.outgoing.put_u32_be(20, sender.packets)
     s.outgoing.put_u32_be(24, sender.octets)
-    let n = Rtc.protect_control(s.transport, mut s.outgoing, 28)
+
+    // One SDES chunk for this source, including its END item and word padding.
+    let cname = source_cname()
+    let end = 38 + cname.len()
+    let len = ((end + 1 + 3) / 4) * 4
+    s.outgoing.put_u16_be(28, 0x81ca)
+    s.outgoing.put_u16_be(30, ((len - 28) / 4 - 1).to_u16())
+    s.outgoing.put_u32_be(32, source)
+    s.outgoing[36] = 1
+    s.outgoing[37] = cname.len().to_u8()
+    for i in 0..cname.len() { s.outgoing[38 + i] = cname.byte(i) }
+    for i in end..len { s.outgoing[i] = 0 }
+    let n = Rtc.protect_control(s.transport, mut s.outgoing, len.to_i32())
     if n <= 0 { fail .Protection }
     deadlines(s, Rtc.now())?
     if s.sr_attempts < std.u64.MAX { s.sr_attempts += 1 }
@@ -81,8 +99,7 @@ priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, n
 
 // Report the first successful RTP send and subsequent new traffic. No
 // report is generated for a source with only queued or dropped packets.
-priv fn send_reports(mut s: Session) needs { Rtc } fails { DisconnectReason } {
-    let now = Rtc.now()
+priv fn send_reports(mut s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
     if s.video_sender.pending && now >= s.video_sender.report_due {
         report(mut s, s.ssrc, s.video_sender, 90, now)?
         s.video_sender.pending = false

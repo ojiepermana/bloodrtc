@@ -403,7 +403,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     flush_dtls(mut s)?
     flush_audio(mut s)?
     flush_video(mut s)?
-    send_reports(mut s)?
+    send_reports(mut s, Rtc.now())?
     event
 }
 
