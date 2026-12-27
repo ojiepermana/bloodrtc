@@ -31,7 +31,7 @@ Pengulangan memakai Clang dan LLD 19.1.7, Chromium Debian 156.0.8078.159, FFmpeg
 
 ### Windows
 
-**Blocked.** Tidak ada host Windows, VM Windows atau workflow GitHub Actions yang tersedia untuk menjalankan pengirim. Pemeriksaan repositori juga tidak menemukan runner terdaftar. Belum ada hasil build, versi penyedia, informasi jaringan atau sesi Windows. [Paket Blood](../../../package.blood#L8) menghubungkan [transport](../../../native/transport.c#L5) dan [SCTP](../../../native/sctp.c#L5) yang menyertakan header POSIX tanpa syarat. Transport menggunakan `pipe` dan `poll` pada baris 267 dan 282. Kode Windows dari proyek acuan di `tailrtc/` berada di luar daftar sumber FFI. Temuan ini berasal dari inspeksi subagent Developer dan pemeriksaan ulang oleh Leader.
+**Blocked.** Pada pemeriksaan awal, penyedia FFI bergantung pada POSIX. Setelah `df96d5d`, [port Windows x64](windows-cross.md) berhasil ditautkan lewat LLVM-MinGW. Build native MSVC dan eksekusi pada Windows masih menunggu lingkungan yang sesuai. Hasil regresi sesudah port dan batas bukti tercatat di laporan tersebut.
 
 ## Lanjutan pada macOS dan Linux
 
@@ -88,7 +88,7 @@ blood check
 node --test scripts/platform-evidence.test.mjs
 ```
 
-Sebelum menjalankan pengirim, portasikan soket, sinyal bangun, jam kontinu dan sinkronisasi native ke Windows. Sesuaikan tautan `Ffi.windows`, bangun dependensi x64 termasuk zlib, dan sediakan metadata versi di `.rtc-deps/lib/pkgconfig`. Fixture shell memakai API POSIX dan perlu adaptasi native. Siapkan Node.js 26, Playwright 1.66.1 di `.blood/rtc-tools`, Chromium di subdirektori `browsers` serta `ffmpeg.exe` dengan libopus dan libx264. Sesudah itu jalankan dari akar proyek.
+Verifikasi tautan [Ffi.windows](../../../package.blood) dengan dependensi MSVC x64 termasuk zlib, dan sediakan metadata versi di `.rtc-deps/lib/pkgconfig`. Fixture shell memakai API POSIX dan perlu adaptasi native. Siapkan Node.js 26, Playwright 1.66.1 di `.blood/rtc-tools`, Chromium di subdirektori `browsers` serta `ffmpeg.exe` dengan libopus dan libx264. Sesudah itu jalankan dari akar proyek.
 
 ```powershell
 blood test

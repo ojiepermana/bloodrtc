@@ -5,3 +5,9 @@ Checkpoint `DEVELOP` dilanjutkan dari `fd2f34f721723dc18a350fe05b8b5d2befaaeabb`
 Koordinator meminta pekerjaan mandiri pada macOS dan Linux. Developer memeriksa matriks peran, jam dan prasyarat Windows. Leader mengintegrasikan perubahan dan menguji kedua sistem. Debugger menyelidiki [pemutaran nada](bugs/BUG-001.md). [Laporan pengembangan](development-report.md) mencatat hasil dan batasnya.
 
 Windows masih belum tersedia. Lanjutkan dari tahap pengembangan dengan membawa penyedia native ke Windows, lalu jalankan rangkaian yang sama pada pengirim Windows. Pertahankan hasil yang masih sesuai dengan revisi sumber. Push dan scope berikutnya menunggu seluruh gate.
+
+## Lanjutan dari df96d5d
+
+Koordinator meminta port yang dapat diperiksa tanpa menjalankan Windows. Pada awal lanjutan ini, main bersih dan empat commit lokal belum dikirim. Developer memeriksa batas FFI dan toolchain. Leader mengintegrasikan port dan menjalankan [cross-build serta regresi](windows-cross.md). Pencarian host tidak diulang.
+
+Tahap Develop tetap terbuka. Berikutnya verifikasi build MSVC dan jalankan pengirim di Windows, lalu lengkapi bukti IPv6 LAN Linux. Seluruh gate tetap berlaku sebelum push dan penerusan ke 0025.

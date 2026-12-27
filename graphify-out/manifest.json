@@ -810,22 +810,22 @@
     "semantic_hash": "1c2e3522e0426a683bea0a6bac7800c1"
   },
   "native/sctp.c": {
-    "mtime": 1798381096.0729334,
-    "seen": 1798381477.234234,
-    "ast_hash": "acd912a312a686eeafbeb2138a0f9314",
-    "semantic_hash": "acd912a312a686eeafbeb2138a0f9314"
+    "mtime": 1798384166.2276871,
+    "seen": 1798384780.2493498,
+    "ast_hash": "2ee6c5b4c87ce5b138f7c83c2888d186",
+    "semantic_hash": "2ee6c5b4c87ce5b138f7c83c2888d186"
   },
   "native/transport.c": {
-    "mtime": 1798383401.7854028,
-    "seen": 1798383786.677923,
-    "ast_hash": "3c2f816b77fd2a3430239eb635e2466e",
-    "semantic_hash": "3c2f816b77fd2a3430239eb635e2466e"
+    "mtime": 1798384317.3735025,
+    "seen": 1798384780.249351,
+    "ast_hash": "a309b0e883d68f900458faffe0ebbe4b",
+    "semantic_hash": "a309b0e883d68f900458faffe0ebbe4b"
   },
   "package.blood": {
-    "mtime": 1798292222.5338116,
-    "seen": 1798293734.798672,
-    "ast_hash": "0764b0f72858f8e3497b29692751ce67",
-    "semantic_hash": "0764b0f72858f8e3497b29692751ce67"
+    "mtime": 1798384317.3737037,
+    "seen": 1798384780.249349,
+    "ast_hash": "028b245615635cd0c931b14681a32df3",
+    "semantic_hash": "028b245615635cd0c931b14681a32df3"
   },
   "probe.blood": {
     "mtime": 1798383482.910824,
@@ -1020,10 +1020,10 @@
     "semantic_hash": "d4ef308bfdfc299cbce6c53980a9bbb1"
   },
   "scripts/transport_test.c": {
-    "mtime": 1798346850.8126583,
-    "seen": 1798347713.382127,
-    "ast_hash": "b43382b2bffc5076b8581fe2553ddf21",
-    "semantic_hash": "b43382b2bffc5076b8581fe2553ddf21"
+    "mtime": 1798384317.3742182,
+    "seen": 1798384780.249351,
+    "ast_hash": "95c56b95595c14e2596508073fcc8b2f",
+    "semantic_hash": "95c56b95595c14e2596508073fcc8b2f"
   },
   "CHANGELOG.md": {
     "mtime": 1798381136.7653778,
@@ -1860,10 +1860,10 @@
     "semantic_hash": "91b7932c54696588972e6f381bbebe2f"
   },
   "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md": {
-    "mtime": 1798383732.4731033,
-    "seen": 1798383786.6779299,
-    "ast_hash": "46fb64baa09a356fd0180548a04abcb8",
-    "semantic_hash": "46fb64baa09a356fd0180548a04abcb8"
+    "mtime": 1798384635.0308635,
+    "seen": 1798384780.249352,
+    "ast_hash": "7c127d7f7aa6d80e3bc6bb202c0965a1",
+    "semantic_hash": "7c127d7f7aa6d80e3bc6bb202c0965a1"
   },
   "scripts/platform-evidence.mjs": {
     "mtime": 1798383528.2575634,
@@ -1884,9 +1884,27 @@
     "semantic_hash": "2e624c6be4b175c1be6ef954e5ee84d9"
   },
   "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md": {
-    "mtime": 1798383615.4500473,
-    "seen": 1798383786.6779299,
-    "ast_hash": "63bb7b7775ae79b00131fb6284bb48b1",
-    "semantic_hash": "63bb7b7775ae79b00131fb6284bb48b1"
+    "mtime": 1798384635.0355775,
+    "seen": 1798384780.249356,
+    "ast_hash": "41af984cb2fb72a8e122726091841261",
+    "semantic_hash": "41af984cb2fb72a8e122726091841261"
+  },
+  "native/platform.h": {
+    "mtime": 1798384166.1988938,
+    "seen": 1798384780.2493498,
+    "ast_hash": "b8c2336cc17a7767ceb059d56ca4a824",
+    "semantic_hash": "b8c2336cc17a7767ceb059d56ca4a824"
+  },
+  "scripts/windows-cross.sh": {
+    "mtime": 1798384372.0976233,
+    "seen": 1798384780.249352,
+    "ast_hash": "f097be6c9ed504247e430b43859cfa7f",
+    "semantic_hash": "f097be6c9ed504247e430b43859cfa7f"
+  },
+  "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/windows-cross.md": {
+    "mtime": 1798384723.794537,
+    "seen": 1798384780.249357,
+    "ast_hash": "668d73e01c5e1ec29dac65061aa9f71e",
+    "semantic_hash": "668d73e01c5e1ec29dac65061aa9f71e"
   }
 }
