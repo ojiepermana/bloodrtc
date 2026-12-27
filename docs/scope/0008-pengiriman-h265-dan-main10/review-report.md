@@ -27,3 +27,16 @@ Perubahan menghubungkan preferensi Main10 dan statistik negosiasi dengan pemaket
 
 ## Test coverage
 AC-1 dan AC-2 mencakup pemilihan Main10, Main, profil absen, H.264, `NoVideo`, RTX, statistik dan batas perubahan preferensi. AC-3 dan AC-4 mencakup format, AP, FU, masukan terpotong, ukuran antrean dan dekode Main10. Celah terarah pada parser fmtp dan header AP dijelaskan di atas. Perintah uji tidak dijalankan ulang dalam review ini; hasil eksekusi yang dirujuk berasal dari development-report.
+
+## Review tindak lanjut revisi terintegrasi
+
+**Reviewed by**: GPT-6 (implementasi oleh Sol 6.2 dan tes oleh Astra 6.3)
+**Scope**: 5 file, `b659fa3..defe441`; tindak lanjut BUG-001 dan BUG-002 pada cakupan `bb51345..defe441`.
+**Verdict**: Approve
+
+Kedua temuan awal telah ditangani melalui tes yang memeriksa perilaku yang diminta tanpa mengubah kode produksi. Tidak ada temuan baru dalam diff tindak lanjut yang diperiksa.
+
+- **BUG-001 — selesai**: `video_tests.blood` menguji DON tanpa `=`, pemisah tambahan, DON duplikat, profil duplikat, dan fallback ke PT 108; masukan dengan spasi sah memilih PT 110 dan memeriksa fmtp jawaban yang dinormalisasi. Ini mencakup cabang yang disebut dalam temuan awal.
+- **BUG-002 — selesai**: `scripts/video-test.sh` memberikan minimum LayerId pada SPS dan minimum TID pada PPS, lalu membandingkan payload AP lengkap, termasuk header `96, 18` dan ketiga unit, untuk HVCC dan Annex B. Fixture membedakan pemilihan kedua minimum secara independen.
+
+**Bukti pengujian**: `development-report.md` melaporkan `blood test -k 0008` dan `./scripts/video-test.sh --main10` lulus, serta pemeriksaan lanjutan lengkap. Perintah tidak dijalankan ulang dalam review tindak lanjut ini; kesimpulan tentang eksekusi berasal dari laporan tersebut.
