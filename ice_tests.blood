@@ -339,3 +339,161 @@ test "0004 AC-2 AC-3 candidate churn over 35 seconds never starves active consen
         assert (stats(s).rtt_ms ?? -1.0) == 10.0 && (stats(s).consent_until ?? 0) > 36010
     }
 }
+
+test "0004 AC-3 BUG-001 a send at expiry closes immediately and leaves one event for poll" {
+    provide { Rtc } {
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        for video in [false, true] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let _ = answer(mut s, input_offer(), [ipv4("127.0.0.1")?])?
+            s.phase = .Connected
+            s.protected = true
+            s.ice.active = loopback_peer(peer)
+            s.ice.confirmed = true
+            s.ice.deadline = Rtc.now()
+            s.video_queue.push([128u8, 96])
+            if video {
+                let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 1], timestamp_90khz: 90000 }
+                assert (try send_video(mut s, frame)) is .Err(.Closed)
+            } else {
+                assert (try send_text(mut s, "late")) is .Err(.Closed)
+            }
+            assert phase(s) == .Closed && s.video_queue.is_empty() && s.transport.raw == 0
+            assert (try send_text(mut s, "again")) is .Err(.Closed)
+            assert poll(mut s, 0)? is .Some(.Disconnected(.ConsentExpired))
+            assert (try poll(mut s, 0)) is .Err(.Closed)
+        }
+        let source = 0u64
+        assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 0) == 0
+    }
+}
+
+test "0004 AC-3 BUG-001 poll_with delivers expiry once when the callback attempts a send" {
+    provide { Rtc } {
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+        s.phase = .Securing
+        s.protected = true
+        s.ice.active = loopback_peer(peer)
+        s.ice.deadline = Rtc.now() + 30000
+        s.ice.next_check = s.ice.deadline
+        s.ice.confirmed = true
+        let closed = false
+        let events = 0u64
+        poll_with(mut s, 0) { mut owner, event =>
+            if event is .Connected {
+                owner.ice.deadline = Rtc.now()
+                closed = (try send_text(mut owner, "late")) is .Err(.Closed)
+            }
+            if event is .Disconnected(.ConsentExpired) { events += 1 }
+        }?
+        assert closed && events == 1 && phase(s) == .Closed
+        assert (try poll(mut s, 0)) is .Err(.Closed)
+    }
+}
+
+test "0004 AC-2 BUG-003 delayed first confirmation uses the latest send for the next interval" {
+    provide { Rtc } {
+        for outbound in [false, true] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let peer = create(Config {}, .None)?
+            defer release(move peer)
+            let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+            let endpoint = loopback_peer(peer)
+            let local = loopback_peer(s)
+            if outbound {
+                s.ice.candidates.push(endpoint)
+                reverse_check(mut s, 1000)?
+            } else {
+                let request = peer_check("${s.local.ufrag}:peer", s.local.password, false)?
+                binding_packet(mut s, endpoint, request, 1000)?
+                let _ = receive_binding(peer, local)?
+            }
+            let first = receive_binding(peer, local)?
+            for n in 1..25 {
+                reverse_check(mut s, 1000 + 250 * n)?
+                let _ = receive_binding(peer, local)?
+            }
+            let success = peer_success(first.view_of()[8..20], s.remote.password, local)?
+            binding_packet(mut s, endpoint, success, 7010)?
+            assert (stats(s).rtt_ms ?? -1.0) == 6010.0 && stats(s).consent_until is .Some(37010)
+            assert s.ice.next_check >= 11000 && s.ice.next_check <= 13000
+            reverse_check(mut s, 7010)?
+            let source = 0u64
+            assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 0) == 0
+        }
+    }
+}
+
+test "0004 AC-1 BUG-004 DTLS becomes public only after the protected path gains consent" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+        let endpoint = loopback_peer(peer)
+        let local = loopback_peer(s)
+        let request = peer_check("${s.local.ufrag}:peer", s.local.password, false)?
+        binding_packet(mut s, endpoint, request, Rtc.now())?
+        let _ = receive_binding(peer, local)?
+        let first = receive_binding(peer, local)?
+        // Model protection already installed while the UDP reply is held.
+        s.protected = true
+        assert stats(s).ice_connected && !stats(s).dtls_connected && !stats(s).connected
+        respond(peer.transport, local, s.remote.password, first.view_of()[8..20])?
+        assert poll(mut s, 25)? is .Some(.Connected)
+        assert stats(s).dtls_connected && stats(s).confirmed && stats(s).connected
+        assert close(mut s) == .Complete
+        assert stats(s).ice_connected && !stats(s).dtls_connected && !stats(s).connected
+    }
+}
+
+test "0004 AC-2 AC-3 AC-4 BUG-002 signed malformed attributes do not consume a live check" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+        let endpoint = loopback_peer(peer)
+        let local = loopback_peer(s)
+        let good = peer_check("${s.local.ufrag}:peer", s.local.password, false)?
+        let invalid = std.bytes.Bytes.new()
+        invalid.push_bytes(good.view_of()[..good.len() - 32])
+        // The last attributes are PRIORITY (8 bytes) and ICE-CONTROLLING (12).
+        invalid.put_u32_be(invalid.len() - 16, 0)
+        sign_binding(mut invalid, s.local.password)?
+        binding_packet(mut s, endpoint, invalid, 999)?
+        assert !stats(s).ice_connected && s.ice.pending.is_empty()
+        binding_packet(mut s, endpoint, good, 1000)?
+        let _ = receive_binding(peer, local)?
+        let outbound = receive_binding(peer, local)?
+        let id = outbound.view_of()[8..20]
+        let success = peer_success(id, s.remote.password, local)?
+        let no_port = peer_success(id, s.remote.password, local & 0xffffffffffff0000)?
+        let reserved = peer_error(id, s.remote.password, 0x00010403)?
+        let bad_reason = stun_header(0x0111, id)
+        bad_reason.push_u32_be(0x00090005)
+        bad_reason.push_u32_be(0x00000403)
+        bad_reason.push_u32_be(0xff000000)
+        sign_binding(mut bad_reason, s.remote.password)?
+        let nominated = std.bytes.Bytes.new()
+        nominated.push_bytes(success.view_of()[..success.len() - 32])
+        nominated.push_u32_be(0x00250000)
+        sign_binding(mut nominated, s.remote.password)?
+        binding_packet(mut s, endpoint, no_port, 1001)?
+        binding_packet(mut s, endpoint, reserved, 1002)?
+        binding_packet(mut s, endpoint, bad_reason, 1003)?
+        binding_packet(mut s, endpoint, nominated, 1004)?
+        assert !stats(s).confirmed && stats(s).consent_until is .Some(31000)
+        binding_packet(mut s, endpoint, success, 1012)?
+        assert stats(s).confirmed && (stats(s).rtt_ms ?? -1.0) == 12.0
+    }
+}
