@@ -1,7 +1,9 @@
 namespace bloodrtc
 
+priv fn empty_nal() -> [u8] { b"" }
+
 @derive(Copy, Eq)
-pub enum FrameFormat { AnnexB, Avcc }
+pub enum FrameFormat { AnnexB, Avcc, Hvcc }
 
 @derive(Copy)
 pub struct VideoFrame {
@@ -10,6 +12,9 @@ pub struct VideoFrame {
     data: [u8]
     timestamp_90khz: u32
     keyframe: bool = false
+    sps: [u8] = empty_nal()
+    pps: [u8] = empty_nal()
+    vps: [u8] = empty_nal()
 }
 
 @derive(Copy)
@@ -23,7 +28,7 @@ priv fn annex_start(data: [u8], at: u64) -> u64 {
 }
 
 priv fn split_frame(frame: VideoFrame) -> Vec<Nal> fails { RtcError } {
-    if frame.codec == .H265 && frame.format != .AnnexB { fail .InvalidFrame }
+    if frame.format == .Hvcc || (frame.codec == .H265 && frame.format == .Avcc) { fail .CodecMismatch }
     let data = frame.data
     if data.len() == 0 { fail .InvalidFrame }
     if data.len() > 4194304 { fail .FrameTooLarge }
@@ -121,46 +126,75 @@ priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     s.video_head = 0
 }
 
-/// Submit one complete access unit. Supply in-band SPS/PPS for keyframes.
-/// The timestamp is already in the 90 kHz RTP clock domain.
+// A fragmented NAL loses its original header and spends two bytes per FU-A.
+priv fn nal_packets(len: u64, budget: u64) -> u64 {
+    if len <= budget { return 1 }
+    1 + (len - 2) / (budget - 2)
+}
+
+priv fn emit_nal(mut s: Session, time: u32, last: bool, nal: [u8], budget: u64) needs { Rtc } fails { RtcError } {
+    if nal.len() <= budget {
+        emit_rtp(mut s, time, last, 0, nal)?
+        return
+    }
+    let indicator = ((nal[0] & 0xe0) | 28).to_u16() << 8
+    let at = 1u64
+    while at < nal.len() {
+        let end = std.num.min(at + budget - 2, nal.len())
+        let fu = indicator | (nal[0] & 31).to_u16()
+        if at == 1 { fu = fu | 128 }
+        if end == nal.len() { fu = fu | 64 }
+        emit_rtp(mut s, time, last && end == nal.len(), fu, nal[at..end])?
+        at = end
+    }
+}
+
+priv fn stap_a(sps: [u8], pps: [u8]) -> Vec<u8> {
+    let payload: Vec<u8> = []
+    payload.push(std.num.max(sps[0] & 0x60, pps[0] & 0x60) | 24)
+    payload.push_u16_be(sps.len().to_u16())
+    payload.push_bytes(sps)
+    payload.push_u16_be(pps.len().to_u16())
+    payload.push_bytes(pps)
+    payload
+}
+
+/// Submit one complete access unit. Optional SPS and PPS are raw NALs
+/// without start codes or lengths. The timestamp uses the 90 kHz RTP clock.
 pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails { RtcError } {
     live(s)?
     if frame.codec != s.negotiated.video.codec { fail .CodecMismatch }
     let units = split_frame(frame)?
+    let parameters = frame.codec == .H264 && frame.keyframe && frame.sps.len() > 0 && frame.pps.len() > 0
+    if parameters && ((frame.sps[0] & 0x9f) != 7 || (frame.pps[0] & 0x9f) != 8) { fail .InvalidFrame }
     ready(mut s)?
     if !s.negotiated.video.enabled { fail .Disabled }
     let mtu = if s.config.mtu == 0 { 1200u64 } else { s.config.mtu.to_u64() }
     let budget = std.num.min(mtu - 20, 1180) - (video_header_len(s.negotiated.video) - 12)
+    let aggregate = parameters && 5 + frame.sps.len() + frame.pps.len() <= budget
     let required = 0u64
+    if parameters {
+        required = if aggregate { 1 } else { nal_packets(frame.sps.len(), budget) + nal_packets(frame.pps.len(), budget) }
+    }
     for unit in units {
         let len = unit.end - unit.start
         // HEVC is limited to complete Annex B NALs in this sender.
         if frame.codec == .H265 && len > budget { fail .FrameTooLarge }
-        required += if len <= budget { 1 } else { 1 + (len - 2) / (budget - 2) }
+        required += nal_packets(len, budget)
     }
     if required > 2048 { fail .FrameTooLarge }
     if s.video_queue.len() + required > 2048 { fail .QueueFull }
     s.playout_delay = update_playout_delay(s.playout_delay, s.ice.rtt_ms.to_f64())
-    let count = 0u32
+    let time = frame.timestamp_90khz
+    if aggregate {
+        emit_rtp(mut s, time, false, 0, stap_a(frame.sps, frame.pps))?
+    } else if parameters {
+        emit_nal(mut s, time, false, frame.sps, budget)?
+        emit_nal(mut s, time, false, frame.pps, budget)?
+    }
     for unit in units {
         let last = unit.end == frame.data.len()
-        let nal = frame.data[unit.start..unit.end]
-        if nal.len() <= budget {
-            emit_rtp(mut s, frame.timestamp_90khz, last, 0, nal)?
-            count += 1
-            continue
-        }
-        let indicator = ((nal[0] & 0xe0) | 28).to_u16() << 8
-        let at = 1u64
-        while at < nal.len() {
-            let end = std.num.min(at + budget - 2, nal.len())
-            let fu = indicator | (nal[0] & 31).to_u16()
-            if at == 1 { fu = fu | 128 }
-            if end == nal.len() { fu = fu | 64 }
-            emit_rtp(mut s, frame.timestamp_90khz, last && end == nal.len(), fu, nal[at..end])?
-            count += 1
-            at = end
-        }
+        emit_nal(mut s, time, last, frame.data[unit.start..unit.end], budget)?
     }
-    count
+    required.to_u32()
 }

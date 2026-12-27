@@ -140,6 +140,11 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
         sequence, audio_sequence, twcc_sequence, ice }
 }
 
+pub fn set_preferred_codec(mut s: Session, codec: VideoCodec) fails { RtcError } {
+    if s.phase != .Bound { fail .WrongState }
+    s.config.preferred_codec = codec
+}
+
 pub fn phase(s: Session) -> Phase needs { Rtc } {
     if s.phase != .Closed && Rtc.stopping(s.transport) != 0 { return .Closing }
     s.phase
