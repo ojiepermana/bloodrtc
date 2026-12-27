@@ -1,0 +1,177 @@
+namespace bloodrtc
+
+priv fn nominate_path(mut s: Session, peer: Session, now: u64) -> Vec<u8>
+    needs { Rtc } fails { DisconnectReason } {
+    let request = peer_check("${s.local.ufrag}:peer", s.local.password, true)?
+    binding_packet(mut s, loopback_peer(peer), request, now)?
+    let _ = receive_binding(peer, loopback_peer(s))?
+    reverse_check(mut s, now)?
+    receive_binding(peer, loopback_peer(s))?
+}
+
+test "0019 AC-1 AC-3 the first verified ClientHello fixes the path until DTLS finishes" {
+    provide { Rtc } {
+        for choose_b in [false, true] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let a = create(Config {}, .None)?
+            defer release(move a)
+            let b = create(Config {}, .None)?
+            defer release(move b)
+            let offer = video_offer()
+            let original = offer.split("sha-256 ")[1].split("\r\n")[0]
+            let digest = if choose_b { fingerprint(b.local.digest) } else { fingerprint(a.local.digest) }
+            let _ = answer(mut s, offer.replace(original, digest), [ipv4("127.0.0.1")?])?
+            let first = nominate_path(mut s, a, Rtc.now())?
+            let ok = peer_success(first.view_of()[8..20], s.remote.password, loopback_peer(s))?
+            binding_packet(mut s, loopback_peer(a), ok, Rtc.now())?
+            let other = nominate_path(mut s, b, Rtc.now())?
+            let held = peer_success(other.view_of()[8..20], s.remote.password, loopback_peer(s))?
+            let consent = select_peer(mut b, s, "passive", video_offer())?
+            binding_packet(mut b, loopback_peer(s), consent, Rtc.now())?
+            if choose_b { binding_packet(mut s, loopback_peer(b), held, Rtc.now())? }
+            assert poll(mut b, 0)? is .None
+            assert poll(mut s, 25)? is .None
+            let winner = if choose_b { loopback_peer(b) } else { loopback_peer(a) }
+            assert s.ice.active == winner && !s.protected
+            let grant = select_peer(mut a, s, "passive", video_offer())?
+            binding_packet(mut a, loopback_peer(s), grant, Rtc.now())?
+            let connected = false
+            for _ in 0..32 {
+                let _ = poll(mut a, 1)?
+                if choose_b { let _ = poll(mut b, 1)? }
+                if poll(mut s, 1)? is .Some(.Connected) {
+                    connected = true
+                    break
+                }
+            }
+            assert connected && s.ice.active == winner
+            binding_packet(mut s, loopback_peer(b), held, Rtc.now())?
+            assert s.ice.active == winner && stats(s).connected
+        }
+    }
+}
+
+test "0019 AC-2 AC-3 rejected nominations cannot authorize reuse or consume protected reports" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let a = create(Config {}, .None)?
+        defer release(move a)
+        let b = create(Config {}, .None)?
+        defer release(move b)
+        let held = secure_pair(mut s, mut a)?
+        assert Rtc.send(a.transport, loopback_peer(s), held) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        let now = Rtc.now()
+        let deadline = s.ice.deadline
+        let path = loopback_peer(b)
+        let old = nominate_path(mut s, b, now)?
+        reverse_check(mut s, now + 250)?
+        let retry = receive_binding(b, loopback_peer(s))?
+        let denied = peer_error(retry.view_of()[8..20], s.remote.password, 0x0403)?
+        binding_packet(mut s, path, denied, now + 251)?
+        let fresh = nominate_path(mut s, b, now + 500)?
+        let delayed = peer_success(old.view_of()[8..20], s.remote.password, loopback_peer(s))?
+        binding_packet(mut s, path, delayed, now + 501)?
+        assert s.ice.deadline == deadline && s.ice.active == loopback_peer(a)
+        let ok = peer_success(fresh.view_of()[8..20], s.remote.password, loopback_peer(s))?
+        binding_packet(mut s, path, ok, now + 502)?
+        assert s.ice.active == path && s.ice.deadline == now + 30502
+        let report = receiver_report(a, 45, false)?
+        assert deliver_report(mut s, a, report)? == 0
+        assert s.ice.deadline == now + 30502
+        assert deliver_report(mut s, b, report)? == 1
+        assert stats(s).connected
+    }
+}
+
+test "0019 AC-3 the ninth nomination evicts the oldest pending transaction" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let a = create(Config {}, .None)?
+        defer release(move a)
+        let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+        let _ = nominate_path(mut s, a, 1000)?
+        let peers: Vec<Native> = []
+        defer close_peers(peers)
+        let request = peer_check("${s.local.ufrag}:peer", s.local.password, true)?
+        let data = Vec.filled<u8>(512, 0)
+        let source = Endpoint {}
+        for i in 0..9 {
+            let .Some(n) = Rtc.bind_udp() else { fail RtcError.Io }
+            peers.push(n)
+            let path = Endpoint { ip: IpAddress { bits: 0x7f000001 }, port: Rtc.local_port(n) }
+            binding_packet(mut s, path, request, 1100 + i)?
+            reverse_check(mut s, 1100 + i)?
+        }
+        let first = Endpoint { ip: IpAddress { bits: 0x7f000001 }, port: Rtc.local_port(peers[0]) }
+        assert Rtc.recv(peers[0], mut data, mut source, 100) >= 20
+        assert Rtc.recv(peers[0], mut data, mut source, 100) >= 20
+        let stale = peer_success(data.view_of()[8..20], s.remote.password, loopback_peer(s))?
+        binding_packet(mut s, first, stale, 1110)?
+        assert s.ice.nominations.len() == 8 && s.ice.active == loopback_peer(a)
+        for item in s.ice.nominations { assert item.endpoint != first }
+    }
+}
+
+test "0019 AC-1 AC-3 verification expires at 30000 ms and only supersedes an unnominated path" {
+    provide { Rtc } {
+        for nominated in [false, true] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let a = create(Config {}, .None)?
+            defer release(move a)
+            let b = create(Config {}, .None)?
+            defer release(move b)
+            let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+            let request = peer_check("${s.local.ufrag}:peer", s.local.password, nominated)?
+            binding_packet(mut s, loopback_peer(a), request, 1000)?
+            let path = loopback_peer(b)
+            let check_b = nominate_path(mut s, b, 1100)?
+            assert !accept_dtls_source(mut s, path, 1101)
+            let ok = peer_success(check_b.view_of()[8..20], s.remote.password, loopback_peer(s))?
+            binding_packet(mut s, path, ok, 1117)?
+            if nominated {
+                assert s.ice.active == loopback_peer(a)
+                assert !accept_dtls_source(mut s, path, 31117)
+                assert s.ice.nominations.is_empty() && s.ice.active == loopback_peer(a)
+            } else {
+                assert s.ice.active == path && s.ice.nominated && s.ice.confirmed
+                assert s.ice.first_rtt_ms == 17 && s.ice.deadline == 31117
+            }
+        }
+    }
+}
+
+test "0019 AC-3 repeated nominations do not extend a pending check or activate a protected session" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let a = create(Config {}, .None)?
+        defer release(move a)
+        let b = create(Config {}, .None)?
+        defer release(move b)
+        let held = secure_pair(mut s, mut a)?
+        let now = Rtc.now()
+        let path = loopback_peer(b)
+        let other = nominate_path(mut s, b, now)?
+        let ok = peer_success(other.view_of()[8..20], s.remote.password, loopback_peer(s))?
+        binding_packet(mut s, path, ok, now)?
+        assert s.protected && !s.ice.confirmed && s.ice.active == loopback_peer(a)
+        assert Rtc.send(a.transport, loopback_peer(s), held) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        let c = create(Config {}, .None)?
+        defer release(move c)
+        let start = Rtc.now()
+        let _ = nominate_path(mut s, c, start + 250)?
+        let retry = nominate_path(mut s, c, start + 500)?
+        let late = peer_success(retry.view_of()[8..20], s.remote.password, loopback_peer(s))?
+        // Keep the active consent live across the candidate's exact boundary.
+        s.ice.deadline = start + 40000
+        binding_packet(mut s, loopback_peer(c), late, start + 30250)?
+        assert s.ice.active == loopback_peer(a) && s.ice.deadline == start + 40000
+        assert stats(s).connected && s.ice.nominations.is_empty()
+    }
+}

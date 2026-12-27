@@ -132,9 +132,10 @@ async function offer(page, app, large, mode, limit) {
       }
     } else if (app) {
       const input = pc.createDataChannel('input')
-      const expected = large ? ['pong:' + large, 'pong:17'] : ['pong:17']
+      const expected = mode.startsWith('migrate') ? ['pong:17', 'pong:17'] : large ? ['pong:' + large, 'pong:17'] : ['pong:17']
       input.onopen = () => {
         observed.opens++
+        if (mode.startsWith('migrate')) return
         if (large) {
           input.send('0123456789abcdef'.repeat(large / 16))
           setTimeout(() => input.send('ping:17'), 250)
@@ -376,6 +377,104 @@ async function observeConsent(senderPort, mode, password, side) {
   }
 }
 
+// Keep Chromium on one socket while the sender sees two real UDP paths.
+// Forward the browser's authenticated nomination and route each reverse
+// check response back through the socket that received the request.
+async function migrationRelay(port, page, from6) {
+  const front = await loopbackSocket()
+  const v4 = await loopbackSocket()
+  const v6 = createSocket('udp6')
+  v6.bind(0, '::1')
+  await once(v6, 'listening')
+  const [old, next] = from6 ? [v6, v4] : [v4, v6]
+  const send = (path, data) => path.send(data, port, path.address().address)
+  const tx = data => data.subarray(8, 20).toString('hex')
+  const checks = new Map()
+  const queued = []
+  let peer, nomination, held, active = old, started = false, sent = false
+  let oldOnly = false, released = false, timer
+  let last, ssrc, before = 0, after = 0, pendingReply = false
+  front.on('message', (data, source) => {
+    peer ??= source.port
+    if (source.port !== peer) return
+    if (data.readUInt16BE() === 1) {
+      for (let i = 20; i + 4 <= data.length; i += 4 + ((data.readUInt16BE(i + 2) + 3) & ~3)) {
+        if (data.readUInt16BE(i) === 0x25) nomination = data
+      }
+    }
+    if (data.readUInt16BE() === 0x101 && checks.get(tx(data)) === next && active === old) {
+      if (!held) {
+        held = data
+        page.evaluate(() => window.rtc.input.send('ping:17'))
+      }
+      return
+    }
+    // Deliver fresh encrypted channel data only over the retired path
+    // first. The same records must still be accepted on the current path.
+    if (oldOnly && data[0] === 23) {
+      send(old, data)
+      queued.push(data)
+      if (!timer) timer = setTimeout(() => {
+        oldOnly = false
+        released = true
+        for (const record of queued) send(next, record)
+      }, 150)
+      return
+    }
+    send(active, data)
+  })
+  for (const path of [old, next]) path.on('message', (data, source) => {
+    if (source.port !== port) return
+    if (data.readUInt16BE() === 1) checks.set(tx(data), path)
+    if (data.readUInt16BE() === 0x101 && path === next) return
+    if (data[0] === 23 && held && active === old) {
+      check(path === old, 'channel moved without reverse consent')
+      pendingReply = true
+    }
+    if (data[0] >= 128 && data[0] < 192 && (data[1] & 127) === 96) {
+      const seq = data.readUInt16BE(2)
+      ssrc ??= data.readUInt32BE(8)
+      check(ssrc === data.readUInt32BE(8) && (last === undefined || seq === ((last + 1) & 65535)),
+        'RTP stream changed or duplicated')
+      last = seq
+      if (data.readUInt32BE(4) === 90000) {
+        check(path === old, 'early migration')
+        before++
+      } else {
+        check(active === next && path === next, 'media delivered to retired path')
+        after++
+        if (!sent) {
+          sent = true
+          oldOnly = true
+          page.evaluate(() => window.rtc.input.send('ping:17'))
+        }
+      }
+    }
+    front.send(data, peer, '127.0.0.1')
+  })
+  return {
+    port: front.address().port,
+    selected() {}, connected() {},
+    open() {
+      check(nomination && !started, 'missing initial nomination')
+      started = true
+      send(next, nomination)
+    },
+    release() {
+      check(held && pendingReply, 'no reply on original path while waiting')
+      active = next
+      send(next, held)
+    },
+    secondInput() { check(released, 'message accepted on retired path') },
+    verify() {
+      check(released && queued.length > 0, 'missing protected message on retired path')
+      check(before && after && pendingReply, 'incomplete migration')
+      console.log('RTP packets before', before, 'after', after, 'continuous sequence')
+    },
+    close() { clearTimeout(timer); for (const s of [front, old, next]) s.close() }
+  }
+}
+
 function canonical(ip) {
   return ip?.includes(':') ? new URL('http://[' + ip + ']').hostname.slice(1, -1) : ip
 }
@@ -464,11 +563,21 @@ async function scenario(browser, network, address, mode, inspect = false, altern
         }
         if (mode === 'inactive') check(selectedVideo.includes('a=inactive\r\n'), 'video still active')
         if (app) check(answer.includes('a=max-message-size:262144\r\n'), 'incorrect receive limit')
+        if (mode.startsWith('migrate')) wire = await migrationRelay(port, page, mode === 'migrate6to4')
         if (inspect) wire = await observeConsent(port, mode, sdp.match(/^a=ice-pwd:(\S+)/m)[1], side)
         const remote = wire ? answer.replaceAll(' ' + port + ' ', ' ' + wire.port + ' ') : selected
         await page.evaluate(sdp => window.rtc.pc.setRemoteDescription({type: 'answer', sdp}), remote)
       } else {
         events.push(line)
+        if (mode.startsWith('migrate') && line === 'OPEN') {
+          await page.waitForFunction(() => window.rtc.input.readyState === 'open', null, {timeout: 3000})
+          wire.open()
+        }
+        if (mode.startsWith('migrate') && line === 'INPUT 1') {
+          await page.waitForFunction(() => window.rtc.observed.messages === 1, null, {timeout: 3000})
+          wire.release()
+        }
+        if (mode.startsWith('migrate') && line === 'INPUT 2') wire.secondInput()
         if (channels && line === 'INPUT 1') await page.evaluate(() => window.rtc.open('control'))
         if (channels && line === 'INPUT 5') await page.evaluate(() => window.rtc.open('again', window.rtc.selected.id))
         if (line === 'STATE Phase.Securing') wire?.selected()
@@ -547,7 +656,7 @@ async function scenario(browser, network, address, mode, inspect = false, altern
         console.log('PASS', diagnostics, 'echoed=' + count, 'limit=' + message_limit)
         return
       }
-      const messages = large ? 2 : Number(app)
+      const messages = large || mode.startsWith('migrate') ? 2 : Number(app)
       check(events.filter(x => x === 'OPEN').length === Number(app) &&
         events.includes('CLOSED ' + (mode === 'inactive' ? 0 : 2) + ' ' + messages) && result.opens === Number(app) &&
         result.messages === messages && result.reply === app, 'data channel mismatch ' + diagnostics)
@@ -568,6 +677,10 @@ check(messagesOnly || lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
 async function runScenarios() {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  if (process.argv.includes('--migration')) {
+    for (const mode of ['migrate4to6', 'migrate6to4']) await scenario(browser, 'loopback', '127.0.0.1', mode)
+    return
+  }
   if (process.argv.includes('--dual')) {
     const lan6 = Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
       /^(en|eth|wlan)/.test(name) && entries.some(entry => entry.address === lan)
