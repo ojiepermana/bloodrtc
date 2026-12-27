@@ -591,3 +591,61 @@ test "0018 AC-1 AC-4 one answer sends checks to every supported family from the 
         assert seen.contains(v4) && seen.contains(v6) == s.dual
     }
 }
+
+test "0020 AC-1 AC-2 AC-4 filtering precedes quota and preserves the local candidate" {
+    provide { Rtc } {
+        let s = create(Config { tailscale_only: true }, .None)?
+        defer release(move s)
+        let offer = video_offer()
+        for port in 10000..10018 {
+            offer.push("a=candidate:1 1 udp 99 192.168.0.1 $port typ host\r\n")
+        }
+        for ip in ["100.63.255.255", "100.128.0.0", "::1", "::ffff:127.0.0.1", "::ffff:6480:0",
+                   "fd7a:115c:a1e1::1", "fd7a:115c:a1df:ffff::", "100.64.0.0", "100.127.255.255",
+                   "::ffff:100.64.0.1", "::ffff:6440:1", "::ffff:6440:2", "fd7a:115c:a1e0::1",
+                   "fd7a:115c:a1e0:ffff:ffff:ffff:ffff:ffff"] {
+            offer.push("a=candidate:1 1 udp 99 $ip 5000 typ host\r\n")
+        }
+        let a = answer(mut s, offer, [ipv4("192.168.0.9")?])?
+        assert a.sdp.contains(" 192.168.0.9 ${s.port} typ host")
+        let expected = ["100.64.0.0", "100.127.255.255", "100.64.0.1", "100.64.0.2",
+                        "fd7a:115c:a1e0::1", "fd7a:115c:a1e0:ffff:ffff:ffff:ffff:ffff"]
+        assert s.ice.candidates.len() == (if s.dual { 6u64 } else { 4u64 })
+        for i in 0..s.ice.candidates.len() {
+            assert s.ice.candidates[i].ip == ip_address(expected[i])?
+        }
+    }
+}
+
+test "0020 AC-1 AC-2 AC-3 serialized owner operations freeze policy on the first valid answer" {
+    provide { Rtc } {
+        for restricted in [false, true] {
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let b = create(Config {}, .None)?
+            defer release(move b)
+            let local = [ipv4("127.0.0.1")?]
+            assert (try answer(mut s, "bad", local)) is .Err(.NoVideo)
+            if restricted { set_tailscale_only(mut s, true)? }
+            let offer = video_offer()
+            offer.push("a=candidate:1 1 udp 99 ::ffff:127.0.0.1 ${b.port} typ host\r\n")
+            let _ = answer(mut s, offer, local)?
+            assert (try set_tailscale_only(mut s, !restricted)) is .Err(.WrongState)
+            assert s.ice.candidates.is_empty() == restricted
+            let request = peer_check("${s.local.ufrag}:peer", s.local.password, true)?
+            assert Rtc.send(b.transport, loopback_peer(s), request) == 1
+            assert poll(mut s, 25)? is .None
+            let data = Vec.filled<u8>(512, 0)
+            let source = Endpoint {}
+            let n = Rtc.recv(b.transport, mut data, mut source, 25)
+            if restricted {
+                assert n == 0 && phase(s) == .Checking
+                assert s.ice.pending.is_empty() && s.ice.nominations.is_empty()
+                assert !stats(s).ice_connected && stats(s).consent_until.is_none()
+            } else {
+                assert n >= 20 && source == loopback_peer(s)
+                assert stats(s).ice_connected
+            }
+        }
+    }
+}

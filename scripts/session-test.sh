@@ -33,12 +33,45 @@ static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
     return poll(fds, count, timeout);
 }
 #include <arpa/inet.h>
+#include <string.h>
 static _Thread_local uint16_t unreachable;
 static _Thread_local int rejected;
 void brtc_unreachable(uint16_t port) { unreachable = port; }
 int32_t brtc_rejected(void) { return rejected; }
+// Present A as 100.64.0.1 only on the restricted socket. Keep both
+// peers on loopback and count every attempted datagram to another path.
+static _Thread_local int routed_fd = -1, forbidden;
+static _Thread_local uint16_t peer_a;
+static void *fixture_ipv4(struct sockaddr *addr) {
+    if (addr->sa_family == AF_INET) return &((struct sockaddr_in *)addr)->sin_addr;
+    struct in6_addr *ip = &((struct sockaddr_in6 *)addr)->sin6_addr;
+    return IN6_IS_ADDR_V4MAPPED(ip) ? &ip->s6_addr[12] : NULL;
+}
+static ssize_t fixture_recvfrom(int fd, void *data, size_t size, int flags,
+                                struct sockaddr *from, socklen_t *len) {
+    ssize_t n = recvfrom(fd, data, size, flags, from, len);
+    if (fd == routed_fd && n > 0 && ((struct sockaddr_in *)from)->sin_port == peer_a) {
+        void *ip = fixture_ipv4(from);
+        uint32_t loopback = htonl(0x7f000001), allowed = htonl(0x64400001);
+        if (ip && !memcmp(ip, &loopback, sizeof loopback)) memcpy(ip, &allowed, sizeof allowed);
+    }
+    return n;
+}
 static ssize_t fixture_sendto(int fd, const void *data, size_t size, int flags,
                               const struct sockaddr *to, socklen_t len) {
+    if (fd == routed_fd) {
+        struct sockaddr_storage copy;
+        memcpy(&copy, to, len);
+        void *ip = fixture_ipv4((struct sockaddr *)&copy);
+        uint32_t loopback = htonl(0x7f000001), allowed = htonl(0x64400001);
+        if (!ip || memcmp(ip, &allowed, sizeof allowed) || ((const struct sockaddr_in *)to)->sin_port != peer_a) {
+            ++forbidden;
+            errno = ENETUNREACH;
+            return -1;
+        }
+        memcpy(ip, &loopback, sizeof loopback);
+        return sendto(fd, data, size, flags, (struct sockaddr *)&copy, len);
+    }
     if (unreachable && ntohs(((const struct sockaddr_in *)to)->sin_port) == unreachable) {
         ++rejected;
         errno = ENETUNREACH;
@@ -61,6 +94,7 @@ static int fixture_bind(int fd, const struct sockaddr *addr, socklen_t len) {
 int32_t brtc_families(void) { return families; }
 #define bind fixture_bind
 #define sendto fixture_sendto
+#define recvfrom fixture_recvfrom
 #define poll fixture_poll
 #define pthread_cond_wait tracked_wait
 #define brtc_leave_callback real_leave
@@ -71,6 +105,10 @@ int32_t brtc_families(void) { return families; }
 #include "provider.h"
 #undef bind
 #undef sendto
+#undef recvfrom
+void brtc_route(Transport *t, uint16_t port) { routed_fd = t->fd; peer_a = htons(port); forbidden = 0; }
+void brtc_unroute(void) { routed_fd = -1; }
+int32_t brtc_forbidden(void) { return forbidden; }
 #undef poll
 #undef pthread_cond_wait
 #undef brtc_leave_callback
@@ -175,6 +213,9 @@ C
 cat >> transport.blood <<'BLOOD'
 
 priv extern service Fixture {
+    fn route(n: Native, port: u16) = "brtc_route"
+    fn unroute() = "brtc_unroute"
+    fn forbidden() -> i32 = "brtc_forbidden"
     fn require_cookie(n: Native) = "brtc_require_cookie"
     fn cookie_verified() -> i32 = "brtc_cookie_verified"
     fn unreachable(port: u16) = "brtc_unreachable"
@@ -461,6 +502,79 @@ test "0019 fixture BUG-002 AC-1 DTLS client follows a verified alternate through
         assert send_video(mut client, VideoFrame { data, timestamp_90khz: 0 })? == 1
         flush_video(mut client)?
         assert received_video(b) && !received_video(a)
+    }
+}
+test "0020 fixture AC-1 AC-2 AC-3 AC-4 restricted UDP keeps consent and media on A and checks identity" {
+    provide { Rtc, Fixture } {
+        for mismatch in [false, true] {
+            let s = create(Config { tailscale_only: true }, .None)?
+            defer release(move s)
+            let a = create(Config {}, .None)?
+            defer release(move a)
+            let b = create(Config {}, .None)?
+            defer release(move b)
+            Fixture.route(s.transport, a.port)
+            defer Fixture.unroute()
+            let offer = video_offer()
+            if !mismatch {
+                let original = offer.split("sha-256 ")[1].split("\r\n")[0]
+                offer = offer.replace(original, fingerprint(a.local.digest))
+            }
+            offer.push("a=candidate:1 1 udp 99 127.0.0.1 ${b.port} typ host\r\n")
+            offer.push("a=candidate:2 1 udp 99 100.64.0.1 ${a.port} typ host\r\n")
+            let _ = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+            let local = loopback_peer(s)
+            let request = peer_check("${s.local.ufrag}:peer", s.local.password, true)?
+            assert poll(mut s, 0)? is .None
+            let check = receive_binding(a, local)?
+            let reply = peer_success(check.view_of()[8..20], s.remote.password, local)?
+            let client_offer = video_offer().replace("actpass", "passive")
+            let digest = client_offer.split("sha-256 ")[1].split("\r\n")[0]
+            let _ = answer(mut a, client_offer.replace(digest, fingerprint(s.local.digest)), [local.ip])?
+            let allowed = Endpoint { ip: ipv4("100.64.0.1")?, port: a.port }
+            select_initial(mut a, local, Rtc.now())
+            reverse_check(mut a, Rtc.now())?
+            let reverse = receive_binding(s, allowed)?
+            let consent = peer_success(reverse.view_of()[8..20], a.remote.password, local)?
+            binding_packet(mut a, local, consent, Rtc.now())?
+            assert Rtc.send(a.transport, local, reply) == 1
+            let event: Option<Event> = .None
+            for _ in 0..32 {
+                let _ = poll(mut a, 1)?
+                event = poll(mut s, 1)?
+                if event.is_some() { break }
+            }
+            assert Fixture.forbidden() == 0
+            if mismatch {
+                assert event is .Some(.Disconnected(.IdentityMismatch))
+                assert !stats(s).connected && !received_video(a)
+            } else {
+                assert event is .Some(.Connected)
+                if !stats(a).connected { assert poll(mut a, 25)? is .Some(.Connected) }
+                assert (try set_tailscale_only(mut s, false)) is .Err(.WrongState)
+                let deadline = s.ice.deadline
+                let report = receiver_report(a, 45, false)?
+                for packet in [request.clone(), reply, report.clone()] {
+                    assert Rtc.send(b.transport, local, packet) == 1
+                    assert poll(mut s, 25)? is .None
+                }
+                assert stats(s).rr_received == 0 && s.ice.deadline == deadline
+                assert s.ice.nominations.is_empty() && s.ice.active.ip == ipv4("100.64.0.1")?
+                assert deliver_report(mut s, a, report)? == 1
+                let data: Vec<u8> = [0, 0, 1, 0x65, 1]
+                assert send_video(mut s, VideoFrame { data, timestamp_90khz: 0 })? == 1
+                flush_video(mut s)?
+                assert received_video(a)
+                s.ice.deadline = Rtc.now()
+                assert Rtc.send(b.transport, local, request) == 1
+                assert poll(mut s, 25)? is .Some(.Disconnected(.ConsentExpired))
+                assert (try poll(mut s, 0)) is .Err(.Closed)
+                let buffer = Vec.filled<u8>(2048, 0)
+                let source = Endpoint {}
+                assert Rtc.recv(b.transport, mut buffer, mut source, 25) == 0
+                assert Fixture.forbidden() == 0
+            }
+        }
     }
 }
 BLOOD
