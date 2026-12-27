@@ -1,0 +1,223 @@
+#!/bin/sh
+# Exercise the public lifecycle with a test provider in an isolated package.
+# No fault switches or test symbols are linked into the application.
+set -eu
+cd "$(dirname "$0")/.."
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc.XXXXXX")
+trap 'rm -rf "$fixture"' EXIT
+cp ./*.blood "$fixture/"
+cp -R native "$fixture/"
+mkdir "$fixture/.rtc-deps"
+cp -R .rtc-deps/include .rtc-deps/lib "$fixture/.rtc-deps/"
+cd "$fixture"
+mv native/transport.c native/provider.h
+cat > native/transport.c <<'C'
+#include <pthread.h>
+#include <stdatomic.h>
+// Count actual sleepers, including wakeups, without relying on fixed delays.
+static atomic_int waiting;
+static int tracked_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) {
+    atomic_fetch_add(&waiting, 1);
+    int result = pthread_cond_wait(cond, mutex);
+    atomic_fetch_sub(&waiting, 1);
+    return result;
+}
+#define pthread_cond_wait tracked_wait
+#define brtc_recv real_recv
+#define brtc_identity real_identity
+#define brtc_start real_start
+#define brtc_role real_role
+#include "provider.h"
+#undef pthread_cond_wait
+#undef brtc_recv
+#undef brtc_role
+#undef brtc_start
+#undef brtc_identity
+
+static _Thread_local int fault;
+void brtc_fault(int32_t value) { fault = value; }
+int32_t brtc_role(Transport *t, int32_t client) {
+    return fault == 2 ? 0 : real_role(t, client);
+}
+uint64_t brtc_start(Transport *t) {
+    return fault == 3 ? 0 : real_start(t);
+}
+
+int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uint32_t ms) {
+    return fault == 4 ? -1 : real_recv(t, data, cap, source, ms);
+}
+
+static pthread_t callers[2];
+static uint64_t target;
+static void *request_close(void *unused) {
+    (void)unused;
+    return brtc_close_wait(target) == 1 ? NULL : &target;
+}
+int32_t brtc_hold(Transport *t) {
+    target = t->token;
+    if (!target) return 0;
+    for (int i = 0; i < 2; ++i)
+        if (pthread_create(&callers[i], NULL, request_close, NULL)) abort();
+    uint64_t until = brtc_now() + 2000;
+    while (atomic_load(&waiting) != 2 && brtc_now() < until) poll(NULL, 0, 1);
+    return atomic_load(&waiting) == 2;
+}
+int32_t brtc_join_callers(void) {
+    for (int i = 0; i < 2; ++i) {
+        void *result;
+        if (pthread_join(callers[i], &result) || result) return 0;
+    }
+    return brtc_close_wait(target) == 1;
+}
+
+static _Thread_local uint16_t failed_port;
+int32_t brtc_identity(Transport *t, uint8_t *digest, size_t cap) {
+    if (fault != 1) return real_identity(t, digest, cap);
+    fault = 0;
+    failed_port = brtc_port(t);
+    return 0;
+}
+uint16_t brtc_failed_port(void) { return failed_port; }
+
+int32_t brtc_rebind(uint16_t port) {
+    if (!port) return 0;
+    struct sockaddr_in local = {.sin_family = AF_INET, .sin_port = htons(port)};
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return 0;
+    int ok = bind(fd, (struct sockaddr *)&local, sizeof(local)) == 0;
+    close(fd);
+    return ok;
+}
+int32_t brtc_close_notify(Transport *t) { return SSL_shutdown(t->ssl); }
+C
+cat >> transport.blood <<'BLOOD'
+
+priv extern service Fixture {
+    fn hold(n: Native) -> i32 = "brtc_hold"
+    fn join_callers() -> i32 = "brtc_join_callers"
+    fn fault(value: i32) = "brtc_fault"
+    fn failed_port() -> u16 = "brtc_failed_port"
+    fn rebind(port: u16) -> i32 = "brtc_rebind"
+    fn close_notify(n: Native) -> i32 = "brtc_close_notify"
+}
+BLOOD
+cat >> session_tests.blood <<'BLOOD'
+
+priv fn unexpected_event(_event: Event) { assert false }
+
+test "0006 fixture AC-1 AC-4 closing before answer stays silent and releases once" {
+    provide { Rtc, Fixture } {
+        let s = create(Config {}, .Some(unexpected_event))?
+        defer release(move s)
+        let port = local_port(s)?
+        assert Fixture.rebind(port) == 0
+        assert close(mut s) == .Complete && close(mut s) == .Complete
+        assert Fixture.rebind(port) == 1
+    }
+}
+
+test "0006 fixture AC-1 AC-4 failed identity frees the actual bound port" {
+    provide { Rtc, Fixture } {
+        Fixture.fault(1)
+        let rejected = try {
+            let s = create(Config {}, .Some(unexpected_event))?
+            release(move s)
+            false
+        } catch {
+            RtcError.Protection => true,
+            err => { fail err }
+        }
+        assert rejected && Fixture.rebind(Fixture.failed_port()) == 1
+    }
+}
+
+test "0006 fixture AC-1 AC-4 role and IO startup failures never publish an answer" {
+    provide { Rtc, Fixture } {
+        for stage in [2i32, 3] {
+            let s = create(Config {}, .Some(unexpected_event))?
+            defer release(move s)
+            let port = local_port(s)?
+            Fixture.fault(stage)
+            let result = try answer(mut s, video_offer(), [ipv4("127.0.0.1")?])
+            Fixture.fault(0)
+            if stage == 2 { assert result is .Err(.Protection) }
+            else { assert result is .Err(.Io) }
+            assert phase(s) == .Closed && Fixture.rebind(port) == 1
+            assert (try poll(mut s, 0)) is .Err(.Closed)
+            assert close(mut s) == .Complete
+        }
+    }
+}
+
+test "0006 fixture AC-1 AC-2 AC-4 retry on the same port then authenticated peer shutdown" {
+    provide { Rtc, Fixture } {
+        let server = create(Config {}, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let port = local_port(server)?
+        let ip = [ipv4("127.0.0.1")?]
+        let offer = bundled_offer().replace("a=fmtp:111 stereo=1", padded_line("a=fmtp:111 minptime=", 1023))
+        assert (try answer(mut server, offer, ip)) is .Err(.AnswerFailed)
+        assert phase(server) == .Bound && local_port(server)? == port && Fixture.rebind(port) == 0
+        let consent = secure_pair(mut server, mut client)?
+        assert Rtc.send(client.transport, loopback_peer(server), consent) == 1
+        assert poll(mut server, 25)? is .Some(.Connected)
+        assert poll(mut server, 0)? is .None
+        assert Fixture.close_notify(client.transport) == 0
+        flush_dtls(mut client)?
+        let count = 0u32
+        poll_with(mut server, 25) { mut owner, event =>
+            if event is .Disconnected(.PeerClosed) && close(mut owner) == .Deferred { count += 1 }
+        }?
+        assert count == 1 && phase(server) == .Closed
+        assert (try poll(mut server, 0)) is .Err(.Closed)
+        assert close(mut server) == .Complete && Fixture.rebind(port) == 1
+    }
+}
+
+priv fn race_terminal(io_error: bool) needs { Rtc, Fixture } fails { RtcError, DisconnectReason } {
+    let s = create(Config {}, .None)?
+    defer release(move s)
+    let peer = create(Config {}, .None)?
+    defer release(move peer)
+    let port = local_port(s)?
+    let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+    let endpoint = loopback_peer(peer)
+    s.phase = .Securing
+    s.ice.active = endpoint
+    let now = Rtc.now()
+    s.ice.deadline = now + 30000
+    s.ice.handshake_until = now + 10000
+    let id = Vec.filled<u8>(12, 7)
+    s.ice.pending.push(Check { id: id.clone(), sent: now, endpoint })
+    let denied = peer_error(id, s.remote.password, 0x0403)?
+    assert Rtc.send(peer.transport, loopback_peer(s), denied) == 1
+    s.video_queue.push([128u8, 96])
+    if io_error { Fixture.fault(4) }
+    let expected = if io_error { DisconnectReason.Io } else { DisconnectReason.ConsentRevoked }
+    let held = false
+    let count = 0u32
+    poll_with(mut s, 25) { mut owner, event =>
+        count += 1
+        if event is .Disconnected(reason) {
+            held = reason == expected && Fixture.hold(owner.transport) == 1 &&
+                close(mut owner) == .Deferred && Fixture.rebind(port) == 0
+        }
+    }?
+    Fixture.fault(0)
+    assert held && count == 1 && Fixture.join_callers() == 1
+    assert phase(s) == .Closed && s.video_queue.is_empty() && Fixture.rebind(port) == 1
+    assert (try poll(mut s, 0)) is .Err(.Closed)
+    let source = 0u64
+    assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 10) == 0
+}
+
+test "0006 fixture AC-2 AC-3 AC-4 two close requests wait for the first terminal cause" {
+    provide { Rtc, Fixture } {
+        race_terminal(false)?
+        race_terminal(true)?
+    }
+}
+BLOOD
+BLOOD_NO_VERDICT_CACHE=1 blood test -k '0006 fixture' "$@"

@@ -318,6 +318,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
   const bad = mode === 'mismatch' || mode === 'activeMismatch'
   const client = mode === 'active' || mode === 'activeMismatch' || mode === 'activeBundle'
   const large = mode === 'partial' ? 245760 : mode === 'limit' ? 262144 : 0
+  const close_at = ['target', 'callback', 'message'].includes(mode) ? mode : ''
   const consentLoss = mode === 'expire' || mode === 'revoke'
   const label = network + '/' + mode
   let child, wire, side, selectedVideo
@@ -340,7 +341,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
     const done = once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, close_on_connect: mode === 'callback', large, consent_loss: consentLoss, retry: multi}) + '\n')
+    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, close_at, large, consent_loss: consentLoss, retry: multi}) + '\n')
     const lines = createInterface({input: child.stdout})
     let port, rebound = false
     const events = []
@@ -411,7 +412,8 @@ async function scenario(browser, network, address, mode, inspect = false) {
     }
     check(status === 0 && rebound, 'probe or port failure ' + diagnostics)
     check(events.includes('EARLY Bound Checking'), 'invalid pre-ICE gate ' + diagnostics)
-    if (mode === 'callback') {
+    if (close_at) {
+      if (mode === 'message') check(result.opens === 1 && !result.messages, 'unexpected reply ' + diagnostics)
       check(events.includes('DEFERRED') && events.includes('CLOSED 0 0'), 'callback release failed ' + diagnostics)
       console.log('PASS', diagnostics, 'port-rebound=true')
       return
@@ -459,7 +461,7 @@ try {
   for (const mode of ['bundle', 'extra', 'inactive']) await scenario(browser, 'wire', '127.0.0.1', mode, true)
   for (const mode of ['partial', 'limit']) await scenario(browser, 'loopback', '127.0.0.1', mode)
   for (const [network, address] of [['loopback', '127.0.0.1'], ['LAN', lan]]) {
-    for (const mode of ['callback', 'input', 'video', 'mismatch', 'active']) await scenario(browser, network, address, mode)
+    for (const mode of ['target', 'callback', 'message', 'input', 'video', 'mismatch', 'active']) await scenario(browser, network, address, mode)
   }
   await scenario(browser, 'delayed-consent', '127.0.0.1', 'input', true)
   await scenario(browser, 'wire', '127.0.0.1', 'mismatch', true)

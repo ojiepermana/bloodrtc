@@ -4,7 +4,7 @@ namespace bloodrtc.probe
 
 @derive(std.Json)
 priv struct Input {
-    address: str, offer: str, a: str, b: str, close_on_connect: bool,
+    address: str, offer: str, a: str, b: str, close_at: str,
     large: u64 = 0, consent_loss: bool = false, retry: bool = false
 }
 
@@ -53,12 +53,12 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     let audio = 0u32
     let last = bloodrtc.phase(session)
     std.sys.Stdio.write_out("EARLY Bound Checking\n")?
-    if input.close_on_connect {
-        probe_deferred(mut session)?
+    if !input.close_at.is_empty() {
+        probe_deferred(mut session, input.close_at)?
         std.sys.Stdio.write_out("DEFERRED\n")?
     }
     let timeout = if input.consent_loss { 40000u64 } else { 14000u64 }
-    while !input.close_on_connect && bloodrtc.Rtc.now() - begin < timeout {
+    while input.close_at.is_empty() && bloodrtc.Rtc.now() - begin < timeout {
         let event = bloodrtc.poll(mut session, 10)?
         let snapshot = bloodrtc.stats(session)
         let state = snapshot.phase
@@ -160,16 +160,38 @@ pub fn main() -> u8 {
     }
 }
 
-priv fn probe_deferred(mut session: bloodrtc.Session) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
+priv fn probe_deferred(mut session: bloodrtc.Session, at: str) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
     let begin = bloodrtc.Rtc.now()
+    let connected = 0u32
+    let token = bloodrtc.close_handle(session)?
+    let terminal = 0u32
+    let deferred = false
+    let invalid = false
     while bloodrtc.Rtc.now() - begin < 14000 {
-        let deferred = false
-        let closed = false
         bloodrtc.poll_with(mut session, 10) { mut owner, event =>
-            if event is .Connected { deferred = bloodrtc.close(mut owner) == .Deferred }
-            if event is .Disconnected(.LocalClose) { closed = bloodrtc.close(mut owner) == .Deferred }
+            if terminal != 0 { invalid = true }
+            if event is .Connected { connected += 1 }
+            if event is .Disconnected(reason) {
+                terminal += 1
+                if !deferred || reason != .LocalClose || token.close() != .Deferred || bloodrtc.close(mut owner) != .Deferred { invalid = true }
+            } else {
+                if deferred { invalid = true }
+                let stop = at == "callback" && event is .Connected
+                if event is .TargetBitrate(_) { stop = at == "target" }
+                if event is .Message(bytes) { stop = at == "message" && std.bytes.eq(bytes, "ping:17") }
+                if stop {
+                    deferred = bloodrtc.close(mut owner) == .Deferred
+                    if !((try bloodrtc.send_text(mut owner, "late")) is .Err(.Closed)) { invalid = true }
+                }
+            }
         }?
-        if deferred && closed && bloodrtc.phase(session) == .Closed { return }
+        if invalid || connected > 1 { fail .WrongState }
+        if deferred {
+            let expected = if at == "target" { 0u32 } else { 1u32 }
+            if connected != expected || terminal != 1 || token.close() != .Complete || bloodrtc.phase(session) != .Closed ||
+                !((try bloodrtc.poll(mut session, 0)) is .Err(.Closed)) { fail .WrongState }
+            return
+        }
     }
     fail .WrongState
 }

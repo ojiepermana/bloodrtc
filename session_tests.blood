@@ -289,3 +289,65 @@ test "AC-2 only the authenticated active peer can revoke consent before queued o
         assert Rtc.recv(peer.transport, mut peer.incoming, mut source, 10) == 0
     }
 }
+
+test "0006 AC-2 AC-3 close on initial target suppresses Connected and defers terminal cleanup" {
+    provide { Rtc } {
+        let server = create(Config { max_bps: 800000 }, .None)?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        assert (try close_handle(server)) is .Err(.WrongState)
+        let consent = secure_pair(mut server, mut client)?
+        let token = close_handle(server)?
+        assert Rtc.send(client.transport, loopback_peer(server), consent) == 1
+        let order = 0u32
+        poll_with(mut server, 25) { mut owner, event =>
+            match event {
+                .TargetBitrate(bps) => {
+                    assert bps == 800000 && order == 0
+                    assert token.close() == .Deferred
+                    assert stats(owner).phase == .Closing
+                    assert close(mut owner) == .Deferred
+                    assert (try send_text(mut owner, "late")) is .Err(.Closed)
+                    order = 1
+                },
+                .Disconnected(.LocalClose) => {
+                    assert order == 1 && phase(owner) == .Closing
+                    assert token.close() == .Deferred && close(mut owner) == .Deferred
+                    order = 2
+                },
+                _ => { assert false }
+            }
+        }?
+        assert order == 2 && phase(server) == .Closed
+        assert token.close() == .Complete && close(mut server) == .Complete
+        assert (try close_handle(server)) is .Err(.Closed)
+        assert (try poll(mut server, 0)) is .Err(.Closed)
+    }
+}
+
+test "0006 AC-2 AC-4 another thread can stop Checking and an old handle cannot stop a new session" {
+    provide { Rtc, std.tasks.PoolTasks } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let _ = answer(mut s, video_offer(), ip)?
+        let handle = close_handle(s)?
+        scope {
+            let waiter = fork { handle.close() }
+            let begin = Rtc.now()
+            let disconnected = false
+            while phase(s) != .Closed && Rtc.now() - begin < 2000 {
+                if (try poll(mut s, 25)) is .Ok(.Some(.Disconnected(.LocalClose))) { disconnected = true }
+            }
+            let _ = close(mut s)
+            assert std.tasks.Task.join_ok(move waiter) == .Complete
+            assert disconnected && (try poll(mut s, 0)) is .Err(.Closed)
+        }
+        let replacement = create(Config {}, .None)?
+        defer release(move replacement)
+        let _ = answer(mut replacement, video_offer(), ip)?
+        assert handle.close() == .Complete && phase(replacement) == .Checking
+        assert poll(mut replacement, 0)? is .None
+    }
+}
