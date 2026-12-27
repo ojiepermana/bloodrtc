@@ -85,11 +85,19 @@ Setelah `Connected`, panggil [`send_audio(mut session, opus, timestamp_48khz)`](
 
 Setiap paket mendapat satu kesempatan kirim. Jika soket sibuk, sesi melepas slot dan melanjutkan ke paket berikutnya. `stats(session).audio_packets_sent` dan `audio_bytes_sent` hanya menghitung datagram yang diterima soket. Jumlah byte mencakup header RTP dan tag SRTP. Laporan RTCP menghitung oktet Opus saja.
 
+## Menyamakan jam audio dan video
+
+Setelah `answer` berhasil dan sebelum mengirim media pertama, Anda bisa memanggil `set_media_clock(mut session, host_time_ns)?`. Gunakan waktu tangkap monoton dalam nanodetik dari jam yang sama dengan `Rtc.media_now_ns()`. Panggilan berikutnya sebelum pengiriman mengganti acuan kedua media. Di luar tahap ini Anda menerima `WrongState`.
+
+Aplikasi tetap mengisi timestamp paket. Untuk setiap waktu tangkap, ubah detik utuh dan sisa nanodetik menjadi tick pada 90 kHz untuk video atau 48 kHz untuk Opus. Bulatkan ke bawah dan ambil 32 bit terbawah. Pada 1,017 detik, hasilnya 91.530 dan 48.816. Tanpa acuan atau sebelum waktunya tercapai, laporan tiap sumber memakai timestamp kiriman sukses terakhir ditambah waktu monoton yang berlalu.
+
+Jika SDP menyepakati `playout-delay`, setiap paket dalam satu frame membawa batas yang sama. Minimum selalu nol. Maksimum menjadi 350 ms selama dua detik sejak audio terakhir berhasil dikirim. Saat audio kedaluwarsa, batas kembali ke nol untuk satu pembaruan. Sesudahnya, RTT, antrean dan kehilangan menentukan batas berikutnya. Petunjuk ini tidak menjamin waktu tampil di browser.
+
 ## Membaca laporan RTCP dan meminta keyframe
 
 Setelah paket RTP pertama berhasil dikirim, sesi mengirim SR untuk sumber itu lalu mengulanginya setiap 500 ms selama aplikasi memanggil `poll`. SR video dan audio yang jatuh tempo bersamaan memakai waktu NTP yang sama. Jam RTP masing-masing maju 90 dan 48 tick per milidetik. Setelah jeda panjang, sesi mengirim satu laporan per sumber yang jatuh tempo.
 
-`stats(session).rtt_ms` memakai RTT ICE sampai RR merujuk salah satu dari 64 SR video terakhir yang berhasil dikirim. Blok untuk sumber lain dan selisih waktu yang tidak masuk akal mempertahankan sampel terakhir. Jumlah `rr_received` dapat bertambah meski RTT tetap.
+`stats(session).rtt_ms` memakai sampel positif terbaru dari ICE atau RR yang merujuk salah satu dari 64 SR video terakhir yang berhasil dikirim. Blok untuk sumber lain dan selisih waktu yang tidak masuk akal mempertahankan sampel terakhir. Jumlah `rr_received` dapat bertambah meski RTT tetap.
 
 Jika SDP mengizinkan PLI atau FIR, tangani `RequestKeyframe` dengan meminta encoder menghasilkan gambar acuan baru. Aplikasi tetap mengirim gambar lewat `send_video`. Kedua jenis permintaan berbagi jeda 300 ms. Permintaan selama jeda tidak diputar ulang. `pli_count` dan `fir_count` menghitung tiap jenis yang sah sekali per datagram, termasuk yang tertahan oleh jeda. Sesi menyimpan nomor FIR terakhir untuk setiap SSRC peminta yang menargetkan video ini. Pengulangan nomor yang sama dari peminta itu diabaikan, termasuk setelah peminta lain mengirim FIR.
 

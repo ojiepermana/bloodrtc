@@ -9,10 +9,10 @@ Aplikasi dapat memberi acuan waktu tangkap bersama dalam nanodetik. Laporan peng
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Jam media dan jeda pemutaran`
-* [ ] Kembangkan · `/develop Jam media dan jeda pemutaran`
-    * [ ] Proyeksikan waktu RTP audio dan video dari satu acuan serta tangani ketiadaan acuan. (AC-1, AC-2)
-    * [ ] Sesuaikan jeda pemutaran dengan audio dan kondisi jaringan lalu pulihkan batas dasar. (AC-3, AC-4)
-* [ ] Verifikasi · `/check verify Jam media dan jeda pemutaran`
+* [x] Kembangkan · `/develop Jam media dan jeda pemutaran`
+    * [x] Proyeksikan waktu RTP audio dan video dari satu acuan serta tangani ketiadaan acuan. (AC-1, AC-2)
+    * [x] Sesuaikan jeda pemutaran dengan audio dan kondisi jaringan lalu pulihkan batas dasar. (AC-3, AC-4)
+* [x] Verifikasi · `/check verify Jam media dan jeda pemutaran`
 * [ ] Uji · `/test Jam media dan jeda pemutaran`
 
 [Spesifikasi 0014](../specs/0014-jam-media-dan-jeda-pemutaran.md)

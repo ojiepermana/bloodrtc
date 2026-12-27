@@ -2,7 +2,7 @@
 
 **Date**: 2026-12-26
 
-**Status**: Proposed
+**Status**: In Progress
 
 [Indeks spesifikasi](index.md) · [Scope 0014](../scope/0014-jam-media-dan-jeda-pemutaran.md) · Beta
 
