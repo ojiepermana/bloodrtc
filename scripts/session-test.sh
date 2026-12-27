@@ -22,19 +22,32 @@ static int tracked_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) {
     atomic_fetch_sub(&waiting, 1);
     return result;
 }
+#include <poll.h>
+#include <errno.h>
+static _Thread_local int fault;
+static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
+    if (fault == 5 || fault == 6) {
+        errno = EIO;
+        return -1;
+    }
+    return poll(fds, count, timeout);
+}
+#define poll fixture_poll
 #define pthread_cond_wait tracked_wait
+#define brtc_leave_callback real_leave
 #define brtc_recv real_recv
 #define brtc_identity real_identity
 #define brtc_start real_start
 #define brtc_role real_role
 #include "provider.h"
+#undef poll
 #undef pthread_cond_wait
+#undef brtc_leave_callback
 #undef brtc_recv
 #undef brtc_role
 #undef brtc_start
 #undef brtc_identity
 
-static _Thread_local int fault;
 void brtc_fault(int32_t value) { fault = value; }
 int32_t brtc_role(Transport *t, int32_t client) {
     return fault == 2 ? 0 : real_role(t, client);
@@ -43,8 +56,14 @@ uint64_t brtc_start(Transport *t) {
     return fault == 3 ? 0 : real_start(t);
 }
 
+int32_t brtc_hold(Transport *t);
 int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uint32_t ms) {
-    return fault == 4 ? -1 : real_recv(t, data, cap, source, ms);
+    if (fault == 4) return -1;
+    // Reverse the order of two close requests and the permanent poll error.
+    if (fault == 6 && !brtc_hold(t)) abort();
+    int32_t result = real_recv(t, data, cap, source, ms);
+    if (fault == 5 && !brtc_hold(t)) abort();
+    return result;
 }
 
 static pthread_t callers[2];
@@ -70,6 +89,15 @@ int32_t brtc_join_callers(void) {
     return brtc_close_wait(target) == 1;
 }
 
+// Stored Blood functions cannot capture a handle. Request close on the
+// observer thread just before it exits the provider's callback region.
+static _Thread_local int callbacks;
+void brtc_leave_callback(Transport *t) {
+    if (fault == 7 && ++callbacks == 1 && brtc_close_wait(t->token) != 0) abort();
+    real_leave(t);
+}
+int32_t brtc_callbacks(void) { return callbacks; }
+
 static _Thread_local uint16_t failed_port;
 int32_t brtc_identity(Transport *t, uint8_t *digest, size_t cap) {
     if (fault != 1) return real_identity(t, digest, cap);
@@ -93,6 +121,7 @@ C
 cat >> transport.blood <<'BLOOD'
 
 priv extern service Fixture {
+    fn callbacks() -> i32 = "brtc_callbacks"
     fn hold(n: Native) -> i32 = "brtc_hold"
     fn join_callers() -> i32 = "brtc_join_callers"
     fn fault(value: i32) = "brtc_fault"
@@ -173,6 +202,50 @@ test "0006 fixture AC-1 AC-2 AC-4 retry on the same port then authenticated peer
         assert count == 1 && phase(server) == .Closed
         assert (try poll(mut server, 0)) is .Err(.Closed)
         assert close(mut server) == .Complete && Fixture.rebind(port) == 1
+    }
+}
+
+priv fn check_observer(event: Event) {
+    assert event is .TargetBitrate(_) | .Disconnected(.LocalClose)
+}
+
+test "0006 fixture BUG-003 observer cancels target delivery to handler before terminal callbacks" {
+    provide { Rtc, Fixture } {
+        let server = create(Config {}, .Some(check_observer))?
+        defer release(move server)
+        let client = create(Config {}, .None)?
+        defer release(move client)
+        let consent = secure_pair(mut server, mut client)?
+        Fixture.fault(7)
+        assert Rtc.send(client.transport, loopback_peer(server), consent) == 1
+        let count = 0u32
+        poll_with(mut server, 25) { mut owner, event =>
+            assert event is .Disconnected(.LocalClose)
+            assert Fixture.callbacks() == 2 && close(mut owner) == .Deferred
+            count += 1
+        }?
+        Fixture.fault(0)
+        assert Fixture.callbacks() == 3 && count == 1 && phase(server) == .Closed
+    }
+}
+
+priv fn order_failure(stage: i32, expected: DisconnectReason) needs { Rtc, Fixture } fails { RtcError } {
+    let s = create(Config {}, .None)?
+    defer release(move s)
+    let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+    Fixture.fault(stage)
+    let result = poll(mut s, 25)?
+    Fixture.fault(0)
+    assert Fixture.join_callers() == 1
+    let .Some(.Disconnected(reason)) = result else { fail .WrongState }
+    assert reason == expected
+    assert (try poll(mut s, 0)) is .Err(.Closed)
+}
+
+test "0006 fixture BUG-002 the first IO or local failure wins before the owner resumes" {
+    provide { Rtc, Fixture } {
+        order_failure(6, .LocalClose)?
+        order_failure(5, .Io)?
     }
 }
 

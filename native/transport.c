@@ -19,6 +19,7 @@
 #include <zlib.h>
 
 enum { MAX_SOURCES = 16, REPLAY_WINDOW = 64, CONTROL_TRAILER = 4 + 10 };
+enum { STOP_NONE, STOP_REQUESTED, STOP_IO };
 
 typedef struct {
     uint32_t ssrc;
@@ -68,13 +69,22 @@ uint64_t brtc_start(Transport *t) {
     return token;
 }
 
-int32_t brtc_stopping(Transport *t) { return atomic_load(&t->stopping); }
+int32_t brtc_stopping(Transport *t) { return atomic_load(&t->stopping) != STOP_NONE; }
+
+// Return the previous state. Only the first caller can change it.
+static int claim_stop(Transport *t, int cause) {
+    int previous = STOP_NONE;
+    atomic_compare_exchange_strong(&t->stopping, &previous, cause);
+    return previous;
+}
 
 int32_t brtc_stop(Transport *t) {
-    pthread_mutex_lock(&lifecycle);
-    int first = !atomic_exchange(&t->stopping, 1);
-    pthread_mutex_unlock(&lifecycle);
-    return first;
+    return claim_stop(t, STOP_REQUESTED);
+}
+
+static int32_t io_failure(Transport *t) {
+    claim_stop(t, STOP_IO);
+    return -1;
 }
 
 int32_t brtc_close_wait(uint64_t token) {
@@ -83,7 +93,7 @@ int32_t brtc_close_wait(uint64_t token) {
         Transport *t = running;
         while (t && t->token != token) t = t->next;
         if (!t) break;
-        if (!atomic_exchange(&t->stopping, 1)) {
+        if (claim_stop(t, STOP_REQUESTED) == STOP_NONE) {
             // Only the first request writes. The pipe stays open until
             // removal under this same lock, including both ends.
             while (write(t->wake[1], "x", 1) < 0 && errno == EINTR) {}
@@ -157,7 +167,7 @@ Transport *brtc_bind(void) {
     Transport *t = calloc(1, sizeof(*t));
     if (!t) return NULL;
     t->wake[0] = t->wake[1] = -1;
-    atomic_init(&t->stopping, 0);
+    atomic_init(&t->stopping, STOP_NONE);
     struct sockaddr_in a = {.sin_family = AF_INET};
     socklen_t size = sizeof(a);
     t->fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -178,13 +188,13 @@ int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uin
     struct pollfd p[] = {{.fd = t->fd, .events = POLLIN},
                          {.fd = t->wake[0], .events = POLLIN}};
     int ready = poll(p, 2, ms);
-    if (ready <= 0) return ready < 0 && errno != EINTR ? -1 : 0;
+    if (ready <= 0) return ready < 0 && errno != EINTR ? io_failure(t) : 0;
     if (brtc_stopping(t)) return 0;
-    if (p[1].revents || (p[0].revents & (POLLERR | POLLHUP | POLLNVAL))) return -1;
+    if (p[1].revents || (p[0].revents & (POLLERR | POLLHUP | POLLNVAL))) return io_failure(t);
     struct sockaddr_in a;
     socklen_t len = sizeof(a);
     ssize_t n = recvfrom(t->fd, data, cap, 0, (struct sockaddr *)&a, &len);
-    if (n < 0) return errno == EAGAIN || errno == EINTR ? 0 : -1;
+    if (n < 0) return errno == EAGAIN || errno == EINTR ? 0 : io_failure(t);
     *source = ((uint64_t)ntohl(a.sin_addr.s_addr) << 16) | ntohs(a.sin_port);
     return (int32_t)n;
 }
@@ -201,9 +211,9 @@ int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
     }
     ssize_t r = sendto(t->fd, data, n, 0, (struct sockaddr *)&a, sizeof(a));
     int transient = r < 0 && (errno == EAGAIN || errno == ENOBUFS || errno == EINTR);
+    int result = transient ? 0 : r == (ssize_t)n ? 1 : io_failure(t);
     pthread_mutex_unlock(&lifecycle);
-    if (transient) return 0;
-    return r == (ssize_t)n ? 1 : -1;
+    return result;
 }
 
 int32_t brtc_random(uint8_t *out, size_t n) { return RAND_bytes_ex(NULL, out, n, 0); }
