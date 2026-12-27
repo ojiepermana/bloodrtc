@@ -1,0 +1,233 @@
+namespace bloodrtc
+
+priv fn rr_block(source: u32, lsr: u32, delay: u32) -> Vec<u8> {
+    let rr = Vec.filled<u8>(32, 0)
+    rr.put_u32_be(0, 0x81c90007)
+    rr.put_u32_be(4, 42)
+    rr.put_u32_be(8, source)
+    rr.put_u32_be(24, lsr)
+    rr.put_u32_be(28, delay)
+    rr
+}
+
+priv fn picture_loss(source: u32) -> Vec<u8> {
+    let pli = Vec.filled<u8>(12, 0)
+    pli.put_u32_be(0, 0x81ce0002)
+    pli.put_u32_be(4, 42)
+    pli.put_u32_be(8, source)
+    pli
+}
+
+priv fn refresh_command(sender: u32, source: u32, seq: u8) -> Vec<u8> {
+    let fir = Vec.filled<u8>(20, 0)
+    fir.put_u32_be(0, 0x84ce0004)
+    fir.put_u32_be(4, sender)
+    fir.put_u32_be(12, source)
+    fir[16] = seq
+    fir
+}
+
+priv fn feedback_session() -> Session needs { Rtc } fails { RtcError } {
+    let s = create(Config {}, .None)?
+    errdefer release(move s)
+    let offer = video_offer()
+    offer.push("a=rtcp-fb:96 nack pli\r\na=rtcp-fb:96 ccm fir\r\n")
+    let _ = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+    move s
+}
+
+test "0009 AC-2 match the video SR across compact NTP wrap and retain the last plausible RTT" {
+    provide { Rtc } {
+        let s = feedback_session()?
+        defer release(move s)
+        let video = s.ssrc
+        let lsr = 0xfffff000u32
+        remember_lsr(mut s, lsr)
+        let rr = rr_block(video, lsr, 4096)
+        assert !control_feedback(mut s, rr, 0, 4096)
+        assert (stats(s).rtt_ms ?? -1.0) == 62.5
+        for invalid in [rr_block(s.audio_ssrc, lsr, 0), rr_block(video, 0, 0),
+            rr_block(video, 123, 0), rr_block(video, lsr, 8192), rr_block(video, lsr, 8193)] {
+            assert !control_feedback(mut s, invalid, 1, 4096)
+            assert (stats(s).rtt_ms ?? -1.0) == 62.5
+        }
+        for i in 1..65 { remember_lsr(mut s, i.to_u32()) }
+        assert !control_feedback(mut s, rr, 2, 8192)
+        assert (stats(s).rtt_ms ?? -1.0) == 62.5
+        let recent = rr_block(video, 1, 0)
+        assert !control_feedback(mut s, recent, 3, 8193)
+        assert (stats(s).rtt_ms ?? -1.0) == 125.0 && stats(s).rr_received == 8
+    }
+}
+
+test "0009 AC-3 count suppressed FIR once, share the PLI clock and allow sequence wrap" {
+    provide { Rtc } {
+        let s = feedback_session()?
+        defer release(move s)
+        let video = s.ssrc
+        let pli = picture_loss(video)
+        let fir = refresh_command(42, video, 7)
+        assert control_feedback(mut s, pli, 0, 0)
+        assert !control_feedback(mut s, fir, 100, 0)
+        assert !control_feedback(mut s, fir, 301, 0)
+        assert control_feedback(mut s, refresh_command(42, video, 8), 302, 0)
+        assert !control_feedback(mut s, pli, 601, 0)
+        assert control_feedback(mut s, refresh_command(42, video, 255), 602, 0)
+        assert control_feedback(mut s, refresh_command(42, video, 0), 902, 0)
+        assert stats(s).fir_count == 4 && stats(s).pli_count == 2
+    }
+}
+
+test "0009 AC-3 FIR history belongs to each requester and ignores other targets" {
+    provide { Rtc } {
+        let s = feedback_session()?
+        defer release(move s)
+        let video = s.ssrc
+        let audio = s.audio_ssrc
+        let a = refresh_command(41, video, 7)
+        let b = refresh_command(42, video, 7)
+        assert !control_feedback(mut s, picture_loss(audio), 0, 0)
+        assert !control_feedback(mut s, refresh_command(41, audio, 7), 0, 0)
+        assert control_feedback(mut s, a, 0, 0)
+        assert !control_feedback(mut s, b, 100, 0)
+        assert !control_feedback(mut s, b, 305, 0)
+        assert !control_feedback(mut s, a, 306, 0)
+        assert stats(s).fir_count == 2 && stats(s).pli_count == 0
+    }
+}
+
+priv fn seal_feedback(peer: Session, plain: [u8]) -> Vec<u8> needs { Rtc } fails { RtcError } {
+    let wire = Vec.filled<u8>(512, 0)
+    for i in 0..plain.len() { wire[i] = plain[i] }
+    let n = Rtc.protect_control(peer.transport, mut wire, plain.len().to_i32())
+    if n <= 0 { fail .Protection }
+    wire.slice(0, n.to_u64())
+}
+
+test "0009 AC-1 both protected SR clocks advance once at 500 ms and skip missed intervals" {
+    provide { Rtc } {
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let held = secure_pair(mut peer, mut s)?
+        assert Rtc.send(s.transport, loopback_peer(peer), held) == 1
+        assert poll(mut peer, 25)? is .Some(.Connected)
+        let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 1, 2, 3], timestamp_90khz: 90000 }
+        assert send_video(mut s, frame)? == 1
+        send_audio(mut s, [0xf8u8, 0xff, 0xfe], 48000)?
+        send_reports(mut s, 0)?
+        assert stats(s).sr_attempts == 0
+        flush_audio(mut s)?
+        flush_video(mut s)?
+        let _ = read_datagram(peer, s)?
+        let _ = read_datagram(peer, s)?
+        let start = Rtc.now()
+        for elapsed in [0u64, 500, 5000] {
+            send_reports(mut s, start + elapsed)?
+            let ntp = 0u64
+            for video in [true, false] {
+                let packet = read_datagram(peer, s)?
+                assert Rtc.control(peer.transport, mut packet) == 48
+                let source = if video { s.ssrc } else { s.audio_ssrc }
+                let rate = if video { 90u64 } else { 48u64 }
+                let sent = if video { s.video_sender.sent_at } else { s.audio_sender.sent_at }
+                assert std.bytes.load_u32_be(packet, 0) == 0x80c80006
+                assert std.bytes.load_u32_be(packet, 4) == source
+                if video { ntp = std.bytes.load_u64_be(packet, 8) }
+                assert ntp > 0 && std.bytes.load_u64_be(packet, 8) == ntp
+                assert std.bytes.load_u32_be(packet, 16) == ((1000 + start + elapsed - sent) * rate).to_u32()
+                assert std.bytes.load_u32_be(packet, 20) == 1
+                let octets = if video { 4u32 } else { 3u32 }
+                assert std.bytes.load_u32_be(packet, 24) == octets
+            }
+            let attempts = stats(s).sr_attempts
+            send_reports(mut s, start + elapsed + 499)?
+            assert stats(s).sr_attempts == attempts
+        }
+        assert stats(s).sr_attempts == 6
+    }
+}
+
+test "0009 AC-2 AC-3 AC-4 atomic compound RR PLI FIR over loopback with authentication and replay" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let offer = video_offer()
+        offer.push("a=rtcp-fb:96 nack pli\r\na=rtcp-fb:96 ccm fir\r\n")
+        let held = secure_offer(mut s, mut peer, offer)?
+        assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 1], timestamp_90khz: 90000 }
+        assert send_video(mut s, frame)? == 1
+        assert poll(mut s, 0)?.is_none()
+        let _ = read_datagram(peer, s)?
+        let sr = read_datagram(peer, s)?
+        assert Rtc.control(peer.transport, mut sr) == 48
+        let lsr = std.bytes.load_u32_be(sr, 10)
+        let plain = rr_block(s.ssrc, lsr, 0)
+        for _ in 0..2 {
+            for b in picture_loss(s.ssrc) { plain.push(b) }
+            for b in refresh_command(42, s.ssrc, 7) { plain.push(b) }
+        }
+        let valid = seal_feedback(peer, plain)?
+        // Make the ICE fallback distinguishable even on a fast loopback.
+        s.ice.rtt_ms = 0
+        let before = stats(s).rtt_ms ?? -1.0
+        for b in [128u8, 201, 0, 1] { plain.push(b) }
+        let partial = seal_feedback(peer, plain)?
+        assert deliver_report(mut s, peer, partial)? == 0
+        let corrupt = valid.clone()
+        corrupt[10] = corrupt[10] ^ 1
+        assert deliver_report(mut s, peer, corrupt)? == 0
+        assert stats(s).pli_count == 0 && stats(s).fir_count == 0
+        assert (stats(s).rtt_ms ?? -1.0) == before
+        assert Rtc.send(peer.transport, loopback_peer(s), valid) == 1
+        let callbacks = 0u32
+        poll_with(mut s, 25) { mut owner, event =>
+            if event is .RequestKeyframe && stats(owner).rr_received == 1 { callbacks += 1 }
+        }?
+        assert callbacks == 1
+        let sample = stats(s).rtt_ms ?? -1.0
+        assert sample > 0.0 && sample != before
+        assert deliver_report(mut s, peer, valid)? == 1
+        assert stats(s).pli_count == 1 && stats(s).fir_count == 1
+        assert (stats(s).rtt_ms ?? -1.0) == sample
+    }
+}
+
+test "0009 AC-2 AC-3 skip foreign RR blocks, unnegotiated feedback and FIR padding" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+        let video = s.ssrc
+        assert !control_feedback(mut s, picture_loss(video), 0, 0)
+        assert !control_feedback(mut s, refresh_command(42, video, 7), 0, 0)
+        assert stats(s).pli_count == 0 && stats(s).fir_count == 0
+        remember_lsr(mut s, 123)
+        let rr = rr_block(s.audio_ssrc, 123, 0)
+        rr.put_u32_be(0, 0x82c9000d)
+        let second = rr_block(video, 123, 4096)
+        for i in 8..32 { rr.push(second[i]) }
+        assert !control_feedback(mut s, rr, 0, 8315)
+        assert (stats(s).rtt_ms ?? -1.0) == 62.5
+
+        let active = feedback_session()?
+        defer release(move active)
+        let padded = refresh_command(42, active.audio_ssrc, 1)
+        padded.put_u32_be(0, 0xa4ce0006)
+        for _ in 0..8 { padded.push(0) }
+        padded.put_u32_be(20, active.ssrc)
+        padded[27] = 8
+        assert !control_feedback(mut active, padded, 0, 0)
+        assert stats(active).fir_count == 0
+        // The same bytes now form a second FCI entry after a foreign target.
+        padded[0] = 0x84
+        padded[27] = 0
+        assert control_feedback(mut active, padded, 1, 0)
+        assert stats(active).fir_count == 1
+    }
+}
