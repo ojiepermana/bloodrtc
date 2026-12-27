@@ -25,3 +25,31 @@ Perubahan ini menambahkan SR berkala, RTT dari RR yang cocok, serta pembatas ber
 ## Test coverage
 
 Tes mencakup SR audio dan video, jadwal 499/500 ms, RTT, negosiasi, padding, dua peminta FIR, dan penolakan compound tidak valid. Kasus kapasitas riwayat FIR dan peminta berikutnya belum tercakup. `blood check` dan `blood test` lulus; tes melaporkan 77 lulus, termasuk 6 hasil cache.
+
+---
+
+# Review ulang, main, 2026-12-27
+
+**Reviewed by**: GPT-6 Codex (produksi dan debug oleh Sol 6.2; tes dan dokumentasi oleh Astra 6.3)
+**Scope**: 11 file, integrasi `a53944f..673431a`; perbaikan `0882923..673431a`
+**Verdict**: Changes requested
+
+## Summary
+
+Perbaikan menyelesaikan penolakan permanen peminta FIR ke-17 dan menjaga entri terbaru dalam kapasitas terbatas. Namun, kebijakan pengusiran yang baru bertentangan dengan AC-3 dan rancangan spesifikasi 0009: pengulangan nomor terakhir dari peminta yang terusir dianggap baru. Temuan awal diselesaikan untuk penerimaan peminta baru, tetapi integrasi belum memenuhi kontrak deduplikasi.
+
+## Major
+
+### 🟠 FIR yang sama diterima kembali setelah peminta terusir, `media.blood:153`
+**Problem**: Setelah 16 peminta berbeda tercatat, peminta baru menghapus entri terlama; saat peminta yang terhapus mengulangi nomor terakhirnya, `previous` adalah `.None`, sehingga baris 158 menganggapnya berubah. AC-3 pada `docs/specs/0009-laporan-rtcp-dan-permintaan-keyframe.md:23` dan rancangan pada baris 47 mengharuskan nomor terakhir per pasangan peminta dan sasaran diabaikan tanpa pengecualian kapasitas. README justru mendokumentasikan pengecualian baru itu.
+**Why it matters**: Misalnya FIR nomor 7 dari peminta 1 hingga 17 untuk video yang sama, kemudian pengulangan nomor 7 dari peminta 1 setelah jeda 300 ms, menambah `fir_count` dan memicu `RequestKeyframe` meskipun bukan perintah baru. Pengulangan ini dapat menghasilkan keyframe yang tidak diperlukan dan menekan permintaan lain pada jeda bersama.
+**Suggested fix**: Selaraskan pengelolaan identitas dan riwayat dengan kontrak AC-3, atau ubah spesifikasi secara eksplisit bila batas dan semantik pengusiran memang keputusan produk yang disetujui. Tambahkan uji untuk pengulangan peminta yang benar-benar terusir dan efek pada penghitung serta callback.
+
+## Strengths
+
+- Peminta baru tetap diterima ketika 16 slot terisi; duplikat yang masih tersimpan memperbarui urutan tanpa menambah penghitung.
+- Tes regresi memakai compound SRTCP terproteksi untuk mengisi riwayat dan memeriksa peminta baru serta beberapa duplikat yang masih tersimpan.
+
+## Test coverage
+
+`BLOOD_NO_VERDICT_CACHE=1 blood test -k '0009 AC-3 BUG-001'` lulus 1/1 pada review ini. Tes menyentuh peminta 1 sebelum memasukkan peminta 17 sehingga peminta 2 yang terusir; tes tidak mengulangi peminta 2 dan karena itu tidak mendeteksi pelanggaran AC-3 di atas. Hasil pemeriksaan dan tes penuh tercatat pada laporan pengembangan, tetapi tidak dijalankan ulang dalam review terbatas ini.
