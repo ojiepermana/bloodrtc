@@ -197,20 +197,31 @@ priv fn audio_choice(session: Section, part: Section, video: Video) -> Option<Op
         let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
         let params: Vec<str> = []
         let stereo = false
+        let sprop = false
         for field in fmtp.split(";") {
-            let item = field.trim()
+            let pair = field.trim().split("=")
+            if pair.len() != 2 { continue }
+            let key = pair[0].trim()
+            let value = pair[1].trim()
+            if value.is_empty() { continue }
+            let item = "$key=$value"
+            // The hint describes the offer. Only the answer advertises
+            // our own sender capability through sprop-stereo.
             if item == "stereo=1" || item == "sprop-stereo=1" { audio.stereo = true }
-            if item.starts_with("stereo=") {
+            if key == "stereo" {
                 if stereo { continue }
                 stereo = true
-            } else if !item.starts_with("minptime=") && !item.starts_with("useinbandfec=") &&
-                !item.starts_with("maxaveragebitrate=") && !item.starts_with("maxplaybackrate=") &&
-                !item.starts_with("usedtx=") && !item.starts_with("cbr=") { continue }
+            } else if key == "sprop-stereo" {
+                if sprop { continue }
+                sprop = true
+                item = "sprop-stereo=1"
+            } else if key != "minptime" && key != "useinbandfec" && key != "maxaveragebitrate" &&
+                key != "maxplaybackrate" && key != "usedtx" && key != "cbr" { continue }
             params.push(item)
         }
         if fmtp.is_empty() { params.push("minptime=10;useinbandfec=1") }
         if !stereo { params.push("stereo=1") }
-        params.push("sprop-stereo=1")
+        if !sprop { params.push("sprop-stereo=1") }
         audio.fmtp = std.text.join(params, ";")
         return .Some(audio)
     }

@@ -87,7 +87,7 @@ pub linear struct Session {
     priv rtx_sequence: u16
     priv sequence: u16
     priv audio_sequence: u16
-    priv audio_started: bool = false
+    priv audio_version: u64 = 0
     priv twcc_sequence: u16
     priv twcc_cycle: u64 = 0
     priv twcc_history: Vec<TransportSend> = []
@@ -113,7 +113,9 @@ pub linear struct Session {
     priv rr_rtt_ms: Option<f64> = .None
     priv video_sender: Sender = Sender {}
     priv audio_sender: Sender = Sender {}
-    priv audio_queue: Vec<Vec<u8>> = []
+    priv audio_queue: Vec<AudioSlot> = []
+    priv audio_packets_sent: u64 = 0
+    priv audio_bytes_sent: u64 = 0
     priv video_queue: Vec<Vec<u8>> = []
     priv video_head: u64 = 0
 }
@@ -151,7 +153,9 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     let sequence = reader.u16_be() ?? 0
     let twcc_sequence = reader.u16_be() ?? 0
     let ice = Ice { tie: reader.u64_be() ?? 0 }
-    let audio_sequence = reader.u16_be() ?? 0
+    // Leave room before the first rollover so a receiver missing the
+    // opening packets can still start its SRTP counter at zero.
+    let audio_sequence = (reader.u16_be() ?? 0) & 0x7fff
     let rtx_sequence = reader.u16_be() ?? 0
     Session { transport, port, local, config: effective, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
         sequence, audio_sequence, rtx_sequence, twcc_sequence, ice }
@@ -196,6 +200,8 @@ pub struct SessionStats {
     video_bytes_sent: u64
     rtx_packets_sent: u64
     rtx_bytes_sent: u64
+    audio_packets_sent: u64
+    audio_bytes_sent: u64
 }
 
 priv fn session_rtt(s: Session) -> Option<f64> {
@@ -226,7 +232,8 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
         slab_drops: s.pacer.slab_drops,
         target_bitrate_bps: bitrate, available_outgoing_bitrate_bps: bitrate,
         video_packets_sent: s.pacer.video_packets_sent, video_bytes_sent: s.pacer.video_bytes_sent,
-        rtx_packets_sent: s.rtx.packets_sent, rtx_bytes_sent: s.rtx.bytes_sent
+        rtx_packets_sent: s.rtx.packets_sent, rtx_bytes_sent: s.rtx.bytes_sent,
+        audio_packets_sent: s.audio_packets_sent, audio_bytes_sent: s.audio_bytes_sent
     }
 }
 
@@ -474,7 +481,10 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             }
         }
     }
-    if s.phase == .Connected {
+    if !s.audio_queue.is_empty() {
+        // Still receive pending revocations, without sleeping for video credit.
+        wait = 0
+    } else if s.phase == .Connected {
         // As for a due ICE check, allow one receive turn for a consent
         // revocation or NACK already in flight. poll(0) stays nonblocking.
         let media_wait = video_wait(mut s, start, wait)
@@ -530,6 +540,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         return .Some(.Connected)
     }
     receive_dtls(mut s)?
+    flush_audio(mut s)?
     if s.association.raw != 0 && event.is_none() { event = next_message(mut s) }
     while s.association.raw != 0 {
         deadlines(s, Rtc.now())?
@@ -539,7 +550,6 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         if Rtc.write(s.transport, s.incoming.view_of()[..len.to_u64()]) != 1 { fail .Protection }
     }
     flush_dtls(mut s)?
-    flush_audio(mut s)?
     flush_video(mut s)?
     send_reports(mut s, Rtc.now())?
     if event.is_none() && recover_video(mut s, Rtc.now()) { event = .Some(.RequestKeyframe) }

@@ -291,6 +291,7 @@ pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer need
     s.client = client
     s.sctp_port = selected.sctp
     s.negotiated = selected.negotiated.clone()
+    s.audio_version += 1
     start_bitrate(mut s)
     s.phase = .Checking
     Answer { sdp, negotiated: selected.negotiated }

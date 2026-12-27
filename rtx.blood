@@ -151,7 +151,7 @@ priv fn retransmit(mut s: Session, now: u64) -> bool needs { Rtc } fails { Disco
         advance_twcc(mut s)
         deadlines(s, Rtc.now())?
         let bytes = wire.to_u64()
-        if Rtc.send_rtx(s.transport, s.ice.active, s.outgoing.view_of()[..bytes]) <= 0 { continue }
+        if Rtc.send_disposable(s.transport, s.ice.active, s.outgoing.view_of()[..bytes]) <= 0 { continue }
         video_datagram_sent(mut s, number, bytes, Rtc.now_us(), true)
         s.pacer.tokens = std.num.max(s.pacer.tokens, -limits.debt)
         s.rtx.history[index].last_rtx = .Some(now)

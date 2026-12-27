@@ -1,7 +1,6 @@
 namespace bloodrtc
 
-// Only protected datagrams enter the media queues. The provider owns the
-// rollover counters and shares each sender's SSRC with its control stream.
+// Video queues sealed packets for paced transmission and retries.
 priv fn protect_media(mut s: Session, len: u64) -> Vec<u8> needs { Rtc } fails { RtcError } {
     let protected = Rtc.protect(s.transport, mut s.outgoing, len.to_i32())
     if protected <= 0 {
@@ -11,42 +10,67 @@ priv fn protect_media(mut s: Session, len: u64) -> Vec<u8> needs { Rtc } fails {
     s.outgoing.slice(0, protected.to_u64())
 }
 
-/// Submit one encoded Opus packet. Its timestamp is the first sample
-/// on the 48 kHz RTP clock. The caller may reuse the bytes on return.
+priv struct AudioSlot {
+    opus: Vec<u8>
+    timestamp_48khz: u32
+    version: u64
+}
+
+/// Queue one encoded Opus packet (1 to 1200 bytes). Its timestamp is the
+/// first sample on the 48 kHz RTP clock. The caller can reuse the bytes
+/// on return. A full queue rejects the new packet without replacing any.
 pub fn send_audio(mut s: Session, opus: [u8], timestamp_48khz: u32) needs { Rtc } fails { RtcError } {
     live(s)?
     if opus.len() == 0 { fail .InvalidAudio }
     if opus.len() > 1200 { fail .TooLarge }
     ready(mut s)?
-    let .Some(pt) = s.negotiated.audio_pt else { fail .Disabled }
-    if !s.negotiated.audio_enabled { fail .Disabled }
+    if !s.negotiated.audio_enabled || s.negotiated.audio_pt.is_none() { fail .Disabled }
     if s.audio_queue.len() >= 64 { fail .QueueFull }
-    s.outgoing[0] = 0x80
-    s.outgoing[1] = pt | (if s.audio_started { 0u8 } else { 128u8 })
-    s.outgoing.put_u16_be(2, s.audio_sequence)
-    s.outgoing.put_u32_be(4, timestamp_48khz)
-    s.outgoing.put_u32_be(8, s.audio_ssrc)
-    let len = 12 + std.slice.copy_bytes(mut s.outgoing.slice_mut(12, 12 + opus.len()), opus)
-    let packet = protect_media(mut s, len)?
-    s.audio_sequence = (s.audio_sequence.to_u32() + 1).to_u16()
-    s.audio_started = true
-    s.audio_queue.push(move packet)
+    s.audio_queue.push(AudioSlot { opus: opus.to_vec(), timestamp_48khz, version: s.audio_version })
 }
 
-// A transient stall drops this Opus packet. Only a successful send
-// contributes to the next sender report.
+// Only a successful send contributes to the next sender report.
 priv fn audio_send_result(mut sender: Sender, packet: [u8], sent: i32, now: u64) fails { DisconnectReason } {
     if sent < 0 { fail .Io }
-    if sent > 0 { record_send(mut sender, packet, 12, now) }
+    if sent == 1 { record_send(mut sender, packet, 12, now) }
 }
 
 priv fn flush_audio(mut s: Session) needs { Rtc } fails { DisconnectReason } {
-    for packet in s.audio_queue {
+    if s.audio_queue.is_empty() { return }
+    // Detach this turn's FIFO. No slot survives a drop, a socket stall or
+    // a terminal failure. Later submissions belong to the next turn.
+    let batch = std.mem.take(mut s.audio_queue)
+    if !s.negotiated.audio_enabled { return }
+    let .Some(pt) = s.negotiated.audio_pt else { return }
+    for slot in batch {
+        if slot.version != s.audio_version { continue }
         deadlines(s, Rtc.now())?
-        let sent = Rtc.send(s.transport, s.ice.active, packet)
+        s.outgoing[0] = 0x80
+        s.outgoing[1] = pt | (if s.audio_sender.active { 0u8 } else { 128u8 })
+        s.outgoing.put_u16_be(2, s.audio_sequence)
+        s.outgoing.put_u32_be(4, slot.timestamp_48khz)
+        s.outgoing.put_u32_be(8, s.audio_ssrc)
+        let len = 12 + slot.opus.len()
+        let _ = std.slice.copy_bytes(mut s.outgoing.slice_mut(12, len), slot.opus)
+        let wire = Rtc.protect(s.transport, mut s.outgoing, len.to_i32())
+        if wire <= 0 { fail .Protection }
+        // SRTP consumes the sequence even if UDP rejects this datagram.
+        s.audio_sequence = (s.audio_sequence.to_u32() + 1).to_u16()
+        deadlines(s, Rtc.now())?
+        let packet = s.outgoing.view_of()[..wire.to_u64()]
+        let sent = Rtc.send_disposable(s.transport, s.ice.active, packet)
+        if sent < 0 {
+            // A bad destination drops just this packet. A broken socket
+            // sets the transport stop reason and must end the session.
+            deadlines(s, Rtc.now())?
+            continue
+        }
         audio_send_result(mut s.audio_sender, packet, sent, Rtc.now())?
+        if sent == 1 {
+            s.audio_packets_sent = add_total(s.audio_packets_sent, 1)
+            s.audio_bytes_sent = add_total(s.audio_bytes_sent, wire.to_u64())
+        }
     }
-    s.audio_queue.clear()
 }
 
 @derive(Copy)
@@ -209,6 +233,7 @@ priv fn receive_control(mut s: Session, n: u64, now: u64) -> bool needs { Rtc } 
     let buffer = std.mem.take(mut s.incoming)
     let request = control_feedback(mut s, buffer.view_of()[..len.to_u64()], now, arrival)
     s.incoming = move buffer
+    if !s.rtx.requested.is_empty() { flush_audio(mut s)? }
     let recovery = retransmit(mut s, now)?
     request || recovery
 }
