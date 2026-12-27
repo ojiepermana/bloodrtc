@@ -305,21 +305,30 @@ priv fn hello_fragment(mut hello: Hello, record: [u8], client: bool) -> Option<V
     let offset = std.bytes.load_u32_be(record, 18).to_u64() & 0xffffff
     let size = std.bytes.load_u32_be(record, 21).to_u64() & 0xffffff
     let minimum = if kind == 1 { 42u64 } else if kind == 2 { 38u64 } else { 4u64 }
-    if length < minimum || length > 16384 - 12 || size == 0 ||
-        size != record.len() - 25 || offset + size > length { return .None }
+    if length < minimum || size == 0 || size > record.len() - 25 || offset + size > length { return .None }
+    // A complete ServerHello or its last fragment can share this record
+    // with Certificate and later messages. Keep their record sequence.
+    let tail = record.len() - 25 - size
+    if length + tail > 16384 - 12 ||
+        (tail != 0 && (kind != 2 || offset + size != length || tail < 12)) { return .None }
     if size == length {
         hello = Hello {}
         return .Some(record.to_vec())
     }
-    if hello.record.len() != 25 + length || hello.record[13] != kind {
+    if hello.covered.len() != length || hello.record[13] != kind {
         hello.record = Vec.filled<u8>(25 + length, 0)
         hello.record[13] = kind
         hello.covered = Vec.filled<bool>(length, false)
         hello.received = 0
     }
-    if offset == 0 {
+    if tail != 0 {
+        hello.record = hello.record.slice(0, 25 + length)
+        hello.record.push_bytes(record[25 + size..])
+    }
+    if tail != 0 || (offset == 0 && hello.record.len() == 25 + length) {
         let _ = std.slice.copy_bytes(mut hello.record.slice_mut(0, 25), record[..25])
-        hello.record.put_u16_be(11, (12 + length).to_u16())
+        let payload = hello.record.len() - 13
+        hello.record.put_u16_be(11, payload.to_u16())
         // The high byte of each write is already zero (initial message
         // sequence and zero fragment offset).
         hello.record.put_u32_be(18, 0)
@@ -374,9 +383,17 @@ priv fn receive_opening(mut s: Session, source: Endpoint, n: u64) needs { Rtc } 
             if length < 12 || length > 16384 || length > n - next - 13 { return }
             next += 13 + length
         }
-        let accepted = Rtc.opening(s.transport, message)
+        // The trial SSL only needs the complete Hello. The live client
+        // must consume the whole record once, with its original transcript.
+        let hello_end = 25 + (std.bytes.load_u32_be(message, 13).to_u64() & 0xffffff)
+        let accepted = if hello_end < message.len() {
+            let probe = message.slice(0, hello_end)
+            probe.put_u16_be(11, (hello_end - 13).to_u16())
+            Rtc.opening(s.transport, probe)
+        } else { Rtc.opening(s.transport, message) }
         if accepted < 0 { fail .Protection }
         if accepted == 0 { return }
+        if s.client != 0 && Rtc.feed(s.transport, message) != 1 { fail .Protection }
         if alternate is .Some(index) {
             let .Some(verified) = s.ice.nominations[index].verified_ms else { return }
             promote(mut s, index, verified)

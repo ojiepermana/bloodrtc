@@ -18,3 +18,9 @@ Pada macOS arm64, `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (127/127)
 ## Pertukaran cookie pada klien DTLS
 
 dev19cookie Sol 6.2 high memperbaiki [BUG-002](bugs/BUG-002.md). Pemimpin Astra menulis uji sesi dengan server OpenSSL pada calon terverifikasi. Setelah perubahan, `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (127/127), `scripts/session-test.sh` (11/11) dan `node scripts/browser-ipv4.mjs --migration --release` (2/2, run c52ae2b0-0e8c-4402-9b34-76a6b68c96ed) keluar 0. AC-1 mencakup pengirim sebagai klien dan server.
+
+## Beberapa pesan dalam satu record
+
+dev19record Sol 6.2 high memperbaiki [BUG-003](bugs/BUG-003.md). Astra mereproduksi kegagalan dan menambah dua skenario pada [uji migrasi](../../../migration_tests.blood), termasuk urutan fragmen terbalik. Pada sumber terbaru, ServerHello dapat berbagi record dengan Certificate. Batas 16.372 byte berlaku untuk isi Hello beserta pesan lanjutan dalam record hasil perakitan.
+
+`blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (128/128), lint empat berkas Blood (0 temuan), `scripts/session-test.sh` (11/11 termasuk cookie) dan `node scripts/browser-ipv4.mjs --migration --release` (2/2, run 88e96750-6122-4689-8325-c5683026361f) keluar 0.

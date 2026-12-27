@@ -235,3 +235,67 @@ test "0019 AC-3 repeated nominations do not extend a pending check or activate a
         assert stats(s).connected && s.ice.nominations.is_empty()
     }
 }
+
+test "0019 AC-1 BUG-003 a verified alternate can send ServerHello and Certificate in one record" {
+    provide { Rtc } {
+        for split in [false, true] {
+            let client = create(Config {}, .None)?
+            defer release(move client)
+            let a = create(Config {}, .None)?
+            defer release(move a)
+            let b = create(Config {}, .None)?
+            defer release(move b)
+            let offer = video_offer().replace("actpass", "passive")
+            let original = offer.split("sha-256 ")[1].split("\r\n")[0]
+            let _ = answer(mut client, offer.replace(original, fingerprint(b.local.digest)), [ipv4("127.0.0.1")?])?
+            let _ = nominate_path(mut client, a, Rtc.now())?
+            let request = nominate_path(mut client, b, Rtc.now())?
+            let ok = peer_success(request.view_of()[8..20], client.remote.password, loopback_peer(client))?
+            binding_packet(mut client, loopback_peer(b), ok, Rtc.now())?
+            let consent = select_peer(mut b, client, "active", video_offer())?
+            binding_packet(mut b, loopback_peer(client), consent, Rtc.now())?
+            assert poll(mut client, 0)? is .None
+            assert poll(mut b, 25)? is .None
+
+            // Join the two plaintext records, preserving every handshake byte.
+            let flight = Vec.filled<u8>(2048, 0)
+            let source = Endpoint {}
+            let n = Rtc.recv(client.transport, mut flight, mut source, 100)
+            assert n > 25 && source == loopback_peer(b) && flight[13] == 2
+            let second = 13 + std.bytes.load_u16_be(flight, 11).to_u64()
+            assert n.to_u64() > second + 25 && flight[second] == 22 && flight[second + 13] == 11
+            let size = std.bytes.load_u16_be(flight, second + 11).to_u64()
+            let combined = flight.slice(0, second)
+            combined.put_u16_be(11, (second - 13 + size).to_u16())
+            for i in (second + 13)..n.to_u64() { combined.push(flight[i]) }
+            if split {
+                // Deliver the final fragment with Certificate first. The
+                // incomplete Hello cannot select B until its prefix arrives.
+                let tail = flight.slice(0, 25)
+                tail[10] = flight[second + 10]
+                tail[21] = 16
+                tail.put_u16_be(23, (second - 41).to_u16())
+                tail.put_u16_be(11, (second - 29 + size).to_u16())
+                tail.push_bytes(combined.view_of()[41..second + size])
+                assert Rtc.send(b.transport, loopback_peer(client), tail) == 1
+                assert poll(mut client, 25)? is .None
+                assert !client.ice.dtls_rx_seen && client.ice.active == loopback_peer(a)
+                let head = flight.slice(0, 41)
+                head.put_u16_be(11, 28)
+                head.put_u16_be(23, 16)
+                head.push_bytes(combined.view_of()[second + size..])
+                assert Rtc.send(b.transport, loopback_peer(client), head) == 1
+            } else {
+                assert Rtc.send(b.transport, loopback_peer(client), combined) == 1
+            }
+            assert poll(mut client, 25)? is .None
+            assert client.ice.active == loopback_peer(b) && client.ice.dtls_rx_seen
+            for _ in 0..32 {
+                let _ = poll(mut b, 1)?
+                let _ = poll(mut client, 1)?
+                if stats(client).connected && stats(b).connected { break }
+            }
+            assert stats(client).connected && stats(b).connected
+        }
+    }
+}

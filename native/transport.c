@@ -441,7 +441,8 @@ static int outcome(SSL *ssl, int n) {
 
 // A rejected Hello can leave a fatal alert or a replay entry behind. Parse it
 // with the same DTLS configuration in isolation before selecting its path.
-// The live client must keep the random and transcript it already sent.
+// The caller feeds the accepted record (including any following messages)
+// to the live client, which keeps the random and transcript it already sent.
 int32_t brtc_opening(Transport *t, const uint8_t *data, size_t n) {
     ERR_clear_error();
     SSL *trial = new_dtls(SSL_get_SSL_CTX(t->ssl));
@@ -473,8 +474,6 @@ int32_t brtc_opening(Transport *t, const uint8_t *data, size_t n) {
             SSL_free(t->ssl);
             t->ssl = trial;
             trial = NULL;
-        } else if (!brtc_feed(t, data, n)) {
-            accepted = -1;
         }
     }
 done:
