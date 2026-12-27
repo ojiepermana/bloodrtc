@@ -1,0 +1,45 @@
+namespace bloodrtc
+
+priv fn h264_offer() -> str {
+    let offer = video_offer().replace("SAVPF 96", "SAVPF 98 102 108 109 110").replace(":96 ", ":102 ")
+    offer.push("a=rtpmap:98 H264/90000\r\na=fmtp:98 packetization-mode=0;profile-level-id=640033\r\n")
+    offer.push("a=rtpmap:109 H264/90000\r\na=fmtp:109 packetization-mode=1;profile-level-id=64001F\r\n")
+    offer.push("a=rtpmap:108 H264/90000\r\na=fmtp:108 packetization-mode=1;profile-level-id=64001f\r\n")
+    offer.push("a=rtpmap:110 H264/90000\r\na=fmtp:110 packetization-mode=1;profile-level-id=6400zz\r\n")
+    offer
+}
+
+test "0007 AC-1 default selection ignores mode zero and invalid profiles, breaks ties by PT" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let a = answer(mut s, h264_offer(), [ipv4("127.0.0.1")?])?
+        assert a.negotiated.video.pt == 108 && a.negotiated.video.profile_level_id == "64001f"
+        assert a.sdp.contains("a=rtpmap:108 H264/90000\r\n")
+        assert (try set_preferred_codec(mut s, .H265)) is .Err(.WrongState)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        set_preferred_codec(mut other, .H265)?
+        let mixed = video_offer().replace("SAVPF 96", "SAVPF 96 97")
+        mixed.push("a=rtpmap:97 H265/90000\r\na=fmtp:97 profile-id=1\r\n")
+        let b = answer(mut other, mixed, [ipv4("127.0.0.1")?])?
+        assert b.negotiated.video.codec == .H265
+    }
+}
+
+test "0007 AC-2 invalid tails and empty NALs fail before readiness" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let hevc = VideoFrame { data: [0u8], format: .Hvcc, timestamp_90khz: 1 }
+        assert (try send_video(mut s, hevc)) is .Err(.CodecMismatch)
+        for hex in ["", "000001", "00000161000001", "0000000100000161", "00000161ff000001ff"] {
+            let data = std.enc.hex_decode_vec(hex)?
+            assert (try send_video(mut s, VideoFrame { data, timestamp_90khz: 1 })) is .Err(.InvalidFrame)
+        }
+        for hex in ["00000000", "000000016100", "00000001610000000261", "ffffffff61"] {
+            let data = std.enc.hex_decode_vec(hex)?
+            assert (try send_video(mut s, VideoFrame { data, format: .Avcc, timestamp_90khz: 1 })) is .Err(.InvalidFrame)
+        }
+    }
+}

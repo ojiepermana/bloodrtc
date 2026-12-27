@@ -16,7 +16,12 @@ priv fn select_peer(mut s: Session, peer: Session, role: str, template: str) -> 
 
 priv fn secure_pair(mut server: Session, mut client: Session) -> Vec<u8>
     needs { Rtc } fails { RtcError, DisconnectReason } {
-    let held = select_peer(mut server, client, "active", video_offer())?
+    secure_offer(mut server, mut client, video_offer())?
+}
+
+priv fn secure_offer(mut server: Session, mut client: Session, offer: str) -> Vec<u8>
+    needs { Rtc } fails { RtcError, DisconnectReason } {
+    let held = select_peer(mut server, client, "active", offer)?
     // Negotiate both media sources on the client without starting SCTP.
     let av = bundled_offer().split("m=application")[0].replace("BUNDLE v d a", "BUNDLE v a")
     let consent = select_peer(mut client, server, "passive", av)?

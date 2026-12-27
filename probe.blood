@@ -4,7 +4,7 @@ namespace bloodrtc.probe
 
 @derive(std.Json)
 priv struct Input {
-    address: str, offer: str, a: str, b: str, close_at: str,
+    address: str, offer: str, a: str, b: str, sps: str, pps: str, close_at: str,
     large: u64 = 0, consent_loss: bool = false, retry: bool = false
 }
 
@@ -27,9 +27,12 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     let a = std.enc.hex_decode_vec(input.a)?
     let b = std.enc.hex_decode_vec(input.b)?
     let red = bloodrtc.VideoFrame { data: a, timestamp_90khz: 90000, keyframe: true }
-    let blue = bloodrtc.VideoFrame { data: b, timestamp_90khz: 93000, keyframe: true }
+    let sps = std.enc.hex_decode_vec(input.sps)?
+    let pps = std.enc.hex_decode_vec(input.pps)?
+    let blue = bloodrtc.VideoFrame { data: b, format: .Avcc, sps, pps, timestamp_90khz: 93000, keyframe: true }
     let session = bloodrtc.create(bloodrtc.Config {}, .None)?
     defer bloodrtc.release(move session)
+    bloodrtc.set_preferred_codec(mut session, .H264)?
     early(mut session, red)?
     let address = bloodrtc.ipv4(input.address)?
     let port = bloodrtc.local_port(session)?

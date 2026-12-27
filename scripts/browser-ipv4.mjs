@@ -19,13 +19,23 @@ execFileSync('blood', ['build', ...(release ? ['--release'] : []), 'bloodrtc.pro
 
 function frame(color) {
   return execFileSync(resolve(tools, 'ffmpeg'), [
-    '-v', 'error', '-f', 'lavfi', '-i', 'color=c=' + color + ':s=320x240:r=30',
+    '-v', 'error', '-f', 'lavfi', '-i', 'color=c=' + color + ':s=' + (color === 'red' ? '320x240' : '1280x720') + ':r=30',
     '-frames:v', '1', '-c:v', 'libx264', '-profile:v', 'baseline', '-level', '3.1',
-    '-preset', 'ultrafast', '-tune', 'zerolatency', '-f', 'h264', '-'
+    '-threads', '1', '-preset', 'ultrafast', '-tune', 'zerolatency', '-f', 'h264', '-'
   ]).toString('hex')
 }
 
-const a = frame('red'), b = frame('blue')
+// Red uses in-band Annex B. Blue must decode from STAP-A and FU-A alone.
+const a = frame('red')
+const blue = Buffer.from(frame('blue'), 'hex').toString('latin1')
+  .split(/\x00\x00(?:\x00)?\x01/).slice(1).map(unit => Buffer.from(unit, 'latin1'))
+const parameter = type => blue.find(unit => (unit[0] & 31) === type).toString('hex')
+const sps = parameter(7), pps = parameter(8)
+const idr = blue.filter(unit => (unit[0] & 31) === 5)
+check(idr.length === 1 && idr[0].length > 1180, 'expected one fragmented blue IDR')
+const size = Buffer.alloc(4)
+size.writeUInt32BE(idr[0].length)
+const b = Buffer.concat([size, idr[0]]).toString('hex')
 function check(ok, reason) {
   if (!ok) throw new Error(reason)
 }
@@ -341,7 +351,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
     const done = once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, close_at, large, consent_loss: consentLoss, retry: multi}) + '\n')
+    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, sps, pps, close_at, large, consent_loss: consentLoss, retry: multi}) + '\n')
     const lines = createInterface({input: child.stdout})
     let port, rebound = false
     const events = []
