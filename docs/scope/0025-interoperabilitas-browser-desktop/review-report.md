@@ -1,3 +1,32 @@
+# Review akhir macOS, main, 2026-12-28
+
+**Reviewed by**: Sol (penulis Astra)
+
+**Scope**: 13 berkas, main `f31d6c0` terhadap `65f09ab`
+
+**Verdict**: Approve
+
+## Summary
+
+Saya memeriksa seluruh perubahan 0025 terhadap AC-1 hingga AC-5 untuk M1–M3 di macOS. Ketiga temuan review sudah selesai. Laporan pengembangan mencatat 12 sesi di satu Mac dan membatasi bukti Main10 pada Chrome. Enam sel Linux dan Windows tetap `NotRun`.
+
+## Disposisi temuan
+
+- [BUG-003](bugs/BUG-003.md) selesai. Pemeriksaan mencocokkan PT dan profil HEVC di tiap tahap serta jenis sumber dengan jawaban. Uji regresi menolak profil yang tertukar dan sumber yang keliru.
+- [BUG-004](bugs/BUG-004.md) selesai. Pencatat menyediakan ID sebelum tawaran pertama dan mencatat satu kegagalan saat pipa terputus. Uji regresi memeriksa ID baru setelah sesi sukses.
+- [BUG-005](bugs/BUG-005.md) selesai. Saya menjalankan halaman uji di memori dengan empat simulasi Web Audio. Penolakan izin saat konstruksi atau saat melanjutkan audio, konteks yang tetap ditangguhkan dan waktu tunggu yang habis masing-masing menghasilkan satu catatan `playback` dengan hasil `Blocked` tanpa pesan galat mentah. Kegagalan dekode tetap menghasilkan `Fail`.
+
+## Strengths
+
+- Nomor gambar baru, kemajuan dekode pada ID dan SSRC yang sama, nada serta balasan per tahap membuktikan kelanjutan sesi saat audio dihentikan dan ditambahkan kembali.
+- Probe menunggu pengikatan ulang port sebelum keluar. Pemeriksaan browser mewajibkan status kanal dan koneksi sama-sama `closed`.
+
+## Test coverage
+
+Saya menjalankan `node --test scripts/desktop-evidence.test.mjs` dengan hasil 6/6 dan `git diff --check 65f09ab..f31d6c0` dengan hasil bersih. Saya menelaah [bukti pengembangan](development-report.md) untuk 139 uji Blood dan empat sesi per browser. Pengujian akhir macOS dijalankan terpisah oleh tester.
+
+---
+
 # Review, main, 2026-12-28
 
 **Reviewed by**: Sol (penulis Astra)
