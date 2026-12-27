@@ -9,11 +9,11 @@ H.264 menjadi pilihan awal bila tersedia dalam `packetization-mode=1`. Aplikasi 
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Pengiriman H.264`
-* [ ] Kembangkan · `/develop Pengiriman H.264`
-    * [ ] Pilih profil H.264 dan terima frame Annex B atau AVCC lengkap. (AC-1, AC-2)
-    * [ ] Kirim parameter keyframe dan pecah unit besar agar penerima dapat menyusun ulang gambar. (AC-3, AC-4)
-    * [ ] Jaga batas paket dan marker akhir frame saat nomor urut berputar. Tolak frame cacat secara utuh. (AC-2, AC-4)
-* [ ] Verifikasi · `/check verify Pengiriman H.264`
+* [x] Kembangkan · `/develop Pengiriman H.264`
+    * [x] Pilih profil H.264 dan terima frame Annex B atau AVCC lengkap. (AC-1, AC-2)
+    * [x] Kirim parameter keyframe dan pecah unit besar agar penerima dapat menyusun ulang gambar. (AC-3, AC-4)
+    * [x] Jaga batas paket dan marker akhir frame saat nomor urut berputar. Tolak frame cacat secara utuh. (AC-2, AC-4)
+* [x] Verifikasi · `/check verify Pengiriman H.264`
 * [ ] Uji · `/test Pengiriman H.264`
 
 [Spesifikasi 0007](../specs/0007-pengiriman-h264.md)

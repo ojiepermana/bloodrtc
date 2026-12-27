@@ -21,6 +21,7 @@ Lingkungan uji awal memakai macOS arm64 dengan Blood 0.0.23, Command Line Tools,
 blood check
 blood test
 ./scripts/session-test.sh
+./scripts/video-test.sh
 ```
 
 Uji browser memerlukan Node.js, npm dan antarmuka LAN IPv4 aktif. Opsi `--browser` menyiapkan Playwright, Chromium dan FFmpeg secara lokal. Uji menggunakan dua gambar sintetis dan tidak menangkap layar.
@@ -70,6 +71,22 @@ cc -std=c11 -I.rtc-deps/include -Wall -Wextra -Werror scripts/transport_test.c \
   -L.rtc-deps/lib -lsrtp2 -lssl -lcrypto -lz -o .blood/transport_test
 .blood/transport_test
 ```
+
+## Mengirim H.264
+
+Saat sesi masih `Bound`, aplikasi dapat memanggil `set_preferred_codec(mut session, .H264)?`. H.264 mode 1 sudah menjadi pilihan awal. Sesuaikan encoder dengan `negotiated.video.profile_level_id`. Setelah `Connected`, kirim satu gambar lengkap lewat [send_video](video.blood).
+
+```blood
+let frame = VideoFrame {
+    data: encoded, format: .Avcc, timestamp_90khz: 90000,
+    keyframe: true, sps, pps
+}
+let packets = send_video(mut session, frame)?
+```
+
+Pada AVCC setiap NAL diawali panjang empat byte dalam urutan jaringan. Untuk Annex B, gunakan `.AnnexB` dengan awalan tiga atau empat byte. Berikan SPS dan PPS mentah tanpa awalan bila keduanya belum ada dalam keyframe. Pengirim mengabaikan pasangan yang tidak lengkap. Jumlah paket mencakup parameter dan semua fragmen. Aplikasi dapat memakai ulang buffer setelah fungsi kembali. Terus panggil `poll` untuk mengirim antrean.
+
+[Uji penerima](scripts/video-test.sh) memeriksa muatan setelah membuka SRTP. [Uji Chromium](scripts/browser-ipv4.mjs) memutar gambar merah dari Annex B dan gambar biru dari AVCC dengan parameter terpisah dari masukan gambar.
 
 ## Memantau persetujuan ICE
 
