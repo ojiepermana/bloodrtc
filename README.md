@@ -202,7 +202,11 @@ python3.11 -m venv .blood/hevc
 
 ## Memantau persetujuan ICE
 
-[Scope 0004](docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md) memungkinkan sesi memilih jalur IPv4 dari permintaan STUN yang sah atau balasan atas pemeriksaan kandidat SDP. Browser memegang peran `controlling`. Sesi mempertahankan alamat yang terpilih sampai ditutup.
+[Scope 0004](docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md) memungkinkan sesi memilih jalur dari permintaan STUN yang sah atau balasan atas pemeriksaan kandidat SDP. Browser memegang peran `controlling`.
+
+[Migrasi alamat peer](docs/specs/0019-migrasi-alamat-peer.md) berjalan lewat ICE tanpa perintah tambahan. Sebelum pertukaran DTLS dimulai, calon yang sudah dinominasikan dan menjawab pemeriksaan balik bisa memulai pertukaran. Selama pertukaran, sesi mempertahankan jalur itu.
+
+Setelah terhubung, sesi terus mengirim ke alamat lama sampai calon baru menjawab pemeriksaan balik yang sesuai. Perpindahan IPv4 ke IPv6 atau sebaliknya mempertahankan nomor RTP dan kanal pesan. Aplikasi tidak menerima `Connected` kedua. Untuk menguji kedua arah melalui relay UDP lokal, jalankan `node scripts/browser-ipv4.mjs --migration --release`.
 
 Gunakan [`stats(session)`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sudah ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan periksa `datachannel_open` sebelum membalas pesan.
 

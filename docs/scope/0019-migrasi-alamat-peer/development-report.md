@@ -1,0 +1,12 @@
+# Verifikasi migrasi alamat peer
+
+Tugas migration pada main dari b09540e. Developer dev19 Sol 6.2 high mengerjakan ICE dan sesi dalam tugas terkoordinasi. Pemimpin Astra 6.3 medium menulis tes, memperbarui README dan menjalankan verifikasi. Metadata Codex mengonfirmasi kedua model.
+
+| Kriteria | Pengamatan |
+| --- | --- |
+| AC-1 | ClientHello dini B diabaikan dan A menyelesaikan DTLS. Saat B sudah terverifikasi, B menyelesaikannya meski A juga mencoba. Hanya pemenang menerima RTP setelah respons tertunda. |
+| AC-2 | Selama balasan balik tertahan, ping pertama mendapat balasan di A. Sesudah balasan sah, empat paket frame kedua tiba di B. |
+| AC-3 | Tes mencakup penggusuran calon kesembilan, penolakan 403, penggunaan ulang alamat, batas tepat 30.000 ms, persetujuan awal dan SRTCP dari jalur lama. Pesan DTLS lewat jalur lama tidak diterima selama 150 ms dan berhasil saat datagram diteruskan lewat jalur aktif. |
+| AC-4 | Untuk kedua arah IPv4 dan IPv6, Chromium mendekode merah dan biru. Delapan nomor RTP berurutan memakai SSRC sama. Satu Connected, satu pembukaan kanal, dua balasan dan port bebas setelah penutupan. |
+
+Pada macOS arm64, `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (127/127), `blood lint ice.blood session.blood migration_tests.blood` dan `node scripts/browser-ipv4.mjs --migration --release` keluar 0. Chromium 161.0.8219.4, run a708c406-3baf-4fc0-8627-8c06a50c746a. Relay lokal mengganti keluarga IP pada sisi pengirim. Batas waktu diuji dengan jam yang dipasok tes. Uji awal mencampur waktu verifikasi masa depan dengan jam nyata, lalu dikoreksi memakai jam monoton yang sama.

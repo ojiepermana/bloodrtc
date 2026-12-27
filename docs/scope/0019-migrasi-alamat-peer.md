@@ -9,11 +9,11 @@ Nominasi bisa bersaing sebelum DTLS selesai atau mengubah jalur setelah sesi akt
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Migrasi alamat peer`
-* [ ] Kembangkan · `/develop Migrasi alamat peer`
-    * [ ] Pilih calon terverifikasi sebelum pertukaran DTLS dan pertahankan tujuan selama pertukaran. (AC-1, AC-3)
-    * [ ] Alihkan tujuan setelah pemeriksaan balik baru tanpa memutus media atau kanal pesan. (AC-2, AC-4)
-    * [ ] Singkirkan calon yang ditolak dan abaikan balasan lama saat alamat dipakai kembali. (AC-3)
-* [ ] Verifikasi · `/check verify Migrasi alamat peer`
+* [x] Kembangkan · `/develop Migrasi alamat peer`
+    * [x] Pilih calon terverifikasi sebelum pertukaran DTLS dan pertahankan tujuan selama pertukaran. (AC-1, AC-3)
+    * [x] Alihkan tujuan setelah pemeriksaan balik baru tanpa memutus media atau kanal pesan. (AC-2, AC-4)
+    * [x] Singkirkan calon yang ditolak dan abaikan balasan lama saat alamat dipakai kembali. (AC-3)
+* [x] Verifikasi · `/check verify Migrasi alamat peer`
 * [ ] Uji · `/test Migrasi alamat peer`
 
 [Spesifikasi 0019](../specs/0019-migrasi-alamat-peer.md)
