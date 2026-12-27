@@ -14,7 +14,7 @@ ICE memilih alamat tujuan melalui pemeriksaan STUN dua arah. Pengirim memeriksa 
     * [x] Cocokkan balasan dengan transaksi dan tujuan. Abaikan balasan lama atau berulang. (AC-2, AC-4)
     * [x] Hentikan kiriman saat izin aktif dicabut atau kedaluwarsa. Pisahkan penolakan calon dari putusnya sesi. (AC-3, AC-4)
 * [x] Verifikasi · `/check verify Pemilihan peer dan persetujuan ICE`
-* [ ] Uji · `/test Pemilihan peer dan persetujuan ICE`
+* [x] Uji · `/test Pemilihan peer dan persetujuan ICE`
 
 [Spesifikasi 0004](../specs/0004-pemilihan-peer-dan-persetujuan-ice.md)
 
