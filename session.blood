@@ -384,8 +384,18 @@ priv fn flush_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
         let count = Rtc.drain(s.transport, mut s.outgoing)
         if count < 0 { fail .Protection }
         if count == 0 { break }
-        deadlines(s, Rtc.now())?
-        if Rtc.send(s.transport, s.ice.active, s.outgoing.view_of()[..count.to_u64()]) < 0 { fail .Io }
+        let now = Rtc.now()
+        deadlines(s, now)?
+        let packet = s.outgoing.view_of()[..count.to_u64()]
+        if Rtc.send(s.transport, s.ice.active, packet) < 0 { fail .Io }
+        // Only the opening client flight can go to more than one address.
+        if s.client != 0 && !s.protected && !s.ice.dtls_rx_seen {
+            for entry in s.ice.nominations {
+                if entry.verified_ms is .Some(at) && now >= at && now - at < 30000 && usable(entry.endpoint.ip, s.dual) {
+                    let _ = Rtc.send_candidate(s.transport, entry.endpoint, packet)
+                }
+            }
+        }
     }
 }
 
@@ -399,6 +409,7 @@ priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
         if Rtc.install(s.transport) != 1 { fail .Protection }
         deadlines(s, Rtc.now())?
         s.protected = true
+        clear_nominations(mut s.ice)
     }
     flush_dtls(mut s)?
 }
@@ -456,13 +467,12 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         if first <= 3 {
             let packet = s.incoming.slice(0, n)
             binding_packet(mut s, source, packet, now)?
-        } else if source == s.ice.active && source.port != 0 {
-            if first >= 20 && first <= 63 && n >= 13 {
-                if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
-            } else if s.phase == .Connected && s.protected && s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 &&
-                s.incoming[1] >= 192 && s.incoming[1] <= 223 {
-                if receive_control(mut s, n, now)? { event = .Some(.RequestKeyframe) }
-            }
+        } else if first >= 20 && first <= 63 && n >= 13 &&
+            (s.ice.dtls_rx_seen || opening_handshake(s.incoming.view_of()[..n])) && accept_dtls_source(mut s, source, now) {
+            if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
+        } else if source == s.ice.active && source.port != 0 && s.phase == .Connected && s.protected &&
+            s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 && s.incoming[1] >= 192 && s.incoming[1] <= 223 {
+            if receive_control(mut s, n, now)? { event = .Some(.RequestKeyframe) }
         }
     }
     reverse_check(mut s, now)?

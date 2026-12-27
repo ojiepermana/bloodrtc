@@ -1,15 +1,23 @@
 namespace bloodrtc
 
-// This first transport pins one authenticated source for its lifetime.
-// A new endpoint requires a new session, never an implicit migration.
 @derive(Copy, Eq)
 priv enum CheckPurpose { Active, Candidate }
+
+priv struct Nomination {
+    endpoint: Endpoint
+    id: u64
+    added_ms: u64
+    verified_ms: Option<u64> = .None
+    sent: u64 = 0
+    interval: u64 = 0
+}
 
 priv struct Check {
     id: Vec<u8>
     sent: u64
     endpoint: Endpoint
     generation: u64 = 0
+    nomination: u64 = 0
     purpose: CheckPurpose = .Active
 }
 
@@ -20,6 +28,9 @@ priv struct Ice {
     active: Endpoint = Endpoint {}
     generation: u64 = 0
     nominated: bool = false
+    dtls_rx_seen: bool = false
+    nominations: Vec<Nomination> = []
+    next_nomination: u64 = 0
     confirmed: bool = false
     // Unarmed while checking. Selection always installs the initial limit.
     deadline: u64 = std.u64.MAX
@@ -150,12 +161,14 @@ priv fn check(mut s: Session, endpoint: Endpoint, now: u64, purpose: CheckPurpos
         s.ice.last_sent.insert(endpoint, now)
     }
     let generation = s.ice.generation
-    remember(mut s.ice, Check { id, sent: now, endpoint, generation, purpose })
+    let nomination = nomination_id(s.ice, endpoint)
+    remember(mut s.ice, Check { id, sent: now, endpoint, generation, nomination, purpose })
 }
 
 priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
     if s.phase is .Closed | .Closing | .Bound { return }
     deadlines(s, now)?
+    expire_nominations(mut s.ice, now)
     let active = s.ice.active
     if active.port != 0 && now >= s.ice.next_check {
         s.ice.next_check = now + 250
@@ -169,9 +182,20 @@ priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { Disconnect
     }
 }
 
-// Invalidate every check for a removed address, even if a subsequent
-// nomination immediately reuses the very same IP and port.
-priv fn remove_candidate(mut ice: Ice, endpoint: Endpoint) {
+priv fn nomination_index(ice: Ice, endpoint: Endpoint) -> Option<u64> {
+    for i in 0..ice.nominations.len() {
+        if ice.nominations[i].endpoint == endpoint { return .Some(i) }
+    }
+    .None
+}
+
+// Zero identifies ordinary SDP checks, which cannot authorize migration.
+priv fn nomination_id(ice: Ice, endpoint: Endpoint) -> u64 {
+    let .Some(i) = nomination_index(ice, endpoint) else { return 0 }
+    ice.nominations[i].id
+}
+
+priv fn stop_probing(mut ice: Ice, endpoint: Endpoint) {
     let _ = ice.last_sent.remove(endpoint)
     if (try ice.candidates.index_of(endpoint)) is .Ok(i) {
         let _ = ice.candidates.try_remove(i)
@@ -179,6 +203,51 @@ priv fn remove_candidate(mut ice: Ice, endpoint: Endpoint) {
     for tx in mut ice.pending {
         if tx.endpoint == endpoint { tx.endpoint = Endpoint {} }
     }
+}
+
+priv fn remove_candidate(mut ice: Ice, endpoint: Endpoint) {
+    stop_probing(mut ice, endpoint)
+    if nomination_index(ice, endpoint) is .Some(i) {
+        let _ = ice.nominations.try_remove(i)
+    }
+}
+
+priv fn clear_nominations(mut ice: Ice) {
+    while !ice.nominations.is_empty() {
+        let endpoint = ice.nominations[0].endpoint
+        remove_candidate(mut ice, endpoint)
+    }
+}
+
+priv fn expire_nominations(mut ice: Ice, now: u64) {
+    let i = 0u64
+    while i < ice.nominations.len() {
+        let entry = ice.nominations[i]
+        let since = entry.verified_ms ?? entry.added_ms
+        if now >= since && now - since >= 30000 {
+            remove_candidate(mut ice, entry.endpoint)
+        } else { i += 1 }
+    }
+}
+
+priv fn nominate(mut ice: Ice, endpoint: Endpoint, now: u64) {
+    if nomination_index(ice, endpoint).is_none() {
+        // A check sent before USE-CANDIDATE cannot prove this nomination.
+        stop_probing(mut ice, endpoint)
+        if ice.nominations.len() == 8 {
+            let oldest = ice.nominations[0].endpoint
+            for entry in ice.nominations {
+                if entry.verified_ms.is_none() {
+                    oldest = entry.endpoint
+                    break
+                }
+            }
+            remove_candidate(mut ice, oldest)
+        }
+        ice.next_nomination += 1
+        ice.nominations.push(Nomination { endpoint, id: ice.next_nomination, added_ms: now })
+    }
+    if !ice.candidates.contains(endpoint) { ice.candidates.push(endpoint) }
 }
 
 priv fn select_initial(mut s: Session, endpoint: Endpoint, now: u64) {
@@ -191,6 +260,51 @@ priv fn select_initial(mut s: Session, endpoint: Endpoint, now: u64) {
     s.ice.handshake_until = now + 30000
     s.ice.next_check = now
     s.phase = .Securing
+}
+
+priv fn promote(mut s: Session, index: u64, verified: u64) needs { Rtc } {
+    let entry = s.ice.nominations[index].clone()
+    // The I/O owner switches the route and its consent in one turn. The
+    // handshake deadline and the established media and SCTP state survive.
+    clear_nominations(mut s.ice)
+    s.ice.generation += 1
+    s.ice.pending.clear()
+    s.ice.last_sent = Map.new<Endpoint, u64>()
+    s.ice.active = entry.endpoint
+    s.ice.nominated = true
+    s.ice.confirmed = true
+    s.ice.deadline = verified + 30000
+    s.ice.next_check = entry.sent + entry.interval
+    s.ice.rtt_ms = verified - entry.sent
+    s.ice.first_rtt_ms = s.ice.rtt_ms
+    s.rr_rtt_ms = .None
+    update_video_playout(mut s, Rtc.media_now_ns())
+}
+
+// Check the initial DTLS record envelope before pinning a source. The
+// provider handles handshake fragments and authenticates the peer.
+priv fn opening_handshake(packet: [u8]) -> bool {
+    if packet.len() < 25 || packet[0] != 22 || packet[1] != 0xfe ||
+        (packet[2] != 0xff && packet[2] != 0xfd) || std.bytes.load_u16_be(packet, 3) != 0 { return false }
+    let size = std.bytes.load_u16_be(packet, 11).to_u64()
+    size >= 12 && size <= packet.len() - 13
+}
+
+// Only the first handshake datagram can choose a verified alternate.
+// Once DTLS has started, even an authenticated check must wait for Connected.
+priv fn accept_dtls_source(mut s: Session, source: Endpoint, now: u64) -> bool needs { Rtc } {
+    if source.port == 0 || !usable(source.ip, s.dual) || s.ice.active.port == 0 { return false }
+    if source != s.ice.active {
+        if s.ice.dtls_rx_seen || s.protected || s.phase != .Securing { return false }
+        expire_nominations(mut s.ice, now)
+        let .Some(index) = nomination_index(s.ice, source) else { return false }
+        let entry = s.ice.nominations[index]
+        let .Some(verified) = entry.verified_ms else { return false }
+        if now < verified { return false }
+        promote(mut s, index, verified)
+    }
+    s.ice.dtls_rx_seen = true
+    true
 }
 
 @derive(Copy)
@@ -258,6 +372,7 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
     if s.phase is .Closed | .Closing | .Bound { return }
     deadlines(s, now)?
     if packet.len() < 20 || endpoint.port == 0 || !usable(endpoint.ip, s.dual) { return }
+    expire_nominations(mut s.ice, now)
     let kind = std.bytes.load_u16_be(packet, 0)
     let id = packet[8..20]
     if kind == 1 {
@@ -267,13 +382,7 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
         if s.ice.active.port != 0 && endpoint != s.ice.active {
             let reply = binding_response(endpoint, s.local.password, id)?
             if Rtc.send_candidate(s.transport, endpoint, reply) < 0 { return }
-            if request.nominated && !s.ice.candidates.contains(endpoint) {
-                if s.ice.candidates.len() == 16 {
-                    let oldest = s.ice.candidates[0]
-                    remove_candidate(mut s.ice, oldest)
-                }
-                s.ice.candidates.push(endpoint)
-            }
+            if request.nominated { nominate(mut s.ice, endpoint, now) }
             return
         }
         respond(s.transport, endpoint, s.local.password, id)?
@@ -287,7 +396,7 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
     if kind != 0x0101 && kind != 0x0111 { return }
     for i in 0..s.ice.pending.len() {
         let tx = s.ice.pending[i]
-        if tx.endpoint != endpoint || tx.generation != s.ice.generation ||
+        if tx.endpoint != endpoint || tx.generation != s.ice.generation || tx.nomination != nomination_id(s.ice, endpoint) ||
             now < tx.sent || now - tx.sent >= 30000 || !std.bytes.eq(tx.id, id) { continue }
         let active = endpoint == s.ice.active
         if active != (tx.purpose == .Active) || (!active && !s.ice.candidates.contains(endpoint)) { continue }
@@ -303,19 +412,26 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
         if !reply.mapped || reply.code != 0 { return }
         let sent = tx.sent
         s.ice.pending[i].endpoint = Endpoint {}
+        let interval = consent_interval(std.bytes.load_u16_be(id, 0))
         let latest = s.ice.last_sent.lookup(endpoint) ?? sent
         if s.ice.active.port == 0 {
             select_initial(mut s, endpoint, now)
         } else if !active {
-            // A verified alternative is no longer probed. It cannot grant
-            // consent, update RTT, or change the selected address.
-            remove_candidate(mut s.ice, endpoint)
+            stop_probing(mut s.ice, endpoint)
+            let .Some(index) = nomination_index(s.ice, endpoint) else { return }
+            s.ice.nominations[index].verified_ms = .Some(now)
+            s.ice.nominations[index].sent = sent
+            s.ice.nominations[index].interval = interval
+            if s.phase == .Connected ||
+                (!s.ice.nominated && !s.ice.dtls_rx_seen && !s.protected) {
+                promote(mut s, index, now)
+            }
             return
         }
         if !s.ice.confirmed {
             // A delayed reply measures RTT for its own transaction, but
             // renewal cadence starts at the most recent successful retry.
-            s.ice.next_check = latest + consent_interval(std.bytes.load_u16_be(id, 0))
+            s.ice.next_check = latest + interval
             s.ice.last_sent = Map.new<Endpoint, u64>()
         }
         s.ice.confirmed = true
