@@ -110,3 +110,17 @@ Saat pengujian, satu-satunya jaringan Docker adalah bridge internal. Antarmuka e
 Hasil lokal `run_id a4dea81a-57df-4880-9144-5f4de743185c` selesai dengan kode 0. Keempat skenario lulus, yaitu `loopback/IPv4/input`, `loopback/IPv6/input`, `LAN/IPv4/input` dan `LAN/IPv6/input`. Harness memeriksa dua kandidat host satu port, menyingkirkan kandidat alternatif sebelum ICE dan mencocokkan alamat serta port tujuan. Setiap sesi menghasilkan `pixels=AB decoded=2 reverse=true`, satu input beserta balasan dan `CLOSED 2 1`. Pengikatan ulang port berhasil lewat UDP4 saat proses masih hidup. Audio dan pengikatan ulang UDP6 tidak diuji oleh mode ini.
 
 Di kontainer yang sama, `blood check` dan `BLOOD_NO_VERDICT_CACHE=1 blood test` lulus (139/139). Kontainer serta bridge sementara sudah dihapus dan Kiri dibiarkan aktif. Bukti ini melengkapi hasil Linux terdahulu untuk alamat IPv6 non-loopback. Tahap pengembangan masih menunggu verifikasi Windows.
+
+## Verifikasi macOS pada 09f7917
+
+Cakupan pemeriksaan ini terbatas pada pengirim macOS. Pada revisi bersih `09f7917d5f76016a23d2dbf95f38b27adba5f406`, perintah `node scripts/browser-ipv4.mjs --platform --release` keluar 0 dengan run_id `ba00b2a4-b6d6-4b4e-922b-b2c216f48c3b`. Catatan ini menggantikan penanda revisi kerja pada pengujian siklus macOS setelah port.
+
+| Kriteria | Bukti pada macOS |
+| --- | --- |
+| AC-1 | Empat sesi media melalui loopback IPv4 mendekode gambar AB, membalas satu input dan menerima 50 paket Opus per sesi. Puncak nada 1007,8125 Hz teramati pada 34, 37, 37 dan 37 sampel. Saat sesi aktif, batas berubah dari 4.000.000 ke 900.000 bit/detik. Statistik dan laporan audio serta video diperiksa. |
+| AC-2 | Sesi media memakai kedua peran DTLS. [Regresi setelah port](windows-cross.md#regresi-sesudah-port) dan fixture video mencakup H.264, H.265 Main dan Main10 dengan peer terkontrol. Hasil ini tidak menyatakan Chromium menerima ketiga profil. |
+| AC-3 | Sumber paket, native dan skrip sama dengan `88fed07`. Bukti sebelumnya tetap berlaku untuk 38 skenario IPv4, dua migrasi, empat jalur dual pada satu host, filter Tailscale sintetis, fallback IPv4 dan penangguhan penjadwal 31 detik. Perangkat tidak ditidurkan secara fisik. |
+| AC-4 | Enam siklus dalam satu proses mengembalikan deskriptor dari tiga ke tiga dan mengizinkan pengikatan ulang UDP4. Sesi baru berhasil setelah penutupan dari callback dan setelah kegagalan identitas peer. |
+| AC-5 | macOS 27.3.1 (26C91), Darwin 27.3.0, Apple M4 Pro arm64, Blood 0.0.23 (`d1b78d0b`), OpenSSL 3.5.10, libSRTP 2.8.3 dan Chromium 161.0.8219.4. IPv6 tersedia. Catatan runtime untuk enam siklus memuat revisi bersih dan tidak mencatat kegagalan. |
+
+Pemeriksaan ini tidak menambah bukti Linux atau Windows. Build MSVC dan eksekusi di Windows masih tertunda. Semua persyaratan lintas sistem tetap terbuka.

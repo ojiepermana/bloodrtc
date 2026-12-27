@@ -26823,6 +26823,22 @@
       "source_url": null
     },
     {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_verifikasi_macos_pada_09f7917",
+      "label": "Verifikasi macOS pada 09f7917",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "verifikasi macos pada 09f7917",
+      "rationale": "Hasil pengirim macOS hanya berlaku untuk pengukuran yang dijalankan. Build MSVC dan eksekusi Windows masih tertunda.",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L114",
+      "source_url": null
+    },
+    {
       "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_windows",
       "label": "Windows belum diuji",
       "_origin": "semantic",
@@ -26880,6 +26896,22 @@
       "norm_label": "checkpoint develop 0024",
       "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
       "source_location": "L3",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_fokus_macos_dari_09f7917",
+      "label": "Fokus macOS dari 09f7917",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "fokus macos dari 09f7917",
+      "rationale": "Pengguna menunda Linux dan Windows. Penerimaan tiga sistem tetap terbuka.",
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
+      "source_location": "L21",
       "source_url": null
     },
     {
@@ -160174,6 +160206,17 @@
     },
     {
       "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_verifikasi_macos_pada_09f7917",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md",
+      "source_location": "L114",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_doc",
       "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_linux",
       "relation": "references",
       "_origin": "semantic",
@@ -160449,6 +160492,17 @@
     },
     {
       "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_doc",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_fokus_macos_dari_09f7917",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
+      "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_doc",
       "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_develop",
       "relation": "references",
       "_origin": "semantic",
@@ -160478,6 +160532,17 @@
       "confidence_score": 1.0,
       "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
       "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_resume_report_fokus_macos_dari_09f7917",
+      "target": "docs_scope_0024_pengirim_pada_tiga_sistem_operasi_development_report_verifikasi_macos_pada_09f7917",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md",
+      "source_location": "L23",
       "weight": 1.0
     },
     {
@@ -174878,5 +174943,5 @@
       "source_file": "docs/specs/0026-pengukuran-kinerja-sesi.md"
     }
   ],
-  "built_at_commit": "88fed0772b2970f1164ba0292f10d01cdc5df076"
+  "built_at_commit": "09f7917d5f76016a23d2dbf95f38b27adba5f406"
 }

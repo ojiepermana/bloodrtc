@@ -17,3 +17,9 @@ Tahap Develop tetap terbuka. Berikutnya verifikasi build MSVC dan jalankan pengi
 Cabang main bersih saat dilanjutkan. Tujuh commit lokal hingga `88fed07` menyimpan implementasi dan bukti parsial. Rancangan tetap selesai. Pengujian sebelumnya memakai kontainer tanpa IPv6 non-loopback. Percobaan membuat bridge internal sempat berhenti sebelum kontainer uji berjalan karena engine Kiri berhenti. Pengguna kini mengizinkan Kiri menyala. Langkah berikutnya adalah menguji `--dual` dengan ULA di bridge sementara. Build MSVC dan eksekusi Windows tetap tertunda.
 
 [Pengujian bridge virtual](development-report.md#ac-3-dan-ac-5-ipv6-pada-bridge-virtual-linux) lulus pada keempat skenario. Rute menuju ULA lokal melalui lo membatasi bukti pada satu namespace. Kontainer dan jaringan uji sudah dihapus. Lanjutkan Develop dengan build MSVC dan pengujian langsung di Windows sesuai [daftar prasyarat](windows-cross.md). Verifikasi, ulasan dan uji akhir tetap tertunda.
+
+## Fokus macOS dari 09f7917
+
+Pengguna menunda Linux dan Windows. Delapan commit lokal dari `fd2f34f` sampai `09f7917` berada di main dengan direktori kerja bersih saat dilanjutkan. Rancangan yang sudah diterima tetap berlaku. Kode dan bukti lama dipertahankan. [Verifikasi macOS](development-report.md#verifikasi-macos-pada-09f7917) mencatat hasil khusus pengirim macOS dan batas pengukurannya.
+
+Penerimaan tiga sistem tetap terbuka. Tugas sender pada workflow mencakup ketiganya. Ulasan independen perlu mencakup seluruh perubahan sejak `76d91a8`, termasuk port Windows yang belum dijalankan. Uji akhir macOS mengikuti ulasan. Pengguna mengizinkan push seluruh perubahan setelah gate khusus macOS lulus. Astra menulis kode dan Sol ditunjuk untuk mengulasnya. Persetujuan ini tidak menyatakan dukungan Windows telah terbukti.

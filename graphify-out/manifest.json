@@ -1860,10 +1860,10 @@
     "semantic_hash": "91b7932c54696588972e6f381bbebe2f"
   },
   "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/development-report.md": {
-    "mtime": 1798385170.0278153,
-    "seen": 1798385214.3347049,
-    "ast_hash": "643ea77cace776d208b54cb77f372c93",
-    "semantic_hash": "643ea77cace776d208b54cb77f372c93"
+    "mtime": 1798412284.0204499,
+    "seen": 1798412333.500725,
+    "ast_hash": "7aa36b4867ccdc55db569c3c4f7d11d5",
+    "semantic_hash": "7aa36b4867ccdc55db569c3c4f7d11d5"
   },
   "scripts/platform-evidence.mjs": {
     "mtime": 1798383528.2575634,
@@ -1884,10 +1884,10 @@
     "semantic_hash": "2e624c6be4b175c1be6ef954e5ee84d9"
   },
   "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/resume-report.md": {
-    "mtime": 1798385170.0301406,
-    "seen": 1798385214.3347058,
-    "ast_hash": "062f3e71a3615851cc082d9bb15498a5",
-    "semantic_hash": "062f3e71a3615851cc082d9bb15498a5"
+    "mtime": 1798412332.159858,
+    "seen": 1798412333.500726,
+    "ast_hash": "ddbfbf7c018c7820211d460f73e2028e",
+    "semantic_hash": "ddbfbf7c018c7820211d460f73e2028e"
   },
   "native/platform.h": {
     "mtime": 1798384166.1988938,
