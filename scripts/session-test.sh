@@ -32,6 +32,21 @@ static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
     }
     return poll(fds, count, timeout);
 }
+#include <arpa/inet.h>
+static _Thread_local uint16_t unreachable;
+static _Thread_local int rejected;
+void brtc_unreachable(uint16_t port) { unreachable = port; }
+int32_t brtc_rejected(void) { return rejected; }
+static ssize_t fixture_sendto(int fd, const void *data, size_t size, int flags,
+                              const struct sockaddr *to, socklen_t len) {
+    if (unreachable && ntohs(((const struct sockaddr_in *)to)->sin_port) == unreachable) {
+        ++rejected;
+        errno = ENETUNREACH;
+        return -1;
+    }
+    return sendto(fd, data, size, flags, to, len);
+}
+#define sendto fixture_sendto
 #define poll fixture_poll
 #define pthread_cond_wait tracked_wait
 #define brtc_leave_callback real_leave
@@ -40,6 +55,7 @@ static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
 #define brtc_start real_start
 #define brtc_role real_role
 #include "provider.h"
+#undef sendto
 #undef poll
 #undef pthread_cond_wait
 #undef brtc_leave_callback
@@ -121,6 +137,8 @@ C
 cat >> transport.blood <<'BLOOD'
 
 priv extern service Fixture {
+    fn unreachable(port: u16) = "brtc_unreachable"
+    fn rejected() -> i32 = "brtc_rejected"
     fn callbacks() -> i32 = "brtc_callbacks"
     fn hold(n: Native) -> i32 = "brtc_hold"
     fn join_callers() -> i32 = "brtc_join_callers"
@@ -246,6 +264,33 @@ test "0006 fixture BUG-002 the first IO or local failure wins before the owner r
     provide { Rtc, Fixture } {
         order_failure(6, .LocalClose)?
         order_failure(5, .Io)?
+    }
+}
+
+test "0006 fixture BUG-004 only a failed active send terminates the session" {
+    provide { Rtc, Fixture } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let active = create(Config {}, .None)?
+        defer release(move active)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        let consent = secure_pair(mut s, mut active)?
+        assert Rtc.send(active.transport, loopback_peer(s), consent) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        Fixture.unreachable(local_port(other)?)
+        check(mut s, loopback_peer(other), Rtc.now(), .Candidate)?
+        assert Fixture.rejected() == 1 && phase(s) == .Connected
+        let request = peer_check("${s.local.ufrag}:peer", s.local.password, true)?
+        binding_packet(mut s, loopback_peer(other), request, Rtc.now())?
+        assert Fixture.rejected() == 2 && phase(s) == .Connected
+        check(mut s, loopback_peer(active), Rtc.now(), .Active)?
+        let packet = receive_binding(active, loopback_peer(s))?
+        assert std.bytes.load_u16_be(packet, 0) == 1
+        Fixture.unreachable(local_port(active)?)
+        s.ice.next_check = Rtc.now()
+        assert poll(mut s, 0)? is .Some(.Disconnected(.Io))
+        assert Fixture.rejected() == 3 && (try poll(mut s, 0)) is .Err(.Closed)
     }
 }
 

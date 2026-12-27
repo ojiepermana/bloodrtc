@@ -14,3 +14,7 @@ Semua perintah berikut keluar 0. Pemeriksaan akhir mencakup `blood check`, `bloo
 ## Perbaikan setelah ulasan
 
 Subagent fix6 (GPT-6.3 Astra high, dikonfirmasi metadata Codex) memperbaiki dua temuan mayor. Leader menambahkan regresi untuk keduanya dan satu tes observer. [BUG-001](bugs/BUG-001.md) dan [BUG-002](bugs/BUG-002.md) gagal sebelum perubahan dan lulus sesudahnya. [BUG-003](bugs/BUG-003.md) memeriksa tiga panggilan dengan observer aktif. Perintah verifikasi di atas kembali keluar 0 dengan 63/63 tes Blood, 7/7 tes penyedia di kedua mode dan enam skenario Chromium (7e5550f4-5fdf-432b-9fae-8c47b8ec3464). Tidak ada perubahan kontrak desain.
+
+## Jalur ICE alternatif
+
+Subagent fix6b (GPT-6.3 Astra high, metadata Codex) memisahkan kegagalan pengiriman kandidat dari galat permanen jalur aktif. [BUG-004](bugs/BUG-004.md) terkonfirmasi sebelum perbaikan lalu lulus. Semua perintah di atas kembali keluar 0. Hasil akhir pengembangan mencakup 63/63 tes Blood, 8/8 tes penyedia di kedua mode dan enam skenario Chromium (316acc13-3735-4c06-8759-b4b14217fba1).

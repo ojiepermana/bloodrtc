@@ -54,13 +54,18 @@ priv fn sign_binding(mut b: std.bytes.Bytes, password: str) needs { Rtc } fails 
     b.push_u32_be(crc)
 }
 
-priv fn respond(n: Native, endpoint: u64, password: str, id: [u8]) needs { Rtc } fails { DisconnectReason } {
+priv fn binding_response(endpoint: u64, password: str, id: [u8]) -> std.bytes.Bytes needs { Rtc } fails { DisconnectReason } {
     let b = stun_header(0x0101, id)
     b.push_u32_be(0x00200008)
     b.push_u16_be(1)
     b.push_u16_be(endpoint.to_u16() ^ 0x2112)
     b.push_u32_be((endpoint >> 16).to_u32() ^ 0x2112a442)
     sign_binding(mut b, password)?
+    b
+}
+
+priv fn respond(n: Native, endpoint: u64, password: str, id: [u8]) needs { Rtc } fails { DisconnectReason } {
+    let b = binding_response(endpoint, password, id)?
     if Rtc.send(n, endpoint, b) < 0 { fail .Io }
 }
 
@@ -122,8 +127,12 @@ priv fn check(mut s: Session, endpoint: u64, now: u64, purpose: CheckPurpose) ne
     b.push_u32_be(0x80290008)
     b.push_u64_be(s.ice.tie)
     sign_binding(mut b, s.remote.password)?
-    let sent = Rtc.send(s.transport, endpoint, b)
     // An unreachable address from SDP must not terminate another path.
+    let sent = if purpose == .Candidate {
+        Rtc.send_candidate(s.transport, endpoint, b)
+    } else {
+        Rtc.send(s.transport, endpoint, b)
+    }
     if sent < 0 && purpose == .Active { fail .Io }
     if sent <= 0 { return }
     if purpose == .Active && s.ice.confirmed {
@@ -244,12 +253,9 @@ priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) ne
         let username = "${s.local.ufrag}:${s.remote.ufrag}"
         let .Some(request) = authenticated(packet, s.local.password, username) else { return }
         if request.code != 0 || request.mapped { return }
-        let alternate = s.ice.active != 0 && endpoint != s.ice.active
-        try { respond(s.transport, endpoint, s.local.password, id)? } catch {
-            DisconnectReason.Io => { if alternate { return } else { fail .Io } },
-            reason => { fail reason }
-        }
-        if alternate {
+        if s.ice.active != 0 && endpoint != s.ice.active {
+            let reply = binding_response(endpoint, s.local.password, id)?
+            if Rtc.send_candidate(s.transport, endpoint, reply) < 0 { return }
             if request.nominated && !s.ice.candidates.contains(endpoint) {
                 if s.ice.candidates.len() == 16 {
                     let oldest = s.ice.candidates[0]
@@ -259,6 +265,7 @@ priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) ne
             }
             return
         }
+        respond(s.transport, endpoint, s.local.password, id)?
         if s.ice.active == 0 {
             select_initial(mut s, endpoint, now)
             reverse_check(mut s, now)?

@@ -199,7 +199,8 @@ int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, uint64_t *source, uin
     return (int32_t)n;
 }
 
-int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+static int32_t send_datagram(Transport *t, uint64_t dest, const uint8_t *data, size_t n,
+                             int fatal) {
     struct sockaddr_in a = {
         .sin_family = AF_INET, .sin_port = htons((uint16_t)dest),
         .sin_addr.s_addr = htonl((uint32_t)(dest >> 16))
@@ -211,9 +212,20 @@ int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
     }
     ssize_t r = sendto(t->fd, data, n, 0, (struct sockaddr *)&a, sizeof(a));
     int transient = r < 0 && (errno == EAGAIN || errno == ENOBUFS || errno == EINTR);
-    int result = transient ? 0 : r == (ssize_t)n ? 1 : io_failure(t);
+    int result;
+    if (r == (ssize_t)n) result = 1;
+    else if (transient) result = 0;
+    else result = fatal ? io_failure(t) : -1;
     pthread_mutex_unlock(&lifecycle);
     return result;
+}
+
+int32_t brtc_send(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+    return send_datagram(t, dest, data, n, 1);
+}
+
+int32_t brtc_send_candidate(Transport *t, uint64_t dest, const uint8_t *data, size_t n) {
+    return send_datagram(t, dest, data, n, 0);
 }
 
 int32_t brtc_random(uint8_t *out, size_t n) { return RAND_bytes_ex(NULL, out, n, 0); }
