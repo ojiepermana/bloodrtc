@@ -54,6 +54,12 @@ Batas keluar ada di `negotiated.peer_max_message_size`. Tanpa atribut ukuran pad
 
 Untuk menguji [pertukaran pesan](docs/specs/0016-pesan-teks-dan-biner.md) saja setelah menyiapkan browser, jalankan `node scripts/browser-ipv4.mjs --messages`.
 
+## Pemulihan dan urutan pesan
+
+Terus panggil `poll` selama sesi aktif agar [SCTP](native/sctp.c) dapat memproses konfirmasi dan mengirim ulang fragmen yang hilang. Jika ruang penerima habis, pengirim membatasi penjajakan hingga satu fragmen. Anda tidak perlu mengantrekan pesan yang sama lagi. Penutupan sesi dapat membatalkan kiriman yang belum dikonfirmasi.
+
+Urutan berlaku per kanal. Misalnya, klik pada `input` dapat tiba sebelum gerakan yang hilang pada `mouse`. Setelah peer melewati data melalui `FORWARD-TSN` yang disepakati, aplikasi hanya menerima pesan yang utuh. [Uji paket](scripts/sctp_test.c) memeriksa celah, duplikat dan pembukaan kembali ruang penerima. [Uji dua sesi](scripts/video-test.sh) menghilangkan satu fragmen dan memeriksa urutan panggilan balik.
+
 ## Menutup sesi
 
 Satu pemilik menjalankan I/O. Pasang `defer release(move session)` segera setelah `create` berhasil. Pemilik boleh memanggil `close(mut session)` berulang kali. Hasil `Complete` berarti callback sudah kembali, antrean dibuang dan port UDP sudah dilepas. Sesi yang ditutup sebelum `answer` berhasil tidak mengirim pemberitahuan.
