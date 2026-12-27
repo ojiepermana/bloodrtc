@@ -136,6 +136,7 @@ priv fn remember(mut ice: Ice, move tx: Check) {
 }
 
 priv fn check(mut s: Session, endpoint: Endpoint, now: u64, purpose: CheckPurpose) needs { Rtc } fails { DisconnectReason } {
+    if !peer_allowed(s, endpoint.ip) { return }
     let id = Vec.filled<u8>(12, 0)
     if Rtc.random(mut id) != 1 { fail .Protection }
     let username = "${s.remote.ufrag}:${s.local.ufrag}"
@@ -254,6 +255,7 @@ priv fn nominate(mut ice: Ice, endpoint: Endpoint, now: u64) {
 }
 
 priv fn select_initial(mut s: Session, endpoint: Endpoint, now: u64) {
+    if !peer_allowed(s, endpoint.ip) { return }
     s.ice.generation += 1
     s.ice.pending.clear()
     s.ice.last_sent = Map.new<Endpoint, u64>()
@@ -267,6 +269,7 @@ priv fn select_initial(mut s: Session, endpoint: Endpoint, now: u64) {
 
 priv fn promote(mut s: Session, index: u64, verified: u64) needs { Rtc } {
     let entry = s.ice.nominations[index].clone()
+    if !peer_allowed(s, entry.endpoint.ip) { return }
     // The I/O owner switches the route and its consent in one turn. The
     // handshake deadline and the established media and SCTP state survive.
     clear_nominations(mut s.ice)
@@ -350,7 +353,7 @@ priv fn hello_fragment(mut hello: Hello, record: [u8], client: bool) -> Option<V
 
 // Only the first accepted Hello can choose a verified alternate.
 priv fn accept_dtls_source(mut s: Session, source: Endpoint, now: u64) -> bool {
-    if source.port == 0 || !usable(source.ip, s.dual) || s.ice.active.port == 0 { return false }
+    if source.port == 0 || !peer_allowed(s, source.ip) || s.ice.active.port == 0 { return false }
     if source == s.ice.active { return true }
     if s.ice.dtls_rx_seen || s.protected || s.phase != .Securing { return false }
     expire_nominations(mut s.ice, now)
@@ -469,7 +472,7 @@ priv fn authenticated(data: [u8], password: str, username: str) -> Option<Bindin
 priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u64) needs { Rtc } fails { DisconnectReason } {
     if s.phase is .Closed | .Closing | .Bound { return }
     deadlines(s, now)?
-    if packet.len() < 20 || endpoint.port == 0 || !usable(endpoint.ip, s.dual) { return }
+    if packet.len() < 20 || endpoint.port == 0 || !peer_allowed(s, endpoint.ip) { return }
     expire_nominations(mut s.ice, now)
     let kind = std.bytes.load_u16_be(packet, 0)
     let id = packet[8..20]

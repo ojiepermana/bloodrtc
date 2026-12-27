@@ -27,6 +27,14 @@ priv fn usable(ip: IpAddress, dual: bool) -> bool {
     ip.a != 0 || ip.b != 0 || ip.c != 0 || ip.bits == 1
 }
 
+// SDP parsing and UDP receive both normalize IPv4-mapped addresses to IPv4.
+priv fn peer_allowed(s: Session, ip: IpAddress) -> bool {
+    if !usable(ip, s.dual) { return false }
+    if !s.config.tailscale_only { return true }
+    if ip.v6 == 0 { return (ip.bits & 0xffc00000) == 0x64400000 }
+    ip.a == 0xfd7a115c && ip.b >> 16 == 0xa1e0
+}
+
 pub fn ipv4(text: str) -> IpAddress fails { RtcError } {
     let pieces = text.split(".")
     if pieces.len() != 4 { fail .NoAddress }

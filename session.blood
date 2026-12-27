@@ -132,7 +132,7 @@ pub linear struct Session {
 /// Poll and send on one owner. Always defer release(move session), even
 /// when calling close earlier to wait for the UDP port to be released.
 pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs { Rtc } fails { RtcError } {
-    if config.tailscale_only || (config.mtu != 0 && config.mtu <= 40) {
+    if config.mtu != 0 && config.mtu <= 40 {
         fail .InvalidConfig
     }
     let effective = config
@@ -180,6 +180,13 @@ pub fn set_preferred_codec(mut s: Session, codec: VideoCodec) fails { RtcError }
 pub fn set_prefer_h265_main10(mut s: Session, enabled: bool) fails { RtcError } {
     if s.phase != .Bound { fail .WrongState }
     s.config.prefer_h265_main10 = enabled
+}
+
+/// Restrict remote peers to 100.64.0.0/10 and fd7a:115c:a1e0::/48.
+/// A successful answer freezes this choice. Local addresses are independent.
+pub fn set_tailscale_only(mut s: Session, enabled: bool) fails { RtcError } {
+    if s.phase != .Bound { fail .WrongState }
+    s.config.tailscale_only = enabled
 }
 
 pub fn phase(s: Session) -> Phase needs { Rtc } {
@@ -352,6 +359,8 @@ pub fn release(move s: Session) needs { Rtc } {
 
 priv fn deadlines(s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
     if phase(s) is .Closing | .Closed { fail .LocalClose }
+    // Media, reports and DTLS all pass this gate before using the active route.
+    if s.config.tailscale_only && s.ice.active.port != 0 && !peer_allowed(s, s.ice.active.ip) { fail .Io }
     // A successful candidate check can start both clocks together. Once
     // confirmed, a stalled handshake owns the earlier or equal deadline.
     if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until &&
@@ -391,7 +400,7 @@ priv fn flush_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
         // Only the opening client flight can go to more than one address.
         if s.client != 0 && !s.protected && !s.ice.dtls_rx_seen {
             for entry in s.ice.nominations {
-                if entry.verified_ms is .Some(at) && now >= at && now - at < 30000 && usable(entry.endpoint.ip, s.dual) {
+                if entry.verified_ms is .Some(at) && now >= at && now - at < 30000 && peer_allowed(s, entry.endpoint.ip) {
                     let _ = Rtc.send_candidate(s.transport, entry.endpoint, packet)
                 }
             }
@@ -461,7 +470,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     let now = Rtc.now()
     deadlines(s, now)?
     let event: Option<Event> = .None
-    if count > 0 {
+    if count > 0 && peer_allowed(s, source.ip) {
         let first = s.incoming[0]
         let n = count.to_u64()
         if first <= 3 {
