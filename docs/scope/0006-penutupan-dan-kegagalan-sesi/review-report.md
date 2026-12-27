@@ -46,3 +46,34 @@ Aktivasi sesudah penyusunan SDP dan pelepasan oleh satu pemilik mendukung AC-1 d
 ## Test coverage
 
 Tinjauan statis mencakup diff, 13 berkas, [spesifikasi 0006](../../specs/0006-penutupan-dan-kegagalan-sesi.md), tes kedaluwarsa 0004 dan [hasil eksekusi pengembang](development-report.md). Skenario reproduksi di atas berasal dari penelusuran kode. Pengembang mencatat 62 tes Blood, lima tes penyedia sementara dalam dua mode dan enam skenario Chromium. Cakupan meliputi koreksi SDP, kegagalan aktivasi, penutupan dari callback, token lama, antrean serta bind ulang. Dua jalur regresi AC-2 dan urutan observer memerlukan pemeriksaan tambahan.
+
+## Tinjauan ulang independen pada `fd6aa77`
+
+**Reviewed by**: Codex, subagent `review6b` (penulis kode dan tes `gpt-6.3-astra`)
+
+**Scope**: 17 berkas pada `main`, dari `6498612` sampai `fd6aa77`, termasuk perbaikan setelah `638bdcf`.
+
+**Verdict**: Changes requested
+
+### Summary
+
+Ketiga temuan awal sudah ditangani. Perbaikan urutan galat I/O memperkenalkan regresi pada pemilihan jalur ICE. Kegagalan mengirim ke satu calon kini dapat memutus sesi yang jalur aktifnya masih sehat.
+
+### Major
+
+#### 🟠 Kegagalan kirim ke calon ICE menutup seluruh sesi, `native/transport.c:214`
+
+**Problem**: `brtc_send` memanggil `io_failure` untuk setiap kegagalan permanen `sendto`. Fungsi itu langsung mencatat `STOP_IO` di baris 86. Jika pemeriksaan calon B menghasilkan `ENETUNREACH`, `ice.blood:125` sampai baris 128 mengabaikan galat sesuai kontrak calon. Namun tanda berhenti sudah aktif. Pengiriman ke A ikut ditolak di `native/transport.c:208` dan `dispatch` menyelesaikan sesi dengan `Disconnected(Io)` di `session.blood:492`. Balasan ke alamat alternatif di `ice.blood:249` mengalami masalah serupa.
+
+**Why it matters**: Satu alamat tanpa rute dalam tawaran dengan beberapa kandidat dapat menggagalkan pemilihan jalur lain atau memutus panggilan yang sudah terhubung. Sebelum perubahan ini, pemeriksaan calon yang gagal tetap mengizinkan penggunaan jalur aktif.
+
+**Suggested fix**: Beri penyedia informasi apakah kegagalan kirim pada tujuan itu fatal bagi sesi. Pertahankan pencatatan atomik untuk jalur aktif. Tambahkan simulasi `sendto` yang gagal hanya untuk calon B. Periksa bahwa A tetap menerima paket, sesi tetap berjalan dan galat permanen berikutnya pada A menghasilkan tepat satu `Disconnected(Io)`.
+
+### Strengths
+
+* Pemilik melepaskan transport sesudah callback terminal selesai. Penunggu memeriksa token kembali setelah bangun sehingga handle lama aman dipakai ulang.
+* Kedua API polling kini mengambil alasan tertunda dari satu tempat. Pengambilan mengosongkan slot sebelum handler dipanggil.
+
+### Test coverage
+
+Tinjauan statis mencakup AC-1 sampai AC-4, diff lengkap dan [hasil verifikasi pengembang](development-report.md). `git diff --check` lulus. Saya menelusuri BUG-001 di `session_tests.blood` dan kedua urutan BUG-002 serta urutan observer BUG-003 di `scripts/session-test.sh`. Tes tersebut memeriksa pengambilan satu alasan setelah dua kali tutup, persaingan dua penutup dengan galat baca, dan pembatalan handler biasa sesudah observer meminta tutup. Tes kandidat yang ada memakai alamat loopback yang dapat dijangkau. Reproduksi kegagalan kirim di atas berasal dari penelusuran kode.
