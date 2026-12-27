@@ -194,3 +194,24 @@ test "0008 AC-3 AC-4 invalid HVCC and oversized VPS leave queued packets intact"
         assert send_video(mut s, exact)? == 2048 && s.video_queue.len() == 2048
     }
 }
+
+test "0008 AC-2 reject malformed or duplicate DON and normalize valid fmtp" {
+    provide { Rtc } {
+        let config = Config { preferred_codec: .H265, prefer_h265_main10: true }
+        for field in ["sprop-max-don-diff", "sprop-max-don-diff=0=2",
+                      "sprop-max-don-diff=0; sprop-max-don-diff = 0", "profile-id=2"] {
+            let s = create(config, .None)?
+            defer release(move s)
+            let offer = hevc_offer().replace("profile-id=2", "profile-id=2;$field")
+            let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+            assert a.negotiated.video.pt == 108 && a.negotiated.video.h265_profile_id is .Some(1)
+            assert !a.sdp.contains("a=fmtp:110 ")
+        }
+        let valid = create(config, .None)?
+        defer release(move valid)
+        let spaced = hevc_offer().replace("profile-id=2", "profile-id = 2 ; sprop-max-don-diff = 0 ")
+        let b = answer(mut valid, spaced, [ipv4("127.0.0.1")?])?
+        assert b.negotiated.video.pt == 110
+        assert b.sdp.contains("a=fmtp:110 profile-id=2;sprop-max-don-diff=0;level-id=120\r\n")
+    }
+}
