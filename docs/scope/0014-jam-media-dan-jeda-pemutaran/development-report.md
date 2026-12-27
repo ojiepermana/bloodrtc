@@ -16,3 +16,7 @@ Perintah `scripts/video-test.sh --main10` menjalankan dua sesi lewat UDP IPv4 lo
 ## Regresi
 
 `blood check`, `blood lint`, `BLOOD_NO_VERDICT_CACHE=1 blood test`, penerima, lima tes C transport, pembanding C SDP dan `git diff --check` semuanya keluar 0. Seluruh 112 tes Blood dieksekusi. [Tes jam](../../../media_clock_tests.blood) juga mencakup acuan masa depan, pembungkusan RTP, ambang RTT, PLI, FIR dan NACK. Lint memberi saran lama tentang ukuran VideoFrame. Pengujian menilai petunjuk pada paket. Browser menentukan waktu tampil sebenarnya.
+
+## Verifikasi setelah ulasan
+
+[BUG-001](bugs/BUG-001.md) menambahkan satu regresi untuk pembaruan ICE dalam milidetik yang sama. Sesudah perbaikan, perintah di atas lulus lagi dengan 113 dari 113 tes Blood tanpa cache, 16 tes penerima termasuk Main 10, lima tes transport dan pembanding SDP. Seluruh kriteria tetap terpenuhi.

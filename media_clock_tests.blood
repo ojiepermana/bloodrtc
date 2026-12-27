@@ -69,3 +69,34 @@ test "0014 AC-3 AC-4 isolate pressure signals and restore the baseline without a
         assert s.playout_delay == 10
     }
 }
+
+test "0014 AC-4 same millisecond ICE renewal preserves the last usable RTT for recovery" {
+    provide { Rtc } {
+        let s = feedback_session()?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let active = loopback_peer(peer)
+        let local = loopback_peer(s)
+        let request = peer_check("${s.local.ufrag}:peer", s.local.password, true)?
+        binding_packet(mut s, active, request, 1000)?
+        let _ = receive_binding(peer, local)?
+        let first = receive_binding(peer, local)?
+        s.rr_rtt_ms = .Some(60.0)
+        let success = peer_success(first.view_of()[8..20], s.remote.password, local)?
+        binding_packet(mut s, active, success, 1012)?
+        assert (stats(s).rtt_ms ?? -1.0) == 12.0
+        s.pacer.queue_delay_ms = 40.0
+        update_video_playout(mut s, Rtc.media_now_ns())
+        assert s.playout_delay == 14
+        s.pacer.queue_delay_ms = 0.0
+        let due = s.ice.next_check
+        reverse_check(mut s, due)?
+        let second = receive_binding(peer, local)?
+        let renewed = peer_success(second.view_of()[8..20], s.remote.password, local)?
+        binding_packet(mut s, active, renewed, due)?
+        assert stats(s).consent_until is .Some(expiry) && expiry == due + 30000
+        update_video_playout(mut s, Rtc.media_now_ns() + 3000000001)
+        assert s.playout_delay == 2 && (stats(s).rtt_ms ?? -1.0) == 12.0
+    }
+}
