@@ -1,4 +1,4 @@
-# 0008. Pengiriman H.265 dan Main10 · in-progress
+# 0008. Pengiriman H.265 dan Main10 · done
 
 [Indeks scope](index.md) · Media dan umpan balik · Fase 3. Video
 
@@ -16,6 +16,6 @@ Aplikasi dapat mengutamakan H.265 (HEVC) dan profil Main10 sebelum menjawab. Pen
 * [x] Verifikasi · `/check verify Pengiriman H.265 dan Main10`
 * [x] Uji · `/test Pengiriman H.265 dan Main10`
 
-[Spesifikasi 0008](../specs/0008-pengiriman-h265-dan-main10.md)
+[Spesifikasi 0008](../specs/0008-pengiriman-h265-dan-main10.md) · [Pemaket](../../video.blood) · [Verifikasi](0008-pengiriman-h265-dan-main10/development-report.md) · [Ulasan](0008-pengiriman-h265-dan-main10/review-report.md) · [Hasil uji](0008-pengiriman-h265-dan-main10/test-report.md)
 
 [Sebelumnya 0007. Pengiriman H.264](0007-pengiriman-h264.md) · [Berikutnya 0009. Laporan RTCP dan permintaan keyframe](0009-laporan-rtcp-dan-permintaan-keyframe.md)
