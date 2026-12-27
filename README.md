@@ -72,6 +72,14 @@ cc -std=c11 -I.rtc-deps/include -Wall -Wextra -Werror scripts/transport_test.c \
 .blood/transport_test
 ```
 
+## Membaca laporan RTCP dan meminta keyframe
+
+Setelah paket RTP pertama berhasil dikirim, sesi mengirim SR untuk sumber itu lalu mengulanginya setiap 500 ms selama aplikasi memanggil `poll`. SR video dan audio yang jatuh tempo bersamaan memakai waktu NTP yang sama. Jam RTP masing-masing maju 90 dan 48 tick per milidetik. Setelah jeda panjang, sesi mengirim satu laporan per sumber yang jatuh tempo.
+
+`stats(session).rtt_ms` memakai RTT ICE sampai RR merujuk salah satu dari 64 SR video terakhir yang berhasil dikirim. Blok untuk sumber lain dan selisih waktu yang tidak masuk akal mempertahankan sampel terakhir. Jumlah `rr_received` dapat bertambah meski RTT tetap.
+
+Jika SDP mengizinkan PLI atau FIR, tangani `RequestKeyframe` dengan meminta encoder menghasilkan gambar acuan baru. Aplikasi tetap mengirim gambar lewat `send_video`. Kedua jenis permintaan berbagi jeda 300 ms. Permintaan selama jeda tidak diputar ulang. `pli_count` dan `fir_count` menghitung tiap jenis yang sah sekali per datagram, termasuk yang tertahan oleh jeda. Pengulangan nomor FIR terakhir dari peminta yang sama untuk video itu tidak dihitung.
+
 ## Mengirim H.264
 
 Saat sesi masih `Bound`, aplikasi dapat memanggil `set_preferred_codec(mut session, .H264)?`. H.264 mode 1 sudah menjadi pilihan awal. Sesuaikan encoder dengan `negotiated.video.profile_level_id`. Setelah `Connected`, kirim satu gambar lengkap lewat [send_video](video.blood).

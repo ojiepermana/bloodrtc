@@ -9,11 +9,11 @@ Laporan kontrol RTCP menghubungkan waktu kirim dengan laporan penerima. Penerima
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Laporan RTCP dan permintaan keyframe`
-* [ ] Kembangkan · `/develop Laporan RTCP dan permintaan keyframe`
-    * [ ] Terbitkan laporan untuk tiap sumber aktif dan perbarui RTT dari laporan penerima yang cocok. (AC-1, AC-2)
-    * [ ] Batasi permintaan keyframe dari PLI dan FIR serta abaikan FIR berulang. (AC-3)
-    * [ ] Saring sumber laporan dan tolak datagram rusak tanpa menerapkan sebagian isinya. (AC-2, AC-4)
-* [ ] Verifikasi · `/check verify Laporan RTCP dan permintaan keyframe`
+* [x] Kembangkan · `/develop Laporan RTCP dan permintaan keyframe`
+    * [x] Terbitkan laporan untuk tiap sumber aktif dan perbarui RTT dari laporan penerima yang cocok. (AC-1, AC-2)
+    * [x] Batasi permintaan keyframe dari PLI dan FIR serta abaikan FIR berulang. (AC-3)
+    * [x] Saring sumber laporan dan tolak datagram rusak tanpa menerapkan sebagian isinya. (AC-2, AC-4)
+* [x] Verifikasi · `/check verify Laporan RTCP dan permintaan keyframe`
 * [ ] Uji · `/test Laporan RTCP dan permintaan keyframe`
 
 [Spesifikasi 0009](../specs/0009-laporan-rtcp-dan-permintaan-keyframe.md)
