@@ -16,17 +16,35 @@
 #include <srtp2/srtp.h>
 #include <zlib.h>
 
+enum { MAX_SOURCES = 16, REPLAY_WINDOW = 64, CONTROL_TRAILER = 4 + 10 };
+
+typedef struct {
+    uint32_t ssrc;
+    uint32_t newest;
+    uint64_t seen;
+} ControlSource;
+
 typedef struct {
     int fd;
     uint16_t port;
     SSL *ssl;
     srtp_t tx, rx;
+    uint32_t senders[MAX_SOURCES];
+    ControlSource receivers[MAX_SOURCES];
+    size_t sender_count, receiver_count;
 } Transport;
 
 uint64_t brtc_now(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+uint64_t brtc_ntp(void) {
+    struct timespec t;
+    if (clock_gettime(CLOCK_REALTIME, &t)) return 0;
+    return (((uint64_t)t.tv_sec + 2208988800ULL) << 32) |
+           (((uint64_t)t.tv_nsec << 32) / 1000000000);
 }
 
 void brtc_free(Transport *t) {
@@ -169,15 +187,31 @@ static int outcome(SSL *ssl, int n) {
         case SSL_ERROR_WANT_READ:
         case SSL_ERROR_WANT_WRITE: return 0;
         case SSL_ERROR_ZERO_RETURN: return -2;
-        default:
-            return ERR_GET_REASON(ERR_peek_last_error()) == SSL_R_PEER_DID_NOT_RETURN_A_CERTIFICATE ? -3 : -1;
+        default: return -1;
     }
 }
 
 int32_t brtc_handshake(Transport *t) {
+    SSL *ssl = t->ssl;
     ERR_clear_error();
-    if (DTLSv1_handle_timeout(t->ssl) < 0) return -1;
-    return outcome(t->ssl, SSL_do_handshake(t->ssl));
+    if (DTLSv1_handle_timeout(ssl) < 0) return -1;
+    int result = outcome(ssl, SSL_do_handshake(ssl));
+    if (result != -1) return result;
+    // An empty client Certificate has a dedicated OpenSSL error. A server
+    // omitting its Certificate instead fails the client state transition,
+    // or the length check if the certificate list was explicitly empty.
+    // A certificate-less OpenSSL server can also send handshake_failure
+    // instead of ServerHello. At that point it offered no peer identity.
+    int reason = ERR_GET_REASON(ERR_peek_last_error());
+    OSSL_HANDSHAKE_STATE state = SSL_get_state(ssl);
+    if (reason == SSL_R_PEER_DID_NOT_RETURN_A_CERTIFICATE ||
+        reason == SSL_R_NO_CERTIFICATES_RETURNED ||
+        reason == SSL_R_SSLV3_ALERT_NO_CERTIFICATE ||
+        (state == TLS_ST_CW_CLNT_HELLO && reason == SSL_R_SSLV3_ALERT_HANDSHAKE_FAILURE) ||
+        (state == TLS_ST_CR_CERT && reason == SSL_R_LENGTH_MISMATCH) ||
+        ((state == TLS_ST_CR_SRVR_HELLO || state == TLS_ST_SW_SRVR_DONE) &&
+         reason == SSL_R_UNEXPECTED_MESSAGE)) return -3;
+    return -1;
 }
 
 int32_t brtc_peer(Transport *t, uint8_t *out, size_t cap) {
@@ -185,11 +219,13 @@ int32_t brtc_peer(Transport *t, uint8_t *out, size_t cap) {
 }
 
 int32_t brtc_read(Transport *t, uint8_t *out, size_t cap) {
+    if (!t->tx || !t->rx) return -1;
     ERR_clear_error();
     return outcome(t->ssl, SSL_read(t->ssl, out, (int)cap));
 }
 
 int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
+    if (!t->tx || !t->rx) return 0;
     ERR_clear_error();
     return SSL_write(t->ssl, data, (int)n) == (int)n;
 }
@@ -204,17 +240,20 @@ static int context(srtp_t *dst, int outbound, uint8_t *key) {
     srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(&p.rtcp);
     p.ssrc.type = outbound ? ssrc_any_outbound : ssrc_any_inbound;
     p.key = key;
-    p.window_size = 64;
+    p.window_size = REPLAY_WINDOW;
     return srtp_create(dst, &p) == srtp_err_status_ok;
 }
 
 // RFC 5764 section 4.2. Never expose exporter bytes across the ABI.
 int32_t brtc_install(Transport *t) {
+    if (t->tx || t->rx || !SSL_is_init_finished(t->ssl) ||
+        !SSL_get0_peer_certificate(t->ssl)) return 0;
     const SRTP_PROTECTION_PROFILE *p = SSL_get_selected_srtp_profile(t->ssl);
     if (!p || p->id != SRTP_AES128_CM_SHA1_80) return 0;
     pthread_once(&once, init_srtp);
     const char label[] = "EXTRACTOR-dtls_srtp";
     uint8_t material[60], keys[2][30];
+    srtp_t tx = NULL, rx = NULL;
     int ok = initialized && SSL_export_keying_material(t->ssl, material, sizeof(material),
                                                         label, sizeof(label)-1, NULL, 0, 0);
     if (ok) {
@@ -223,20 +262,141 @@ int32_t brtc_install(Transport *t) {
             memcpy(keys[i]+16, material + 32 + i*14, 14);
         }
         int server = SSL_is_server(t->ssl);
-        ok = context(&t->tx, 1, keys[server]) && context(&t->rx, 0, keys[!server]);
+        ok = context(&tx, 1, keys[server]) && context(&rx, 0, keys[!server]);
     }
     OPENSSL_cleanse(material, sizeof(material));
     OPENSSL_cleanse(keys, sizeof(keys));
-    return ok;
+    if (!ok) {
+        if (tx) srtp_dealloc(tx);
+        if (rx) srtp_dealloc(rx);
+        return 0;
+    }
+    t->tx = tx;
+    t->rx = rx;
+    return 1;
+}
+
+static uint32_t word(const uint8_t *p) {
+    uint32_t v;
+    memcpy(&v, p, sizeof(v));
+    return ntohl(v);
+}
+
+// A libSRTP wildcard context creates a stream per SSRC. Bound that list
+// before entering the provider. RTP and RTCP share each outbound stream.
+static int32_t protect(Transport *t, uint8_t *packet, size_t cap, int32_t n, int control) {
+    size_t room = control ? SRTP_MAX_SRTCP_TRAILER_LEN : SRTP_MAX_TRAILER_LEN;
+    if (!t->tx || n < (control ? 8 : 12) || n > 65535 ||
+        (size_t)n + room > cap || packet[0] >> 6 != 2) return -1;
+    uint32_t sender = word(packet + (control ? 4 : 8));
+    size_t i = 0;
+    while (i < t->sender_count && t->senders[i] != sender) i++;
+    if (i == MAX_SOURCES) return -1;
+    int len = n;
+    srtp_err_status_t result = control ? srtp_protect_rtcp(t->tx, packet, &len)
+                                       : srtp_protect(t->tx, packet, &len);
+    if (result != srtp_err_status_ok) return -1;
+    if (i == t->sender_count) t->senders[t->sender_count++] = sender;
+    return len;
 }
 
 int32_t brtc_protect(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
-    int len = n;
-    if (!t->tx || n < 12 || (size_t)n + SRTP_MAX_TRAILER_LEN > cap) return -1;
-    return srtp_protect(t->tx, packet, &len) == srtp_err_status_ok ? len : -1;
+    return protect(t, packet, cap, n, 0);
+}
+
+int32_t brtc_protect_control(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
+    return protect(t, packet, cap, n, 1);
+}
+
+// SDES chunks end with a zero item and zero padding to the next word.
+// Their outer RTCP length alone cannot detect a truncated item or chunk.
+static int valid_sdes(const uint8_t *p, size_t n, size_t chunks) {
+    size_t at = 4;
+    for (size_t i = 0; i < chunks; i++) {
+        if (n - at < 8) return 0;
+        at += 4; // SSRC or CSRC
+        while (at < n && p[at]) {
+            if (n - at < 2 || p[at + 1] > n - at - 2) return 0;
+            at += 2 + p[at + 1];
+        }
+        if (at == n) return 0;
+        do {
+            if (p[at++]) return 0;
+        } while (at % 4);
+    }
+    return at == n;
+}
+
+static int valid_bye(const uint8_t *p, size_t n, size_t sources) {
+    size_t at = 4 + 4 * sources;
+    if (at >= n) return at == n;
+    at += 1 + p[at]; // optional reason
+    if (at > n || n - at > 3) return 0;
+    while (at < n) if (p[at++]) return 0;
+    return 1;
+}
+
+// Check the whole compound envelope before admitting a sender or a report.
+// Feedback interpretation belongs to the session, after authentication.
+static int valid_control(const uint8_t *p, size_t n) {
+    while (n) {
+        if (n < 4 || p[0] >> 6 != 2 || p[1] < 192 || p[1] > 223) return 0;
+        size_t size = (((size_t)p[2] << 8) + p[3] + 1) * 4;
+        if (size > n) return 0;
+        size_t body = size;
+        if (p[0] & 32) {
+            size_t pad = p[size - 1];
+            if (size != n || !pad || pad % 4 || pad > size - 4) return 0;
+            body -= pad;
+        }
+        size_t count = p[0] & 31;
+        if (body < 8 ||
+            (p[1] == 200 && body != 28 + 24 * count) ||
+            (p[1] == 201 && body != 8 + 24 * count) ||
+            (p[1] == 202 && !valid_sdes(p, body, count)) ||
+            (p[1] == 203 && !valid_bye(p, body, count)) ||
+            (p[1] == 204 && body < 12) ||
+            ((p[1] == 205 || p[1] == 206) && body < 12) ||
+            (p[1] == 205 && count == 1 && body < 16) ||
+            (p[1] == 205 && count == 15 && body < 24) ||
+            (p[1] == 206 && count == 1 && body != 12) ||
+            (p[1] == 206 && count == 4 && (body < 20 || (body - 12) % 8))) return 0;
+        p += size;
+        n -= size;
+    }
+    return 1;
 }
 
 int32_t brtc_control(Transport *t, uint8_t *packet, size_t n) {
+    if (!t->rx || n < 8 + CONTROL_TRAILER || n > 65535 ||
+        (n - CONTROL_TRAILER) % 4) return 0;
+    uint32_t sender = word(packet + 4);
+    uint32_t index = word(packet + n - CONTROL_TRAILER) & 0x7fffffff;
+    size_t i = 0;
+    while (i < t->receiver_count && t->receivers[i].ssrc != sender) i++;
+    if (i == MAX_SOURCES) return 0;
+    // libSRTP's policy window_size applies only to RTP. Its SRTCP replay
+    // database has 128 entries and commits before RTCP parsing. Keep the
+    // narrower session window across rejected authenticated compounds.
+    ControlSource source = t->receivers[i];
+    if (index > source.newest) {
+        uint32_t advance = index - source.newest;
+        source.seen = advance >= REPLAY_WINDOW ? 0 : source.seen << advance;
+        source.newest = index;
+    }
+    uint32_t age = source.newest - index;
+    if (age >= REPLAY_WINDOW || (source.seen & (UINT64_C(1) << age))) return 0;
     int len = (int)n;
-    return t->rx && n >= 22 && srtp_unprotect_rtcp(t->rx, packet, &len) == srtp_err_status_ok;
+    if (srtp_unprotect_rtcp(t->rx, packet, &len) != srtp_err_status_ok) return 0;
+    if (!valid_control(packet, (size_t)len)) {
+        // Undo the provider's speculative replay advance. Accepted history
+        // remains in receivers[] even after the provider recreates a stream.
+        srtp_remove_stream(t->rx, htonl(sender));
+        return 0;
+    }
+    source.ssrc = sender;
+    source.seen |= UINT64_C(1) << age;
+    t->receivers[i] = source;
+    if (i == t->receiver_count) t->receiver_count++;
+    return len;
 }

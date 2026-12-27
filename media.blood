@@ -1,0 +1,112 @@
+namespace bloodrtc
+
+// Only protected datagrams enter the media queues. The provider owns the
+// rollover counters and shares each sender's SSRC with its control stream.
+priv fn protect_media(mut s: Session, len: u64) -> Vec<u8> needs { Rtc } fails { RtcError } {
+    let protected = Rtc.protect(s.transport, mut s.outgoing, len.to_i32())
+    if protected <= 0 {
+        send_failed(mut s, .Protection)
+        fail .Protection
+    }
+    s.outgoing.slice(0, protected.to_u64())
+}
+
+/// Submit one encoded Opus packet. Its timestamp is the first sample
+/// on the 48 kHz RTP clock. The caller may reuse the bytes on return.
+pub fn send_audio(mut s: Session, opus: [u8], timestamp_48khz: u32) needs { Rtc } fails { RtcError } {
+    live(s)?
+    if opus.len() == 0 { fail .InvalidAudio }
+    if opus.len() > 1200 { fail .TooLarge }
+    ready(mut s)?
+    let .Some(pt) = s.negotiated.audio_pt else { fail .Disabled }
+    if !s.negotiated.audio_enabled { fail .Disabled }
+    if s.audio_queue.len() >= 64 { fail .QueueFull }
+    s.outgoing[0] = 0x80
+    s.outgoing[1] = pt | (if s.audio_started { 0u8 } else { 128u8 })
+    s.outgoing.put_u16_be(2, s.audio_sequence)
+    s.outgoing.put_u32_be(4, timestamp_48khz)
+    s.outgoing.put_u32_be(8, s.audio_ssrc)
+    let len = 12 + std.slice.copy_bytes(mut s.outgoing.slice_mut(12, 12 + opus.len()), opus)
+    let packet = protect_media(mut s, len)?
+    s.audio_sequence = (s.audio_sequence.to_u32() + 1).to_u16()
+    s.audio_started = true
+    s.audio_queue.push(move packet)
+}
+
+priv fn flush_audio(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    for packet in s.audio_queue {
+        deadlines(s, Rtc.now())?
+        let sent = Rtc.send(s.transport, s.ice.active, packet)
+        if sent < 0 { fail .Io }
+        if sent > 0 { record_send(mut s.audio_sender, packet, 12, Rtc.now()) }
+    }
+    s.audio_queue.clear()
+}
+
+@derive(Copy)
+priv struct Sender {
+    packets: u32 = 0
+    octets: u32 = 0
+    timestamp: u32 = 0
+    sent_at: u64 = 0
+    report_due: u64 = 0
+    pending: bool = false
+}
+
+priv fn record_send(mut sender: Sender, packet: [u8], header: u64, now: u64) {
+    // SRTP_AES128_CM_SHA1_80 appends a ten-octet authentication tag.
+    let payload = packet.len() - header - 10
+    sender.packets = (sender.packets.to_u64() + 1).to_u32()
+    sender.octets = (sender.octets.to_u64() + payload).to_u32()
+    sender.timestamp = std.bytes.load_u32_be(packet, 4)
+    sender.sent_at = now
+    sender.pending = true
+}
+
+priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, now: u64)
+    needs { Rtc } fails { DisconnectReason } {
+    let time = sender.timestamp.to_u64() + (now - sender.sent_at) * ticks_per_ms
+    s.outgoing.put_u32_be(0, 0x80c80006)
+    s.outgoing.put_u32_be(4, source)
+    s.outgoing.put_u64_be(8, Rtc.ntp())
+    s.outgoing.put_u32_be(16, time.to_u32())
+    s.outgoing.put_u32_be(20, sender.packets)
+    s.outgoing.put_u32_be(24, sender.octets)
+    let n = Rtc.protect_control(s.transport, mut s.outgoing, 28)
+    if n <= 0 { fail .Protection }
+    deadlines(s, Rtc.now())?
+    if s.sr_attempts < std.u64.MAX { s.sr_attempts += 1 }
+    if Rtc.send(s.transport, s.ice.active, s.outgoing.view_of()[..n.to_u64()]) < 0 { fail .Io }
+}
+
+// Report the first successful RTP send and subsequent new traffic. No
+// report is generated for a source with only queued or dropped packets.
+priv fn send_reports(mut s: Session) needs { Rtc } fails { DisconnectReason } {
+    let now = Rtc.now()
+    if s.video_sender.pending && now >= s.video_sender.report_due {
+        report(mut s, s.ssrc, s.video_sender, 90, now)?
+        s.video_sender.pending = false
+        s.video_sender.report_due = now + 500
+    }
+    if s.audio_sender.pending && now >= s.audio_sender.report_due {
+        report(mut s, s.audio_ssrc, s.audio_sender, 48, now)?
+        s.audio_sender.pending = false
+        s.audio_sender.report_due = now + 500
+    }
+}
+
+priv fn receive_control(mut s: Session, n: u64) needs { Rtc } {
+    let len = Rtc.control(s.transport, mut s.incoming.slice_mut(0, n))
+    if len <= 0 { return }
+    // The provider validated all block lengths before admitting this
+    // datagram. Count one receipt even when it contains multiple RRs.
+    let plain = s.incoming.view_of()[..len.to_u64()]
+    let at = 0u64
+    while at < plain.len() {
+        if plain[at + 1] == 201 {
+            if s.rr_received < std.u64.MAX { s.rr_received += 1 }
+            return
+        }
+        at += (std.bytes.load_u16_be(plain, at + 2).to_u64() + 1) * 4
+    }
+}

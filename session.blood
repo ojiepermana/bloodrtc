@@ -4,7 +4,7 @@ namespace bloodrtc
 pub enum RtcError {
     InvalidConfig, InvalidOffer, NoVideo, NoAddress, WrongState, AnswerFailed,
     InvalidFrame, CodecMismatch, FrameTooLarge, TooLarge, QueueFull, Disabled,
-    NotReady, Closed, Io, Protection
+    NotReady, Closed, Io, Protection, InvalidAudio
 }
 @derive(Copy, Eq, Show)
 pub enum Phase { Bound, Checking, Securing, Connected, Closing, Closed }
@@ -83,6 +83,8 @@ pub linear struct Session {
     priv audio_ssrc: u32
     priv rtx_ssrc: u32
     priv sequence: u16
+    priv audio_sequence: u16
+    priv audio_started: bool = false
     priv twcc_sequence: u16
     priv playout_delay: u32 = 0
     priv origin: u64
@@ -93,7 +95,11 @@ pub linear struct Session {
     priv incoming: Vec<u8> = Vec.filled<u8>(65536, 0)
     priv outgoing: Vec<u8> = Vec.filled<u8>(16384, 0)
     priv partial: PartialMessage = PartialMessage {}
-    priv control_sources: Vec<u32> = []
+    priv sr_attempts: u64 = 0
+    priv rr_received: u64 = 0
+    priv video_sender: Sender = Sender {}
+    priv audio_sender: Sender = Sender {}
+    priv audio_queue: Vec<Vec<u8>> = []
     priv video_queue: Vec<Vec<u8>> = []
     priv video_head: u64 = 0
 }
@@ -107,7 +113,8 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     }
     let .Some(transport) = Rtc.bind_udp() else { fail .Io }
     let port = Rtc.local_port(transport)
-    let seed = Vec.filled<u8>(58, 0)
+    let seed = Vec.filled<u8>(60, 0)
+    defer seed.truncate_zeroize(0)
     let digest = Vec.filled<u8>(32, 0)
     if Rtc.random(mut seed) != 1 || Rtc.identity(transport, mut digest) != 1 {
         Rtc.release(transport)
@@ -126,7 +133,9 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
     let sequence = reader.u16_be() ?? 0
     let twcc_sequence = reader.u16_be() ?? 0
     let ice = Ice { tie: reader.u64_be() ?? 0 }
-    Session { transport, port, local, config, observe, origin, ssrc, audio_ssrc, rtx_ssrc, sequence, twcc_sequence, ice }
+    let audio_sequence = reader.u16_be() ?? 0
+    Session { transport, port, local, config, observe, origin, ssrc, audio_ssrc, rtx_ssrc,
+        sequence, audio_sequence, twcc_sequence, ice }
 }
 
 pub fn phase(s: Session) -> Phase { s.phase }
@@ -141,6 +150,8 @@ pub struct SessionStats {
     rtt_ms: Option<f64>
     dtls_connected: bool
     connected: bool
+    sr_attempts: u64
+    rr_received: u64
 }
 
 /// Snapshot at the last I/O step. A selected path may still be awaiting
@@ -155,7 +166,8 @@ pub fn stats(s: Session) -> SessionStats {
         consent_until: if live_path { .Some(s.ice.deadline) } else { .None },
         rtt_ms: if s.ice.confirmed { .Some(s.ice.rtt_ms.to_f64()) } else { .None },
         // Publish DTLS only once consent allows the installed protection to be used.
-        dtls_connected: connected && s.protected, connected
+        dtls_connected: connected && s.protected, connected,
+        sr_attempts: s.sr_attempts, rr_received: s.rr_received
     }
 }
 
@@ -182,9 +194,13 @@ priv fn finish(mut s: Session, reason: DisconnectReason) -> Event needs { Rtc } 
     Rtc.release(s.transport)
     s.association = Native { raw: 0 }
     s.transport = Native { raw: 0 }
+    s.protected = false
     s.local = Identity {}
     s.remote = Identity {}
     s.partial.bytes.truncate_zeroize(0)
+    s.incoming.truncate_zeroize(0)
+    s.outgoing.truncate_zeroize(0)
+    s.audio_queue.clear()
     s.video_queue.clear()
     s.video_head = 0
     s.channel = .None
@@ -208,19 +224,27 @@ pub fn release(move s: Session) needs { Rtc } {
 }
 
 priv fn deadlines(s: Session, now: u64) fails { DisconnectReason } {
+    // A successful candidate check can start both clocks together. Once
+    // confirmed, a stalled handshake owns the earlier or equal deadline.
+    if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until &&
+        (s.ice.handshake_until < s.ice.deadline ||
+            (s.ice.confirmed && s.ice.handshake_until == s.ice.deadline)) { fail .HandshakeTimeout }
     if s.ice.active != 0 && now >= s.ice.deadline { fail .ConsentExpired }
-    if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until { fail .HandshakeTimeout }
+}
+
+// A send can fail outside poll. Notify the observer and release resources
+// immediately, retaining one terminal event for the I/O owner.
+priv fn send_failed(mut s: Session, reason: DisconnectReason) needs { Rtc } {
+    let last = finish(mut s, reason)
+    s.pending_disconnect = .Some(last)
 }
 
 priv fn ready(mut s: Session) needs { Rtc } fails { RtcError } {
-    if s.ice.active != 0 && Rtc.now() >= s.ice.deadline {
-        // finish notifies the observer and releases the transport immediately.
-        // Keep just the owned event for the I/O owner.
-        let last = finish(mut s, .ConsentExpired)
-        s.pending_disconnect = .Some(last)
+    if (try deadlines(s, Rtc.now())) is .Err(reason) {
+        send_failed(mut s, reason)
         fail .Closed
     }
-    if s.phase != .Connected || !s.ice.confirmed { fail .NotReady }
+    if s.phase != .Connected || !s.protected || !s.ice.confirmed { fail .NotReady }
 }
 
 priv fn flush_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
@@ -241,6 +265,7 @@ priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
         let peer = Vec.filled<u8>(32, 0)
         if Rtc.peer(s.transport, mut peer) != 1 || Rtc.equal(s.remote.digest, peer) != 1 { fail .IdentityMismatch }
         if Rtc.install(s.transport) != 1 { fail .Protection }
+        deadlines(s, Rtc.now())?
         s.protected = true
     }
     flush_dtls(mut s)?
@@ -337,31 +362,30 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             binding_packet(mut s, source, packet, now)?
         } else if source == s.ice.active && source != 0 {
             if first >= 20 && first <= 63 && n >= 13 {
-                // Do not buffer unauthorised application records while waiting
-                // for a successful reverse check.
-                if (!s.protected || s.ice.confirmed) && Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 {
-                    fail .Protection
-                }
-            } else if s.phase == .Connected && first >= 128 && first <= 191 && n >= 22 &&
+                if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
+            } else if s.phase == .Connected && s.protected && s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 &&
                 s.incoming[1] >= 192 && s.incoming[1] <= 223 {
-                let sender = std.bytes.load_u32_be(s.incoming, 4)
-                let known = s.control_sources.contains(sender)
-                if (known || s.control_sources.len() < 16) &&
-                    Rtc.control(s.transport, mut s.incoming.slice_mut(0, n)) == 1 && !known {
-                    s.control_sources.push(sender)
-                }
+                receive_control(mut s, n)
             }
         }
     }
     reverse_check(mut s, now)?
     if s.phase == .Checking { return .None }
     if !s.protected { secure(mut s)? }
-    if !s.protected || !s.ice.confirmed { return .None }
+    if !s.protected { return .None }
+    if !s.ice.confirmed {
+        // A peer may retry its Finished if our last flight was lost. Let
+        // DTLS process it and discard early records before creating SCTP.
+        receive_dtls(mut s)?
+        flush_dtls(mut s)?
+        return .None
+    }
     deadlines(s, Rtc.now())?
     if s.phase == .Securing {
         if s.negotiated.has_application {
             let .Some(a) = Rtc.associate(s.sctp_port, s.client) else { fail .Io }
             s.association = a
+            deadlines(s, Rtc.now())?
         }
         s.phase = .Connected
         return .Some(.Connected)
@@ -377,13 +401,15 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         if Rtc.write(s.transport, s.incoming.view_of()[..len.to_u64()]) != 1 { fail .Protection }
     }
     flush_dtls(mut s)?
+    flush_audio(mut s)?
     flush_video(mut s)?
+    send_reports(mut s)?
     event
 }
 
 /// Drive the single I/O owner regularly, including while idle. Waits at most
 /// 25 ms. Notifications go to the optional observer and are returned owned.
-/// If a send detected expired consent, return that final event once before Closed.
+/// If a send closed the session, return that final event once before Closed.
 pub fn poll(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
     if !s.in_callback && s.pending_disconnect.is_some() {
         return std.mem.replace(mut s.pending_disconnect, .None)

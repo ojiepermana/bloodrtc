@@ -97,16 +97,12 @@ priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: u16, data: [u8]) n
         offset += 2
     }
     let len = offset + std.slice.copy_bytes(mut s.outgoing.slice_mut(offset, offset + data.len()), data)
-    let protected = Rtc.protect(s.transport, mut s.outgoing, len.to_i32())
-    if protected <= 0 {
-        let _ = finish(mut s, .Protection)
-        fail .Protection
-    }
+    let packet = protect_media(mut s, len)?
     s.sequence = (s.sequence.to_u32() + 1).to_u16()
     if s.negotiated.video.twcc_ext_id.is_some() {
         s.twcc_sequence = (s.twcc_sequence.to_u32() + 1).to_u16()
     }
-    s.video_queue.push(s.outgoing.slice(0, protected.to_u64()))
+    s.video_queue.push(move packet)
 }
 
 // A transient socket stall retains the exact protected datagram. Never
@@ -114,9 +110,11 @@ priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: u16, data: [u8]) n
 priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     while s.video_head < s.video_queue.len() {
         deadlines(s, Rtc.now())?
-        let sent = Rtc.send(s.transport, s.ice.active, s.video_queue[s.video_head])
+        let packet = s.video_queue[s.video_head].view_of()
+        let sent = Rtc.send(s.transport, s.ice.active, packet)
         if sent < 0 { fail .Io }
         if sent == 0 { return }
+        record_send(mut s.video_sender, packet, video_header_len(s.negotiated.video), Rtc.now())
         s.video_head += 1
     }
     s.video_queue.clear()
