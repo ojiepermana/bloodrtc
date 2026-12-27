@@ -170,9 +170,11 @@ test "0008 receiver AC-3 AC-4 AP, FU, marker and atomic admission in both format
         data[1178] = 2
         data[1179] = 1
         let vps = Vec.filled<u8>(1170, 1)
+        // (LayerId, TID) = (4,3), (2,5), (3,2). AP must use (2,2).
         vps[0] = 64
-        let sps: Vec<u8> = [66, 1]
-        let pps: Vec<u8> = [68, 1]
+        vps[1] = 35
+        let sps: Vec<u8> = [66, 21]
+        let pps: Vec<u8> = [68, 26]
         for format in [FrameFormat.Hvcc, FrameFormat.AnnexB] {
             if format == .AnnexB {
                 data.put_u32_be(0, 1)
@@ -194,7 +196,7 @@ test "0008 receiver AC-3 AC-4 AP, FU, marker and atomic admission in both format
         flush_video(mut s)?
         for seq in [1u16, 5u16] {
             let ap = payload(peer, s, seq, false, 110)?
-            assert std.bytes.eq(ap, [96u8, 1, 0, 2, 64, 1, 0, 2, 66, 1, 0, 2, 68, 1])
+            assert std.bytes.eq(ap, [96u8, 18, 0, 2, 64, 35, 0, 2, 66, 21, 0, 2, 68, 26])
             hevc_fragments(peer, s, seq + 1, data.view_of()[4..1174])?
             assert std.bytes.eq(payload(peer, s, seq + 3, true, 110)?, tail[4..])
         }
