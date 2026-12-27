@@ -1,4 +1,4 @@
-# 0019. Migrasi alamat peer · in-progress
+# 0019. Migrasi alamat peer · done
 
 [Indeks scope](index.md) · Jangkauan jaringan · Fase 7. Jaringan
 
@@ -14,7 +14,7 @@ Nominasi bisa bersaing sebelum DTLS selesai atau mengubah jalur setelah sesi akt
     * [x] Alihkan tujuan setelah pemeriksaan balik baru tanpa memutus media atau kanal pesan. (AC-2, AC-4)
     * [x] Singkirkan calon yang ditolak dan abaikan balasan lama saat alamat dipakai kembali. (AC-3)
 * [x] Verifikasi · `/check verify Migrasi alamat peer`
-* [ ] Uji · `/test Migrasi alamat peer`
+* [x] Uji · `/test Migrasi alamat peer`
 
 [Spesifikasi 0019](../specs/0019-migrasi-alamat-peer.md)
 
