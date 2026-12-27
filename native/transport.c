@@ -134,8 +134,9 @@ uint64_t brtc_now(void) {
 uint64_t brtc_ntp(void) {
     struct timespec t;
     if (clock_gettime(CLOCK_REALTIME, &t)) return 0;
+    uint64_t micros = (uint64_t)t.tv_nsec / 1000;
     return (((uint64_t)t.tv_sec + 2208988800ULL) << 32) |
-           (((uint64_t)t.tv_nsec << 32) / 1000000000);
+           ((micros << 32) / 1000000);
 }
 
 void brtc_free(Transport *t) {

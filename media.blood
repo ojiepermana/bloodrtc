@@ -56,7 +56,7 @@ priv struct Sender {
     timestamp: u32 = 0
     sent_at: u64 = 0
     report_due: u64 = 0
-    pending: bool = false
+    active: bool = false
 }
 
 priv fn record_send(mut sender: Sender, packet: [u8], header: u64, now: u64) {
@@ -66,15 +66,22 @@ priv fn record_send(mut sender: Sender, packet: [u8], header: u64, now: u64) {
     sender.octets = (sender.octets.to_u64() + payload).to_u32()
     sender.timestamp = std.bytes.load_u32_be(packet, 4)
     sender.sent_at = now
-    sender.pending = true
+    sender.active = true
 }
 
-priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, now: u64)
+priv fn remember_lsr(mut s: Session, lsr: u32) {
+    if s.video_lsr.len() == 64 { let _ = s.video_lsr.try_remove(0) }
+    s.video_lsr.push(lsr)
+}
+
+priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, now: u64, ntp: u64)
     needs { Rtc } fails { DisconnectReason } {
-    let time = sender.timestamp.to_u64() + (now - sender.sent_at) * ticks_per_ms
+    // Whole RTP wraps can be discarded before multiplying elapsed time.
+    let elapsed = if now > sender.sent_at { now - sender.sent_at } else { 0u64 }
+    let time = sender.timestamp.to_u64() + (elapsed & 0xffffffff) * ticks_per_ms
     s.outgoing.put_u32_be(0, 0x80c80006)
     s.outgoing.put_u32_be(4, source)
-    s.outgoing.put_u64_be(8, Rtc.ntp())
+    s.outgoing.put_u64_be(8, ntp)
     s.outgoing.put_u32_be(16, time.to_u32())
     s.outgoing.put_u32_be(20, sender.packets)
     s.outgoing.put_u32_be(24, sender.octets)
@@ -94,36 +101,105 @@ priv fn report(mut s: Session, source: u32, sender: Sender, ticks_per_ms: u64, n
     if n <= 0 { fail .Protection }
     deadlines(s, Rtc.now())?
     if s.sr_attempts < std.u64.MAX { s.sr_attempts += 1 }
-    if Rtc.send(s.transport, s.ice.active, s.outgoing.view_of()[..n.to_u64()]) < 0 { fail .Io }
+    let sent = Rtc.send(s.transport, s.ice.active, s.outgoing.view_of()[..n.to_u64()])
+    if sent < 0 { fail .Io }
+    if sent > 0 && source == s.ssrc { remember_lsr(mut s, (ntp >> 16).to_u32()) }
 }
 
-// Report the first successful RTP send and subsequent new traffic. No
-// report is generated for a source with only queued or dropped packets.
+// The first successful RTP send starts a source's periodic reports. Both
+// clocks are sampled once per round, even when both sources are due.
 priv fn send_reports(mut s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
-    if s.video_sender.pending && now >= s.video_sender.report_due {
-        report(mut s, s.ssrc, s.video_sender, 90, now)?
-        s.video_sender.pending = false
+    let video = s.video_sender.active && now >= s.video_sender.report_due
+    let audio = s.audio_sender.active && now >= s.audio_sender.report_due
+    if !video && !audio { return }
+    let ntp = Rtc.ntp()
+    if video {
+        report(mut s, s.ssrc, s.video_sender, 90, now, ntp)?
         s.video_sender.report_due = now + 500
     }
-    if s.audio_sender.pending && now >= s.audio_sender.report_due {
-        report(mut s, s.audio_ssrc, s.audio_sender, 48, now)?
-        s.audio_sender.pending = false
+    if audio {
+        report(mut s, s.audio_ssrc, s.audio_sender, 48, now, ntp)?
         s.audio_sender.report_due = now + 500
     }
 }
 
-priv fn receive_control(mut s: Session, n: u64) needs { Rtc } {
-    let len = Rtc.control(s.transport, mut s.incoming.slice_mut(0, n))
-    if len <= 0 { return }
-    // The provider validated all block lengths before admitting this
-    // datagram. Count one receipt even when it contains multiple RRs.
-    let plain = s.incoming.view_of()[..len.to_u64()]
+priv fn receiver_blocks(mut s: Session, packet: [u8], arrival: u32) {
+    let count = (packet[0] & 31).to_u64()
+    for i in 0..count {
+        let at = 8 + 24 * i
+        if std.bytes.load_u32_be(packet, at) != s.ssrc { continue }
+        let lsr = std.bytes.load_u32_be(packet, at + 16)
+        if lsr == 0 || !s.video_lsr.contains(lsr) { continue }
+        let delay = std.bytes.load_u32_be(packet, at + 20)
+        // NTP middle words wrap every 65536 seconds. Widen before
+        // subtracting so a valid sample can cross the wrap boundary.
+        let d = ((2u64 << 32) + arrival.to_u64() - lsr.to_u64() - delay.to_u64()).to_u32()
+        if d > 0 && d < 0x80000000 {
+            s.rr_rtt_ms = .Some(d.to_f64() * 1000.0 / 65536.0)
+        }
+    }
+}
+
+priv fn fir_entries(mut s: Session, packet: [u8]) -> bool {
+    let requester = std.bytes.load_u32_be(packet, 4)
+    let changed = false
+    for i in 0..((packet.len() - 12) / 8) {
+        let at = 12 + 8 * i
+        if std.bytes.load_u32_be(packet, at) != s.ssrc { continue }
+        let number = packet[at + 4]
+        // One video target per session. Keep the same source bound
+        // as the provider, including requesters inside a compound.
+        if s.last_fir.lookup(requester) is .Some(previous) {
+            if previous == number { continue }
+        } else if s.last_fir.len() == 16 { return false }
+        s.last_fir.insert(requester, number)
+        changed = true
+    }
+    changed
+}
+
+// Rtc.control authenticates and validates the entire compound, including
+// each report count, feedback length and the final padding, before this pass.
+priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32) -> bool {
+    let rr = false
+    let pli = false
+    let fir = false
     let at = 0u64
     while at < plain.len() {
-        if plain[at + 1] == 201 {
-            if s.rr_received < std.u64.MAX { s.rr_received += 1 }
-            return
+        let end = at + (std.bytes.load_u16_be(plain, at + 2).to_u64() + 1) * 4
+        let pad = if (plain[at] & 32) != 0 { plain[end - 1].to_u64() } else { 0u64 }
+        let packet = plain[at..end - pad]
+        let kind = packet[1]
+        let format = packet[0] & 31
+        if kind == 201 {
+            rr = true
+            receiver_blocks(mut s, packet, arrival)
+        } else if kind == 206 && s.negotiated.video.enabled {
+            if format == 1 && s.negotiated.video.fb_nack_pli && std.bytes.load_u32_be(packet, 8) == s.ssrc {
+                pli = true
+            } else if format == 4 && s.negotiated.video.fb_ccm_fir && fir_entries(mut s, packet) {
+                fir = true
+            }
         }
-        at += (std.bytes.load_u16_be(plain, at + 2).to_u64() + 1) * 4
+        at = end
     }
+    if rr && s.rr_received < std.u64.MAX { s.rr_received += 1 }
+    if pli && s.pli_count < std.u64.MAX { s.pli_count += 1 }
+    if fir && s.fir_count < std.u64.MAX { s.fir_count += 1 }
+    if !pli && !fir { return false }
+    if s.last_keyframe_request is .Some(last) {
+        if now < last || now - last < 300 { return false }
+    }
+    s.last_keyframe_request = .Some(now)
+    true
+}
+
+priv fn receive_control(mut s: Session, n: u64, now: u64) -> bool needs { Rtc } {
+    let arrival = (Rtc.ntp() >> 16).to_u32()
+    let len = Rtc.control(s.transport, mut s.incoming.slice_mut(0, n))
+    if len <= 0 { return false }
+    let buffer = std.mem.take(mut s.incoming)
+    let request = control_feedback(mut s, buffer.view_of()[..len.to_u64()], now, arrival)
+    s.incoming = move buffer
+    request
 }

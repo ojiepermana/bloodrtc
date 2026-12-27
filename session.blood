@@ -99,6 +99,12 @@ pub linear struct Session {
     priv partial: PartialMessage = PartialMessage {}
     priv sr_attempts: u64 = 0
     priv rr_received: u64 = 0
+    priv pli_count: u64 = 0
+    priv fir_count: u64 = 0
+    priv last_fir: Map<u32, u8> = Map.new<u32, u8>()
+    priv last_keyframe_request: Option<u64> = .None
+    priv video_lsr: Vec<u32> = []
+    priv rr_rtt_ms: Option<f64> = .None
     priv video_sender: Sender = Sender {}
     priv audio_sender: Sender = Sender {}
     priv audio_queue: Vec<Vec<u8>> = []
@@ -169,6 +175,14 @@ pub struct SessionStats {
     connected: bool
     sr_attempts: u64
     rr_received: u64
+    pli_count: u64
+    fir_count: u64
+}
+
+priv fn session_rtt(s: Session) -> Option<f64> {
+    if s.rr_rtt_ms.is_some() { return s.rr_rtt_ms }
+    if s.ice.confirmed { return .Some(s.ice.rtt_ms.to_f64()) }
+    .None
 }
 
 /// Snapshot at the last I/O step. Negotiated media is available after a
@@ -184,10 +198,11 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
         ice_connected: selected, nominated: s.ice.nominated,
         confirmed: live_path && s.ice.confirmed,
         consent_until: if live_path { .Some(s.ice.deadline) } else { .None },
-        rtt_ms: if s.ice.confirmed { .Some(s.ice.rtt_ms.to_f64()) } else { .None },
+        rtt_ms: session_rtt(s),
         // Publish DTLS only once consent allows the installed protection to be used.
         dtls_connected: connected && s.protected, connected,
-        sr_attempts: s.sr_attempts, rr_received: s.rr_received
+        sr_attempts: s.sr_attempts, rr_received: s.rr_received,
+        pli_count: s.pli_count, fir_count: s.fir_count
     }
 }
 
@@ -421,10 +436,20 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     let start = Rtc.now()
     deadlines(s, start)?
     let source = 0u64
-    let count = Rtc.recv(s.transport, mut s.incoming, mut source, ice_wait(s.ice, start, wait_ms))
+    let wait = ice_wait(s.ice, start, wait_ms)
+    if s.phase == .Connected {
+        for sender in [s.video_sender, s.audio_sender] {
+            if sender.active {
+                if sender.report_due <= start { wait = 0 }
+                else { wait = std.num.min(wait.to_u64(), sender.report_due - start).to_u32() }
+            }
+        }
+    }
+    let count = Rtc.recv(s.transport, mut s.incoming, mut source, wait)
     if count < 0 { fail .Io }
     let now = Rtc.now()
     deadlines(s, now)?
+    let event: Option<Event> = .None
     if count > 0 {
         let first = s.incoming[0]
         let n = count.to_u64()
@@ -436,7 +461,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
                 if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
             } else if s.phase == .Connected && s.protected && s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 &&
                 s.incoming[1] >= 192 && s.incoming[1] <= 223 {
-                receive_control(mut s, n)
+                if receive_control(mut s, n, now) { event = .Some(.RequestKeyframe) }
             }
         }
     }
@@ -462,8 +487,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
         return .Some(.Connected)
     }
     receive_dtls(mut s)?
-    let event: Option<Event> = .None
-    if s.association.raw != 0 { event = next_message(mut s) }
+    if s.association.raw != 0 && event.is_none() { event = next_message(mut s) }
     while s.association.raw != 0 {
         deadlines(s, Rtc.now())?
         let len = Rtc.packet(s.association, mut s.incoming)
