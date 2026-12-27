@@ -95,3 +95,102 @@ test "0007 BUG-002 reserve every SPS fragment before admitting the frame" {
         assert s.sequence == 2059 && s.video_queue.len() == 2048
     }
 }
+
+priv fn hevc_offer() -> str {
+    let offer = video_offer().replace("SAVPF 96", "SAVPF 96 108 110 111")
+    offer.push("a=rtpmap:108 H265/90000\r\na=fmtp:108 profile-id=1;level-id=120\r\n")
+    offer.push("a=rtpmap:110 H265/90000\r\na=fmtp:110 profile-id=2;level-id=120\r\n")
+    offer.push("a=rtpmap:111 rtx/90000\r\na=fmtp:111 apt=110\r\n")
+    offer
+}
+
+test "0008 AC-1 Main10 preference applies only to HEVC and locks at answer" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        set_preferred_codec(mut s, .H265)?
+        set_prefer_h265_main10(mut s, true)?
+        let a = answer(mut s, hevc_offer(), [ipv4("127.0.0.1")?])?
+        assert a.sdp.contains("a=rtpmap:110 H265/90000\r\n")
+        assert a.sdp.contains("a=fmtp:110 profile-id=2;level-id=120\r\n")
+        assert a.sdp.contains("a=fmtp:111 apt=110")
+        assert a.negotiated.video.h265_profile_id is .Some(2)
+        let selected = stats(s).negotiated ?? fail RtcError.NoVideo
+        assert selected.video.codec == .H265 && selected.video.pt == 110
+        assert selected.video.h265_profile_id is .Some(2) && selected.video.rtx_pt is .Some(111)
+        assert selected.video.fmtp == a.negotiated.video.fmtp
+        assert (try set_prefer_h265_main10(mut s, false)) is .Err(.WrongState)
+        let other = create(Config { prefer_h265_main10: true }, .None)?
+        defer release(move other)
+        let b = answer(mut other, hevc_offer(), [ipv4("127.0.0.1")?])?
+        assert b.negotiated.video.codec == .H264 && b.negotiated.video.pt == 96
+    }
+}
+
+test "0008 AC-2 Main, absent profile, H264 and NoVideo fallbacks exclude DON" {
+    provide { Rtc } {
+        let config = Config { preferred_codec: .H265, prefer_h265_main10: true }
+        let main = create(config, .None)?
+        defer release(move main)
+        let offer = hevc_offer().replace("profile-id=2", "profile-id=2;sprop-max-don-diff=2")
+        let a = answer(mut main, offer, [ipv4("127.0.0.1")?])?
+        assert a.negotiated.video.pt == 108 && a.negotiated.video.h265_profile_id is .Some(1)
+        assert a.negotiated.video.rtx_pt.is_none() && !a.sdp.contains("sprop-max-don-diff")
+        let absent = create(config, .None)?
+        defer release(move absent)
+        let b = answer(mut absent, offer.replace("profile-id=1;", ""), [ipv4("127.0.0.1")?])?
+        assert b.negotiated.video.pt == 108 && b.negotiated.video.h265_profile_id.is_none()
+        let fallback = create(config, .None)?
+        defer release(move fallback)
+        let don = offer.replace("profile-id=1", "profile-id=1;sprop-max-don-diff=2")
+        let c = answer(mut fallback, don, [ipv4("127.0.0.1")?])?
+        assert c.negotiated.video.codec == .H264 && !c.sdp.contains("H265")
+        let none = create(config, .None)?
+        defer release(move none)
+        let unsupported = don.replace("packetization-mode=1", "packetization-mode=0")
+        assert (try answer(mut none, unsupported, [ipv4("127.0.0.1")?])) is .Err(.NoVideo)
+        assert phase(none) == .Bound && stats(none).negotiated.is_none()
+    }
+}
+
+test "0008 AC-3 AC-4 invalid HVCC and oversized VPS leave queued packets intact" {
+    provide { Rtc } {
+        let s = create(Config { preferred_codec: .H265, mtu: 41 }, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let consent = secure_offer(mut s, mut peer, hevc_offer())?
+        assert Rtc.send(peer.transport, loopback_peer(s), consent) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        assert s.negotiated.video.h265_profile_id is .Some(1)
+        let data: Vec<u8> = [0, 0, 1, 38, 1, 4]
+        assert send_video(mut s, VideoFrame { codec: .H265, data, timestamp_90khz: 0 })? == 1
+        let saved = s.video_queue[0].clone()
+        let seq = s.sequence
+        for hex in ["0000000226010000", "0000000126", "000000032601", "000000022600", "000000026001", "ffffffff2601"] {
+            let bad = std.enc.hex_decode_vec(hex)?
+            let frame = VideoFrame { codec: .H265, format: .Hvcc, data: bad, timestamp_90khz: 1 }
+            assert (try send_video(mut s, frame)) is .Err(.InvalidFrame)
+        }
+        let wrong = VideoFrame { codec: .H265, format: .Avcc, data, timestamp_90khz: 1 }
+        assert (try send_video(mut s, wrong)) is .Err(.CodecMismatch)
+        let sps: Vec<u8> = [66, 1]
+        let pps: Vec<u8> = [68, 1]
+        // 2045 FU payloads of 18 bytes plus SPS, PPS and one image fill the queue.
+        let vps = Vec.filled<u8>(2 + 2045 * 18 + 1, 1)
+        vps[0] = 64
+        for size in [1u64, vps.len(), vps.len() - 1] {
+            let frame = VideoFrame { codec: .H265, data, keyframe: true, timestamp_90khz: 1,
+                vps: vps.view_of()[..size], sps, pps }
+            let sent = try send_video(mut s, frame)
+            if size == 1 { assert sent is .Err(.InvalidFrame) }
+            else if size == vps.len() { assert sent is .Err(.FrameTooLarge) }
+            else { assert sent is .Err(.QueueFull) }
+        }
+        assert s.sequence == seq && s.video_queue.len() == 1 && std.bytes.eq(saved, s.video_queue[0])
+        flush_video(mut s)?
+        let exact = VideoFrame { codec: .H265, data, keyframe: true, timestamp_90khz: 1,
+            vps: vps.view_of()[..vps.len() - 1], sps, pps }
+        assert send_video(mut s, exact)? == 2048 && s.video_queue.len() == 2048
+    }
+}

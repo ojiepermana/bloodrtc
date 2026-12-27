@@ -33,6 +33,8 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     let session = bloodrtc.create(bloodrtc.Config {}, .None)?
     defer bloodrtc.release(move session)
     bloodrtc.set_preferred_codec(mut session, .H264)?
+    // Main10 must not override the H.264 preference in a mixed offer.
+    bloodrtc.set_prefer_h265_main10(mut session, true)?
     early(mut session, red)?
     let address = bloodrtc.ipv4(input.address)?
     let port = bloodrtc.local_port(session)?

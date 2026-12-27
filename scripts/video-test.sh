@@ -8,6 +8,11 @@ cp ./*.blood "$fixture/"
 cp -R native "$fixture/"
 mkdir "$fixture/.rtc-deps"
 cp -R .rtc-deps/include .rtc-deps/lib "$fixture/.rtc-deps/"
+if [ "${1:-}" = --main10 ]; then
+    shift
+    decoder="$PWD/scripts/main10.py"
+    python=${PYTHON:-"$PWD/.blood/hevc/bin/python"}
+fi
 cd "$fixture"
 cat >> native/transport.c <<'C'
 
@@ -23,7 +28,7 @@ priv extern service Receiver {
     fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "brtc_open_video"
 }
 
-priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool) -> Vec<u8>
+priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool, pt: u8 = 108) -> Vec<u8>
     needs { Rtc, Receiver } fails { RtcError } {
     let packet = Vec.filled<u8>(1500, 0)
     let source = 0u64
@@ -31,7 +36,7 @@ priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool) -> Vec<u
     if n <= 0 || source != loopback_peer(sender) { fail .Io }
     let len = Receiver.open_video(peer.transport, mut packet, n)
     if len < 13 || len > 1192 || len + 10 != n { fail .Protection }
-    assert packet[0] == 128 && (packet[1] & 127) == 108
+    assert packet[0] == 128 && (packet[1] & 127) == pt
     assert (packet[1] >= 128) == marker
     assert std.bytes.load_u16_be(packet, 2) == seq
     assert std.bytes.load_u32_be(packet, 4) == 90000
@@ -126,5 +131,112 @@ test "0007 receiver AC-3 AC-4 aggregate, separate and fragmented parameters prec
         }
     }
 }
+
+priv fn hevc_peer(mut s: Session, mut peer: Session)
+    needs { Rtc } fails { RtcError, DisconnectReason } {
+    set_preferred_codec(mut s, .H265)?
+    set_prefer_h265_main10(mut s, true)?
+    let consent = secure_offer(mut s, mut peer, hevc_offer())?
+    assert Rtc.send(peer.transport, loopback_peer(s), consent) == 1
+    assert poll(mut s, 25)? is .Some(.Connected)
+    assert s.negotiated.video.pt == 110 && s.negotiated.video.h265_profile_id is .Some(2)
+    s.sequence = 1
+}
+
+priv fn hevc_fragments(peer: Session, sender: Session, seq: u16, expected: [u8])
+    needs { Rtc, Receiver } fails { RtcError } {
+    let first = payload(peer, sender, seq, false, 110)?
+    let last = payload(peer, sender, seq + 1, false, 110)?
+    assert first.len() == 1168 && last.len() == 6
+    assert first[0] == (98 | (expected[0] & 1)) && first[1] == expected[1]
+    assert first[2] == (128 | (expected[0] >> 1))
+    assert last[0] == first[0] && last[1] == first[1] && last[2] == (64 | (expected[0] >> 1))
+    assert std.bytes.eq(first.view_of()[3..], expected[2..1167])
+    assert std.bytes.eq(last.view_of()[3..], expected[1167..])
+}
+
+test "0008 receiver AC-3 AC-4 AP, FU, marker and atomic admission in both formats" {
+    provide { Rtc, Receiver } {
+        let s = create(Config { mtu: 1188 }, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        hevc_peer(mut s, mut peer)?
+        let data = Vec.filled<u8>(1181, 0x55)
+        data.put_u32_be(0, 1170)
+        data[4] = 0x27
+        data[5] = 0x13
+        data.put_u32_be(1174, 3)
+        data[1178] = 2
+        data[1179] = 1
+        let vps = Vec.filled<u8>(1170, 1)
+        vps[0] = 64
+        let sps: Vec<u8> = [66, 1]
+        let pps: Vec<u8> = [68, 1]
+        for format in [FrameFormat.Hvcc, FrameFormat.AnnexB] {
+            if format == .AnnexB {
+                data.put_u32_be(0, 1)
+                data.put_u32_be(1174, 1)
+            }
+            let frame = VideoFrame { codec: .H265, format, data, keyframe: true,
+                vps: vps.view_of()[..2], sps, pps, timestamp_90khz: 90000 }
+            assert send_video(mut s, frame)? == 4
+        }
+        let tail = data.view_of()[1174..]
+        for size in [1168u64, 1170u64] {
+            let frame = VideoFrame { codec: .H265, data: tail, keyframe: true,
+                vps: vps.view_of()[..size], sps, pps, timestamp_90khz: 90000 }
+            let count = send_video(mut s, frame)?
+            assert count == (if size == 1168 { 4u32 } else { 5u32 })
+        }
+        let incomplete = VideoFrame { codec: .H265, data: tail, keyframe: true, sps, pps, timestamp_90khz: 90000 }
+        assert send_video(mut s, incomplete)? == 1
+        flush_video(mut s)?
+        for seq in [1u16, 5u16] {
+            let ap = payload(peer, s, seq, false, 110)?
+            assert std.bytes.eq(ap, [96u8, 1, 0, 2, 64, 1, 0, 2, 66, 1, 0, 2, 68, 1])
+            hevc_fragments(peer, s, seq + 1, data.view_of()[4..1174])?
+            assert std.bytes.eq(payload(peer, s, seq + 3, true, 110)?, tail[4..])
+        }
+        assert std.bytes.eq(payload(peer, s, 9, false, 110)?, vps.view_of()[..1168])
+        for seq in [10u16, 15u16] {
+            if seq == 15 { hevc_fragments(peer, s, 13, vps)? }
+            assert std.bytes.eq(payload(peer, s, seq, false, 110)?, sps)
+            assert std.bytes.eq(payload(peer, s, seq + 1, false, 110)?, pps)
+            assert std.bytes.eq(payload(peer, s, seq + 2, true, 110)?, tail[4..])
+        }
+        assert std.bytes.eq(payload(peer, s, 18, true, 110)?, tail[4..])
+    }
+}
 BLOOD
-BLOOD_NO_VERDICT_CACHE=1 blood test -k '0007 receiver' "$@"
+if [ -n "${decoder:-}" ]; then
+    "$python" "$decoder" encode
+    cat >> video_tests.blood <<'BLOOD'
+
+test "0008 receiver Main10 AC-1 AC-4 deliver encoder output to decoder" {
+    provide { Rtc, Receiver, std.sys.Host } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        hevc_peer(mut s, mut peer)?
+        let data = std.sys.Fs.read("source.hevc")?
+        let units = split_frame(VideoFrame { codec: .H265, data, timestamp_90khz: 90000 })?
+        assert units.len() == 4
+        let frame = VideoFrame { codec: .H265, keyframe: true, timestamp_90khz: 90000,
+            vps: data.view_of()[units[0].start..units[0].end],
+            sps: data.view_of()[units[1].start..units[1].end],
+            pps: data.view_of()[units[2].start..units[2].end],
+            data: data.view_of()[units[2].end..] }
+        assert send_video(mut s, frame)? == 2
+        flush_video(mut s)?
+        std.sys.Fs.write("params.rtp", payload(peer, s, 1, false, 110)?)?
+        std.sys.Fs.write("image.rtp", payload(peer, s, 2, true, 110)?)?
+    }
+}
+BLOOD
+fi
+BLOOD_NO_VERDICT_CACHE=1 blood test -k 'receiver' "$@"
+if [ -n "${decoder:-}" ]; then
+    "$python" "$decoder" decode
+fi
