@@ -23,3 +23,7 @@ node scripts/browser-ipv4.mjs --messages
 ```
 
 Semua perintah selesai dengan kode 0. Hasilnya 118 tes Blood, 18 tes penerima termasuk Main 10, delapan tes sesi dan enam skenario Chromium 161.0.8219.4 lulus. Run `876cd5d3-4594-46de-a062-1115ba181b53` mencatat 6, 6, 7, 7, 32 dan 2 pesan yang dikembalikan. Setiap sesi mendekode gambar A dan B. Lint memberi saran lama tentang ukuran VideoFrame. Pemeriksaan SHA-256 sebelum dan sesudah pengujian cocok. Kembangkan, tiga langkah dan Verifikasi dicentang. Ulasan serta pengujian independen menyusul.
+
+## Pengujian ulang AC-3
+
+[Ulasan pertama](bugs/BUG-001.md) meminta bukti posisi baca antrean. Pemimpin menambah [tes penerima](../../../scripts/video-test.sh) dan dev16b (Astra 6.3 high menurut metadata Codex) mengujinya secara terpisah. Tiga percobaan menahan pesan 1.025 byte beserta penanda. Sesudah itu keduanya diterima sekali sesuai urutan. Tes penerima dengan Main 10 kini lulus 19/19. Kode produksi dan program Chromium tidak berubah.

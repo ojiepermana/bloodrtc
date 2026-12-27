@@ -137,7 +137,8 @@ cat >native/sctp.c <<'C'
 static _Thread_local int pressure;
 void brtc_pressure(int32_t enabled) { pressure = enabled; }
 int32_t brtc_sctp_send(Association *a, uint16_t id, uint32_t ppid, const uint8_t *data, size_t n) {
-    if (pressure && ppid == 50 && n == 1 && data[0] == 2) return 0;
+    if (pressure == 2 && ppid == 53 && n > 1024) return 0;
+    if (pressure == 1 && ppid == 50 && n == 1 && data[0] == 2) return 0;
     return real_enqueue(a, id, ppid, data, n);
 }
 C
@@ -154,6 +155,44 @@ priv extern service Receiver {
     fn stall(kind: i32) = "brtc_stall"
     fn retry_status() -> i32 = "brtc_retry_status"
     fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "brtc_open_video"
+}
+
+test "0016 receiver AC-3 keep the queue head until both fragment slots are available" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        channel_pair(mut s, mut peer)?
+        dcep_event(mut s, mut peer, 0, dcep_open("input"), "input")?
+        // The fixture sent OPEN directly. Record its local end too, and
+        // allow a two-fragment message on the sender's 1024-byte test SDP.
+        peer.channels.insert(0, Channel { label: "input", kind: 0, reliability: 0 })
+        s.negotiated.peer_max_message_size = .Some(1025)
+        let body = Vec.filled<u8>(1025, 37)
+        Receiver.pressure(2)
+        defer Receiver.pressure(0)
+        send_binary(mut s, body)?
+        send_text(mut s, "end")?
+        for _ in 0..3 {
+            assert poll(mut s, 0)?.is_none()
+            assert s.messages.len() == 2
+            assert std.bytes.eq(s.messages[0].data, body) && std.bytes.eq(s.messages[1].data, "end")
+            assert poll(mut peer, 5)?.is_none()
+        }
+        Receiver.pressure(0)
+        let count = 0u32
+        for _ in 0..16 {
+            assert poll(mut s, 1)?.is_none()
+            if poll(mut peer, 5)? is .Some(event) {
+                let .Message(bytes) = event else { fail RtcError.WrongState }
+                if count == 0 { assert std.bytes.eq(bytes, body) }
+                else { assert count == 1 && std.bytes.eq(bytes, "end") }
+                count += 1
+            }
+        }
+        assert count == 2 && s.messages.is_empty()
+    }
 }
 
 test "0015 receiver AC-2 retry one pending OPEN after ACK pressure clears" {
