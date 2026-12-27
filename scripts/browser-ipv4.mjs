@@ -376,7 +376,11 @@ async function observeConsent(senderPort, mode, password, side) {
   }
 }
 
-async function scenario(browser, network, address, mode, inspect = false) {
+function canonical(ip) {
+  return ip?.includes(':') ? new URL('http://[' + ip + ']').hostname.slice(1, -1) : ip
+}
+
+async function scenario(browser, network, address, mode, inspect = false, alternate) {
   const page = await browser.newPage()
   const bundle = mode === 'bundle' || mode === 'activeBundle'
   const multi = bundle || mode === 'extra'
@@ -416,7 +420,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
     const done = once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address, offer: sdp, a, b, sps, pps, close_at, large, channels, message_limit, capacity, consent_loss: consentLoss, retry: multi}) + '\n')
+    child.stdin.write(JSON.stringify({address: alternate ? [address, alternate].join(',') : address, offer: sdp, a, b, sps, pps, close_at, large, channels, message_limit, capacity, consent_loss: consentLoss, retry: multi}) + '\n')
     const lines = createInterface({input: child.stdout})
     let port, rebound = false
     const events = []
@@ -427,8 +431,24 @@ async function scenario(browser, network, address, mode, inspect = false) {
         check(port > 0 && answer.includes('m=video ' + port + ' UDP/TLS/RTP/SAVPF ' + pt + '\r\n') &&
           answer.includes(client ? 'a=setup:active' : 'a=setup:passive') &&
           answer.includes('a=rtpmap:' + pt + ' H264/90000') && answer.includes('packetization-mode=1') &&
-          answer.includes(' ' + address + ' ' + port + ' typ host') &&
+          answer.split('\r\n').some(line => line.startsWith('a=candidate:') && canonical(line.split(' ')[4]) === canonical(address) && line.endsWith(' ' + port + ' typ host')) &&
           answer.includes('m=application ' + port + ' UDP/DTLS/SCTP') === app, 'incorrect negotiated transport')
+        // 0018 AC-1. Validate both destinations before restricting Chromium
+        // to one family, so an IPv4 fallback cannot pass the IPv6 test.
+        let selected = answer
+        if (alternate) {
+          const candidates = answer.split('\r\n').filter(line => line.startsWith('a=candidate:'))
+          check(candidates.length === 2 && !answer.includes('ice-options:trickle'), 'expected two host candidates')
+          for (const [i, ip] of [address, alternate].entries()) {
+            const fields = candidates[i].split(' ')
+            check(fields.slice(0, 4).join(' ') === 'a=candidate:' + (i + 1) + ' 1 udp ' + (2122260223 - i * 256) &&
+              canonical(fields[4]) === canonical(ip) && fields.slice(5).join(' ') === port + ' typ host', 'wrong dual candidate')
+          }
+          const connection = answer.match(/^c=IN (IP[46]) (\S+)/m)
+          check(connection?.[1] === (address.includes(':') ? 'IP6' : 'IP4') &&
+            canonical(connection[2]) === canonical(address), 'incorrect default family')
+          selected = answer.replace(candidates[1] + '\r\n', '')
+        }
         const [header, ...media] = answer.split(/(?=^m=)/m)
         selectedVideo = media.find(m => m.startsWith('m=video ' + port + ' '))
         if (multi) {
@@ -445,7 +465,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
         if (mode === 'inactive') check(selectedVideo.includes('a=inactive\r\n'), 'video still active')
         if (app) check(answer.includes('a=max-message-size:262144\r\n'), 'incorrect receive limit')
         if (inspect) wire = await observeConsent(port, mode, sdp.match(/^a=ice-pwd:(\S+)/m)[1], side)
-        const remote = wire ? answer.replaceAll(' ' + port + ' ', ' ' + wire.port + ' ') : answer
+        const remote = wire ? answer.replaceAll(' ' + port + ' ', ' ' + wire.port + ' ') : selected
         await page.evaluate(sdp => window.rtc.pc.setRemoteDescription({type: 'answer', sdp}), remote)
       } else {
         events.push(line)
@@ -502,7 +522,7 @@ async function scenario(browser, network, address, mode, inspect = false) {
         !result.decoded && !result.messages && !result.opens, 'wrong fingerprint accepted ' + diagnostics)
     } else {
       check(events.includes('EARLY BeforeOpen') && events.filter(x => x === 'CONNECTED').length === 1 && result.reverse &&
-        result.remote === address && result.port === (wire?.port ?? port), 'wrong candidate or consent ' + diagnostics)
+        canonical(result.remote) === canonical(address) && result.port === (wire?.port ?? port), 'wrong candidate or consent ' + diagnostics)
       if (mode === 'inactive') {
         check(events.includes('DISABLED') && !result.decoded && !result.pixels.length &&
           result.directions[0] === 'inactive', 'disabled video sent ' + diagnostics)
@@ -548,6 +568,17 @@ check(messagesOnly || lan, 'A LAN IPv4 interface is required for this test')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args: ['--allow-loopback-in-peer-connection']})
 async function runScenarios() {
   console.log('run_id', randomUUID(), 'Chromium', browser.version())
+  if (process.argv.includes('--dual')) {
+    const lan6 = Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
+      /^(en|eth|wlan)/.test(name) && entries.some(entry => entry.address === lan)
+        ? entries.filter(entry => entry.family === 'IPv6' && !entry.internal && !entry.scopeid) : [])[0]?.address
+    for (const [name, v4, v6] of [['loopback', '127.0.0.1', '::1'], ['LAN', lan, lan6]]) {
+      check(v6, 'IPv6 LAN address unavailable')
+      await scenario(browser, name + '/IPv4', v4, 'input', false, v6)
+      await scenario(browser, name + '/IPv6', v6, 'input', false, v4)
+    }
+    return
+  }
   for (const mode of Object.keys(bursts)) await scenario(browser, 'loopback', '127.0.0.1', mode)
   if (messagesOnly) return
   for (const mode of ['channels', 'activeChannels']) await scenario(browser, 'loopback', '127.0.0.1', mode)
