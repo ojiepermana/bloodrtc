@@ -2,14 +2,27 @@ namespace bloodrtc
 
 // This first transport pins one authenticated source for its lifetime.
 // A new endpoint requires a new session, never an implicit migration.
-priv struct Check { id: Vec<u8>, sent: u64, endpoint: u64 }
+@derive(Copy, Eq)
+priv enum CheckPurpose { Active, Candidate }
+
+priv struct Check {
+    id: Vec<u8>
+    sent: u64
+    endpoint: u64
+    generation: u64 = 0
+    purpose: CheckPurpose = .Active
+}
+
 priv struct Ice {
     tie: u64
     candidates: Vec<u64> = []
+    next_candidates: u64 = 0
     active: u64 = 0
+    generation: u64 = 0
     nominated: bool = false
     confirmed: bool = false
-    deadline: u64 = 0
+    // Unarmed while checking. Selection always installs the initial limit.
+    deadline: u64 = std.u64.MAX
     handshake_until: u64 = 0
     next_check: u64 = 0
     rtt_ms: u64 = 0
@@ -48,8 +61,45 @@ priv fn respond(n: Native, endpoint: u64, password: str, id: [u8]) needs { Rtc }
     if Rtc.send(n, endpoint, b) < 0 { fail .Io }
 }
 
-priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
-    if s.ice.active == 0 || now < s.ice.next_check { return }
+priv fn consent_interval(sample: u16) -> u64 {
+    4000 + ((sample.to_u64() * 2001) >> 16)
+}
+
+// Polling may wake for inbound traffic earlier. Never deliberately sleep
+// through a scheduled probe or the consent boundary while the peer is idle.
+priv fn ice_wait(ice: Ice, now: u64, wait_ms: u32) -> u32 {
+    let due = ice.deadline
+    if ice.active != 0 { due = std.num.min(due, ice.next_check) }
+    if !ice.candidates.is_empty() { due = std.num.min(due, ice.next_candidates) }
+    // When a check is already due, give an arriving 403 one receive turn
+    // before sending. Nonblocking callers still never wait.
+    if due <= now { return std.num.min(wait_ms, 1) }
+    std.num.min(due - now, std.num.min(wait_ms, 25).to_u64()).to_u32()
+}
+
+// Keep send order even when a consumed entry leaves a hole. A burst of
+// candidates must not displace a live check on the selected path.
+priv fn remember(mut ice: Ice, move tx: Check) {
+    if ice.pending.len() == 128 {
+        let oldest = 128u64
+        for i in 0..ice.pending.len() {
+            let prior = ice.pending[i]
+            if prior.endpoint == 0 || prior.generation != ice.generation || tx.sent >= prior.sent + 30000 {
+                oldest = i
+                break
+            }
+            if oldest == 128 && prior.purpose == .Candidate { oldest = i }
+        }
+        if oldest == 128 {
+            if tx.purpose == .Candidate { return }
+            oldest = 0
+        }
+        let _ = ice.pending.try_remove(oldest)
+    }
+    ice.pending.push(move tx)
+}
+
+priv fn check(mut s: Session, endpoint: u64, now: u64, purpose: CheckPurpose) needs { Rtc } fails { DisconnectReason } {
     let id = Vec.filled<u8>(12, 0)
     if Rtc.random(mut id) != 1 { fail .Protection }
     let username = "${s.remote.ufrag}:${s.local.ufrag}"
@@ -63,15 +113,53 @@ priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { Disconnect
     b.push_u32_be(0x80290008)
     b.push_u64_be(s.ice.tie)
     sign_binding(mut b, s.remote.password)?
-    let sent = Rtc.send(s.transport, s.ice.active, b)
-    if sent < 0 { fail .Io }
-    s.ice.next_check = now + 250
-    if sent == 0 { return }
-    if s.ice.confirmed {
-        s.ice.next_check = now + 4000 + std.bytes.load_u16_be(id, 0).to_u64() % 2001
+    let sent = Rtc.send(s.transport, endpoint, b)
+    // An unreachable address from SDP must not terminate another path.
+    if sent < 0 && purpose == .Active { fail .Io }
+    if sent <= 0 { return }
+    if purpose == .Active && s.ice.confirmed {
+        s.ice.next_check = now + consent_interval(std.bytes.load_u16_be(id, 0))
     }
-    if s.ice.pending.len() == 128 { s.ice.pending = s.ice.pending.slice(1, 128) }
-    s.ice.pending.push(Check { id, sent: now, endpoint: s.ice.active })
+    let generation = s.ice.generation
+    remember(mut s.ice, Check { id, sent: now, endpoint, generation, purpose })
+}
+
+priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { DisconnectReason } {
+    if s.phase is .Closed | .Closing | .Bound { return }
+    deadlines(s, now)?
+    let active = s.ice.active
+    if active != 0 && now >= s.ice.next_check {
+        s.ice.next_check = now + 250
+        check(mut s, active, now, .Active)?
+    }
+    if now < s.ice.next_candidates || s.ice.candidates.is_empty() { return }
+    s.ice.next_candidates = now + (if active == 0 { 50u64 } else { 250u64 })
+    for i in 0..s.ice.candidates.len() {
+        let endpoint = s.ice.candidates[i]
+        check(mut s, endpoint, now, .Candidate)?
+    }
+}
+
+// Invalidate every check for a removed address, even if a subsequent
+// nomination immediately reuses the very same IP and port.
+priv fn remove_candidate(mut ice: Ice, endpoint: u64) {
+    if (try ice.candidates.index_of(endpoint)) is .Ok(i) {
+        let _ = ice.candidates.try_remove(i)
+    }
+    for tx in mut ice.pending {
+        if tx.endpoint == endpoint { tx.endpoint = 0 }
+    }
+}
+
+priv fn select_initial(mut s: Session, endpoint: u64, now: u64) {
+    s.ice.generation += 1
+    s.ice.pending.clear()
+    remove_candidate(mut s.ice, endpoint)
+    s.ice.active = endpoint
+    s.ice.deadline = now + 30000
+    s.ice.handshake_until = now + 30000
+    s.ice.next_check = now
+    s.phase = .Securing
 }
 
 @derive(Copy)
@@ -113,55 +201,92 @@ priv fn authenticated(data: [u8], password: str, username: str) -> Option<Bindin
             if len != 8 || controlling { return .None }
             controlling = true
         } else if attr == 0x0024 {
-            if len != 4 || priority { return .None }
+            if len != 4 || priority || std.bytes.load_u32_be(data, at) == 0 { return .None }
             priority = true
         } else if attr == 0x0020 {
-            if len != 8 || binding.mapped || std.bytes.load_u16_be(data, at) != 1 { return .None }
+            if len != 8 || binding.mapped || std.bytes.load_u16_be(data, at) != 1 ||
+                std.bytes.load_u16_be(data, at + 2) == 0x2112 { return .None }
             binding.mapped = true
         } else if attr == 9 {
-            if len < 4 || binding.code != 0 || data[at + 2] < 3 || data[at + 2] > 6 ||
-                data[at + 3] > 99 { return .None }
+            if len < 4 || binding.code != 0 || std.bytes.load_u16_be(data, at) != 0 ||
+                data[at + 2] < 3 || data[at + 2] > 6 || data[at + 3] > 99 ||
+                !std.bytes.is_valid_utf8_range(data, at + 4, at + len) { return .None }
             binding.code = data[at + 2].to_u16() * 100 + data[at + 3].to_u16()
         } else if attr < 0x8000 || attr == 0x8028 || attr == 0x8029 { return .None }
         at += ((len + 3) / 4) * 4
     }
-    if !username.is_empty() && (!named || !controlling || !priority) { return .None }
+    if username.is_empty() {
+        if named || controlling || priority || binding.nominated { return .None }
+    } else if !named || !controlling || !priority { return .None }
     .Some(binding)
 }
 
 priv fn binding_packet(mut s: Session, endpoint: u64, packet: [u8], now: u64) needs { Rtc } fails { DisconnectReason } {
-    if packet.len() < 20 || endpoint == 0 || (s.ice.active != 0 && endpoint != s.ice.active) { return }
+    if s.phase is .Closed | .Closing | .Bound { return }
+    deadlines(s, now)?
+    if packet.len() < 20 || endpoint.to_u16() == 0 || endpoint >> 40 == 0 || endpoint >> 40 >= 224 { return }
     let kind = std.bytes.load_u16_be(packet, 0)
     let id = packet[8..20]
     if kind == 1 {
         let username = "${s.local.ufrag}:${s.remote.ufrag}"
         let .Some(request) = authenticated(packet, s.local.password, username) else { return }
         if request.code != 0 || request.mapped { return }
-        respond(s.transport, endpoint, s.local.password, id)?
+        let alternate = s.ice.active != 0 && endpoint != s.ice.active
+        try { respond(s.transport, endpoint, s.local.password, id)? } catch {
+            DisconnectReason.Io => { if alternate { return } else { fail .Io } },
+            reason => { fail reason }
+        }
+        if alternate {
+            if request.nominated && !s.ice.candidates.contains(endpoint) {
+                if s.ice.candidates.len() == 16 {
+                    let oldest = s.ice.candidates[0]
+                    remove_candidate(mut s.ice, oldest)
+                }
+                s.ice.candidates.push(endpoint)
+            }
+            return
+        }
         if s.ice.active == 0 {
-            s.ice.active = endpoint
-            s.ice.deadline = now + 30000
-            s.ice.handshake_until = now + 30000
-            s.phase = .Securing
+            select_initial(mut s, endpoint, now)
+            reverse_check(mut s, now)?
         }
         if request.nominated { s.ice.nominated = true }
         return
     }
     if kind != 0x0101 && kind != 0x0111 { return }
-    for tx in mut s.ice.pending {
-        if tx.endpoint != endpoint || now >= tx.sent + 30000 || !std.bytes.eq(tx.id, id) { continue }
+    for i in 0..s.ice.pending.len() {
+        let tx = s.ice.pending[i]
+        if tx.endpoint != endpoint || tx.generation != s.ice.generation ||
+            now < tx.sent || now - tx.sent >= 30000 || !std.bytes.eq(tx.id, id) { continue }
+        let active = endpoint == s.ice.active
+        if active != (tx.purpose == .Active) || (!active && !s.ice.candidates.contains(endpoint)) { continue }
         let .Some(reply) = authenticated(packet, s.remote.password, "") else { return }
         if kind == 0x0111 {
             if reply.mapped || reply.code == 0 { return }
-            tx.endpoint = 0
-            if reply.code == 403 { fail .ConsentRevoked }
-        } else if reply.mapped && reply.code == 0 {
-            tx.endpoint = 0
-            s.ice.confirmed = true
-            s.ice.rtt_ms = now - tx.sent
-            s.ice.deadline = now + 30000
-            s.ice.next_check = now + 4000 + std.bytes.load_u16_be(id, 0).to_u64() % 2001
+            s.ice.pending[i].endpoint = 0
+            if reply.code != 403 { return }
+            if active { fail .ConsentRevoked }
+            remove_candidate(mut s.ice, endpoint)
+            return
         }
+        if !reply.mapped || reply.code != 0 { return }
+        let sent = tx.sent
+        s.ice.pending[i].endpoint = 0
+        if s.ice.active == 0 {
+            select_initial(mut s, endpoint, now)
+        } else if !active {
+            // A verified alternative is no longer probed. It cannot grant
+            // consent, update RTT, or change the selected address.
+            remove_candidate(mut s.ice, endpoint)
+            return
+        }
+        if !s.ice.confirmed {
+            // Cadence is measured between sends, consent from receipt.
+            s.ice.next_check = sent + consent_interval(std.bytes.load_u16_be(id, 0))
+        }
+        s.ice.confirmed = true
+        s.ice.rtt_ms = now - sent
+        s.ice.deadline = now + 30000
         return
     }
 }

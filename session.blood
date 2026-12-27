@@ -130,6 +130,33 @@ pub fn create(config: Config, observe: Option<fn(Event) -> ()>) -> Session needs
 
 pub fn phase(s: Session) -> Phase { s.phase }
 
+@derive(Copy)
+pub struct SessionStats {
+    phase: Phase
+    ice_connected: bool
+    nominated: bool
+    confirmed: bool
+    consent_until: Option<u64>
+    rtt_ms: Option<f64>
+    dtls_connected: bool
+    connected: bool
+}
+
+/// Snapshot at the last I/O step. A selected path may still be awaiting
+/// reverse verification or DTLS. Deadlines use the monotonic Rtc.now clock.
+pub fn stats(s: Session) -> SessionStats {
+    let selected = s.ice.active != 0
+    let live_path = selected && s.phase != .Closing && s.phase != .Closed
+    let connected = s.phase == .Connected
+    SessionStats {
+        phase: s.phase, ice_connected: selected, nominated: s.ice.nominated,
+        confirmed: live_path && s.ice.confirmed,
+        consent_until: if live_path { .Some(s.ice.deadline) } else { .None },
+        rtt_ms: if s.ice.confirmed { .Some(s.ice.rtt_ms.to_f64()) } else { .None },
+        dtls_connected: connected && s.protected, connected
+    }
+}
+
 priv fn live(s: Session) fails { RtcError } {
     if s.phase is .Closed | .Closing { fail .Closed }
 }
@@ -157,6 +184,8 @@ priv fn finish(mut s: Session, reason: DisconnectReason) -> Event needs { Rtc } 
     s.remote = Identity {}
     s.partial.bytes.truncate_zeroize(0)
     s.video_queue.clear()
+    s.video_head = 0
+    s.channel = .None
     s.phase = .Closed
     event
 }
@@ -177,16 +206,16 @@ pub fn release(move s: Session) needs { Rtc } {
 }
 
 priv fn deadlines(s: Session, now: u64) fails { DisconnectReason } {
-    if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until { fail .HandshakeTimeout }
     if s.ice.active != 0 && now >= s.ice.deadline { fail .ConsentExpired }
+    if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until { fail .HandshakeTimeout }
 }
 
 priv fn ready(mut s: Session) needs { Rtc } fails { RtcError } {
-    if s.phase != .Connected { fail .NotReady }
-    if Rtc.now() >= s.ice.deadline {
+    if s.ice.active != 0 && Rtc.now() >= s.ice.deadline {
         let _ = finish(mut s, .ConsentExpired)
         fail .Closed
     }
+    if s.phase != .Connected || !s.ice.confirmed { fail .NotReady }
 }
 
 priv fn flush_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
@@ -288,9 +317,10 @@ priv fn receive_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
 }
 
 priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails { DisconnectReason } {
-    deadlines(s, Rtc.now())?
+    let start = Rtc.now()
+    deadlines(s, start)?
     let source = 0u64
-    let count = Rtc.recv(s.transport, mut s.incoming, mut source, std.num.min(wait_ms, 25))
+    let count = Rtc.recv(s.transport, mut s.incoming, mut source, ice_wait(s.ice, start, wait_ms))
     let now = Rtc.now()
     deadlines(s, now)?
     if count < 0 { fail .Io }
@@ -318,8 +348,8 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
             }
         }
     }
-    if s.phase == .Checking { return .None }
     reverse_check(mut s, now)?
+    if s.phase == .Checking { return .None }
     if !s.protected { secure(mut s)? }
     if !s.protected || !s.ice.confirmed { return .None }
     deadlines(s, Rtc.now())?
@@ -335,6 +365,7 @@ priv fn step(mut s: Session, wait_ms: u32) -> Option<Event> needs { Rtc } fails 
     let event: Option<Event> = .None
     if s.association.raw != 0 { event = next_message(mut s) }
     while s.association.raw != 0 {
+        deadlines(s, Rtc.now())?
         let len = Rtc.packet(s.association, mut s.incoming)
         if len < 0 { fail .Io }
         if len == 0 { break }
