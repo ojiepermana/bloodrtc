@@ -37,3 +37,39 @@ Saya membaca seluruh diff probe Blood, pengendali dan halaman browser, klasifika
 ## Test coverage
 
 Saya menjalankan `node --test scripts/desktop-evidence.test.mjs` dengan hasil 2/2 dan `git diff --check 65f09ab..29e504a` dengan hasil bersih. Saya memeriksa laporan pengembangan yang memuat 139 uji Blood dan 12 sesi nyata M1–M3. Pengujian browser akhir dijalankan terpisah oleh tester. Uji negatif sudah mencakup versi, media, input dan penutupan. Dua jalur galat di atas masih memerlukan pengujian regresi.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: Sol (penulis Astra)
+
+**Scope**: 12 berkas, main `9a47387` terhadap `65f09ab`
+
+**Verdict**: Approve with nits
+
+## Summary
+
+Saya memeriksa ulang seluruh diff 0025 terhadap spesifikasi dan bukti 12 sesi M1–M3 di macOS. Kedua temuan mayor ditutup. Bukti pengembangan mencakup Chrome, Firefox dan Safari di satu Mac, dengan enam sel Linux dan Windows tetap `NotRun`.
+
+## Disposisi temuan
+
+- [BUG-003](bugs/BUG-003.md) selesai. Validator mencocokkan profil HEVC pada PT terpilih setiap fase serta memeriksa sumber. Saya mengulang kasus PT 35 Main dan PT 51 Main10 dengan jawaban profil 2 pada PT 35. Validator menolak sumber Main dan Main10 pada PT yang keliru serta meluluskan Main10 pada PT 51.
+- [BUG-004](bugs/BUG-004.md) selesai. Pengendali membuat ID sebelum percobaan dimulai dan mencatat kegagalan sebelum server berhenti. Saya mengulang akhir pipa sebelum BOUND disusul galat offer. Hanya satu rekaman keluar dengan tahap `awaiting BOUND` dan kejadian terakhir `start`. Uji bawaan memeriksa pergantian ID setelah sesi sukses.
+
+## Minor
+
+### 🟡 Kegagalan izin pemutaran masuk kategori umum, `scripts/desktop-page.mjs:146`
+
+**Problem**: Halaman meneruskan nama galat seperti `NotAllowedError` saat audio ditolak. Pengendali di `scripts/desktop-browser.mjs:119` menerima tahap `playback`, tetapi mengubah nama galat tersebut menjadi `browser`.
+
+**Why it matters**: AC-5 meminta catatan yang cukup untuk mengulangi kasus. Pelaksana perlu membedakan izin pemutaran yang menghalangi pengujian dari galat API browser lainnya.
+
+**Suggested fix**: Tangani penolakan izin saat memulai Web Audio dengan tahap `playback` dan klasifikasi lingkungan `Blocked`. Uji bahwa penolakan izin memiliki hasil terpisah dari kegagalan dekode dan tidak merekam pesan galat mentah.
+
+## Strengths
+
+- Pengukuran gambar, nada dan balasan memakai satu koneksi selama tiga tahap. Pemeriksaan dekode menggunakan ID dan SSRC yang sama di dalam tiap tahap.
+- Bind ulang dilakukan sebelum proses pengirim keluar. Validator juga memerlukan bukti penutupan kanal dan koneksi browser.
+
+## Test coverage
+
+Saya menjalankan `node --test scripts/desktop-evidence.test.mjs` dengan hasil 5/5 dan `git diff --check 65f09ab..9a47387` dengan hasil bersih. Laporan pengembangan memuat 139 uji Blood dan empat sesi per browser. Pengujian akhir browser menjadi tugas tester terpisah.

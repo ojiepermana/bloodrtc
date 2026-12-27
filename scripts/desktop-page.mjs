@@ -136,18 +136,25 @@ async function trial(context, profile, h264Only = false) {
 
 start.onclick = async () => {
   start.disabled = true
-  const context = new AudioContext()
+  let context
   try {
-    await context.resume()
+    try {
+      context = new AudioContext()
+      await Promise.race([context.resume(),sleep(8000)])
+      if (context.state !== 'running') throw new Error('playback')
+    } catch (error) {
+      if (error.name === 'NotAllowedError') throw new Error('playback')
+      throw error
+    }
     for (const profile of [0,1,2]) await trial(context, profile)
     await trial(context, 2, true)
     status.textContent = 'Finished'
   } catch (error) {
-    const allowed = ['gather','channel','reply','content','pictures','tone','close','sender','codec','decode']
+    const allowed = ['gather','channel','reply','content','pictures','tone','close','sender','codec','decode','playback']
     const stage = allowed.includes(error.message) ? error.message : error.name
     status.textContent += ' failed at ' + stage
     await post('failure', {stage,phase:currentPhase})
   } finally {
-    await context.close()
+    await context?.close()
   }
 }

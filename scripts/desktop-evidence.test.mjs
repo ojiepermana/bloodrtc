@@ -81,3 +81,12 @@ test('0025 AC-5 failure before the next offer has its own identity',()=>{
   assert.equal(rows[1].last,'start')
   assert.deepEqual(rows[1].negotiation,[])
 })
+
+test('0025 AC-5 separates playback permission from decode failure',()=>{
+  const rows = []
+  for (const stage of ['playback','decode']) {
+    const log = new TrialLog({},row=>rows.push(row))
+    log.fail(stage,1)
+  }
+  assert.deepEqual(rows.map(r=>[r.stage,r.result]),[['playback','Blocked'],['decode','Fail']])
+})

@@ -81,7 +81,8 @@ export class TrialLog {
   fail(stage, phase) {
     if (!this.active) return
     if ([1,2,3].includes(phase)) this.active.phase = phase
-    this.write({...this.active, result:'Fail', stage})
+    const result = stage === 'playback' ? 'Blocked' : 'Fail'
+    this.write({...this.active, result, stage})
     this.active = null
   }
 

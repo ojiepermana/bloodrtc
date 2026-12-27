@@ -34,21 +34,21 @@ Setiap baris mewakili satu koneksi. Tanggal UTC 27 Desember 2026. Kolom PT memua
 
 | Sel | Preferensi | Run ID | PT | Dekode | Paket | Tutup |
 | --- | --- | --- | --- | --- | --- | --- |
-| M1 | H.264 | f43cd48b-cb9c-4f66-821f-fcd92dc40502 | 118/119 | 4→5, 7→8, 10→11 | 20/23, 32/23, 44/37 | 2/32 |
-| M1 | Main | f0a2dd3b-17b3-4c0e-adb3-63497958830d | 49/50 | 4→5, 10→11, 16→17 | 24/28, 48/28, 72/57 | 3/32 |
-| M1 | Main10 | 43a4576f-8ccf-42b4-a06b-ba6d47080ba1 | 51/52 | 4→5, 10→11, 16→17 | 24/28, 48/28, 72/59 | 3/33 |
-| M1 | Main10, H.264 saja | ade7a2b1-7a76-4ffc-9b45-50402a3c9c72 | 118 | 4→5, 7→8, 10→11 | 20/22, 32/22, 44/37 | 2/32 |
-| M2 | H.264 | 3de79303-5350-46c0-a9de-ec71c73094cf | 126/127 | 4→5, 2→3, 5→6 | 20/22, 32/22, 44/36 | 4/30 |
-| M2 | Main | 97413f18-6014-4077-b302-df558cd4dabc | 126/127 | 4→5, 2→3, 5→6 | 20/23, 32/23, 44/38 | 2/31 |
-| M2 | Main10 | 1322a7ec-f29a-4254-9f10-4718b86e5791 | 126/127 | 4→5, 2→3, 5→6 | 20/22, 32/22, 44/35 | 2/31 |
-| M2 | Main10, H.264 saja | 6682591c-2a37-4e13-aceb-7e183a7f0906 | 126 | 4→5, 2→3, 5→6 | 20/22, 32/22, 44/35 | 2/30 |
-| M3 | H.264 | 6dfd01c9-b6dc-410d-8a9a-a0c44b23ce52 | 96/97 | 4→5, 7→8, 10→11 | 20/22, 32/22, 44/37 | 5/33 |
-| M3 | Main | d75a2a7b-e6d5-43bb-af8b-f2ea093a8e1f | 35/36 | 4→5, 10→11, 16→17 | 28/33, 52/33, 76/63 | 4/34 |
-| M3 | Main10 | adb44d34-bdde-4f03-bef2-4e3e60a845ef | 35/36 | 4→5, 10→11, 16→17 | 28/32, 52/32, 76/61 | 4/33 |
-| M3 | Main10, H.264 saja | dde8eac6-a57e-41e0-9c2e-84e0bebd1334 | 96 | 4→5, 7→8, 10→11 | 20/22, 32/22, 44/36 | 3/33 |
+| M1 | H.264 | 10cef8d2-c99f-4db1-92c6-7679b6bea403 | 118/119 | 4→5, 7→8, 10→11 | 20/23, 32/23, 44/38 | 5/33 |
+| M1 | Main | 6aeba15a-9209-4391-b642-9a36e0e894c7 | 49/50 | 4→5, 10→11, 16→17 | 24/28, 48/28, 72/57 | 3/33 |
+| M1 | Main10 | 46b1ea37-347a-407b-bef9-bc66aaf738bc | 51/52 | 4→5, 10→11, 16→17 | 24/28, 48/28, 72/57 | 4/33 |
+| M1 | Main10, H.264 saja | 0a2fcfe9-01eb-48d3-841e-060eb91d0c90 | 118 | 4→5, 7→8, 10→11 | 20/22, 32/22, 44/38 | 3/33 |
+| M2 | H.264 | 9d616032-8c42-43dd-aa45-75a6170a469b | 126/127 | 4→5, 2→3, 5→6 | 20/22, 32/22, 44/36 | 3/31 |
+| M2 | Main | 6613f203-22a5-4fa8-81a0-911d11c4dc73 | 126/127 | 4→5, 2→3, 5→6 | 20/23, 32/23, 44/39 | 2/30 |
+| M2 | Main10 | 02926e83-a889-4971-adae-a8fdedfd8b0a | 126/127 | 4→5, 2→3, 5→6 | 20/22, 32/22, 44/37 | 3/31 |
+| M2 | Main10, H.264 saja | c33a6942-c223-4683-b01c-6db94c8a5b06 | 126 | 4→5, 2→3, 5→6 | 20/22, 32/22, 44/37 | 2/31 |
+| M3 | H.264 | 46b9ce9f-0e1e-4719-bd0c-03107647c622 | 96/97 | 4→5, 7→8, 10→11 | 20/22, 32/22, 44/36 | 6/34 |
+| M3 | Main | 159a40ce-291d-4a8f-9d00-8f25ca655175 | 35/36 | 4→5, 10→11, 16→17 | 28/32, 52/32, 76/62 | 3/35 |
+| M3 | Main10 | a3c2bdaa-c1cb-4e30-8b40-f3438efde497 | 35/36 | 4→5, 10→11, 16→17 | 28/32, 52/32, 76/62 | 3/32 |
+| M3 | Main10, H.264 saja | 9822c18e-c6b8-49bf-a7a3-12a00e5ba709 | 96 | 4→5, 7→8, 10→11 | 20/22, 32/22, 44/37 | 3/33 |
 
 Semua sesi memperlihatkan pasangan nomor 1 dan 2, 3 dan 4, lalu 5 dan 6 melalui penanda biner pada gambar sintetis. Web Audio mengukur puncak 1008 Hz untuk nada acuan 1 kHz, hening lalu 1008 Hz kembali. Penerima audio pertama dihentikan dan penerima baru ditambahkan pada koneksi yang sama. Setiap tahap memerlukan satu `ping-<run_id>-<tahap>`, balasan pong yang cocok, biner 00 ff 00, teks kosong dan biner kosong. Probe memeriksa urutan empat masukan. Browser memeriksa jenis dan isi balasan. Kanal dan koneksi berstatus closed, pengirim mengembalikan Complete dan port dapat diikat ulang selama proses masih hidup.
 
 Batas pengamatan 8 detik per pemeriksaan media, kanal atau pengumpulan kandidat, 5 detik per sisi untuk tutup, 60 detik per sesi pengirim dan 120 detik per browser. Pengujian negatif menolak versi hilang, bukti connected saja, penghitung macet, gambar lama, nada yang tidak kembali, pesan kurang dan penutupan sepihak.
 
-Semua perintah pemeriksaan, kompilasi dan pengujian di atas keluar 0. Blood menjalankan 139 dari 139 pengujian, Node menjalankan 5 dari 5. Uji ulang mencakup [kecocokan PT dan sumber](bugs/BUG-003.md) serta [kegagalan sebelum tawaran atau saat pipa berakhir](bugs/BUG-004.md). [Pemulihan audio](bugs/BUG-001.md) dan [penghitung dekode](bugs/BUG-002.md) mencatat kegagalan awal dan cara mengulang. Astra menulis sumber dan pengujian. Subagent Developer Sol memeriksa jalur dan mereproduksi kegagalan. Dua debugger Sol menyelidiki salinan sementara atau fixture di memori.
+Semua perintah pemeriksaan, kompilasi dan pengujian di atas keluar 0. Blood menjalankan 139 dari 139 pengujian, Node menjalankan 6 dari 6. Empat simulasi Node untuk [izin pemutaran](bugs/BUG-005.md) menghasilkan playback Blocked tanpa pesan galat mentah. Uji ulang mencakup [kecocokan PT dan sumber](bugs/BUG-003.md) serta [kegagalan sebelum tawaran atau saat pipa berakhir](bugs/BUG-004.md). [Pemulihan audio](bugs/BUG-001.md) dan [penghitung dekode](bugs/BUG-002.md) mencatat kegagalan awal dan cara mengulang. Astra menulis sumber dan pengujian. Subagent Developer Sol memeriksa jalur dan mereproduksi kegagalan. Dua debugger Sol menyelidiki salinan sementara atau fixture di memori.
