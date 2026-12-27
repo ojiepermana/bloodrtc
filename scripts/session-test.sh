@@ -24,8 +24,27 @@ static int tracked_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) {
 }
 #include <poll.h>
 #include <errno.h>
-static _Thread_local int fault;
+#include <stdint.h>
+static _Thread_local int fault, retry_ms, woke;
+static _Thread_local uint64_t wake_token;
+void brtc_wake(uint64_t);
+void brtc_interrupt_wait(uint64_t token) { wake_token = token; retry_ms = woke = 0; }
+int32_t brtc_wait_result(void) { return woke ? retry_ms : -1; }
 static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
+    if (wake_token && timeout > 0) {
+        if (!retry_ms) {
+            poll(NULL, 0, 5);
+            retry_ms = -1;
+            errno = EINTR;
+            return -1;
+        }
+        retry_ms = timeout;
+        brtc_wake(wake_token);
+        wake_token = 0;
+        int result = poll(fds, count, timeout);
+        woke = result == 1 && count == 2 && (fds[1].revents & POLLIN);
+        return result;
+    }
     if (fault == 5 || fault == 6) {
         errno = EIO;
         return -1;
@@ -224,6 +243,8 @@ priv extern service Fixture {
     fn hold(n: Native) -> i32 = "brtc_hold"
     fn join_callers() -> i32 = "brtc_join_callers"
     fn families() -> i32 = "brtc_families"
+    fn interrupt_wait(token: u64) = "brtc_interrupt_wait"
+    fn wait_result() -> i32 = "brtc_wait_result"
     fn fault(value: i32) = "brtc_fault"
     fn failed_port() -> u16 = "brtc_failed_port"
     fn rebind(port: u16) -> i32 = "brtc_rebind"
@@ -472,6 +493,19 @@ test "0006 fixture AC-2 AC-3 AC-4 two close requests wait for the first terminal
     provide { Rtc, Fixture } {
         race_terminal(false)?
         race_terminal(true)?
+    }
+}
+
+test "0024 fixture AC-3 interrupted receive uses remaining time and consumes producer wake" {
+    provide { Rtc, Fixture } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let _ = answer(mut s, video_offer(), [ipv4("127.0.0.1")?])?
+        Fixture.interrupt_wait(s.close_token)
+        let bytes = Vec.filled<u8>(1500, 0)
+        let from = Endpoint {}
+        assert Rtc.recv(s.transport, mut bytes, mut from, 1000) == 0
+        assert Fixture.wait_result() > 0 && Fixture.wait_result() < 1000
     }
 }
 

@@ -9,6 +9,7 @@ priv struct Native { priv raw: u64 }
 pub shareable extern service Rtc {
     fn media_now_ns() -> u64 = "brtc_media_now_ns"
     fn now() -> u64 = "brtc_now"
+    priv fn elapsed_ms() -> u64 = "brtc_elapsed_ms"
     priv fn now_us() -> u64 = "brtc_now_us"
     priv fn ntp() -> u64 = "brtc_ntp"
     priv fn bind_udp() -> Option<Native> = "brtc_bind"

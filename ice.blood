@@ -8,6 +8,7 @@ priv struct Nomination {
     id: u64
     added_ms: u64
     verified_ms: Option<u64> = .None
+    verified_elapsed: u64 = 0
     sent: u64 = 0
     interval: u64 = 0
     hello: Hello = Hello {}
@@ -36,6 +37,7 @@ priv struct Ice {
     confirmed: bool = false
     // Unarmed while checking. Selection always installs the initial limit.
     deadline: u64 = std.u64.MAX
+    consent_start: Option<u64> = .None
     handshake_until: u64 = 0
     next_check: u64 = 0
     // Until confirmation, remember the last successful send per possible
@@ -254,7 +256,14 @@ priv fn nominate(mut ice: Ice, endpoint: Endpoint, now: u64) {
     if !ice.candidates.contains(endpoint) { ice.candidates.push(endpoint) }
 }
 
-priv fn select_initial(mut s: Session, endpoint: Endpoint, now: u64) {
+// The second clock can only shorten the normal ICE deadline. A failed
+// read or a backwards jump must never extend a grant.
+priv fn consent_fresh(start: u64) -> bool needs { Rtc } {
+    let now = Rtc.elapsed_ms()
+    start != 0 && now >= start && now - start < 30000
+}
+
+priv fn select_initial(mut s: Session, endpoint: Endpoint, now: u64) needs { Rtc } {
     if !peer_allowed(s, endpoint.ip) { return }
     s.ice.generation += 1
     s.ice.pending.clear()
@@ -262,6 +271,7 @@ priv fn select_initial(mut s: Session, endpoint: Endpoint, now: u64) {
     remove_candidate(mut s.ice, endpoint)
     s.ice.active = endpoint
     s.ice.deadline = now + 30000
+    s.ice.consent_start = .Some(Rtc.elapsed_ms())
     s.ice.handshake_until = now + 30000
     s.ice.next_check = now
     s.phase = .Securing
@@ -281,6 +291,7 @@ priv fn promote(mut s: Session, index: u64, verified: u64) needs { Rtc } {
     s.ice.nominated = true
     s.ice.confirmed = true
     s.ice.deadline = verified + 30000
+    s.ice.consent_start = .Some(entry.verified_elapsed)
     s.ice.next_check = entry.sent + entry.interval
     s.ice.rtt_ms = verified - entry.sent
     s.ice.first_rtt_ms = s.ice.rtt_ms
@@ -352,14 +363,14 @@ priv fn hello_fragment(mut hello: Hello, record: [u8], client: bool) -> Option<V
 }
 
 // Only the first accepted Hello can choose a verified alternate.
-priv fn accept_dtls_source(mut s: Session, source: Endpoint, now: u64) -> bool {
+priv fn accept_dtls_source(mut s: Session, source: Endpoint, now: u64) -> bool needs { Rtc } {
     if source.port == 0 || !peer_allowed(s, source.ip) || s.ice.active.port == 0 { return false }
     if source == s.ice.active { return true }
     if s.ice.dtls_rx_seen || s.protected || s.phase != .Securing { return false }
     expire_nominations(mut s.ice, now)
     let .Some(index) = nomination_index(s.ice, source) else { return false }
     let .Some(verified) = s.ice.nominations[index].verified_ms else { return false }
-    now >= verified
+    now >= verified && consent_fresh(s.ice.nominations[index].verified_elapsed)
 }
 
 priv fn receive_opening(mut s: Session, source: Endpoint, n: u64) needs { Rtc } fails { DisconnectReason } {
@@ -521,6 +532,7 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
             stop_probing(mut s.ice, endpoint)
             let .Some(index) = nomination_index(s.ice, endpoint) else { return }
             s.ice.nominations[index].verified_ms = .Some(now)
+            s.ice.nominations[index].verified_elapsed = Rtc.elapsed_ms()
             s.ice.nominations[index].sent = sent
             s.ice.nominations[index].interval = interval
             if s.phase == .Connected ||
@@ -544,6 +556,7 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
         update_video_playout(mut s, Rtc.media_now_ns())
         if s.ice.first_rtt_ms == 0 { s.ice.first_rtt_ms = s.ice.rtt_ms }
         s.ice.deadline = now + 30000
+        s.ice.consent_start = .Some(Rtc.elapsed_ms())
         return
     }
 }

@@ -23,9 +23,10 @@ cat >native/transport.c <<'C'
 #include <stdint.h>
 #include <string.h>
 #include <time.h>
+static _Thread_local uint64_t suspend_ms;
 static _Thread_local struct timespec frozen;
 void brtc_advance(int32_t ms) {
-    if (ms < 0) { frozen.tv_sec = 0; return; }
+    if (ms < 0) { frozen.tv_sec = 0; suspend_ms = 0; return; }
     if (!frozen.tv_sec) clock_gettime(CLOCK_MONOTONIC, &frozen);
     frozen.tv_nsec += ms * 1000000L;
     frozen.tv_sec += frozen.tv_nsec / 1000000000L;
@@ -98,9 +99,18 @@ static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
     return sendto(fd, data, n, flags, addr, len);
 }
 #define sendto test_sendto
+#define brtc_elapsed_ms real_elapsed_ms
 #define brtc_recv real_recv
 #define brtc_write real_write
 #include "transport.inc"
+#undef brtc_elapsed_ms
+uint64_t brtc_elapsed_ms(void) { return real_elapsed_ms() + suspend_ms; }
+void brtc_suspend(void) {
+    if (getenv("RTC_REAL_SUSPEND") && *getenv("RTC_REAL_SUSPEND")) {
+        struct timespec remaining = {31, 0};
+        while (nanosleep(&remaining, &remaining) && errno == EINTR) {}
+    } else suspend_ms = 31000;
+}
 #undef brtc_write
 #undef brtc_recv
 static _Thread_local Transport *observed;
@@ -238,6 +248,7 @@ priv extern service Receiver {
     fn untrack() = "brtc_untrack"
     fn losses() -> i32 = "brtc_losses"
     fn end_data(kind: i32, wrong: i32) -> i32 = "brtc_end_data"
+    fn suspend() = "brtc_suspend"
     fn advance(ms: i32) = "brtc_advance"
     fn calendar(seconds: i32) = "brtc_calendar"
     fn stall(kind: i32) = "brtc_stall"
@@ -389,6 +400,71 @@ priv fn payload(peer: Session, sender: Session, seq: u16, marker: bool, pt: u8 =
     assert std.bytes.load_u32_be(packet, 4) == 90000
     assert std.bytes.load_u32_be(packet, 8) == sender.ssrc
     packet.slice(12, len.to_u64())
+}
+
+priv fn platform_video(active: bool, profile: u8) needs { Rtc, Receiver } fails { RtcError, DisconnectReason } {
+    let s = create(Config {}, .None)?
+    defer release(move s)
+    let peer = create(Config {}, .None)?
+    defer release(move peer)
+    let codec: VideoCodec = if profile == 0 { .H264 } else { .H265 }
+    set_preferred_codec(mut s, codec)?
+    set_prefer_h265_main10(mut s, profile == 2)?
+    let offer = if profile == 0 { h264_offer() } else { hevc_offer() }
+    let a = select_peer(mut s, peer, if active { "passive" } else { "active" }, offer)?
+    let b = select_peer(mut peer, s, if active { "active" } else { "passive" }, offer)?
+    binding_packet(mut s, loopback_peer(peer), a, Rtc.now())?
+    binding_packet(mut peer, loopback_peer(s), b, Rtc.now())?
+    for _ in 0..128 {
+        let _ = poll(mut s, 1)?
+        let _ = poll(mut peer, 1)?
+        if stats(s)?.connected && stats(peer)?.connected { break }
+    }
+    assert stats(s)?.connected && stats(peer)?.connected
+    assert (s.client != 0) == active && (peer.client != 0) != active
+    let pt = if profile == 2 { 110u8 } else { 108u8 }
+    assert s.negotiated.video.pt == pt && s.negotiated.video.codec == codec
+    if profile != 0 { assert s.negotiated.video.h265_profile_id == .Some(profile) }
+    let nal = if profile == 0 { [0u8, 0, 1, 0x65, 1, 7] } else { [0u8, 0, 1, 0x26, 1, 7] }
+    s.sequence = 42
+    assert send_video(mut s, VideoFrame { codec, data: nal, timestamp_90khz: 90000, keyframe: true })? == 1
+    flush_video(mut s)?
+    assert std.bytes.eq(payload(peer, s, 42, true, pt)?, nal[3..])
+}
+
+test "0024 receiver AC-2 both DTLS roles authenticate H264, HEVC Main and Main10" {
+    provide { Rtc, Receiver } {
+        for active in [false, true] {
+            for profile in [0u8, 1, 2] { platform_video(active, profile)? }
+        }
+    }
+}
+
+test "0024 receiver AC-3 suspend with frozen media time expires queued video and input" {
+    provide { Rtc, Receiver } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        mixed_pair(mut s, mut peer)?
+        Receiver.advance(0)
+        defer Receiver.advance(-1)
+        let frozen = Rtc.media_now_ns()
+        let start = Rtc.elapsed_ms()
+        fill_lanes(mut s)?
+        Receiver.block_lanes(s.transport)
+        defer Receiver.unblock()
+        let _ = poll(mut s, 0)?
+        assert Receiver.blocked() == 1 && queued_video(s) != 0
+        let packet = Vec.filled<u8>(1500, 0)
+        let source = Endpoint {}
+        assert Rtc.recv(peer.transport, mut packet, mut source, 0) == 0
+        Receiver.suspend()
+        assert Rtc.media_now_ns() == frozen && Rtc.elapsed_ms() >= start + 31000
+        Receiver.unblock()
+        assert poll(mut s, 0)? is .Some(.Disconnected(.ConsentExpired))
+        assert Rtc.recv(peer.transport, mut packet, mut source, 20) == 0
+    }
 }
 
 test "0022 receiver AC-1 authenticate both producer sequences while SCTP delivers input" {
@@ -1283,6 +1359,9 @@ test "0008 receiver Main10 AC-1 AC-4 deliver encoder output to decoder" {
     }
 }
 BLOOD
+fi
+if [ -n "${RTC_REAL_SUSPEND:-}" ]; then
+    set -- "$@" --timeout='bloodrtc.0024 receiver AC-3 suspend with frozen media time expires queued video and input=60'
 fi
 BLOOD_NO_VERDICT_CACHE=1 blood test -k 'receiver' "$@"
 if [ -n "${decoder:-}" ]; then

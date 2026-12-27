@@ -2,6 +2,9 @@
 // work or shutdown using a non-reusable token.
 // The Blood ABI uses host-order words. Only the socket boundary maps IPv4
 // into IPv6, so SDP and received endpoints have identical keys.
+#ifdef __APPLE__
+#include <mach/mach_time.h>
+#endif
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -153,6 +156,22 @@ void brtc_leave_callback(Transport *t) {
     pthread_mutex_unlock(&lifecycle);
 }
 
+// Consent age includes suspend. Keep the capture clock and public deadlines
+// in their original domain. Zero means the age cannot be established.
+uint64_t brtc_elapsed_ms(void) {
+#ifdef __APPLE__
+    mach_timebase_info_data_t scale;
+    if (mach_timebase_info(&scale) != KERN_SUCCESS || !scale.denom) return 0;
+    return (uint64_t)((__uint128_t)mach_continuous_time() * scale.numer / scale.denom / 1000000);
+#elif defined(__linux__)
+    struct timespec t;
+    if (clock_gettime(CLOCK_BOOTTIME, &t)) return 0;
+    return (uint64_t)t.tv_sec * 1000 + (uint64_t)t.tv_nsec / 1000000;
+#else
+    return 0;
+#endif
+}
+
 uint64_t brtc_media_now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
@@ -279,8 +298,17 @@ static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source
     struct pollfd p[] = {{.fd = t->fd, .events = POLLIN | (writable ? POLLOUT : 0)},
                          {.fd = t->wake[0], .events = POLLIN}};
     if (writable) *writable = 0;
-    int ready = poll(p, 2, ms);
-    if (ready <= 0) return ready < 0 && errno != EINTR ? io_failure(t) : 0;
+    const uint64_t until = brtc_now() + ms;
+    int ready;
+    for (;;) {
+        ready = poll(p, 2, ms);
+        if (ready >= 0) break;
+        if (errno != EINTR) return io_failure(t);
+        uint64_t now = brtc_now();
+        if (now >= until) return 0;
+        ms = (uint32_t)(until - now);
+    }
+    if (!ready) return 0;
     if (brtc_stopping(t)) return 0;
     if ((p[0].revents | p[1].revents) & (POLLERR | POLLHUP | POLLNVAL)) return io_failure(t);
     if (p[1].revents & POLLIN) {

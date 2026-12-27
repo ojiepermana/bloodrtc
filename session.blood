@@ -397,7 +397,10 @@ priv fn deadlines(s: Session, now: u64) needs { Rtc } fails { DisconnectReason }
     if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until &&
         (s.ice.handshake_until < s.ice.deadline ||
             (s.ice.confirmed && s.ice.handshake_until == s.ice.deadline)) { fail .HandshakeTimeout }
-    if s.ice.active.port != 0 && now >= s.ice.deadline { fail .ConsentExpired }
+    if s.ice.active.port != 0 {
+        if now >= s.ice.deadline { fail .ConsentExpired }
+        if s.ice.consent_start is .Some(start) && !consent_fresh(start) { fail .ConsentExpired }
+    }
 }
 
 // A send can fail outside poll. Notify the observer and release resources
@@ -442,7 +445,8 @@ priv fn flush_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
         if s.client != 0 && !s.protected && !s.ice.dtls_rx_seen {
             for entry in s.ice.nominations {
                 deadlines(s, Rtc.now())?
-                if entry.verified_ms is .Some(at) && now >= at && now - at < 30000 && peer_allowed(s, entry.endpoint.ip) {
+                if entry.verified_ms is .Some(at) && now >= at && now - at < 30000 &&
+                    consent_fresh(entry.verified_elapsed) && peer_allowed(s, entry.endpoint.ip) {
                     let _ = Rtc.send_candidate(s.transport, entry.endpoint, s.pending_dtls)
                 }
             }
