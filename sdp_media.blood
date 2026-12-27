@@ -69,11 +69,12 @@ priv fn h265_choice(pt: u8, fmtp: str, main10: bool) -> Option<(Video, u64)> {
         "sprop-max-don-diff", "profile-space", "interop-constraints", "tx-mode"]
     for field in fmtp.split(";") {
         let pair = field.trim().split("=")
-        if pair.len() != 2 { continue }
-        let key = pair[0]
+        if pair.is_empty() { continue }
+        let key = pair[0].trim()
         if !supported.contains(key) { continue }
-        if !seen.insert(key.clone()) { return .None }
-        let n = sdp_number(pair[1]) ?? 256
+        if pair.len() != 2 || !seen.insert(key.clone()) { return .None }
+        let value = pair[1].trim()
+        let n = sdp_number(value) ?? 256
         if key == "profile-id" {
             if n != 1 && n != 2 { return .None }
             profile = .Some(n.to_u8())
@@ -81,8 +82,8 @@ priv fn h265_choice(pt: u8, fmtp: str, main10: bool) -> Option<(Video, u64)> {
             if n > 255 { return .None }
             if key == "level-id" { level = n } else { max_level = n }
         } else if key == "sprop-max-don-diff" && n != 0 { return .None }
-        else if key == "tx-mode" && pair[1] != "srst" { return .None }
-        params.push(field.trim())
+        else if key == "tx-mode" && value != "srst" { return .None }
+        params.push("$key=$value")
     }
     let rank = if main10 {
         if profile is .Some(2) { 500u64 } else if profile is .Some(1) { 200 } else { 100 }

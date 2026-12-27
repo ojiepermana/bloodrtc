@@ -27,8 +27,16 @@ priv fn annex_start(data: [u8], at: u64) -> u64 {
     0
 }
 
+priv fn hevc_type(nal: [u8]) -> u8 fails { RtcError } {
+    if nal.len() < 2 || nal[0] & 128 != 0 || (nal[1] & 7) == 0 { fail .InvalidFrame }
+    let kind = (nal[0] >> 1) & 63
+    if kind >= 48 { fail .InvalidFrame }
+    kind
+}
+
 priv fn split_frame(frame: VideoFrame) -> Vec<Nal> fails { RtcError } {
-    if frame.format == .Hvcc || (frame.codec == .H265 && frame.format == .Avcc) { fail .CodecMismatch }
+    if (frame.codec == .H264 && frame.format == .Hvcc) ||
+        (frame.codec == .H265 && frame.format == .Avcc) { fail .CodecMismatch }
     let data = frame.data
     if data.len() == 0 { fail .InvalidFrame }
     if data.len() > 4194304 { fail .FrameTooLarge }
@@ -37,7 +45,7 @@ priv fn split_frame(frame: VideoFrame) -> Vec<Nal> fails { RtcError } {
     while at < data.len() {
         if units.len() >= 4096 { fail .FrameTooLarge }
         let start = at
-        if frame.format == .Avcc {
+        if frame.format != .AnnexB {
             if at + 4 > data.len() { fail .InvalidFrame }
             start = at + 4
             at = start + std.bytes.load_u32_be(data, at).to_u64()
@@ -48,11 +56,11 @@ priv fn split_frame(frame: VideoFrame) -> Vec<Nal> fails { RtcError } {
             at = start
             while at < data.len() && annex_start(data, at) == 0 { at += 1 }
         }
-        if start >= at || at > data.len() || data[start] & 128 != 0 { fail .InvalidFrame }
+        if start >= at || at > data.len() { fail .InvalidFrame }
         if frame.codec == .H264 {
-            if (data[start] & 31) == 0 || (data[start] & 31) >= 24 { fail .InvalidFrame }
-        } else if at - start < 2 || ((data[start] >> 1) & 63) >= 48 || (data[start + 1] & 7) == 0 {
-            fail .InvalidFrame
+            if data[start] & 128 != 0 || (data[start] & 31) == 0 || (data[start] & 31) >= 24 { fail .InvalidFrame }
+        } else {
+            let _ = hevc_type(data[start..at])?
         }
         units.push(Nal { start, end: at })
     }
@@ -94,12 +102,19 @@ priv fn write_video_header(mut s: Session, time: u32, marker: bool) -> u64 {
     header
 }
 
-priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: u16, data: [u8]) needs { Rtc } fails { RtcError } {
+priv fn emit_rtp(mut s: Session, time: u32, marker: bool, fu: Option<(u16, u8)>, data: [u8]) needs { Rtc } fails { RtcError } {
     ready(mut s)?
     let offset = write_video_header(mut s, time, marker)
-    if fu != 0 {
-        s.outgoing.put_u16_be(offset, fu)
-        offset += 2
+    if fu is .Some(header) {
+        if s.negotiated.video.codec == .H265 {
+            s.outgoing.put_u16_be(offset, header.0)
+            offset += 2
+        } else {
+            s.outgoing[offset] = header.0.to_u8()
+            offset += 1
+        }
+        s.outgoing[offset] = header.1
+        offset += 1
     }
     let len = offset + std.slice.copy_bytes(mut s.outgoing.slice_mut(offset, offset + data.len()), data)
     let packet = protect_media(mut s, len)?
@@ -126,69 +141,95 @@ priv fn flush_video(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     s.video_head = 0
 }
 
-// A fragmented NAL loses its original header and spends two bytes per FU-A.
-priv fn nal_packets(len: u64, budget: u64) -> u64 {
+// Replace the original NAL header with a payload header and one FU byte.
+priv fn nal_packets(len: u64, budget: u64, header: u64) -> u64 {
     if len <= budget { return 1 }
-    1 + (len - 2) / (budget - 2)
+    1 + (len - header - 1) / (budget - header - 1)
 }
 
 priv fn emit_nal(mut s: Session, time: u32, last: bool, nal: [u8], budget: u64) needs { Rtc } fails { RtcError } {
     if nal.len() <= budget {
-        emit_rtp(mut s, time, last, 0, nal)?
+        emit_rtp(mut s, time, last, .None, nal)?
         return
     }
-    let indicator = ((nal[0] & 0xe0) | 28).to_u16() << 8
-    let at = 1u64
+    let hevc = s.negotiated.video.codec == .H265
+    let header = if hevc { 2u64 } else { 1u64 }
+    let indicator = if hevc { (std.bytes.load_u16_be(nal, 0) & 0x81ff) | (49 << 9) }
+        else { ((nal[0] & 0xe0) | 28).to_u16() }
+    let kind = if hevc { (nal[0] >> 1) & 63 } else { nal[0] & 31 }
+    let at = header
     while at < nal.len() {
-        let end = std.num.min(at + budget - 2, nal.len())
-        let fu = indicator | (nal[0] & 31).to_u16()
-        if at == 1 { fu = fu | 128 }
+        let end = std.num.min(at + budget - header - 1, nal.len())
+        let fu = kind
+        if at == header { fu = fu | 128 }
         if end == nal.len() { fu = fu | 64 }
-        emit_rtp(mut s, time, last && end == nal.len(), fu, nal[at..end])?
+        emit_rtp(mut s, time, last && end == nal.len(), .Some((indicator, fu)), nal[at..end])?
         at = end
     }
 }
 
-priv fn stap_a(sps: [u8], pps: [u8]) -> Vec<u8> {
+priv fn parameter_packet(frame: VideoFrame) -> Vec<u8> {
     let payload: Vec<u8> = []
-    payload.push(std.num.max(sps[0] & 0x60, pps[0] & 0x60) | 24)
-    payload.push_u16_be(sps.len().to_u16())
-    payload.push_bytes(sps)
-    payload.push_u16_be(pps.len().to_u16())
-    payload.push_bytes(pps)
+    if frame.codec == .H265 {
+        // RFC 7798 AP takes the lowest LayerId and TID independently.
+        let layer = 63u16
+        let tid = 7u16
+        for nal in [frame.vps, frame.sps, frame.pps] {
+            let header = std.bytes.load_u16_be(nal, 0)
+            layer = std.num.min(layer, (header >> 3) & 63)
+            tid = std.num.min(tid, header & 7)
+        }
+        payload.push_u16_be((48 << 9) | (layer << 3) | tid)
+        payload.push_u16_be(frame.vps.len().to_u16())
+        payload.push_bytes(frame.vps)
+    } else {
+        payload.push(std.num.max(frame.sps[0] & 0x60, frame.pps[0] & 0x60) | 24)
+    }
+    payload.push_u16_be(frame.sps.len().to_u16())
+    payload.push_bytes(frame.sps)
+    payload.push_u16_be(frame.pps.len().to_u16())
+    payload.push_bytes(frame.pps)
     payload
 }
 
-/// Submit one complete access unit. Optional SPS and PPS are raw NALs
+/// Submit one complete access unit. Optional VPS, SPS and PPS are raw NALs
 /// without start codes or lengths. The timestamp uses the 90 kHz RTP clock.
 pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails { RtcError } {
     live(s)?
     if frame.codec != s.negotiated.video.codec { fail .CodecMismatch }
     let units = split_frame(frame)?
-    let parameters = frame.codec == .H264 && frame.keyframe && frame.sps.len() > 0 && frame.pps.len() > 0
-    if parameters && ((frame.sps[0] & 0x9f) != 7 || (frame.pps[0] & 0x9f) != 8) { fail .InvalidFrame }
+    let hevc = frame.codec == .H265
+    let parameters = frame.keyframe && frame.sps.len() > 0 && frame.pps.len() > 0 && (!hevc || frame.vps.len() > 0)
+    if parameters {
+        if hevc {
+            if hevc_type(frame.vps)? != 32 || hevc_type(frame.sps)? != 33 || hevc_type(frame.pps)? != 34 { fail .InvalidFrame }
+        } else if (frame.sps[0] & 0x9f) != 7 || (frame.pps[0] & 0x9f) != 8 { fail .InvalidFrame }
+    }
     ready(mut s)?
     if !s.negotiated.video.enabled { fail .Disabled }
     let mtu = if s.config.mtu == 0 { 1200u64 } else { s.config.mtu.to_u64() }
     let budget = std.num.min(mtu - 20, 1180) - (video_header_len(s.negotiated.video) - 12)
-    let aggregate = parameters && 5 + frame.sps.len() + frame.pps.len() <= budget
+    let header = if hevc { 2u64 } else { 1u64 }
+    let prefix = if hevc { 8 + frame.vps.len() } else { 5 }
+    let aggregate = parameters && prefix + frame.sps.len() + frame.pps.len() <= budget
     let required = 0u64
-    if parameters {
-        required = if aggregate { 1 } else { nal_packets(frame.sps.len(), budget) + nal_packets(frame.pps.len(), budget) }
+    if aggregate {
+        required = 1
+    } else if parameters {
+        if hevc { required += nal_packets(frame.vps.len(), budget, header) }
+        required += nal_packets(frame.sps.len(), budget, header) + nal_packets(frame.pps.len(), budget, header)
     }
     for unit in units {
-        let len = unit.end - unit.start
-        // HEVC is limited to complete Annex B NALs in this sender.
-        if frame.codec == .H265 && len > budget { fail .FrameTooLarge }
-        required += nal_packets(len, budget)
+        required += nal_packets(unit.end - unit.start, budget, header)
     }
     if required > 2048 { fail .FrameTooLarge }
     if s.video_queue.len() + required > 2048 { fail .QueueFull }
     s.playout_delay = update_playout_delay(s.playout_delay, s.ice.rtt_ms.to_f64())
     let time = frame.timestamp_90khz
     if aggregate {
-        emit_rtp(mut s, time, false, 0, stap_a(frame.sps, frame.pps))?
+        emit_rtp(mut s, time, false, .None, parameter_packet(frame))?
     } else if parameters {
+        if hevc { emit_nal(mut s, time, false, frame.vps, budget)? }
         emit_nal(mut s, time, false, frame.sps, budget)?
         emit_nal(mut s, time, false, frame.pps, budget)?
     }

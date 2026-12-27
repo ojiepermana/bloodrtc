@@ -145,14 +145,21 @@ pub fn set_preferred_codec(mut s: Session, codec: VideoCodec) fails { RtcError }
     s.config.preferred_codec = codec
 }
 
+/// Prefer Main10 when H.265 is the preferred codec. Check the selected
+/// profile in the answer before configuring the encoder.
+pub fn set_prefer_h265_main10(mut s: Session, enabled: bool) fails { RtcError } {
+    if s.phase != .Bound { fail .WrongState }
+    s.config.prefer_h265_main10 = enabled
+}
+
 pub fn phase(s: Session) -> Phase needs { Rtc } {
     if s.phase != .Closed && Rtc.stopping(s.transport) != 0 { return .Closing }
     s.phase
 }
 
-@derive(Copy)
 pub struct SessionStats {
     phase: Phase
+    negotiated: Option<Negotiated>
     ice_connected: bool
     nominated: bool
     confirmed: bool
@@ -164,15 +171,17 @@ pub struct SessionStats {
     rr_received: u64
 }
 
-/// Snapshot at the last I/O step. A selected path may still be awaiting
-/// reverse verification or DTLS. Deadlines use the monotonic Rtc.now clock.
+/// Snapshot at the last I/O step. Negotiated media is available after a
+/// successful answer, even while the path awaits reverse verification or
+/// DTLS. Deadlines use the monotonic Rtc.now clock.
 pub fn stats(s: Session) -> SessionStats needs { Rtc } {
     let state = phase(s)
     let selected = s.ice.active != 0
     let live_path = selected && state != .Closing && state != .Closed
     let connected = state == .Connected
     SessionStats {
-        phase: state, ice_connected: selected, nominated: s.ice.nominated,
+        phase: state, negotiated: if s.close_token == 0 { .None } else { .Some(s.negotiated.clone()) },
+        ice_connected: selected, nominated: s.ice.nominated,
         confirmed: live_path && s.ice.confirmed,
         consent_until: if live_path { .Some(s.ice.deadline) } else { .None },
         rtt_ms: if s.ice.confirmed { .Some(s.ice.rtt_ms.to_f64()) } else { .None },
