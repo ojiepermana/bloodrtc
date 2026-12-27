@@ -391,17 +391,20 @@ priv fn stop_busy(expired: bool, external: bool = false) needs { Rtc, Fixture } 
     else { set_bitrate_limits(mut s, 200000, 200000)? }
     poll_with(mut s, 25) { mut owner, event =>
         if event is .TargetBitrate(_) {
-            assert !expired && stats(owner).connected
+            assert !expired && (try stats(owner)) is .Ok(view) && view.connected
             assert close(mut owner) == .Deferred
         }
         if event is .Disconnected(reason) {
             assert reason == (if expired { DisconnectReason.ConsentExpired } else { DisconnectReason.LocalClose })
+            assert (try stats(owner)) is .Ok(last) && last.ice_connected && !last.connected &&
+                !last.dtls_connected && !last.sctp_connected && !last.datachannel_open &&
+                last.video_packets_sent == 0 && last.audio_packets_sent == 0
             ended += 1
         }
     }?
     if external { assert Fixture.join_callers() == 1 }
     assert ended == 1 && Fixture.rebind(port) == 1
-    assert stats(s).video_packets_sent == 0 && stats(s).audio_packets_sent == 0
+    assert (try stats(s)) is .Err(.Closed)
     assert s.messages.is_empty() && s.audio_queue.is_empty() && s.video_queue.is_empty()
     assert (try poll(mut s, 0)) is .Err(.Closed)
 }
@@ -547,9 +550,9 @@ test "0019 fixture BUG-002 AC-1 DTLS client follows a verified alternate through
         for _ in 0..32 {
             let _ = poll(mut b, 1)?
             if poll(mut client, 1)? is .Some(.Connected) { connections += 1 }
-            if stats(b).connected && connections == 1 { break }
+            if stats(b)?.connected && connections == 1 { break }
         }
-        assert connections == 1 && stats(b).connected && Fixture.cookie_verified() == 1
+        assert connections == 1 && stats(b)?.connected && Fixture.cookie_verified() == 1
         let data: Vec<u8> = [0, 0, 1, 0x65, 1]
         assert send_video(mut client, VideoFrame { data, timestamp_90khz: 0 })? == 1
         flush_video(mut client)?
@@ -599,10 +602,10 @@ test "0020 fixture AC-1 AC-2 AC-3 AC-4 restricted UDP keeps consent and media on
             assert Fixture.forbidden() == 0
             if mismatch {
                 assert event is .Some(.Disconnected(.IdentityMismatch))
-                assert !stats(s).connected && !received_video(a)
+                assert (try stats(s)) is .Err(.Closed) && !received_video(a)
             } else {
                 assert event is .Some(.Connected)
-                if !stats(a).connected { assert poll(mut a, 25)? is .Some(.Connected) }
+                if !stats(a)?.connected { assert poll(mut a, 25)? is .Some(.Connected) }
                 assert (try set_tailscale_only(mut s, false)) is .Err(.WrongState)
                 let deadline = s.ice.deadline
                 let report = receiver_report(a, 45, false)?
@@ -610,7 +613,7 @@ test "0020 fixture AC-1 AC-2 AC-3 AC-4 restricted UDP keeps consent and media on
                     assert Rtc.send(b.transport, local, packet) == 1
                     assert poll(mut s, 25)? is .None
                 }
-                assert stats(s).rr_received == 0 && s.ice.deadline == deadline
+                assert stats(s)?.rr_received == 0 && s.ice.deadline == deadline
                 assert s.ice.nominations.is_empty() && s.ice.active.ip == ipv4("100.64.0.1")?
                 assert deliver_report(mut s, a, report)? == 1
                 let data: Vec<u8> = [0, 0, 1, 0x65, 1]

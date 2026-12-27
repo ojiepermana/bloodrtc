@@ -102,7 +102,7 @@ test "0019 AC-1 AC-3 the first verified ClientHello fixes the path until DTLS fi
             }
             assert connected && s.ice.active == winner
             binding_packet(mut s, loopback_peer(b), held, Rtc.now())?
-            assert s.ice.active == winner && stats(s).connected
+            assert s.ice.active == winner && stats(s)?.connected
             let data: Vec<u8> = [0, 0, 1, 0x65, 1]
             assert send_video(mut s, VideoFrame { data, timestamp_90khz: 0 })? == 1
             flush_video(mut s)?
@@ -142,7 +142,7 @@ test "0019 AC-2 AC-3 rejected nominations cannot authorize reuse or consume prot
         assert deliver_report(mut s, a, report)? == 0
         assert s.ice.deadline == now + 30502
         assert deliver_report(mut s, b, report)? == 1
-        assert stats(s).connected
+        assert stats(s)?.connected
     }
 }
 
@@ -232,7 +232,7 @@ test "0019 AC-3 repeated nominations do not extend a pending check or activate a
         s.ice.deadline = start + 40000
         binding_packet(mut s, loopback_peer(c), late, start + 30250)?
         assert s.ice.active == loopback_peer(a) && s.ice.deadline == start + 40000
-        assert stats(s).connected && s.ice.nominations.is_empty()
+        assert stats(s)?.connected && s.ice.nominations.is_empty()
     }
 }
 
@@ -293,9 +293,9 @@ test "0019 AC-1 BUG-003 a verified alternate can send ServerHello and Certificat
             for _ in 0..32 {
                 let _ = poll(mut b, 1)?
                 let _ = poll(mut client, 1)?
-                if stats(client).connected && stats(b).connected { break }
+                if stats(client)?.connected && stats(b)?.connected { break }
             }
-            assert stats(client).connected && stats(b).connected
+            assert stats(client)?.connected && stats(b)?.connected
         }
     }
 }

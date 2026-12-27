@@ -58,7 +58,7 @@ test "0004 AC-1 AC-3 AC-4 poll selects an unnominated peer and reports revocatio
         let request = peer_check("${s.local.ufrag}:peer", s.local.password, false)?
         assert Rtc.send(peer.transport, local, request) == 1
         assert poll(mut s, 25)? is .None
-        let selected = stats(s)
+        let selected = stats(s)?
         assert selected.ice_connected && !selected.nominated && !selected.confirmed
         assert (try send_text(mut s, "early")) is .Err(.NotReady)
         let _ = receive_binding(peer, local)?
@@ -70,7 +70,7 @@ test "0004 AC-1 AC-3 AC-4 poll selects an unnominated peer and reports revocatio
         assert Rtc.send(peer.transport, local, success) == 1
         assert poll(mut s, 25)? is .Some(.Disconnected(.ConsentRevoked))
         assert (try poll(mut s, 0)) is .Err(.Closed)
-        assert !stats(s).confirmed && stats(s).consent_until.is_none()
+        assert (try stats(s)) is .Err(.Closed)
         assert (try send_text(mut s, "late")) is .Err(.Closed)
     }
 }
@@ -91,9 +91,9 @@ test "0004 AC-1 AC-2 a valid unnominated request selects ICE before reverse cons
         binding_packet(mut s, endpoint, wrong, 995)?
         binding_packet(mut s, endpoint, other, 996)?
         binding_packet(mut s, endpoint, request.view_of()[..request.len() - 1], 997)?
-        assert !stats(s).ice_connected && phase(s) == .Checking
+        assert !stats(s)?.ice_connected && phase(s) == .Checking
         binding_packet(mut s, endpoint, request, 1000)?
-        let initial = stats(s)
+        let initial = stats(s)?
         assert initial.ice_connected && !initial.nominated && !initial.confirmed
         assert !initial.connected && initial.rtt_ms.is_none() && initial.consent_until is .Some(31000)
         let response = receive_binding(peer, local)?
@@ -107,11 +107,11 @@ test "0004 AC-1 AC-2 a valid unnominated request selects ICE before reverse cons
         assert outbound.len() == role + 12 + 32
         let success = peer_success(outbound.view_of()[8..20], s.remote.password, local)?
         binding_packet(mut s, endpoint, success, 1012)?
-        assert stats(s).confirmed && !stats(s).nominated && !stats(s).connected
-        assert (stats(s).rtt_ms ?? -1.0) == 12.0 && stats(s).consent_until is .Some(31012)
+        assert stats(s)?.confirmed && !stats(s)?.nominated && !stats(s)?.connected
+        assert (stats(s)?.rtt_ms ?? -1.0) == 12.0 && stats(s)?.consent_until is .Some(31012)
         let nomination = peer_check(name, s.local.password, true)?
         binding_packet(mut s, endpoint, nomination, 1020)?
-        assert stats(s).nominated && stats(s).consent_until is .Some(31012)
+        assert stats(s)?.nominated && stats(s)?.consent_until is .Some(31012)
     }
 }
 
@@ -143,16 +143,16 @@ test "0004 AC-1 AC-2 AC-4 a candidate can answer first and only one matching suc
         binding_packet(mut s, endpoint, bad, 1053)?
         binding_packet(mut s, endpoint, unknown, 1054)?
         binding_packet(mut s, endpoint, success.view_of()[..56], 1055)?
-        assert !stats(s).ice_connected && stats(s).rtt_ms.is_none()
+        assert !stats(s)?.ice_connected && stats(s)?.rtt_ms.is_none()
         binding_packet(mut s, endpoint, success, 1062)?
-        assert phase(s) == .Securing && stats(s).ice_connected && !stats(s).nominated
-        assert stats(s).confirmed && stats(s).consent_until is .Some(31062)
+        assert phase(s) == .Securing && stats(s)?.ice_connected && !stats(s)?.nominated
+        assert stats(s)?.confirmed && stats(s)?.consent_until is .Some(31062)
         let stale = peer_success(first.view_of()[8..20], s.remote.password, local)?
         binding_packet(mut s, endpoint, stale, 1100)?
         binding_packet(mut s, endpoint, success, 1150)?
         let replay = peer_error(id, s.remote.password, 0x0403)?
         binding_packet(mut s, endpoint, replay, 1200)?
-        assert (stats(s).rtt_ms ?? -1.0) == 12.0 && stats(s).consent_until is .Some(31062)
+        assert (stats(s)?.rtt_ms ?? -1.0) == 12.0 && stats(s)?.consent_until is .Some(31062)
     }
 }
 
@@ -169,7 +169,7 @@ test "0004 AC-2 AC-4 a check expires at exactly thirty seconds even before selec
         let packet = receive_binding(peer, loopback_peer(s))?
         let success = peer_success(packet.view_of()[8..20], s.remote.password, loopback_peer(s))?
         binding_packet(mut s, endpoint, success, 30100)?
-        assert !stats(s).ice_connected && phase(s) == .Checking
+        assert !stats(s)?.ice_connected && phase(s) == .Checking
     }
 }
 
@@ -204,10 +204,10 @@ test "0004 AC-2 AC-4 the 129th check evicts the oldest candidate but keeps the a
         assert s.ice.candidates.contains(candidate)
         let valid = peer_error(next, s.remote.password, 0x0403)?
         binding_packet(mut s, candidate, valid, 1131)?
-        assert !s.ice.candidates.contains(candidate) && !stats(s).confirmed
+        assert !s.ice.candidates.contains(candidate) && !stats(s)?.confirmed
         let success = peer_success(first.view_of()[8..20], s.remote.password, local)?
         binding_packet(mut s, active, success, 1132)?
-        assert (stats(s).rtt_ms ?? -1.0) == 132.0
+        assert (stats(s)?.rtt_ms ?? -1.0) == 132.0
     }
 }
 
@@ -235,7 +235,7 @@ test "0004 AC-2 AC-3 AC-4 alternative replies cannot grant consent or revoke the
         let other = receive_binding(b, local)?
         let verified = peer_success(other.view_of()[8..20], s.remote.password, local)?
         binding_packet(mut s, candidate, verified, 1120)?
-        assert stats(s).consent_until is .Some(31012) && (stats(s).rtt_ms ?? -1.0) == 12.0
+        assert stats(s)?.consent_until is .Some(31012) && (stats(s)?.rtt_ms ?? -1.0) == 12.0
         binding_packet(mut s, candidate, request, 1300)?
         let _ = receive_binding(b, local)?
         reverse_check(mut s, 1349)?
@@ -246,7 +246,7 @@ test "0004 AC-2 AC-3 AC-4 alternative replies cannot grant consent or revoke the
         let denied = peer_error(retry.view_of()[8..20], s.remote.password, 0x0403)?
         binding_packet(mut s, candidate, denied, 1351)?
         assert s.ice.candidates.is_empty() && s.ice.active == active
-        assert stats(s).consent_until is .Some(31012) && stats(s).confirmed
+        assert stats(s)?.consent_until is .Some(31012) && stats(s)?.confirmed
         let due = s.ice.next_check
         reverse_check(mut s, due)?
         let renewal = receive_binding(a, local)?
@@ -275,10 +275,10 @@ test "0004 AC-1 AC-3 repeated checks cannot postpone initial expiry or consume a
         let retry = receive_binding(peer, local)?
         assert !std.bytes.eq(first.view_of()[8..20], retry.view_of()[8..20])
         binding_packet(mut s, endpoint, request, 30999)?
-        assert stats(s).consent_until is .Some(31000) && !stats(s).confirmed
+        assert stats(s)?.consent_until is .Some(31000) && !stats(s)?.confirmed
         let late = peer_success(retry.view_of()[8..20], s.remote.password, local)?
         assert (try binding_packet(mut s, endpoint, late, 31000)) is .Err(.ConsentExpired)
-        assert !stats(s).confirmed && stats(s).rtt_ms.is_none()
+        assert !stats(s)?.confirmed && stats(s)?.rtt_ms.is_none()
     }
 }
 
@@ -335,8 +335,8 @@ test "0004 AC-2 AC-3 candidate churn over 35 seconds never starves active consen
             assert s.ice.pending.len() <= 128
         }
         deadlines(s, 36010)?
-        assert renewals >= 5 && stats(s).connected && stats(s).confirmed
-        assert (stats(s).rtt_ms ?? -1.0) == 10.0 && (stats(s).consent_until ?? 0) > 36010
+        assert renewals >= 5 && stats(s)?.connected && stats(s)?.confirmed
+        assert (stats(s)?.rtt_ms ?? -1.0) == 10.0 && (stats(s)?.consent_until ?? 0) > 36010
     }
 }
 
@@ -422,7 +422,7 @@ test "0004 AC-2 BUG-003 delayed first confirmation uses the latest send for the 
             }
             let success = peer_success(first.view_of()[8..20], s.remote.password, local)?
             binding_packet(mut s, endpoint, success, 7010)?
-            assert (stats(s).rtt_ms ?? -1.0) == 6010.0 && stats(s).consent_until is .Some(37010)
+            assert (stats(s)?.rtt_ms ?? -1.0) == 6010.0 && stats(s)?.consent_until is .Some(37010)
             assert s.ice.next_check >= 11000 && s.ice.next_check <= 13000
             reverse_check(mut s, 7010)?
             let source = Endpoint {}
@@ -446,12 +446,12 @@ test "0004 AC-1 BUG-004 DTLS becomes public only after the protected path gains 
         let first = receive_binding(peer, local)?
         // Model protection already installed while the UDP reply is held.
         s.protected = true
-        assert stats(s).ice_connected && !stats(s).dtls_connected && !stats(s).connected
+        assert stats(s)?.ice_connected && !stats(s)?.dtls_connected && !stats(s)?.connected
         respond(peer.transport, local, s.remote.password, first.view_of()[8..20])?
         assert poll(mut s, 25)? is .Some(.Connected)
-        assert stats(s).dtls_connected && stats(s).confirmed && stats(s).connected
+        assert stats(s)?.dtls_connected && stats(s)?.confirmed && stats(s)?.connected
         assert close(mut s) == .Complete
-        assert stats(s).ice_connected && !stats(s).dtls_connected && !stats(s).connected
+        assert (try stats(s)) is .Err(.Closed)
     }
 }
 
@@ -471,7 +471,7 @@ test "0004 AC-2 AC-3 AC-4 BUG-002 signed malformed attributes do not consume a l
         invalid.put_u32_be(invalid.len() - 16, 0)
         sign_binding(mut invalid, s.local.password)?
         binding_packet(mut s, endpoint, invalid, 999)?
-        assert !stats(s).ice_connected && s.ice.pending.is_empty()
+        assert !stats(s)?.ice_connected && s.ice.pending.is_empty()
         binding_packet(mut s, endpoint, good, 1000)?
         let _ = receive_binding(peer, local)?
         let outbound = receive_binding(peer, local)?
@@ -492,9 +492,9 @@ test "0004 AC-2 AC-3 AC-4 BUG-002 signed malformed attributes do not consume a l
         binding_packet(mut s, endpoint, reserved, 1002)?
         binding_packet(mut s, endpoint, bad_reason, 1003)?
         binding_packet(mut s, endpoint, nominated, 1004)?
-        assert !stats(s).confirmed && stats(s).consent_until is .Some(31000)
+        assert !stats(s)?.confirmed && stats(s)?.consent_until is .Some(31000)
         binding_packet(mut s, endpoint, success, 1012)?
-        assert stats(s).confirmed && (stats(s).rtt_ms ?? -1.0) == 12.0
+        assert stats(s)?.confirmed && (stats(s)?.rtt_ms ?? -1.0) == 12.0
     }
 }
 
@@ -558,9 +558,9 @@ test "0018 AC-2 mapped duplicates share one check but a different port cannot co
         assert s.ice.pending.len() == 2
         let success = peer_success(s.ice.pending[0].id, s.remote.password, loopback_peer(s))?
         binding_packet(mut s, second, success, 1001)?
-        assert !stats(s).confirmed && s.ice.pending.len() == 2
+        assert !stats(s)?.confirmed && s.ice.pending.len() == 2
         binding_packet(mut s, first, success, 1002)?
-        assert stats(s).confirmed && s.ice.active == first
+        assert stats(s)?.confirmed && s.ice.active == first
     }
 }
 
@@ -641,10 +641,10 @@ test "0020 AC-1 AC-2 AC-3 serialized owner operations freeze policy on the first
             if restricted {
                 assert n == 0 && phase(s) == .Checking
                 assert s.ice.pending.is_empty() && s.ice.nominations.is_empty()
-                assert !stats(s).ice_connected && stats(s).consent_until.is_none()
+                assert !stats(s)?.ice_connected && stats(s)?.consent_until.is_none()
             } else {
                 assert n >= 20 && source == loopback_peer(s)
-                assert stats(s).ice_connected
+                assert stats(s)?.ice_connected
             }
         }
     }

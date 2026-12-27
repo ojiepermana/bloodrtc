@@ -9,11 +9,11 @@ Aplikasi dapat melihat status ICE, DTLS, sesi, SCTP dan kanal, hasil negosiasi c
 ## Tahapan
 
 * [x] Rancang (spec) · `/architect Statistik sesi untuk aplikasi`
-* [ ] Kembangkan · `/develop Statistik sesi untuk aplikasi`
-    * [ ] Sediakan salinan status dan hasil negosiasi per sesi tanpa rahasia atau isi aplikasi. (AC-1, AC-4)
-    * [ ] Kaitkan penghitung media, laporan, RTT dan laju dengan peristiwa sumber dan satuan yang tepat. (AC-2, AC-3)
-    * [ ] Jaga konsistensi salinan saat pengiriman, renegosiasi dan penutupan berlangsung bersamaan. (AC-1, AC-3, AC-4)
-* [ ] Verifikasi · `/check verify Statistik sesi untuk aplikasi`
+* [x] Kembangkan · `/develop Statistik sesi untuk aplikasi`
+    * [x] Sediakan salinan status dan hasil negosiasi per sesi tanpa rahasia atau isi aplikasi. (AC-1, AC-4)
+    * [x] Kaitkan penghitung media, laporan, RTT dan laju dengan peristiwa sumber dan satuan yang tepat. (AC-2, AC-3)
+    * [x] Jaga konsistensi salinan saat pengiriman, renegosiasi dan penutupan berlangsung bersamaan. (AC-1, AC-3, AC-4)
+* [x] Verifikasi · `/check verify Statistik sesi untuk aplikasi`
 * [ ] Uji · `/test Statistik sesi untuk aplikasi`
 
 [Spesifikasi 0023](../specs/0023-statistik-sesi-untuk-aplikasi.md)

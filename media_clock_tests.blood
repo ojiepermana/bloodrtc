@@ -85,7 +85,7 @@ test "0014 AC-4 same millisecond ICE renewal preserves the last usable RTT for r
         s.rr_rtt_ms = .Some(60.0)
         let success = peer_success(first.view_of()[8..20], s.remote.password, local)?
         binding_packet(mut s, active, success, 1012)?
-        assert (stats(s).rtt_ms ?? -1.0) == 12.0
+        assert (stats(s)?.rtt_ms ?? -1.0) == 12.0
         s.pacer.queue_delay_ms = 40.0
         update_video_playout(mut s, Rtc.media_now_ns())
         assert s.playout_delay == 14
@@ -95,8 +95,8 @@ test "0014 AC-4 same millisecond ICE renewal preserves the last usable RTT for r
         let second = receive_binding(peer, local)?
         let renewed = peer_success(second.view_of()[8..20], s.remote.password, local)?
         binding_packet(mut s, active, renewed, due)?
-        assert stats(s).consent_until is .Some(expiry) && expiry == due + 30000
+        assert stats(s)?.consent_until is .Some(expiry) && expiry == due + 30000
         update_video_playout(mut s, Rtc.media_now_ns() + 3000000001)
-        assert s.playout_delay == 2 && (stats(s).rtt_ms ?? -1.0) == 12.0
+        assert s.playout_delay == 2 && (stats(s)?.rtt_ms ?? -1.0) == 12.0
     }
 }

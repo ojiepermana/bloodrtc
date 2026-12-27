@@ -36,6 +36,9 @@ priv fn publish_lane(p: Producer, lane: u32) needs { Rtc } fails { RtcError } {
         } else {
             let snapshot = p.stats()?
             assert snapshot.connected && snapshot.datachannel_open
+            assert snapshot.frames_queued <= 8 && snapshot.video_packets_sent <= snapshot.frames_queued
+            assert snapshot.target_bitrate_bps == snapshot.available_outgoing_bitrate_bps
+            assert snapshot.rtx_packets_sent <= snapshot.video_packets_sent && snapshot.rtx_bytes_sent <= snapshot.video_bytes_sent
             assert snapshot.video_packets_sent <= 8 && snapshot.audio_packets_sent <= 8
         }
     }
@@ -53,7 +56,7 @@ test "0022 AC-1 AC-2 concurrent media, messages, limits and snapshots on one own
         let records = drive_lanes(mut s, mut peer, p)
         assert poll(mut s, 0)?.is_none()
         assert s.config.min_bps == 3000000 && s.config.max_bps == 4000000
-        assert records == 16 && stats(s).video_packets_sent == 8 && stats(s).audio_packets_sent == 8
+        assert records == 16 && stats(s)?.video_packets_sent == 8 && stats(s)?.audio_packets_sent == 8
     }
 }
 
@@ -143,6 +146,135 @@ test "0022 AC-1 validate a waiting producer against the latest audio direction" 
         let p = producer(s)?
         defer Producer.release(move p)
         disable_while_waiting(mut s, p, initial, ips)
-        assert s.audio_queue.is_empty() && stats(s).audio_packets_sent == 0
+        assert s.audio_queue.is_empty() && stats(s)?.audio_packets_sent == 0
+    }
+}
+
+test "0023 AC-1 AC-2 AC-4 queue one keyframe and compare protected lengths at the peer" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let empty = stats(s)?
+        assert empty.phase == .Bound && empty.negotiated.is_none() && empty.rtt_ms.is_none()
+        assert empty.target_bitrate_bps == 0 && empty.available_outgoing_bitrate_bps == 0
+        let offer = repair_offer().replace("m=video", "a=group:BUNDLE v a\r\nm=video")
+        offer.push("m=audio 9 UDP/TLS/RTP/SAVPF 112\r\na=mid:a\r\na=rtcp-mux\r\na=rtpmap:112 opus/48000/2\r\n")
+        let held = secure_offer(mut s, mut peer, offer)?
+        assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
+        assert poll(mut s, 25)? is .Some(.Connected)
+        let seq = s.sequence
+        let data = Vec.filled<u8>(774, 1)
+        data.put_u32_be(0, 1)
+        data[4] = 0x65
+        data.push_u32_be(1)
+        data.push_bytes(Vec.filled<u8>(570, 1))
+        let frame = VideoFrame { data, timestamp_90khz: 0, keyframe: true }
+        assert send_video(mut s, frame)? == 2
+        send_audio(mut s, Vec.filled<u8>(98, 1), 0)?
+        let queued = stats(s)?
+        assert queued.frames_queued == 1 && queued.keyframes_queued == 1
+        assert queued.video_packets_sent == 0 && queued.audio_packets_sent == 0
+        flush_video(mut s)?
+        flush_audio(mut s)?
+        assert read_datagram(peer, s)?.len() == 800
+        assert read_datagram(peer, s)?.len() == 600
+        assert read_datagram(peer, s)?.len() == 120
+        send_reports(mut s, Rtc.media_now_ns())?
+        for _ in 0..2 {
+            let sr = read_datagram(peer, s)?
+            assert Rtc.control(peer.transport, mut sr) == 48
+        }
+        let wire = seal_feedback(peer, loss_report(s.ssrc, seq, 0))?
+        assert Rtc.send(peer.transport, loopback_peer(s), wire) == 1
+        let _ = poll(mut s, 25)?
+        let sent = stats(s)?
+        assert sent.nack_count == 1
+        assert sent.video_packets_sent == 3 && sent.video_bytes_sent == 2202
+        assert read_datagram(peer, s)?.len() == 802
+        assert sent.rtx_packets_sent == 1 && sent.rtx_bytes_sent == 802
+        assert sent.audio_packets_sent == 1 && sent.audio_bytes_sent == 120
+        assert sent.frames_queued == 1 && sent.keyframes_queued == 1
+        assert close(mut s) == .Complete && (try stats(s)) is .Err(.Closed)
+        assert queued.video_bytes_sent == 0 && empty.frames_queued == 0
+        assert queued.negotiated is .Some(n) && n.video.twcc_ext_id is .Some(3) && n.audio_pt is .Some(112)
+    }
+}
+
+test "0023 AC-2 AC-3 failed report, one rejection, three discarded slots and saturated totals" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        repair_pair(mut s, mut peer)?
+        let frame = VideoFrame { data: tiny_units(3), timestamp_90khz: 0 }
+        assert send_video(mut s, frame)? == 3
+        let large = VideoFrame { data: tiny_units(2048), timestamp_90khz: 1, keyframe: true }
+        assert (try send_video(mut s, large)) is .Err(.QueueFull)
+        let dest = s.ice.active
+        s.ice.active = Endpoint { ip: IpAddress { bits: 0xffffffff }, port: 1 }
+        flush_video(mut s)?
+        s.ice.active = dest
+        let lost = stats(s)?
+        assert lost.sr_attempts == 0 && lost.slab_drops == 4 && lost.video_packets_sent == 0
+        assert lost.frames_queued == 1 && lost.keyframes_queued == 0
+        let rr = receiver_report(peer, 45, false)?
+        assert Rtc.send(peer.transport, loopback_peer(s), rr) == 1
+        let _ = poll(mut s, 25)?
+        assert stats(s)?.rr_received == 1
+        assert (stats(s)?.rtt_ms ?? -1.0) == (lost.rtt_ms ?? -1.0)
+        let nack = seal_feedback(peer, loss_report(s.ssrc, 1, 15))?
+        assert Rtc.send(peer.transport, loopback_peer(s), nack) == 1
+        let _ = poll(mut s, 25)?
+        assert stats(s)?.nack_count == 1
+        s.frames_queued = std.u64.MAX
+        s.keyframes_queued = std.u64.MAX
+        assert send_video(mut s, large)? == 2048
+        assert stats(s)?.frames_queued == std.u64.MAX && stats(s)?.keyframes_queued == std.u64.MAX
+        s.ice.active = Endpoint { ip: IpAddress { bits: 0xffffffff }, port: 1 }
+        assert (try report(mut s, s.ssrc, s.video_sender, 90000, Rtc.media_now_ns(), Rtc.ntp())) is .Err(.Io)
+        assert stats(s)?.sr_attempts == 1
+    }
+}
+
+priv fn snapshot_during_revision(mut s: Session, p: Producer, offer: str, ips: [IpAddress]) -> SessionStats
+    needs { Rtc, std.tasks.Tasks } fails { RtcError } {
+    scope {
+        let reader = fork { try p.stats() }
+        let until = Rtc.now() + 2000
+        while s.requests.len() == 0 && Rtc.now() < until {}
+        assert s.requests.len() == 1
+        assert (try renegotiate(mut s, offer, ips)) is .Ok(_)
+        assert (try set_bitrate_limits(mut s, 900000, 900000)) is .Ok(_)
+        assert (try poll(mut s, 0)) is .Ok(_)
+        let .Ok(view) = std.tasks.Task.join_ok(move reader) else { fail .WrongState }
+        return move view
+    }
+}
+
+test "0023 AC-1 AC-3 AC-4 worker snapshot survives audio revisions and shutdown" {
+    provide { Rtc, std.tasks.PoolTasks } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        let initial = revision_channel(mut s, mut peer)?
+        let ips = [ipv4("127.0.0.1")?]
+        let _ = renegotiate(mut s, with_audio(initial), ips)?
+        let stereo = stats(s)?
+        let p = producer(s)?
+        defer Producer.release(move p)
+        let mono = with_audio(initial).replace("111", "112").replace("stereo=1", "stereo=0")
+        let changed = snapshot_during_revision(mut s, p, mono, ips)?
+        let _ = renegotiate(mut s, initial, ips)?
+        let off = stats(s)?
+        assert close(mut s) == .Complete
+        assert stereo.negotiated is .Some(a) && a.audio_enabled && a.audio_pt is .Some(111) && a.audio_stereo
+        assert changed.negotiated is .Some(b) && b.audio_enabled && b.audio_pt is .Some(112) && !b.audio_stereo
+        assert changed.target_bitrate_bps == 900000 && changed.available_outgoing_bitrate_bps == 900000
+        assert off.negotiated is .Some(c) && !c.audio_enabled && c.audio_pt.is_none() && !c.audio_stereo
+        assert (try p.stats()) is .Err(.Closed)
     }
 }

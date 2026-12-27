@@ -58,7 +58,7 @@ test "0010 AC-2 AC-3 ignore foreign SSRCs and replay, deduplicate a compound los
             assert Rtc.send(peer.transport, loopback_peer(s), wire) == 1
             assert poll(mut s, 25)?.is_none()
         }
-        assert stats(s).nack_count == 0 && stats(s).rtx_packets_sent == 0
+        assert stats(s)?.nack_count == 0 && stats(s)?.rtx_packets_sent == 0
         let plain = loss_report(s.ssrc, 45, 3)
         for byte in loss_report(s.ssrc, 46, 3) { plain.push(byte) }
         let valid = seal_feedback(peer, plain)?
@@ -66,12 +66,12 @@ test "0010 AC-2 AC-3 ignore foreign SSRCs and replay, deduplicate a compound los
         corrupt[10] = corrupt[10] ^ 1
         assert Rtc.send(peer.transport, loopback_peer(s), corrupt) == 1
         assert poll(mut s, 25)?.is_none()
-        assert stats(s).nack_count == 0
+        assert stats(s)?.nack_count == 0
         assert Rtc.send(peer.transport, loopback_peer(s), valid) == 1
         assert poll(mut s, 25)? is .Some(.RequestKeyframe)
         assert Rtc.send(peer.transport, loopback_peer(s), valid) == 1
         assert poll(mut s, 25)?.is_none()
-        assert stats(s).nack_count == 1 && stats(s).rtx_packets_sent == 0
+        assert stats(s)?.nack_count == 1 && stats(s)?.rtx_packets_sent == 0
     }
 }
 
@@ -93,7 +93,7 @@ test "0010 AC-1 AC-3 suppress NACK without feedback and withhold history until U
         let _ = answer(mut other, offer, [ipv4("127.0.0.1")?])?
         let disabled = loss_report(other.ssrc, 5, 0)
         assert !control_feedback(mut other, disabled, 0, 0)
-        assert stats(other).nack_count == 0
+        assert stats(other)?.nack_count == 0
         let s = create(Config {}, .None)?
         defer release(move s)
         let peer = create(Config {}, .None)?
@@ -104,11 +104,11 @@ test "0010 AC-1 AC-3 suppress NACK without feedback and withhold history until U
         let wire = seal_feedback(peer, report)?
         assert Rtc.send(peer.transport, loopback_peer(s), wire) == 1
         assert poll(mut s, 25)? is .Some(.RequestKeyframe)
-        assert stats(s).rtx_packets_sent == 0 && stats(s).video_packets_sent == 1
+        assert stats(s)?.rtx_packets_sent == 0 && stats(s)?.video_packets_sent == 1
         let next = seal_feedback(peer, report)?
         assert Rtc.send(peer.transport, loopback_peer(s), next) == 1
         assert poll(mut s, 25)?.is_none()
-        assert stats(s).rtx_packets_sent == 1
+        assert stats(s)?.rtx_packets_sent == 1
     }
 }
 
@@ -136,18 +136,18 @@ test "0010 AC-3 apply RTT cooldown and distinguish expiry from a reused ring slo
         let sent = s.rtx.history[7].sent_at
         assert !request_one(mut s, 7, sent)?
         assert !request_one(mut s, 7, sent + 12)?
-        assert stats(s).rtx_packets_sent == 1
+        assert stats(s)?.rtx_packets_sent == 1
         assert !request_one(mut s, 7, sent + 13)?
-        assert stats(s).rtx_packets_sent == 2
+        assert stats(s)?.rtx_packets_sent == 2
         assert !request_one(mut s, 7, sent + 2000)?
-        assert stats(s).rtx_packets_sent == 3
+        assert stats(s)?.rtx_packets_sent == 3
         assert request_one(mut s, 7, sent + 2001)?
-        assert stats(s).rtx_packets_sent == 3
+        assert stats(s)?.rtx_packets_sent == 3
         send_original(mut s, 2055)?
         assert s.rtx.history[7].sequence == 2055
         s.last_keyframe_request = .None
         assert request_one(mut s, 7, s.rtx.history[7].sent_at)?
-        assert stats(s).rtx_packets_sent == 3
+        assert stats(s)?.rtx_packets_sent == 3
     }
 }
 
@@ -167,7 +167,7 @@ test "0010 AC-3 AC-4 budget gating and failed UDP consume no success or transpor
         s.pacer.tokens = -40960.0
         assert !request_one(mut s, 8, sent)?
         assert !request_one(mut s, 7, sent)?
-        assert s.rtx_sequence == 10 && stats(s).rtx_packets_sent == 0
+        assert s.rtx_sequence == 10 && stats(s)?.rtx_packets_sent == 0
         let dest = s.ice.active
         // SO_BROADCAST is disabled, so sendto rejects this destination.
         s.ice.active = Endpoint { ip: IpAddress { bits: 0xffffffff }, port: 1 }
@@ -175,12 +175,12 @@ test "0010 AC-3 AC-4 budget gating and failed UDP consume no success or transpor
         assert !request_one(mut s, 7, sent)?
         s.ice.active = dest
         assert s.rtx_sequence == 11 && s.twcc_sequence == 7
-        assert stats(s).video_packets_sent == 1 && stats(s).video_bytes_sent == 32
-        assert stats(s).rtx_packets_sent == 0 && stats(s).rtx_bytes_sent == 0
+        assert stats(s)?.video_packets_sent == 1 && stats(s)?.video_bytes_sent == 32
+        assert stats(s)?.rtx_packets_sent == 0 && stats(s)?.rtx_bytes_sent == 0
         assert s.pacer.tokens == 100.0 && s.twcc_history[6].sent_us == 0
         assert !request_one(mut s, 7, sent)?
-        assert stats(s).video_packets_sent == 2 && stats(s).video_bytes_sent == 66
-        assert stats(s).rtx_packets_sent == 1 && stats(s).rtx_bytes_sent == 34
+        assert stats(s)?.video_packets_sent == 2 && stats(s)?.video_bytes_sent == 66
+        assert stats(s)?.rtx_packets_sent == 1 && stats(s)?.rtx_bytes_sent == 34
         assert s.pacer.tokens == 66.0 && s.twcc_history[6].sent_us == 0
         assert s.twcc_history[7].rtx && s.twcc_history[7].bytes == 34
     }
@@ -208,14 +208,14 @@ test "0010 AC-3 count successful repairs per compound and stop before an unexami
                 }
                 assert !control_feedback(mut s, report, now, 0)
                 assert !retransmit(mut s, now)?
-                assert stats(s).rtx_packets_sent == max && stats(s).nack_count == 1
+                assert stats(s)?.rtx_packets_sent == max && stats(s)?.nack_count == 1
                 s.pacer.tokens = -(max.to_f64() * 1024.0) + 1.0
                 s.pacer.refilled_at = .Some(now + 20)
                 assert !retransmit(mut s, now + 20)?
-                assert stats(s).rtx_packets_sent == max + 1
+                assert stats(s)?.rtx_packets_sent == max + 1
                 assert s.pacer.tokens == -(max.to_f64() * 1024.0)
                 assert !request_one(mut s, 1, now + 21)?
-                assert stats(s).rtx_packets_sent == max + 2
+                assert stats(s)?.rtx_packets_sent == max + 2
             }
         }
     }

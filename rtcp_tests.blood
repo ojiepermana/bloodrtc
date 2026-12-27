@@ -45,18 +45,18 @@ test "0009 AC-2 match the video SR across compact NTP wrap and retain the last p
         remember_lsr(mut s, lsr)
         let rr = rr_block(video, lsr, 4096)
         assert !control_feedback(mut s, rr, 0, 4096)
-        assert (stats(s).rtt_ms ?? -1.0) == 62.5
+        assert (stats(s)?.rtt_ms ?? -1.0) == 62.5
         for invalid in [rr_block(s.audio_ssrc, lsr, 0), rr_block(video, 0, 0),
             rr_block(video, 123, 0), rr_block(video, lsr, 8192), rr_block(video, lsr, 8193)] {
             assert !control_feedback(mut s, invalid, 1, 4096)
-            assert (stats(s).rtt_ms ?? -1.0) == 62.5
+            assert (stats(s)?.rtt_ms ?? -1.0) == 62.5
         }
         for i in 1..65 { remember_lsr(mut s, i.to_u32()) }
         assert !control_feedback(mut s, rr, 2, 8192)
-        assert (stats(s).rtt_ms ?? -1.0) == 62.5
+        assert (stats(s)?.rtt_ms ?? -1.0) == 62.5
         let recent = rr_block(video, 1, 0)
         assert !control_feedback(mut s, recent, 3, 8193)
-        assert (stats(s).rtt_ms ?? -1.0) == 125.0 && stats(s).rr_received == 8
+        assert (stats(s)?.rtt_ms ?? -1.0) == 125.0 && stats(s)?.rr_received == 8
     }
 }
 
@@ -74,7 +74,7 @@ test "0009 AC-3 count suppressed FIR once, share the PLI clock and allow sequenc
         assert !control_feedback(mut s, pli, 601, 0)
         assert control_feedback(mut s, refresh_command(42, video, 255), 602, 0)
         assert control_feedback(mut s, refresh_command(42, video, 0), 902, 0)
-        assert stats(s).fir_count == 4 && stats(s).pli_count == 2
+        assert stats(s)?.fir_count == 4 && stats(s)?.pli_count == 2
     }
 }
 
@@ -92,7 +92,7 @@ test "0009 AC-3 FIR history belongs to each requester and ignores other targets"
         assert !control_feedback(mut s, b, 100, 0)
         assert !control_feedback(mut s, b, 305, 0)
         assert !control_feedback(mut s, a, 306, 0)
-        assert stats(s).fir_count == 2 && stats(s).pli_count == 0
+        assert stats(s)?.fir_count == 2 && stats(s)?.pli_count == 0
     }
 }
 
@@ -117,7 +117,7 @@ test "0009 AC-1 both protected SR clocks advance once at 500 ms and skip missed 
         assert send_video(mut s, frame)? == 1
         send_audio(mut s, [0xf8u8, 0xff, 0xfe], 48000)?
         send_reports(mut s, 0)?
-        assert stats(s).sr_attempts == 0
+        assert stats(s)?.sr_attempts == 0
         flush_audio(mut s)?
         flush_video(mut s)?
         let _ = read_datagram(peer, s)?
@@ -142,11 +142,11 @@ test "0009 AC-1 both protected SR clocks advance once at 500 ms and skip missed 
                 let octets = if video { 4u32 } else { 3u32 }
                 assert std.bytes.load_u32_be(packet, 24) == octets
             }
-            let attempts = stats(s).sr_attempts
+            let attempts = stats(s)?.sr_attempts
             send_reports(mut s, now_ns + 499000000)?
-            assert stats(s).sr_attempts == attempts
+            assert stats(s)?.sr_attempts == attempts
         }
-        assert stats(s).sr_attempts == 6
+        assert stats(s)?.sr_attempts == 6
     }
 }
 
@@ -176,26 +176,26 @@ test "0009 AC-2 AC-3 AC-4 atomic compound RR PLI FIR over loopback with authenti
         let valid = seal_feedback(peer, plain)?
         // Make the ICE fallback distinguishable even on a fast loopback.
         s.ice.rtt_ms = 0
-        let before = stats(s).rtt_ms ?? -1.0
+        let before = stats(s)?.rtt_ms ?? -1.0
         for b in [128u8, 201, 0, 1] { plain.push(b) }
         let partial = seal_feedback(peer, plain)?
         assert deliver_report(mut s, peer, partial)? == 0
         let corrupt = valid.clone()
         corrupt[10] = corrupt[10] ^ 1
         assert deliver_report(mut s, peer, corrupt)? == 0
-        assert stats(s).pli_count == 0 && stats(s).fir_count == 0
-        assert (stats(s).rtt_ms ?? -1.0) == before
+        assert stats(s)?.pli_count == 0 && stats(s)?.fir_count == 0
+        assert (stats(s)?.rtt_ms ?? -1.0) == before
         assert Rtc.send(peer.transport, loopback_peer(s), valid) == 1
         let callbacks = 0u32
         poll_with(mut s, 25) { mut owner, event =>
-            if event is .RequestKeyframe && stats(owner).rr_received == 1 { callbacks += 1 }
+            if event is .RequestKeyframe && (try stats(owner)) is .Ok(view) && view.rr_received == 1 { callbacks += 1 }
         }?
         assert callbacks == 1
-        let sample = stats(s).rtt_ms ?? -1.0
+        let sample = stats(s)?.rtt_ms ?? -1.0
         assert sample > 0.0 && sample != before
         assert deliver_report(mut s, peer, valid)? == 1
-        assert stats(s).pli_count == 1 && stats(s).fir_count == 1
-        assert (stats(s).rtt_ms ?? -1.0) == sample
+        assert stats(s)?.pli_count == 1 && stats(s)?.fir_count == 1
+        assert (stats(s)?.rtt_ms ?? -1.0) == sample
     }
 }
 
@@ -207,14 +207,14 @@ test "0009 AC-2 AC-3 skip foreign RR blocks, unnegotiated feedback and FIR paddi
         let video = s.ssrc
         assert !control_feedback(mut s, picture_loss(video), 0, 0)
         assert !control_feedback(mut s, refresh_command(42, video, 7), 0, 0)
-        assert stats(s).pli_count == 0 && stats(s).fir_count == 0
+        assert stats(s)?.pli_count == 0 && stats(s)?.fir_count == 0
         remember_lsr(mut s, 123)
         let rr = rr_block(s.audio_ssrc, 123, 0)
         rr.put_u32_be(0, 0x82c9000d)
         let second = rr_block(video, 123, 4096)
         for i in 8..32 { rr.push(second[i]) }
         assert !control_feedback(mut s, rr, 0, 8315)
-        assert (stats(s).rtt_ms ?? -1.0) == 62.5
+        assert (stats(s)?.rtt_ms ?? -1.0) == 62.5
 
         let active = feedback_session()?
         defer release(move active)
@@ -224,12 +224,12 @@ test "0009 AC-2 AC-3 skip foreign RR blocks, unnegotiated feedback and FIR paddi
         padded.put_u32_be(20, active.ssrc)
         padded[27] = 8
         assert !control_feedback(mut active, padded, 0, 0)
-        assert stats(active).fir_count == 0
+        assert stats(active)?.fir_count == 0
         // The same bytes now form a second FCI entry after a foreign target.
         padded[0] = 0x84
         padded[27] = 0
         assert control_feedback(mut active, padded, 1, 0)
-        assert stats(active).fir_count == 1
+        assert stats(active)?.fir_count == 1
     }
 }
 
@@ -251,7 +251,7 @@ test "0009 AC-3 BUG-001 new FIR requester after a full compound history" {
         let first = seal_feedback(peer, compound)?
         assert Rtc.send(peer.transport, loopback_peer(s), first) == 1
         assert poll(mut s, 25)? is .Some(.RequestKeyframe)
-        assert stats(s).fir_count == 1
+        assert stats(s)?.fir_count == 1
         let next = refresh_command(17, s.ssrc, 7)
         let recent = refresh_command(16, s.ssrc, 7)
         let now = Rtc.now() + 300
@@ -263,6 +263,6 @@ test "0009 AC-3 BUG-001 new FIR requester after a full compound history" {
         assert !control_feedback(mut s, recent, now + 301, 0)
         let second = refresh_command(2, s.ssrc, 7)
         assert !control_feedback(mut s, second, now + 302, 0)
-        assert stats(s).fir_count == 2
+        assert stats(s)?.fir_count == 2
     }
 }

@@ -267,7 +267,7 @@ test "0017 receiver AC-1 recover lost DATA before the ordered marker" {
             let _ = poll(mut s, 1)?
             poll_with(mut peer, 1) { mut owner, event =>
                 if event is .Message(bytes) {
-                    assert stats(owner).sctp_connected
+                    assert (try stats(owner)) is .Ok(view) && view.sctp_connected
                     if count == 0 { assert std.bytes.eq(bytes, body) }
                     else { assert count == 1 && std.bytes.eq(bytes, "end") }
                     count += 1
@@ -328,10 +328,10 @@ test "0015 receiver AC-2 retry one pending OPEN after ACK pressure clears" {
         defer Receiver.pressure(0)
         dcep_event(mut s, mut peer, 0, dcep_open("control"), "")?
         dcep_event(mut s, mut peer, 0, dcep_open("input"), "")?
-        assert !stats(s).datachannel_open && (try send_text(mut s, "no")) is .Err(.NotReady)
+        assert !stats(s)?.datachannel_open && (try send_text(mut s, "no")) is .Err(.NotReady)
         Receiver.pressure(0)
         let .Some(.ChannelOpened(label)) = poll(mut s, 0)? else { fail RtcError.WrongState }
-        assert label == "control" && stats(s).datachannel_open
+        assert label == "control" && stats(s)?.datachannel_open
         assert poll(mut s, 0)?.is_none()
     }
 }
@@ -352,7 +352,7 @@ test "0015 receiver AC-1 AC-4 recover two handshake losses and keep authenticate
                 assert Receiver.end_data(kind, wrong) == 1
                 flush_dtls(mut peer)?
                 for _ in 0..4 { assert poll(mut s, 5)?.is_none() }
-                let snapshot = stats(s)
+                let snapshot = stats(s)?
                 assert snapshot.connected && snapshot.dtls_connected
                 assert snapshot.sctp_connected == (wrong == 1) && snapshot.datachannel_open == (wrong == 1)
                 if wrong == 0 { assert (try send_text(mut s, "closed")) is .Err(.NotReady) }
@@ -430,9 +430,9 @@ test "0022 receiver AC-2 AC-4 yield to video, ICE and close before SCTP drains" 
         s.ice.next_check = Rtc.now()
         assert poll(mut s, 0)?.is_none()
         assert Receiver.remaining() == 136 && s.ice.next_check > Rtc.now()
-        assert stats(s).video_packets_sent == 64
+        assert stats(s)?.video_packets_sent == 64
         assert poll(mut s, 0)?.is_none()
-        assert Receiver.remaining() == 72 && stats(s).video_packets_sent == 70
+        assert Receiver.remaining() == 72 && stats(s)?.video_packets_sent == 70
         assert close(mut s) == .Complete && Receiver.remaining() == 72
     }
 }
@@ -453,13 +453,13 @@ test "0022 receiver AC-2 AC-3 hold DTLS through a full backlog and resume in ord
         defer Receiver.unblock()
         let _ = poll(mut s, 0)?
         assert Receiver.blocked() == 1 && Receiver.dropped_audio() == 64
-        assert stats(s).video_packets_sent == 0 && stats(s).audio_packets_sent == 0
+        assert stats(s)?.video_packets_sent == 0 && stats(s)?.audio_packets_sent == 0
         Receiver.advance(5)
         let _ = poll(mut s, 0)?
         assert Receiver.blocked_video() == 1
         Receiver.advance(151)
         let _ = poll(mut s, 0)?
-        assert queued_video(s) == 0 && stats(s).slab_drops >= 2048
+        assert queued_video(s) == 0 && stats(s)?.slab_drops >= 2048
         Receiver.unblock()
         Receiver.advance(5)
         send_audio(mut s, [0xf8u8, 17], 72000)?
@@ -470,7 +470,7 @@ test "0022 receiver AC-2 AC-3 hold DTLS through a full backlog and resume in ord
         let audio = read_datagram(peer, s)?
         assert audio.len() == 24 && Receiver.open_video(peer.transport, mut audio, 24) == 14
         assert (audio[1] & 127) == 111 && audio[13] == 17
-        assert Receiver.blocked() == 2 && stats(s).video_packets_sent == 1
+        assert Receiver.blocked() == 2 && stats(s)?.video_packets_sent == 1
         Receiver.advance(-1)
         let received = 0u64
         for _ in 0..128 {
@@ -516,12 +516,12 @@ test "0021 receiver AC-1 AC-2 AC-3 AC-5 revise a live stream and preserve both d
                     assert (try renegotiate(mut s, changed, ips)) is .Err(.IncompatibleOffer)
                 }
                 assert s.audio_queue.len() == 1 && s.version == 3
-                let .Some(before) = stats(s).negotiated else { fail RtcError.WrongState }
+                let .Some(before) = stats(s)?.negotiated else { fail RtcError.WrongState }
                 assert before.audio_pt is .Some(111) && before.audio_stereo
             }
             let a = renegotiate(mut s, offers[i], ips)?
             assert a.sdp.contains("o=- ${s.origin} ${i + 3} IN ")
-            assert local_port(s)? == port && s.ssrc == source && stats(s).connected && stats(s).datachannel_open
+            assert local_port(s)? == port && s.ssrc == source && stats(s)?.connected && stats(s)?.datachannel_open
             assert a.negotiated.video.pt == 104 && a.negotiated.video.enabled == !paused
             assert s.audio_queue.is_empty() && s.video_queue.is_empty()
             if i == 5 { assert poll(mut s, 0)? is .Some(.RequestKeyframe) }
@@ -545,7 +545,7 @@ test "0021 receiver AC-1 AC-2 AC-3 AC-5 revise a live stream and preserve both d
             }
             if paused {
                 assert (try send_video(mut s, frame)) is .Err(.Disabled)
-                assert stats(s).video_packets_sent == 4
+                assert stats(s)?.video_packets_sent == 4
             } else {
                 assert send_video(mut s, frame)? == 1
                 flush_video(mut s)?
@@ -730,7 +730,7 @@ test "0013 receiver AC-3 AC-4 open Opus across rollover and drop a blocked packe
             assert queued_video(s) == 1 && s.pacer.tokens == -500.0 && s.rtx.history.len() == 0
             assert s.audio_queue.len() == 0 && s.audio_sender.sent_ns == Rtc.media_now_ns()
             let first = if blocked { 1u64 } else { 0u64 }
-            assert stats(s).audio_packets_sent == 2 - first && stats(s).audio_bytes_sent == 25 * (2 - first)
+            assert stats(s)?.audio_packets_sent == 2 - first && stats(s)?.audio_bytes_sent == 25 * (2 - first)
             for i in first..2 {
                 let packet = read_datagram(peer, s)?
                 assert packet.len() == 25 && Receiver.open_video(peer.transport, mut packet, 25) == 15
@@ -769,26 +769,26 @@ priv fn verify_initial_rate(delay: i32) needs { Rtc, Receiver } fails { RtcError
     Receiver.advance(0)
     defer Receiver.advance(-1)
     let held = secure_offer(mut s, mut peer, h264_offer())?
-    assert stats(s).target_bitrate_bps == 4000000
+    assert stats(s)?.target_bitrate_bps == 4000000
     Receiver.advance(delay)
     assert Rtc.send(peer.transport, loopback_peer(s), held) == 1
     let connected = false
     let announced = 0u32
     poll_with(mut s, 25) { mut owner, event =>
         if event is .TargetBitrate(value) {
-            assert !connected && stats(owner).target_bitrate_bps == value
+            assert !connected && (try stats(owner)) is .Ok(view) && view.target_bitrate_bps == value
             announced = value
         }
         if event is .Connected { connected = true }
     }?
-    assert connected && stats(s).target_bitrate_bps == expected
+    assert connected && stats(s)?.target_bitrate_bps == expected
     if expected > 4000000 { assert announced == expected }
     if delay == 8 {
         set_bitrate_limits(mut s, 0, 6000000)?
-        assert stats(s).target_bitrate_bps == expected
+        assert stats(s)?.target_bitrate_bps == expected
         poll_with(mut s, 0) { mut owner, event =>
             if event is .TargetBitrate(value) {
-                assert stats(owner).available_outgoing_bitrate_bps == value
+                assert (try stats(owner)) is .Ok(view) && view.available_outgoing_bitrate_bps == value
                 announced = value
             }
         }?
@@ -798,13 +798,13 @@ priv fn verify_initial_rate(delay: i32) needs { Rtc, Receiver } fails { RtcError
         poll_with(mut s, 0) { mut owner, event =>
             if event is .TargetBitrate(value) { announced = value }
         }?
-        assert announced == 4500000 && stats(s).target_bitrate_bps == announced
+        assert announced == 4500000 && stats(s)?.target_bitrate_bps == announced
         s.sequence = 72
         let data = tiny_units(1)
         assert send_video(mut s, VideoFrame { data, timestamp_90khz: 90000 })? == 1
         flush_video(mut s)?
         assert std.bytes.eq(payload(peer, s, 72, true)?, [0x61u8, 2])
-        assert s.twcc_history.is_empty() && stats(s).target_bitrate_bps == announced
+        assert s.twcc_history.is_empty() && stats(s)?.target_bitrate_bps == announced
     }
 }
 
@@ -843,14 +843,14 @@ test "0012 receiver AC-3 AC-4 authenticated loss changes the encoder and pacer o
             assert Rtc.send(peer.transport, loopback_peer(s), report) == 1
             poll_with(mut s, 25) { mut owner, event =>
                 if event is .TargetBitrate(value) {
-                    assert stats(owner).target_bitrate_bps == value
+                    assert (try stats(owner)) is .Ok(view) && view.target_bitrate_bps == value
                     seen = value
                     calls += 1
                 }
             }?
         }
         assert calls == 1 && seen < 4000000 && seen >= 300000
-        assert stats(s).available_outgoing_bitrate_bps == seen && video_rate(s).bytes_ms < before
+        assert stats(s)?.available_outgoing_bitrate_bps == seen && video_rate(s).bytes_ms < before
     }
 }
 
@@ -887,7 +887,7 @@ test "0011 receiver AC-1 AC-2 count FU packets and include extensions in the MTU
                 assert packet[header] == 0x7c && (packet[header + 1] & 31) == 5
                 total += size - 10 - header - 2
             }
-            assert total == 760 && stats(s).video_packets_sent == need
+            assert total == 760 && stats(s)?.video_packets_sent == need
         }
     }
 }
@@ -908,13 +908,13 @@ test "0011 receiver AC-3 retry the same SRTP bytes and debit once per accepted d
             Receiver.stall((i + 1).to_i32())
             for _ in 0..4 {
                 assert poll(mut s, 25)?.is_none()
-                if stats(s).video_packets_sent == i + 1 { break }
-                assert stats(s).video_bytes_sent == i * 32
+                if stats(s)?.video_packets_sent == i + 1 { break }
+                assert stats(s)?.video_bytes_sent == i * 32
                 assert s.twcc_sequence == (202 + i).to_u16()
             }
             assert Receiver.retry_status() == 2
-            assert stats(s).video_packets_sent == i + 1
-            assert stats(s).video_bytes_sent == (i + 1) * 32
+            assert stats(s)?.video_packets_sent == i + 1
+            assert stats(s)?.video_bytes_sent == (i + 1) * 32
             assert s.twcc_sequence == (202 + i).to_u16()
             assert s.twcc_history[201 + i].bytes == 32
             let packet = read_datagram(peer, s)?
@@ -955,14 +955,14 @@ test "0011 receiver AC-3 AC-4 release stalled slots at 151 ms and resume on fres
         assert Receiver.retry_status() == -2
         Receiver.advance(148)
         assert poll(mut s, 0)?.is_none()
-        assert stats(s).slab_drops == 0 && stats(s).video_packets_sent == 0
+        assert stats(s)?.slab_drops == 0 && stats(s)?.video_packets_sent == 0
         assert send_video(mut s, frame)? == 1
         Receiver.advance(1)
         Receiver.stall(0)
         assert poll(mut s, 0)? is .Some(.RequestKeyframe)
-        assert stats(s).slab_drops == 2
+        assert stats(s)?.slab_drops == 2
         assert poll(mut s, 0)?.is_none()
-        assert stats(s).video_packets_sent == 1
+        assert stats(s)?.video_packets_sent == 1
         let packet = read_datagram(peer, s)?
         assert Receiver.open_video(peer.transport, mut packet, 32) == 22
         assert std.bytes.load_u16_be(packet, 2) == 73
@@ -990,10 +990,10 @@ test "0011 receiver AC-3 AC-4 discard stale backlog only past the limit and reta
             let limit = if overloaded { 180i32 } else { 250i32 }
             Receiver.advance(limit)
             assert poll(mut s, 0)?.is_none()
-            assert stats(s).slab_drops == 0 && stats(s).video_packets_sent == 0
+            assert stats(s)?.slab_drops == 0 && stats(s)?.video_packets_sent == 0
             Receiver.advance(1)
             assert poll(mut s, 0)?.is_none()
-            assert stats(s).slab_drops == 3 && stats(s).video_packets_sent == 0
+            assert stats(s)?.slab_drops == 3 && stats(s)?.video_packets_sent == 0
             Receiver.advance(298 - limit)
             assert poll(mut s, 0)?.is_none()
             Receiver.advance(1)
@@ -1025,7 +1025,7 @@ test "0010 receiver AC-2 recover three distinct NALs across wrap from one authen
                 let nack = seal_feedback(peer, loss_report(s.ssrc, 65535, 3))?
                 assert Rtc.send(peer.transport, loopback_peer(s), nack) == 1
                 assert poll(mut s, 25)?.is_none()
-                assert stats(s).nack_count == 1 && stats(s).rtx_packets_sent == 3
+                assert stats(s)?.nack_count == 1 && stats(s)?.rtx_packets_sent == 3
             }
             for i in 0..3 {
                 let packet = read_datagram(peer, s)?

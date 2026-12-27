@@ -291,6 +291,8 @@ pub fn send_video(mut s: Session, frame: VideoFrame) -> u32 needs { Rtc } fails 
     }
     ready(mut s)?
     publish_video(mut s, move batch, Rtc.now())
+    s.frames_queued = add_total(s.frames_queued, 1)
+    if frame.keyframe { s.keyframes_queued = add_total(s.keyframes_queued, 1) }
     s.media_started = true
     required.to_u32()
 }

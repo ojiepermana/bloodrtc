@@ -39,7 +39,7 @@ test "0011 AC-1 AC-2 reserve all fragments with zero, one and two RTP extensions
                     assert send_video(mut s, frame)? == need.to_u32()
                     assert s.sequence == 2148 && s.video_queue.len() == 2048
                 }
-                assert stats(s).video_packets_sent == 0
+                assert stats(s)?.video_packets_sent == 0
             }
         }
     }
@@ -77,7 +77,7 @@ test "0011 AC-4 reject 2049 packets and apply one target cut on the next I/O tur
         let peer = create(Config {}, .None)?
         defer release(move peer)
         repair_pair(mut s, mut peer)?
-        let initial = stats(s).target_bitrate_bps
+        let initial = stats(s)?.target_bitrate_bps
         let data = tiny_units(2049)
         let before = s.sequence
         for _ in 0..2 {
@@ -85,15 +85,15 @@ test "0011 AC-4 reject 2049 packets and apply one target cut on the next I/O tur
             assert (try send_video(mut s, frame)) is .Err(.FrameTooLarge)
         }
         assert s.video_queue.is_empty() && s.sequence == before
-        assert stats(s).slab_drops == 2 && stats(s).target_bitrate_bps == initial
+        assert stats(s)?.slab_drops == 2 && stats(s)?.target_bitrate_bps == initial
         let target = 0u32
         let requests = 0u32
         poll_with(mut s, 0) { mut owner, event =>
-            if event is .TargetBitrate(value) && stats(owner).target_bitrate_bps == value { target = value }
+            if event is .TargetBitrate(value) && (try stats(owner)) is .Ok(view) && view.target_bitrate_bps == value { target = value }
             if event is .RequestKeyframe { requests += 1 }
         }?
         assert target == initial * 3 / 4 && requests == 1
-        assert poll(mut s, 0)?.is_none() && stats(s).target_bitrate_bps == target
+        assert poll(mut s, 0)?.is_none() && stats(s)?.target_bitrate_bps == target
     }
 }
 
@@ -111,10 +111,10 @@ test "0011 AC-3 AC-4 permanent UDP error discards one slot and leaves the sessio
         s.ice.active = Endpoint { ip: IpAddress { bits: 0xffffffff }, port: 1 }
         flush_video(mut s)?
         s.ice.active = dest
-        assert stats(s).slab_drops == 1 && stats(s).video_packets_sent == 0
+        assert stats(s)?.slab_drops == 1 && stats(s)?.video_packets_sent == 0
         assert send_video(mut s, frame)? == 1
         flush_video(mut s)?
-        assert stats(s).connected && stats(s).video_packets_sent == 1
+        assert stats(s)?.connected && stats(s)?.video_packets_sent == 1
         assert read_datagram(peer, s)?.len() == 32
     }
 }
@@ -131,7 +131,7 @@ test "0011 AC-2 AC-4 reclaim sent slots and defer recovery until half full" {
         assert send_video(mut s, VideoFrame { data, timestamp_90khz: 1 })? == 2048
         let more = VideoFrame { data: data.view_of()[..100], timestamp_90khz: 2 }
         assert (try send_video(mut s, more)) is .Err(.QueueFull)
-        assert stats(s).slab_drops == 1 && !s.pacer.oversized
+        assert stats(s)?.slab_drops == 1 && !s.pacer.oversized
         retire_video(mut s, 20, false)
         let saved = s.video_queue[20].clone()
         assert send_video(mut s, more)? == 20

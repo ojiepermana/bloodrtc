@@ -41,15 +41,15 @@ test "0005 AC-1 AC-2 DTLS and consent may finish in either order and activate on
         let client = create(Config {}, .None)?
         defer release(move client)
         let held = secure_pair(mut server, mut client)?
-        assert stats(client).connected && stats(client).confirmed && stats(client).dtls_connected
-        assert server.protected && phase(server) == .Securing && !stats(server).connected
-        assert !stats(server).dtls_connected && !stats(server).confirmed
+        assert stats(client)?.connected && stats(client)?.confirmed && stats(client)?.dtls_connected
+        assert server.protected && phase(server) == .Securing && !stats(server)?.connected
+        assert !stats(server)?.dtls_connected && !stats(server)?.confirmed
         assert (try send_audio(mut server, [0xf8u8, 0xff, 0xfe], 0)) is .Err(.NotReady)
         assert (try send_text(mut server, "early")) is .Err(.NotReady)
         server.ice.handshake_until = Rtc.now()
         assert Rtc.send(client.transport, loopback_peer(server), held) == 1
         assert poll(mut server, 25)? is .Some(.Connected)
-        assert stats(server).dtls_connected && stats(server).confirmed
+        assert stats(server)?.dtls_connected && stats(server)?.confirmed
         assert Rtc.send(client.transport, loopback_peer(server), held) == 1
         assert poll(mut server, 25)? is .None
         assert poll(mut client, 0)? is .None
@@ -64,11 +64,11 @@ test "0005 AC-2 installed protection without consent expires without publishing 
         let client = create(Config {}, .None)?
         defer release(move client)
         let held = secure_pair(mut server, mut client)?
-        assert server.protected && !stats(server).connected
+        assert server.protected && !stats(server)?.connected
         server.ice.deadline = Rtc.now()
         assert Rtc.send(client.transport, loopback_peer(server), held) == 1
         assert poll(mut server, 25)? is .Some(.Disconnected(.ConsentExpired))
-        assert !stats(server).connected && !stats(server).dtls_connected
+        assert (try stats(server)) is .Err(.Closed)
         assert (try poll(mut server, 0)) is .Err(.Closed)
     }
 }
@@ -85,7 +85,7 @@ test "0005 AC-1 AC-2 a late ClientHello cannot restart a timed out handshake" {
         assert poll(mut client, 0)? is .None
         server.ice.handshake_until = Rtc.now()
         assert poll(mut server, 25)? is .Some(.Disconnected(.HandshakeTimeout))
-        assert !stats(server).dtls_connected && !stats(server).connected
+        assert (try stats(server)) is .Err(.Closed)
         assert (try poll(mut server, 0)) is .Err(.Closed)
         assert (try send_text(mut server, "late")) is .Err(.Closed)
     }
@@ -111,7 +111,7 @@ priv fn deliver_report(mut s: Session, peer: Session, packet: [u8]) -> u64
     needs { Rtc } fails { RtcError } {
     if Rtc.send(peer.transport, loopback_peer(s), packet) != 1 { fail .Io }
     if poll(mut s, 25)?.is_some() { fail .WrongState }
-    stats(s).rr_received
+    stats(s)?.rr_received
 }
 
 test "0005 AC-3 AC-4 only an authentic new RR on the selected path changes report statistics" {
@@ -138,7 +138,7 @@ test "0005 AC-3 AC-4 only an authentic new RR on the selected path changes repor
         assert deliver_report(mut client, server, reverse)? == 1
         assert deliver_report(mut server, client, receiver_report(client, 43, false)?)? == 2
         assert deliver_report(mut server, client, receiver_report(client, 42, false)?)? == 3
-        assert stats(server).connected && stats(server).sr_attempts == 0
+        assert stats(server)?.connected && stats(server)?.sr_attempts == 0
     }
 }
 
@@ -166,7 +166,7 @@ test "0005 AC-4 a damaged compound cannot move the 64 packet window or erase acc
         assert deliver_report(mut server, client, inside)? == 3
         assert deliver_report(mut server, client, inside)? == 3
         assert deliver_report(mut server, client, receiver_report(client, 7, false)?)? == 4
-        assert stats(server).connected
+        assert stats(server)?.connected
     }
 }
 
@@ -184,8 +184,14 @@ test "0005 AC-2 AC-3 a full outbound table fails a new media source closed and r
         }
         let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 1], timestamp_90khz: 0 }
         assert (try send_video(mut server, frame)) is .Err(.Protection)
-        assert phase(server) == .Closed && !stats(server).dtls_connected
-        assert poll(mut server, 0)? is .Some(.Disconnected(.Protection))
+        assert phase(server) == .Closed && (try stats(server)) is .Err(.Closed)
+        let observed = false
+        poll_with(mut server, 0) { mut owner, event =>
+            assert event is .Disconnected(.Protection)
+            assert (try stats(owner)) is .Ok(last) && !last.dtls_connected && !last.connected && last.frames_queued == 0
+            observed = true
+        }?
+        assert observed && (try stats(server)) is .Err(.Closed)
         assert (try poll(mut server, 0)) is .Err(.Closed)
         let source = Endpoint {}
         assert Rtc.recv(client.transport, mut client.incoming, mut source, 0) == 0
@@ -199,7 +205,7 @@ test "0005 AC-2 AC-3 Opus rejects malformed or oversized input before transport 
         assert (try send_audio(mut s, [], 0)) is .Err(.InvalidAudio)
         assert (try send_audio(mut s, Vec.filled<u8>(1201, 7), 0)) is .Err(.TooLarge)
         assert (try send_audio(mut s, Vec.filled<u8>(1200, 7), 0)) is .Err(.NotReady)
-        assert phase(s) == .Bound && stats(s).sr_attempts == 0
+        assert phase(s) == .Bound && stats(s)?.sr_attempts == 0
     }
 }
 
@@ -265,9 +271,9 @@ test "0005 AC-3 BUG-002 BUG-003 the peer opens matching SR and CNAME for each so
         let frame = VideoFrame { data: [0u8, 0, 1, 0x65, 1, 2, 3], timestamp_90khz: 90000 }
         assert send_video(mut client, frame)? == 1
         send_audio(mut client, [0xf8u8, 0xff, 0xfe], 48000)?
-        assert stats(client).sr_attempts == 0
+        assert stats(client)?.sr_attempts == 0
         assert poll(mut client, 0)? is .None
-        assert stats(client).sr_attempts == 2
+        assert stats(client)?.sr_attempts == 2
         let audio = read_datagram(server, client)?
         let video = read_datagram(server, client)?
         assert audio.len() == 25 && audio[1] & 127 == 111
@@ -328,7 +334,7 @@ test "0005 AC-3 BUG-003 dropped audio does not affect sender reports at 499 and 
         packet.put_u32_be(4, 1000)
         audio_send_result(mut client.audio_sender, packet, 0, 100 * 1000000)?
         send_reports(mut client, 100 * 1000000)?
-        assert stats(client).sr_attempts == 0
+        assert stats(client)?.sr_attempts == 0
         audio_send_result(mut client.audio_sender, packet, 1, 101 * 1000000)?
         send_reports(mut client, 101 * 1000000)?
         let first = read_datagram(server, client)?
@@ -339,9 +345,9 @@ test "0005 AC-3 BUG-003 dropped audio does not affect sender reports at 499 and 
         packet.put_u32_be(4, 2920)
         audio_send_result(mut client.audio_sender, packet, 0, 141 * 1000000)?
         send_reports(mut client, 600 * 1000000)?
-        assert stats(client).sr_attempts == 1
+        assert stats(client)?.sr_attempts == 1
         send_reports(mut client, 601 * 1000000)?
-        assert stats(client).sr_attempts == 2
+        assert stats(client)?.sr_attempts == 2
         let second = read_datagram(server, client)?
         assert Rtc.control(server.transport, mut second) == 48
         assert std.bytes.load_u32_be(second, 16) == 1960 + 480 * 48
@@ -362,8 +368,8 @@ priv fn channel_pair(mut server: Session, mut client: Session, template: str = "
     while Rtc.now() < until {
         if poll(mut client, 1)? is .Some(.Connected) { connections += 1 }
         if poll(mut server, 1)? is .Some(.Connected) { connections += 1 }
-        if stats(server).sctp_connected && stats(client).sctp_connected {
-            assert connections == 2 && !stats(server).datachannel_open && !stats(client).datachannel_open
+        if stats(server)?.sctp_connected && stats(client)?.sctp_connected {
+            assert connections == 2 && !stats(server)?.datachannel_open && !stats(client)?.datachannel_open
             return
         }
     }
@@ -416,15 +422,15 @@ test "0015 AC-1 AC-2 reject malformed OPEN and publish full UTF-8 labels once on
         dcep_event(mut server, mut client, 1, dcep_open("input"), "")?
         dcep_event(mut server, mut client, 0, dcep_open("input", 0x83), "")?
         dcep_event(mut server, mut client, 0, [2u8], "")?
-        assert !stats(server).datachannel_open
+        assert !stats(server)?.datachannel_open
         let label = "input"
         for _ in 0..70 { label.push("é") }
         dcep_event(mut server, mut client, 0, dcep_open(label, 0x82), label)?
         dcep_event(mut server, mut client, 0, dcep_open(label, 0x82), "")?
         dcep_event(mut server, mut client, 0, dcep_open("mouse"), "")?
-        assert stats(server).datachannel_open
+        assert stats(server)?.datachannel_open
         dcep_event(mut client, mut server, 3, dcep_open("input"), "input")?
-        assert stats(client).datachannel_open
+        assert stats(client)?.datachannel_open
     }
 }
 
@@ -470,7 +476,7 @@ test "0016 AC-1 AC-2 AC-3 reject malformed and oversized records before the next
             let _ = poll(mut peer, 1)?
             poll_with(mut s, 1) { mut owner, event =>
                 if event is .Message(bytes) {
-                    assert stats(owner).datachannel_open
+                    assert (try stats(owner)) is .Ok(view) && view.datachannel_open
                     if count == 0 { assert std.bytes.eq(bytes, [0u8, 255, 0]) }
                     else if count == 3 { assert std.bytes.eq(bytes, "é") }
                     else { assert bytes.is_empty() }

@@ -123,7 +123,13 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
     let timeout = if input.consent_loss { 40000u64 } else { 14000u64 }
     while input.close_at.is_empty() && bloodrtc.Rtc.now() - begin < timeout {
         let event = bloodrtc.poll(mut session, 10)?
-        let snapshot = bloodrtc.stats(session)
+        if event is .Some(.Disconnected(reason)) {
+            if !((try bloodrtc.stats(session)) is .Err(.Closed)) { fail .WrongState }
+            let terminal = bloodrtc.phase(session)
+            std.sys.Stdio.write_out("STATE $terminal\nDISCONNECTED $reason\n")?
+            break
+        }
+        let snapshot = bloodrtc.stats(session)?
         let state = snapshot.phase
         if state != last {
             std.sys.Stdio.write_out("STATE $state\n")?
@@ -191,11 +197,6 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                     }
                     inputs += 1
                     std.sys.Stdio.write_out("INPUT $inputs\n")?
-                },
-                .Disconnected(reason) => {
-                    if snapshot.connected || snapshot.confirmed || snapshot.consent_until.is_some() { fail .WrongState }
-                    std.sys.Stdio.write_out("DISCONNECTED $reason\n")?
-                    break
                 },
                 _ => {}
             }

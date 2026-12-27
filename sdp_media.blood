@@ -56,7 +56,7 @@ priv fn h264_choice(pt: u8, fmtp: str) -> Option<(Video, u64)> fails { RtcError 
     let score = if explicit { rank + encoded[2].to_u64() } else { 0 }
     let params = "packetization-mode=1;profile-level-id=$profile"
     if asymmetry { params.push(";level-asymmetry-allowed=1") }
-    .Some((Video { pt, profile_level_id: profile, fmtp: params }, score))
+    .Some((Video { pt, profile_level_id: .Some(profile), fmtp: params }, score))
 }
 
 priv fn h265_choice(pt: u8, fmtp: str, main10: bool) -> Option<(Video, u64)> {

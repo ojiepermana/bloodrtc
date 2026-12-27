@@ -38,7 +38,7 @@ pub struct Video {
     mid: str = ""
     pt: u8 = 0
     fmtp: str = ""
-    profile_level_id: str = ""
+    profile_level_id: Option<str> = .None
     h265_profile_id: Option<u8> = .None
     rtx_pt: Option<u8> = .None
     playout_delay_ext_id: Option<u8> = .None
@@ -125,6 +125,8 @@ pub linear struct Session {
     priv partial: PartialMessage = PartialMessage {}
     priv messages: Vec<PendingMessage> = []
     priv messages_blocked: bool = false
+    priv frames_queued: u64 = 0
+    priv keyframes_queued: u64 = 0
     priv sr_attempts: u64 = 0
     priv rr_received: u64 = 0
     priv pli_count: u64 = 0
@@ -222,6 +224,8 @@ pub struct SessionStats {
     sctp_connected: bool
     datachannel_open: bool
     connected: bool
+    frames_queued: u64
+    keyframes_queued: u64
     sr_attempts: u64
     rr_received: u64
     pli_count: u64
@@ -247,7 +251,9 @@ priv fn session_rtt(s: Session) -> Option<f64> {
 /// Snapshot at the last I/O step. Negotiated media is available after a
 /// successful answer, even while the path awaits reverse verification or
 /// DTLS. Deadlines use the monotonic Rtc.now clock.
-pub fn stats(s: Session) -> SessionStats needs { Rtc } {
+pub fn stats(s: Session) -> SessionStats needs { Rtc } fails { RtcError } {
+    // A failed send can deliver its saved terminal event after transport release.
+    if s.phase == .Closed && !s.in_callback { fail .Closed }
     let state = phase(s)
     let selected = s.ice.active.port != 0
     let live_path = selected && state != .Closing && state != .Closed
@@ -263,6 +269,7 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } {
         // Publish DTLS only once consent allows the installed protection to be used.
         dtls_connected: connected && s.protected, connected,
         sctp_connected, datachannel_open: sctp_connected && s.channel.is_some(),
+        frames_queued: s.frames_queued, keyframes_queued: s.keyframes_queued,
         sr_attempts: s.sr_attempts, rr_received: s.rr_received,
         pli_count: s.pli_count, fir_count: s.fir_count, nack_count: s.rtx.nack_count,
         slab_drops: s.pacer.slab_drops,

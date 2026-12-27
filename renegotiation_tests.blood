@@ -91,13 +91,13 @@ test "0021 AC-3 AC-4 freeze video and transport mappings without creating SCTP" 
             offer.replace("ufrag:peer", "ufrag:next"), offer.replace("ABC", "XYZ"),
             offer.replace("actpass", "passive")] {
             assert (try renegotiate(mut s, bad, ips)) is .Err(.IncompatibleOffer)
-            assert stats(s).connected && s.negotiated.video.rtx_pt is .Some(109)
+            assert stats(s)?.connected && s.negotiated.video.rtx_pt is .Some(109)
         }
         let extra = offer.replace("a=setup:actpass", "a=setup:actpass\r\na=group:BUNDLE v d")
         extra.push("m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\na=mid:d\r\na=sctp-port:5000\r\n")
         let a = renegotiate(mut s, extra, ips)?
         assert a.sdp.contains("o=- ${s.origin} 3 IN ") && a.sdp.contains("m=application 0 ")
-        assert !a.negotiated.has_application && !stats(s).sctp_connected
+        assert !a.negotiated.has_application && !stats(s)?.sctp_connected
         assert close(mut s) == .Complete
         assert (try renegotiate(mut s, offer, ips)) is .Err(.Closed)
     }
@@ -122,7 +122,7 @@ test "0021 AC-1 AC-3 new alternatives cannot displace RTX and paused video ignor
         let nack = seal_feedback(peer, loss_report(s.ssrc, seq, 0))?
         assert Rtc.send(peer.transport, loopback_peer(s), nack) == 1
         assert poll(mut s, 25)?.is_none()
-        assert stats(s).rtx_packets_sent == 0 && stats(s).nack_count == 0
+        assert stats(s)?.rtx_packets_sent == 0 && stats(s)?.nack_count == 0
         let resumed = renegotiate(mut s, offer, ips)?
         assert resumed.negotiated.video.enabled && resumed.negotiated.video.rtx_pt is .Some(109)
         assert resumed.negotiated.video.twcc_ext_id is .Some(3)

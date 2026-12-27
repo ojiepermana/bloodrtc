@@ -31,7 +31,7 @@ Uji browser memerlukan Node.js, npm dan antarmuka LAN IPv4 aktif. Opsi `--browse
 node scripts/browser-ipv4.mjs
 ```
 
-[Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Periksa `stats(session).datachannel_open` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
+[Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Periksa `stats(session)?.datachannel_open` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
 
@@ -59,7 +59,7 @@ Rentang `100.64.0.0/10` juga dipakai di luar Tailscale. Alamat yang lolos tidak 
 
 ## Memilih kanal balasan
 
-Setelah `Connected`, `stats(session).sctp_connected` menunjukkan apakah asosiasi pesan sudah siap. Peer dapat membuka beberapa kanal. Aplikasi menerima `ChannelOpened(label)` sekali per pembukaan setelah konfirmasi masuk antrean. Label peka terhadap huruf besar kecil.
+Setelah `Connected`, `stats(session)?.sctp_connected` menunjukkan apakah asosiasi pesan sudah siap. Peer dapat membuka beberapa kanal. Aplikasi menerima `ChannelOpened(label)` sekali per pembukaan setelah konfirmasi masuk antrean. Label peka terhadap huruf besar kecil.
 
 Kanal `mouse` dapat mengirim pesan masuk meskipun `send_text` masih menghasilkan `NotReady`. [Mesin](datachannel.blood) memilih kanal pertama selain `mouse`. Ketika `input` terbuka, balasan berikutnya memakai kanal itu. Jika peer menutup kanal terpilih, tunggu pembukaan baru. Ketika asosiasi berakhir, kedua penanda data menjadi salah dan video dapat terus berjalan.
 
@@ -104,7 +104,7 @@ Satu pemilik menjalankan I/O. Pasang `defer release(move session)` segera setela
 
 Kirim SDP melalui signaling yang sudah diautentikasi oleh aplikasi. Jika pihak lain bisa mengganti SDP, ia juga bisa mengganti sidik yang dipakai untuk memeriksa sertifikat. Batasi akses ke SDP mentah dan jangan mencatatnya di log. Setiap `create` menghasilkan identitas sementara baru.
 
-Tawaran `passive` membuat sesi lokal bertindak sebagai klien DTLS. Tawaran `active` atau `actpass` menjadikannya server. Selama `Securing`, terus panggil `poll`. Sesi menerbitkan `Connected` sekali setelah izin ICE aktif, sertifikat cocok, profil `SRTP_AES128_CM_SHA1_80` disepakati dan kedua konteks proteksi terpasang. Saat itu `stats(session).dtls_connected` dan `connected` bernilai benar.
+Tawaran `passive` membuat sesi lokal bertindak sebagai klien DTLS. Tawaran `active` atau `actpass` menjadikannya server. Selama `Securing`, terus panggil `poll`. Sesi menerbitkan `Connected` sekali setelah izin ICE aktif, sertifikat cocok, profil `SRTP_AES128_CM_SHA1_80` disepakati dan kedua konteks proteksi terpasang. Saat itu `stats(session)?.dtls_connected` dan `connected` bernilai benar.
 
 | Hasil | Langkah aplikasi |
 | --- | --- |
@@ -138,7 +138,7 @@ Setelah `Connected`, panggil [`send_audio(mut session, opus, timestamp_48khz)`](
 | `NotReady` atau `Disabled` | Tunggu `Connected` atau lewati audio jika negosiasi tidak mengizinkan pengiriman. |
 | `QueueFull` | Semua 64 slot terisi. Lewati paket baru dan pertahankan jam sampel. |
 
-Setiap paket mendapat satu kesempatan kirim. Jika soket sibuk, sesi melepas slot dan melanjutkan ke paket berikutnya. `stats(session).audio_packets_sent` dan `audio_bytes_sent` hanya menghitung datagram yang diterima soket. Jumlah byte mencakup header RTP dan tag SRTP. Laporan RTCP menghitung oktet Opus saja.
+Setiap paket mendapat satu kesempatan kirim. Jika soket sibuk, sesi melepas slot dan melanjutkan ke paket berikutnya. `stats(session)?.audio_packets_sent` dan `audio_bytes_sent` hanya menghitung datagram yang diterima soket. Jumlah byte mencakup header RTP dan tag SRTP. Laporan RTCP menghitung oktet Opus saja.
 
 ## Menyamakan jam audio dan video
 
@@ -152,7 +152,7 @@ Jika SDP menyepakati `playout-delay`, setiap paket dalam satu frame membawa bata
 
 Setelah paket RTP pertama berhasil dikirim, sesi mengirim SR untuk sumber itu lalu mengulanginya setiap 500 ms selama aplikasi memanggil `poll`. SR video dan audio yang jatuh tempo bersamaan memakai waktu NTP yang sama. Jam RTP masing-masing maju 90 dan 48 tick per milidetik. Setelah jeda panjang, sesi mengirim satu laporan per sumber yang jatuh tempo.
 
-`stats(session).rtt_ms` memakai sampel positif terbaru dari ICE atau RR yang merujuk salah satu dari 64 SR video terakhir yang berhasil dikirim. Blok untuk sumber lain dan selisih waktu yang tidak masuk akal mempertahankan sampel terakhir. Jumlah `rr_received` dapat bertambah meski RTT tetap.
+`stats(session)?.rtt_ms` memakai sampel positif terbaru dari ICE atau RR yang merujuk salah satu dari 64 SR video terakhir yang berhasil dikirim. Blok untuk sumber lain dan selisih waktu yang tidak masuk akal mempertahankan sampel terakhir. Jumlah `rr_received` dapat bertambah meski RTT tetap.
 
 Jika SDP mengizinkan PLI atau FIR, tangani `RequestKeyframe` dengan meminta encoder menghasilkan gambar acuan baru. Aplikasi tetap mengirim gambar lewat `send_video`. Kedua jenis permintaan berbagi jeda 300 ms. Permintaan selama jeda tidak diputar ulang. `pli_count` dan `fir_count` menghitung tiap jenis yang sah sekali per datagram, termasuk yang tertahan oleh jeda. Sesi menyimpan nomor FIR terakhir untuk setiap SSRC peminta yang menargetkan video ini. Pengulangan nomor yang sama dari peminta itu diabaikan, termasuk setelah peminta lain mengirim FIR.
 
@@ -162,7 +162,7 @@ Atur `Config.mtu` sebelum `create`. Nilai 0 memilih 1.200 byte. Nilai 1 sampai 4
 
 `send_video` mengembalikan jumlah paket yang diterima antrean. Jika frame memerlukan lebih dari 2.048 slot, `FrameTooLarge` menandai penurunan target pada putaran I/O berikutnya. Sesuaikan encoder saat menerima `TargetBitrate`. Jika hanya ruang tersisa yang kurang, `QueueFull` menolak seluruh frame tanpa mengubah nomor RTP. Terus jalankan `poll` atau `poll_with` agar pengirim dapat mengosongkan antrean dan mencoba kembali datagram yang tertahan.
 
-Video dan RTX berbagi anggaran kirim. Setelah pembuangan atau penolakan, tangani `RequestKeyframe` saat antrean turun ke 1.024 paket atau kurang. Hambatan soket lebih dari 150 ms dapat memicu pemulihan lebih awal. Satu permintaan pemulihan antrean yang tertahan oleh jeda 300 ms tetap menunggu. `stats(session).slab_drops` bertambah satu per frame yang ditolak karena kapasitas dan satu per paket yang dibuang saat pengiriman. `target_bitrate_bps` menunjukkan target encoder saat ini.
+Video dan RTX berbagi anggaran kirim. Setelah pembuangan atau penolakan, tangani `RequestKeyframe` saat antrean turun ke 1.024 paket atau kurang. Hambatan soket lebih dari 150 ms dapat memicu pemulihan lebih awal. Satu permintaan pemulihan antrean yang tertahan oleh jeda 300 ms tetap menunggu. `stats(session)?.slab_drops` bertambah satu per frame yang ditolak karena kapasitas dan satu per paket yang dibuang saat pengiriman. `target_bitrate_bps` menunjukkan target encoder saat ini.
 
 ## Menyesuaikan bitrate encoder
 
@@ -172,7 +172,7 @@ Panggil `set_bitrate_limits(mut session, 0, 6000000)?` untuk mempertahankan mini
 
 Tangani `TargetBitrate(bps)` sejak awal. RTT pertama dari pemeriksaan ICE dapat menaikkan target sebelum `Connected`. Jika peer menyepakati ekstensi TWCC dan `transport-cc`, laporan kedatangan video dan RTX membantu pengirim menyesuaikan target serta laju paket. Tanpa laporan, video tetap berjalan. Frame yang terlalu besar dapat menurunkan target hingga batas minimum.
 
-Baca `stats(session).target_bitrate_bps` untuk target terbaru. `available_outgoing_bitrate_bps` memakai estimasi yang sama. Perubahan kecil dari TWCC dapat menunggu hingga 200 ms sebelum pemberitahuan berikutnya selama aplikasi terus memanggil `poll`.
+Baca `stats(session)?.target_bitrate_bps` untuk target terbaru. `available_outgoing_bitrate_bps` memakai estimasi yang sama. Perubahan kecil dari TWCC dapat menunggu hingga 200 ms sebelum pemberitahuan berikutnya selama aplikasi terus memanggil `poll`.
 
 ## Memulihkan paket video dengan RTX
 
@@ -180,11 +180,11 @@ Jika peer menawarkan NACK umum dan `rtx/90000` dengan `apt` yang menunjuk PT vid
 
 Riwayat memuat hingga 2.048 paket yang berhasil dikirim. Jika entri sudah tertimpa atau umurnya melewati 2.000 ms, aplikasi dapat menerima `RequestKeyframe` dengan jeda yang sama seperti PLI dan FIR. Permintaan berulang yang terlalu cepat dan anggaran yang habis tidak memicu keyframe. Tanpa RTX, PLI dan FIR tetap tersedia jika disepakati.
 
-`stats(session).nack_count` menghitung satu datagram kontrol sah meski meminta beberapa paket. `video_packets_sent` dan `video_bytes_sent` sudah mencakup `rtx_packets_sent` dan `rtx_bytes_sent`. Hitungan byte memakai panjang datagram UDP setelah proteksi. Kegagalan UDP saat RTX tidak menambah hitungan sukses. NACK berikutnya dapat meminta paket itu lagi.
+`stats(session)?.nack_count` menghitung satu datagram kontrol sah meski meminta beberapa paket. `video_packets_sent` dan `video_bytes_sent` sudah mencakup `rtx_packets_sent` dan `rtx_bytes_sent`. Hitungan byte memakai panjang datagram UDP setelah proteksi. Kegagalan UDP saat RTX tidak menambah hitungan sukses. NACK berikutnya dapat meminta paket itu lagi.
 
 ## Mengirim H.264
 
-Saat sesi masih `Bound`, aplikasi dapat memanggil `set_preferred_codec(mut session, .H264)?`. H.264 mode 1 sudah menjadi pilihan awal. Sesuaikan encoder dengan `negotiated.video.profile_level_id`. Setelah `Connected`, kirim satu gambar lengkap lewat [send_video](video.blood).
+Saat sesi masih `Bound`, aplikasi dapat memanggil `set_preferred_codec(mut session, .H264)?`. H.264 mode 1 sudah menjadi pilihan awal. Sesuaikan encoder dengan `negotiated.video.profile_level_id` yang bertipe `Option<str>` dan bernilai `None` untuk H.265. Setelah `Connected`, kirim satu gambar lengkap lewat [send_video](video.blood).
 
 ```blood
 let frame = VideoFrame {
@@ -200,7 +200,7 @@ Pada AVCC setiap NAL diawali panjang empat byte dalam urutan jaringan. Untuk Ann
 
 ## Mengirim H.265 dan Main10
 
-Sebelum `answer`, panggil `set_preferred_codec(mut session, .H265)?` lalu `set_prefer_h265_main10(mut session, true)?`. Setelah jawaban berhasil, keduanya mengembalikan `WrongState`. Periksa `negotiated.video` sebelum menyiapkan encoder. Profil 2 berarti Main10, profil 1 berarti Main. Profil yang absen tidak menjamin Main10. Sesi dapat memilih H.264 mode 1 atau gagal dengan `NoVideo` jika tidak ada pilihan yang cocok. `stats(session).negotiated` menyimpan salinan hasil setelah negosiasi. Karena itu `SessionStats` tidak lagi mendukung `Copy`.
+Sebelum `answer`, panggil `set_preferred_codec(mut session, .H265)?` lalu `set_prefer_h265_main10(mut session, true)?`. Setelah jawaban berhasil, keduanya mengembalikan `WrongState`. Periksa `negotiated.video` sebelum menyiapkan encoder. Profil 2 berarti Main10, profil 1 berarti Main. Profil yang absen tidak menjamin Main10. Sesi dapat memilih H.264 mode 1 atau gagal dengan `NoVideo` jika tidak ada pilihan yang cocok. `stats(session)?.negotiated` menyimpan salinan hasil setelah negosiasi. Karena itu `SessionStats` tidak lagi mendukung `Copy`.
 
 Jika jawaban memilih H.265, kirim gambar setelah sesi terhubung. Untuk `.Hvcc`, awali setiap NAL dengan panjang empat byte dalam urutan jaringan. Format `.AnnexB` juga tersedia. Encoder memasok kedalaman warna yang sesuai.
 
@@ -222,6 +222,12 @@ python3.11 -m venv .blood/hevc
 ./scripts/video-test.sh --main10
 ```
 
+## Membaca statistik sesi
+
+Pemilik I/O mengambil salinan dengan `let snapshot = stats(session)?`. Pekerja memakai `p.stats()?`. Salinan tetap berlaku setelah renegosiasi dan penutupan. Untuk melihat keadaan terakhir, baca statistik di dalam callback `Disconnected` pada `poll_with`. Setelah sesi ditutup, `stats` mengembalikan galat `Closed`. Gunakan `phase(session)` jika hanya perlu mengetahui apakah sesi sudah ditutup.
+
+`frames_queued` bertambah setelah seluruh frame masuk antrean. `keyframes_queued` menghitung bagian yang ditandai `keyframe` oleh aplikasi. Penghitung paket dan byte naik ketika soket menerima datagram. `sr_attempts` mencakup percobaan pengiriman laporan yang gagal. Semua total berhenti di nilai maksimum `u64`. Untuk memastikan media sampai, periksa penerima secara terpisah. [Kamus statistik](docs/specs/0023-statistik-sesi-untuk-aplikasi.md) memuat satuan dan padanan C.
+
 ## Memantau persetujuan ICE
 
 [Scope 0004](docs/scope/0004-pemilihan-peer-dan-persetujuan-ice.md) memungkinkan sesi memilih jalur dari permintaan STUN yang sah atau balasan atas pemeriksaan kandidat SDP. Browser memegang peran `controlling`.
@@ -230,7 +236,7 @@ python3.11 -m venv .blood/hevc
 
 Setelah terhubung, sesi terus mengirim ke alamat lama sampai calon baru menjawab pemeriksaan balik yang sesuai. Perpindahan IPv4 ke IPv6 atau sebaliknya mempertahankan nomor RTP dan kanal pesan. Aplikasi tidak menerima `Connected` kedua. Untuk menguji kedua arah melalui relay UDP lokal, jalankan `node scripts/browser-ipv4.mjs --migration --release`.
 
-Gunakan [`stats(session)`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sudah ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan periksa `datachannel_open` sebelum membalas pesan.
+Gunakan [`stats(session)?`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sedang ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan periksa `datachannel_open` sebelum membalas pesan.
 
 `consent_until` memakai jam monoton `Rtc.now()`. Batas awalnya 30 detik sejak jalur dipilih. Hanya balasan sukses yang sah dari IP dan port aktif untuk transaksi yang masih berlaku yang memperpanjang izin 30 detik. Penolakan 403 yang sah dari calon menghapus calon itu. Penolakan yang sama dari tujuan aktif menutup sesi dengan `ConsentRevoked`. Saat tenggat tercapai, sesi ditutup dengan `ConsentExpired`.
 

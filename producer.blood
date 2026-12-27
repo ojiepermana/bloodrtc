@@ -123,7 +123,7 @@ priv fn publish_submission(mut s: Session, submission: Submission) -> Receipt ne
         .Text(message) => { send_text(mut s, message)? },
         .Binary(data) => { send_binary(mut s, data)? },
         .Limits(pair) => { set_bitrate_limits(mut s, pair.min_bps, pair.max_bps)? },
-        .Snapshot => { return .Snapshot(stats(s)) }
+        .Snapshot => { return .Snapshot(stats(s)?) }
     }
     .Sent(0)
 }

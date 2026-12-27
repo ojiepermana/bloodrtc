@@ -14,7 +14,7 @@ test "0007 AC-1 default selection ignores mode zero and invalid profiles, breaks
         let s = create(Config {}, .None)?
         defer release(move s)
         let a = answer(mut s, h264_offer(), [ipv4("127.0.0.1")?])?
-        assert a.negotiated.video.pt == 108 && a.negotiated.video.profile_level_id == "64001f"
+        assert a.negotiated.video.pt == 108 && a.negotiated.video.profile_level_id is .Some("64001f")
         assert a.sdp.contains("a=rtpmap:108 H264/90000\r\n")
         assert (try set_preferred_codec(mut s, .H265)) is .Err(.WrongState)
         let other = create(Config {}, .None)?
@@ -115,7 +115,7 @@ test "0008 AC-1 Main10 preference applies only to HEVC and locks at answer" {
         assert a.sdp.contains("a=fmtp:110 profile-id=2;level-id=120\r\n")
         assert a.sdp.contains("a=fmtp:111 apt=110")
         assert a.negotiated.video.h265_profile_id is .Some(2)
-        let selected = stats(s).negotiated ?? fail RtcError.NoVideo
+        let selected = stats(s)?.negotiated ?? fail RtcError.NoVideo
         assert selected.video.codec == .H265 && selected.video.pt == 110
         assert selected.video.h265_profile_id is .Some(2) && selected.video.rtx_pt is .Some(111)
         assert selected.video.fmtp == a.negotiated.video.fmtp
@@ -149,7 +149,7 @@ test "0008 AC-2 Main, absent profile, H264 and NoVideo fallbacks exclude DON" {
         defer release(move none)
         let unsupported = don.replace("packetization-mode=1", "packetization-mode=0")
         assert (try answer(mut none, unsupported, [ipv4("127.0.0.1")?])) is .Err(.NoVideo)
-        assert phase(none) == .Bound && stats(none).negotiated.is_none()
+        assert phase(none) == .Bound && stats(none)?.negotiated.is_none()
     }
 }
 

@@ -75,7 +75,7 @@ test "0013 AC-4 discard obsolete and disabled packets without advancing the sour
         s.negotiated.audio_enabled = false
         assert poll(mut s, 0)?.is_none()
         assert s.audio_queue.is_empty() && s.audio_sequence == seq
-        assert !s.audio_sender.active && stats(s).audio_packets_sent == 0 && stats(s).audio_bytes_sent == 0
-        assert stats(s).sr_attempts == 0
+        assert !s.audio_sender.active && stats(s)?.audio_packets_sent == 0 && stats(s)?.audio_bytes_sent == 0
+        assert stats(s)?.sr_attempts == 0
     }
 }
