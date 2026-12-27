@@ -570,10 +570,10 @@
     "semantic_hash": "6f2c2afb5035b3693639d3e81c04a634"
   },
   "docs/scope/0024-pengirim-pada-tiga-sistem-operasi.md": {
-    "mtime": 1798291097.6933358,
-    "seen": 1798292167.3689952,
-    "ast_hash": "bf13d036b155f7a95042143ed9589610",
-    "semantic_hash": "bf13d036b155f7a95042143ed9589610"
+    "mtime": 1798412830.5712898,
+    "seen": 1798412880.343242,
+    "ast_hash": "28a5e84a341603bd4813ce3975af75dc",
+    "semantic_hash": "28a5e84a341603bd4813ce3975af75dc"
   },
   "docs/scope/0025-interoperabilitas-browser-desktop.md": {
     "mtime": 1798291097.693375,
@@ -1906,5 +1906,23 @@
     "seen": 1798384780.249357,
     "ast_hash": "668d73e01c5e1ec29dac65061aa9f71e",
     "semantic_hash": "668d73e01c5e1ec29dac65061aa9f71e"
+  },
+  "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/final-report.md": {
+    "mtime": 1798412830.5459363,
+    "seen": 1798412880.343244,
+    "ast_hash": "0a107b470926fccbc468af2d5af15617",
+    "semantic_hash": "0a107b470926fccbc468af2d5af15617"
+  },
+  "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/review-report.md": {
+    "mtime": 1798412822.9356534,
+    "seen": 1798412880.343245,
+    "ast_hash": "1f180d94e7b99afa93cbeffeed57b15b",
+    "semantic_hash": "1f180d94e7b99afa93cbeffeed57b15b"
+  },
+  "docs/scope/0024-pengirim-pada-tiga-sistem-operasi/test-report.md": {
+    "mtime": 1798412822.9412374,
+    "seen": 1798412880.343245,
+    "ast_hash": "9045c3db52a15534558dbb4bfb6ea2b0",
+    "semantic_hash": "9045c3db52a15534558dbb4bfb6ea2b0"
   }
 }

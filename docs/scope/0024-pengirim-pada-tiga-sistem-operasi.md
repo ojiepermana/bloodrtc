@@ -16,6 +16,16 @@ Pustaka Blood menargetkan macOS, Linux dan Windows dengan kemampuan publik yang 
 * [ ] Verifikasi · `/check verify Pengirim pada tiga sistem operasi`
 * [ ] Uji · `/test Pengirim pada tiga sistem operasi`
 
+## Penerimaan terbatas pada macOS
+
+Pengguna menunda Linux dan Windows. Daftar berikut hanya mencatat hasil pengirim macOS. Syarat tiga sistem pada bagian Tahapan tetap terbuka.
+
+* [x] Pengembangan dan [verifikasi macOS](0024-pengirim-pada-tiga-sistem-operasi/development-report.md#verifikasi-macos-pada-09f7917) untuk AC-1 sampai AC-5.
+* [x] [Ulasan independen](0024-pengirim-pada-tiga-sistem-operasi/review-report.md) atas seluruh implementasi untuk penerimaan macOS.
+* [x] [Uji akhir macOS](0024-pengirim-pada-tiga-sistem-operasi/test-report.md) pada revisi yang diulas.
+
+[Hasil dan batas penerimaan macOS](0024-pengirim-pada-tiga-sistem-operasi/final-report.md)
+
 [Spesifikasi 0024](../specs/0024-pengirim-pada-tiga-sistem-operasi.md)
 
 [Sebelumnya 0023. Statistik sesi untuk aplikasi](0023-statistik-sesi-untuk-aplikasi.md) · [Berikutnya 0025. Interoperabilitas browser desktop](0025-interoperabilitas-browser-desktop.md)
