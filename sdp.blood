@@ -52,6 +52,17 @@ priv fn effective(session: Section, part: Section, name: str) -> str fails { Rtc
     attribute(session, name)?
 }
 
+// Give decimal aliases the same key before attribute lookup and conflict checks.
+priv fn canonical_payload_line(line: str) -> str {
+    for prefix in ["a=rtpmap:", "a=fmtp:", "a=rtcp-fb:"] {
+        if !line.starts_with(prefix) { continue }
+        let end = line.find_from(" ", prefix.len()) ?? line.len()
+        let .Some(pt) = sdp_number(line[prefix.len()..end]) else { break }
+        return "$prefix$pt${line[end..]}"
+    }
+    line.clone()
+}
+
 priv fn parse_sections(offer: str) -> Vec<Section> fails { RtcError } {
     if offer.len() > 131072 || offer.replace("\r\n", "").contains("\r") { fail .InvalidOffer }
     let parts: Vec<Section> = [Section {}]
@@ -76,7 +87,7 @@ priv fn parse_sections(offer: str) -> Vec<Section> fails { RtcError } {
                     !parts[i].mid.is_empty() || !seen.insert(mid.clone()) { fail .InvalidOffer }
                 parts[i].mid = mid
             }
-            parts[i].lines.push(line.clone())
+            parts[i].lines.push(canonical_payload_line(line))
         }
     }
     parts

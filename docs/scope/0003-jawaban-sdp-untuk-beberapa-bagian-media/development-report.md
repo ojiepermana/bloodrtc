@@ -37,3 +37,9 @@ Reviewer Sol menemukan dua benturan dalam grup dan satu kekurangan cakupan. Deve
 Pada salinan sumber `25b8bac`, 3 dari 16 tes 0003 gagal sesuai temuan. Setelah perbaikan, 16 dari 16 lulus. `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test`, `BLOOD_NO_VERDICT_CACHE=1 blood test --engine native --release` dan `blood lint` berakhir dengan kode 0, masing masing suite menjalankan 33 tes tanpa cache. Lint tidak menemukan masalah.
 
 Pengulangan tiga skenario pertama dari `scripts/browser-ipv4.mjs` melalui salinan sementara `node focused.mjs` berakhir dengan kode 0 pada percobaan `70d5ec64-23c9-472f-a724-a618e32ee54e`. PT 112, ID jeda 9 lalu 5, ID TWCC 3, tampilan merah lalu biru, dan nol kiriman saat video mati tetap sesuai. Tester menjalankan seluruh suite pada revisi setelah persetujuan ulang.
+
+## Penulisan desimal PT
+
+Sesudah perbaikan grup, uji dengan probe rilis pada `8ca7e2d` meluluskan seluruh 19 skenario (percobaan `dfcad512-0468-432a-aca9-1ce89659a8ca`). Reviewer mengonfirmasi ketiga perbaikan awal dan menemukan [BUG-004](bugs/BUG-004.md). Dua tes tambahan mereproduksi masalah. Developer Astra memperbaiki pemetaan nomor dan menguji empat variasi melalui probe.
+
+Sesudah koreksi terakhir, 18 tes 0003 lulus. Semua 35 tes paket lulus tanpa cache pada mode bawaan dan native rilis. Pemeriksaan `blood check`, `blood lint` dan `git diff --check` lulus. Tiga skenario Chromium yang sama kembali lulus lewat `node focused.mjs` (percobaan `33218bd4-4e96-4e9d-a53b-28cc97971146`). Semua perintah berakhir dengan kode 0.

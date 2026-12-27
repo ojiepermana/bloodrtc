@@ -103,7 +103,7 @@ priv fn rtx_pair(part: Section, pts: Vec<u8>, primary: u8) -> Option<u8> fails {
         for field in fmtp.split(";") {
             let item = field.trim()
             if !item.starts_with("apt=") { continue }
-            if paired || item != "apt=$primary" { paired = false; break }
+            if paired || sdp_number(item[4..]) != .Some(primary.to_u64()) { paired = false; break }
             paired = true
         }
         if paired { best = pt }
@@ -191,7 +191,7 @@ priv fn audio_choice(session: Section, part: Section, video: Video) -> Option<Op
         if n > 127 || !pts.contains(n.to_u8()) { continue }
         let pt = n.to_u8()
         if pt == video.pt || video.rtx_pt == .Some(pt) { continue }
-        let _ = attribute(part, "a=rtpmap:$pt ")?
+        if attribute(part, "a=rtpmap:$pt ")? != fields[1] { continue }
         let audio = Opus { pt, enabled: send_enabled(session, part)? }
         let fmtp = std.text.ascii_lower_str(attribute(part, "a=fmtp:$pt ")?)
         let params: Vec<str> = []

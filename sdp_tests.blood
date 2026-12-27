@@ -304,3 +304,32 @@ test "0003 AC-4 BUNDLE stores the first 16 valid unique remote UDP destinations"
         }
     }
 }
+
+test "0003 AC-3 AC-4 different spellings of one PT cannot hide conflicting mappings" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let ip = [ipv4("127.0.0.1")?]
+        let offer = bundled_offer().replace("a=rtpmap:111 opus", "a=rtpmap:111 PCMU/8000\r\na=rtpmap:0111 opus")
+        assert (try answer(mut s, offer, ip)) is .Err(.InvalidOffer)
+        let conflict = video_offer()
+        conflict.push("a=rtpmap:096 VP8/90000\r\n")
+        assert (try answer(mut s, conflict, ip)) is .Err(.InvalidOffer)
+        assert phase(s) == .Bound
+        let a = answer(mut s, bundled_offer().replace("a=rtpmap:111 ", "a=rtpmap:0111 "), ip)?
+        assert a.negotiated.audio_pt is .Some(111) && a.negotiated.audio_stereo
+    }
+}
+
+test "0003 AC-3 numeric PT matching covers format parameters, RTX and feedback" {
+    provide { Rtc } {
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = video_offer().replace("SAVPF 96", "SAVPF 096 097").replace("a=fmtp:96 ", "a=fmtp:0096 ")
+        offer.push("a=rtpmap:097 rtx/90000\r\na=fmtp:97 apt=096\r\na=rtcp-fb:096 nack\r\n")
+        let a = answer(mut s, offer, [ipv4("127.0.0.1")?])?
+        assert a.negotiated.video.pt == 96 && a.negotiated.video.rtx_pt is .Some(97)
+        assert a.negotiated.video.fb_nack && a.sdp.contains("a=rtcp-fb:96 nack\r\n")
+        assert a.sdp.contains("a=fmtp:97 apt=96\r\n")
+    }
+}
