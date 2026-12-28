@@ -83,15 +83,7 @@ priv fn viewer_process() needs { std.sys.Fs, Rtc, std.sys.Stdio } fails { std.sy
         if r.session.video_received == 1 {
             let s = r.session
             if !connected || !s.ice.confirmed || s.incoming[12] != 0x65 || s.incoming[15] != 3 { fail .WrongState }
-            let rr = Vec.filled<u8>(512, 0)
-            rr.put_u32_be(0, 0x81c90007)
-            rr.put_u32_be(4, s.ssrc)
-            rr.put_u32_be(8, s.receiver_ssrc ?? 0)
-            rr.put_u32_be(16, std.bytes.load_u16_be(s.incoming, 2).to_u32())
-            let n = Rtc.protect_control(s.transport, mut rr, 32)
-            if n != 46 { fail .Protection }
-            ready(mut r.session)?
-            if Rtc.send(r.session.transport, r.session.ice.active, rr.view_of()[..46]) != 1 { fail .Io }
+            if s.reception.prior_received != 1 { fail .NotReady }
             std.sys.Stdio.write_out("Receiver Connected once, SRTP PT 96 accepted 1, SRTCP RR sent 1\n")?
             return
         }

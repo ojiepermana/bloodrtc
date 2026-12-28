@@ -6,6 +6,8 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 ### Added
 
+- [Receiver Blood di macOS](docs/specs/0035-laporan-rtcp-dan-pemulihan-gambar.md) mengirim Receiver Report melalui SRTCP dan meminta keyframe saat kehilangan gambar. Perbarui Host dan Viewer bersama karena profil SDP pasangan Blood kini mensyaratkan PLI.
+
 - [Receiver](packages/rtc/README.md) menunggu hingga 500 ms untuk melengkapi gambar H.264 ketika paket datang tidak berurutan. Aplikasi dapat memeriksa jumlah gambar yang dibuang karena kedaluwarsa, kapasitas penuh atau penggantian oleh gambar baru.
 
 - Di macOS, mode `--desktop` mengirim video H.264 dari satu jendela uji Host. Saat Anda memilih 17 atau 42 di [Viewer](apps/viewer-macos/README.md), angka di jendela Host berubah dan terlihat kembali melalui video. Kedua aplikasi berjalan tanpa Python.

@@ -52,6 +52,7 @@ priv struct FrameInbox {
     pending: Option<Picture> = .None
     latest: Option<ReceivedFrame> = .None
     completed: u64 = 0
+    needs_idr: bool = false
 }
 
 priv fn expired_frame(start: u64, now: u64) -> bool {
@@ -141,10 +142,12 @@ priv fn nearest_packet(inbox: FrameInbox) -> u64 {
     nearest
 }
 
-priv enum PictureLoss { Capacity, Expired, Incomplete }
+priv enum PictureLoss { Capacity, Expired, Incomplete, Invalid }
 
 priv fn count_picture_loss(mut inbox: FrameInbox, reason: PictureLoss) {
+    inbox.needs_idr = true
     match reason {
+        .Invalid => { inbox.losses.invalid += 1 },
         .Capacity => { inbox.losses.capacity += 1 },
         .Expired => { inbox.losses.expired += 1 },
         .Incomplete => { inbox.losses.incomplete += 1 },
@@ -238,22 +241,21 @@ priv fn ordered_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, mark
         return
     }
     if inbox.seeking_marker {
-        if inbox.timestamp != .Some(timestamp) { inbox.losses.incomplete += 1 }
+        if inbox.timestamp != .Some(timestamp) { count_picture_loss(mut inbox, .Incomplete) }
         inbox.timestamp = .Some(timestamp)
         inbox.seeking_marker = !marker
         return
     }
     if inbox.timestamp != .Some(timestamp) {
-        if inbox.pending.is_some() { inbox.losses.incomplete += 1 }
+        abandon_picture(mut inbox, .Incomplete)
         inbox.timestamp = .Some(timestamp)
         inbox.pending = .Some(Picture { started: arrived })
     }
     let .Some(part) = std.mem.replace(mut inbox.pending, .None) else { return }
     part.started = std.num.min(part.started, arrived)
-    if expired_frame(part.started, now) { inbox.losses.expired += 1; return }
+    if expired_frame(part.started, now) { count_picture_loss(mut inbox, .Expired); return }
     if part.packets >= 2048 || !append_packet(mut part, payload) {
-        if part.packets >= 2048 || part.overflow { inbox.losses.capacity += 1 }
-        else { inbox.losses.invalid += 1 }
+        count_picture_loss(mut inbox, if part.packets >= 2048 || part.overflow { .Capacity } else { .Invalid })
         return
     }
     part.packets += 1
@@ -261,7 +263,9 @@ priv fn ordered_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, mark
         inbox.pending = .Some(move part)
         return
     }
-    if part.fragment.is_some() || !part.picture { inbox.losses.invalid += 1; return }
+    if part.fragment.is_some() || !part.picture { count_picture_loss(mut inbox, .Invalid); return }
+    // Only a complete IDR admitted in assembly order can repair the chain.
+    if part.idr { inbox.needs_idr = false }
     if inbox.latest.is_some() { inbox.losses.replaced += 1 }
     inbox.latest = .Some(ReceivedFrame { data: move part.bytes, timestamp_90khz: timestamp, keyframe: part.idr })
     inbox.completed = now

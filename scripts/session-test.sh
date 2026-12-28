@@ -79,6 +79,12 @@ static ssize_t fixture_recvfrom(int fd, void *data, size_t size, int flags,
 }
 static ssize_t fixture_sendto(int fd, const void *data, size_t size, int flags,
                               const struct sockaddr *to, socklen_t len) {
+    // Fail only the next receiver report, leaving ICE and DTLS untouched.
+    if ((fault == 10 || fault == 11) && size >= 8 && ((const uint8_t *)data)[1] == 201) {
+        errno = fault == 10 ? EAGAIN : EIO;
+        fault = 0;
+        return -1;
+    }
     if (fd == routed_fd) {
         struct sockaddr_storage copy;
         memcpy(&copy, to, len);
@@ -122,7 +128,9 @@ int32_t brtc_families(void) { return families; }
 #define brtc_identity real_identity
 #define brtc_start real_start
 #define brtc_role real_role
+#define brtc_protect_control real_protect_control
 #include "provider.h"
+#undef brtc_protect_control
 #undef bind
 #undef sendto
 #undef recvfrom
@@ -138,6 +146,13 @@ int32_t brtc_forbidden(void) { return forbidden; }
 #undef brtc_identity
 
 void brtc_fault(int32_t value) { fault = value; families = 0; }
+int32_t brtc_protect_control(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
+    if (fault == 12 && n >= 8 && packet[1] == 201) {
+        fault = 0;
+        return 0;
+    }
+    return real_protect_control(t, packet, cap, n);
+}
 int32_t brtc_role(Transport *t, int32_t client) {
     return fault == 2 ? 0 : real_role(t, client);
 }
@@ -255,6 +270,63 @@ BLOOD
 cat >> session_tests.blood <<'BLOOD'
 
 priv fn unexpected_event(_event: Event) { assert false }
+
+test "0035 fixture AC-1 AC-3 a blocked RR and PLI retry once on idle poll with the same interval" {
+    provide { Rtc, Fixture } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        let source = s.ssrc
+        record_reception(mut r.session.reception, 1, 90000, 0)
+        send_receiver_feedback(mut r.session, source, 0)?
+        check_block(read_feedback(s, r.session, 1, false)?, 0, 1, 0, 0, 0)
+        // Make both deadlines due and lose one of two packets in the new interval.
+        let due = Rtc.now_us()
+        r.session.reception.rr_due_us = due
+        r.session.reception.pli_due_us = due
+        Fixture.fault(10)
+        assert deliver_sample(mut r, s, protected_sample(s, 3, source, 224, .Some(3))?)? == 1
+        let before = r.session.reception
+        assert before.expected == 3 && before.received == 2 && r.session.frames.needs_idr
+        assert before.prior_expected == 1 && before.prior_received == 1
+        assert before.rr_due_us == due && before.pli_due_us == due
+        let peer = Endpoint {}
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+
+        assert poll_receiver(mut r, 0)?.is_none()
+        let rr = read_feedback(s, r.session, 1, true)?
+        assert std.bytes.load_u32_be(rr, 12) == 0x80000001
+        assert std.bytes.load_u32_be(rr, 16) == 3
+        let after = r.session.reception
+        assert after.prior_expected == 3 && after.prior_received == 2
+        assert after.rr_due_us >= due + 500000 && after.pli_due_us == after.rr_due_us
+        assert poll_receiver(mut r, 0)?.is_none()
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+    }
+}
+
+test "0035 fixture AC-1 AC-3 terminal RR send and protection failures disconnect once" {
+    provide { Rtc, Fixture } {
+        for stage in [11i32, 12] {
+            let r = create_receiver(ipv4("127.0.0.1")?)?
+            defer release_receiver(move r)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            connect_loopback(mut r, mut s)?
+            let packet = protected_sample(s, 1, s.ssrc, 224, .Some(3))?
+            assert Rtc.send(s.transport, loopback_peer(r.session), packet) == 1
+            Fixture.fault(stage)
+            let event = poll_receiver(mut r, 25)?
+            Fixture.fault(0)
+            if stage == 11 { assert event is .Some(.Disconnected(.Io)) }
+            else { assert event is .Some(.Disconnected(.Protection)) }
+            assert (try poll_receiver(mut r, 0)) is .Err(.Closed)
+            assert Fixture.rebind(r.session.port) == 1
+        }
+    }
+}
 
 test "0006 fixture AC-1 AC-4 closing before answer stays silent and releases once" {
     provide { Rtc, Fixture } {

@@ -1,0 +1,269 @@
+namespace bloodrtc
+
+// Decode on the actual sender with its installed SRTCP context.
+priv fn read_feedback(s: Session, viewer: Session, blocks: u64, pli: bool) -> Vec<u8>
+    needs { Rtc } fails { RtcError } {
+    let packet = read_datagram(s, viewer)?
+    let len = Rtc.control(s.transport, mut packet)
+    let at = 8 + blocks * 24
+    let end = at + 20
+    assert len == (end + (if pli { 12 } else { 0 })).to_i32()
+    assert std.bytes.load_u32_be(packet, 0) == (if blocks == 1 { 0x81c90007u32 } else { 0x80c90001u32 })
+    assert std.bytes.load_u32_be(packet, 4) == viewer.ssrc
+    if blocks == 1 { assert std.bytes.load_u32_be(packet, 8) == s.ssrc }
+    assert std.bytes.load_u32_be(packet, at) == 0x81ca0004
+    assert std.bytes.load_u32_be(packet, at + 4) == viewer.ssrc
+    assert std.bytes.eq(packet.view_of()[at + 8..end], [1u8, 8, 98, 108, 111, 111, 100, 114, 116, 99, 0, 0])
+    if pli {
+        assert std.bytes.load_u32_be(packet, end) == 0x81ce0002
+        assert std.bytes.load_u32_be(packet, end + 4) == viewer.ssrc
+        assert std.bytes.load_u32_be(packet, end + 8) == s.ssrc
+    }
+    packet.slice(0, len.to_u64())
+}
+
+priv fn check_block(packet: [u8], losses: u32, highest: u32, jitter: u32, lsr: u32, delay: u32) {
+    assert std.bytes.load_u32_be(packet, 12) == losses
+    assert std.bytes.load_u32_be(packet, 16) == highest
+    assert std.bytes.load_u32_be(packet, 20) == jitter
+    assert std.bytes.load_u32_be(packet, 24) == lsr
+    assert std.bytes.load_u32_be(packet, 28) == delay
+}
+
+test "0035 AC-1 authenticated RR intervals across sequence and timestamp wrap, late packets and duplicates" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        let source = s.ssrc
+        record_reception(mut r.session.reception, 65534, 4294967206, 1000000)
+        send_receiver_feedback(mut r.session, source, 1000000)?
+        check_block(read_feedback(s, r.session, 1, false)?, 0, 65534, 0, 0, 0)
+
+        // 900 arrival ticks minus 90 timestamp ticks. Jitter is 810 / 16.
+        record_reception(mut r.session.reception, 1, 0, 1010000)
+        send_receiver_feedback(mut r.session, source, 1499999)?
+        assert r.session.reception.prior_received == 1
+        send_receiver_feedback(mut r.session, source, 1500000)?
+        check_block(read_feedback(s, r.session, 1, false)?, 0xaa000002, 65537, 50, 0, 0)
+        record_reception(mut r.session.reception, 65535, 45000, 1510000)
+        record_reception(mut r.session.reception, 0, 45900, 1520000)
+        send_receiver_feedback(mut r.session, source, 2000000)?
+        check_block(read_feedback(s, r.session, 1, false)?, 0, 65537, 44, 0, 0)
+        record_reception(mut r.session.reception, 1, 90000, 2010000)
+        send_receiver_feedback(mut r.session, source, 2500000)?
+        check_block(read_feedback(s, r.session, 1, false)?, 0xffffff, 65537, 41, 0, 0)
+        send_receiver_feedback(mut r.session, source, 3000000)?
+        assert r.session.reception.rr_due_us == 3000000
+        let peer = Endpoint {}
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+        assert encoded_loss(8388608, 0) == 0x7fffff && encoded_loss(0, 8388609) == 0x800000
+        assert interval_loss(256, 0) == 255
+    }
+}
+
+priv fn sender_clock(source: u32, ntp: u64) -> Vec<u8> {
+    let sr = Vec.filled<u8>(28, 0)
+    sr.put_u32_be(0, 0x80c80006)
+    sr.put_u32_be(4, source)
+    sr.put_u64_be(8, ntp)
+    sr
+}
+
+test "0035 AC-1 AC-2 authenticated SR selection, atomic malformed rejection, source and session isolation" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        connect_loopback(mut r, mut s)?
+        let first = protected_sample(s, 100, s.ssrc, 224)?
+        let damaged = first.clone()
+        damaged[15] = damaged[15] ^ 1
+        assert deliver_sample(mut r, other, first)? == 0
+        assert deliver_sample(mut r, s, damaged)? == 0
+        assert deliver_sample(mut r, s, protected_sample(s, 99, s.audio_ssrc, 224)?)? == 0
+        assert deliver_sample(mut r, s, protected_sample(s, 99, s.ssrc, 225)?)? == 0
+        assert r.session.reception.received == 0
+        assert deliver_sample(mut r, s, first)? == 1
+        assert deliver_sample(mut r, s, first)? == 1
+        check_block(read_feedback(s, r.session, 1, false)?, 0, 100, 0, 0, 0)
+
+        let compound = Vec.filled<u8>(8, 0)
+        compound.put_u32_be(0, 0x80c90001)
+        compound.put_u32_be(4, s.ssrc)
+        compound.push_bytes(sender_clock(s.ssrc, 0xfedcba9876543210))
+        compound.push_bytes(sender_clock(s.audio_ssrc, 0x1234567812345678))
+        let valid = seal_feedback(s, compound)?
+        assert deliver_sample(mut r, other, valid)? == 1
+        assert r.session.reception.sr_us.is_none()
+        assert deliver_sample(mut r, s, valid)? == 1
+        let arrived = r.session.reception.sr_us ?? 0
+        assert arrived > 0 && r.session.reception.lsr == 0xba987654
+        let corrupt = seal_feedback(s, sender_clock(s.ssrc, 0xabcdef0123456789))?
+        corrupt[10] = corrupt[10] ^ 1
+        let bad = sender_clock(s.ssrc, 0xabcdef0123456789)
+        bad.push_bytes([128u8, 201, 0, 1])
+        for data in [corrupt, seal_feedback(s, bad)?, valid, seal_feedback(s, sender_clock(s.audio_ssrc, 12345))?] {
+            assert deliver_sample(mut r, s, data)? == 1
+            assert r.session.reception.sr_us == .Some(arrived) && r.session.reception.lsr == 0xba987654
+        }
+        assert r.session.reception.received == 1
+        record_reception(mut r.session.reception, 101, 90000, 1000000)
+        send_receiver_feedback(mut r.session, s.ssrc, arrived + 625000)?
+        let rr = read_feedback(s, r.session, 1, false)?
+        assert std.bytes.load_u32_be(rr, 12) == 0 && std.bytes.load_u32_be(rr, 16) == 101
+        assert std.bytes.load_u32_be(rr, 24) == 0xba987654 && std.bytes.load_u32_be(rr, 28) == 40960
+        assert close_receiver(mut r) == .Complete
+        let fresh = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move fresh)
+        let peer = create(Config {}, .None)?
+        defer release(move peer)
+        connect_loopback(mut fresh, mut peer)?
+        assert fresh.session.reception.sr_us.is_none() && fresh.session.reception.received == 0
+        assert deliver_sample(mut fresh, peer, protected_sample(peer, 42, peer.ssrc, 224)?)? == 1
+        check_block(read_feedback(peer, fresh.session, 1, false)?, 0, 42, 0, 0, 0)
+    }
+}
+
+test "0035 AC-3 protected PLI follows confirmed damage only and repeats on an idle session" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        let source = s.ssrc
+        assert deliver_sample(mut r, s, protected_sample(s, 1, source, 224, .Some(0))?)? == 0
+        let due = r.session.reception.pli_due_us
+        assert due > 0
+        let plain = read_feedback(s, r.session, 0, true)?
+        let wrong = plain.clone()
+        wrong.put_u32_be(36, s.audio_ssrc)
+        assert !control_feedback(mut s, wrong, 0, 0)
+        s.negotiated.video.fb_nack_pli = false
+        assert !control_feedback(mut s, plain, 0, 0)
+        assert stats(s)?.pli_count == 0
+        s.negotiated.video.fb_nack_pli = true
+        assert control_feedback(mut s, plain, 0, 0)
+        assert stats(s)?.pli_count == 1
+
+        let peer = Endpoint {}
+        r.session.negotiated.video.fb_nack_pli = false
+        send_receiver_feedback(mut r.session, source, due)?
+        r.session.negotiated.video.fb_nack_pli = true
+        send_receiver_feedback(mut r.session, source, due - 1)?
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+        send_receiver_feedback(mut r.session, source, due)?
+        assert poll(mut s, 20)? is .Some(.RequestKeyframe)
+        assert stats(s)?.pli_count == 2 && r.session.reception.pli_due_us == due + 500000
+        let now = Rtc.elapsed_ms()
+        assemble_video(mut r.session.frames, 2, 93000, true, [0x41u8, 1], now)
+        assert r.session.frames.needs_idr
+        assemble_video(mut r.session.frames, 3, 96000, true, [0x65u8, 1], now)
+        send_receiver_feedback(mut r.session, source, due + 500000)?
+        assert !r.session.frames.needs_idr && Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+    }
+}
+
+test "0035 AC-3 recoverable gap and slow decoder spare PLI, definitive loss and recovery follow sequence order" {
+    let idr: Vec<u8> = [0x65, 1]
+    let delta: Vec<u8> = [0x41, 1]
+    let inbox = FrameInbox {}
+    assemble_video(mut inbox, 1, 1, true, idr, 10)
+    assemble_video(mut inbox, 3, 3, true, delta, 11)
+    expire_frames(mut inbox, 510)
+    assert inbox.losses.expired == 1 && !inbox.needs_idr
+    assemble_video(mut inbox, 2, 2, true, delta, 510)
+    assert inbox.losses.replaced == 1 && !inbox.needs_idr
+    assemble_video(mut inbox, 5, 5, true, delta, 520)
+    expire_frames(mut inbox, 1019)
+    assert !inbox.needs_idr
+    expire_frames(mut inbox, 1020)
+    assert inbox.needs_idr
+    assemble_video(mut inbox, 4, 4, true, idr, 1021)
+    assemble_video(mut inbox, 6, 4, true, idr, 1021)
+    assert inbox.needs_idr
+    assemble_video(mut inbox, 7, 6, true, idr, 1022)
+    assert !inbox.needs_idr
+    assemble_video(mut inbox, 8, 7, false, delta, 1023)
+    expire_frames(mut inbox, 1523)
+    assert inbox.needs_idr
+
+    // A single drain may publish an IDR and then invalidate the next
+    // picture, or retire a loss and then publish the repair.
+    assemble_video(mut inbox, 10, 9, true, [], 1530)
+    assemble_video(mut inbox, 9, 8, true, idr, 1531)
+    assert inbox.needs_idr
+    assemble_video(mut inbox, 12, 11, true, idr, 1532)
+    assemble_video(mut inbox, 11, 10, true, [], 1533)
+    assert !inbox.needs_idr
+    assemble_video(mut inbox, 77, 12, true, delta, 1540)
+    assert inbox.losses.capacity == 1 && inbox.needs_idr
+}
+
+test "0035 AC-3 a protected reverse PLI targeting the viewer cannot request a keyframe" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert r.session.negotiated.video.fb_nack_pli
+        let compound = sender_clock(s.ssrc, 0xfedcba9876543210)
+        let pli = picture_loss(r.session.ssrc)
+        pli.put_u32_be(4, s.ssrc)
+        compound.push_bytes(pli)
+        assert deliver_sample(mut r, s, seal_feedback(s, compound)?)? == 0
+        assert r.session.reception.lsr == 0xba987654
+        assert stats(r.session)?.pli_count == 0 && r.session.last_keyframe_request.is_none()
+        assert r.session.last_impairment_ns.is_none()
+    }
+}
+
+test "0035 AC-3 the sender poll receives one negotiated PLI with the RR and SDES" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert deliver_sample(mut r, s, protected_sample(s, 1, s.ssrc, 224, .Some(3))?)? == 1
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert stats(s)?.pli_count == 1 && stats(s)?.rr_received == 1
+        assert stats(s)?.nack_count == 0 && stats(s)?.fir_count == 0
+        assert r.session.frames.needs_idr
+        assert close_receiver(mut r) == .Complete
+        assert !r.session.frames.needs_idr && r.session.reception.received == 0
+    }
+}
+
+test "0035 AC-1 receiver poll answers a live SR and the sender accepts the second interval as RTT" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert deliver_sample(mut r, s, protected_sample(s, 100, s.ssrc, 224)?)? == 1
+        assert poll(mut s, 25)?.is_none()
+        assert stats(s)?.rr_received == 1 && s.rr_rtt_ms.is_none()
+
+        // Put a known 1 s offset on the sender clock to avoid relying on
+        // the loopback taking longer than a compact NTP tick.
+        let ntp = Rtc.ntp() - 4294967296
+        if (ntp >> 16).to_u32() == 0 { ntp += 65536 }
+        report(mut s, s.ssrc, s.video_sender, 90000, Rtc.media_now_ns(), ntp)?
+        assert poll_receiver(mut r, 25)?.is_none()
+        assert r.session.reception.lsr == (ntp >> 16).to_u32()
+        r.session.reception.rr_due_us = 0
+        assert deliver_sample(mut r, s, protected_sample(s, 103, s.ssrc, 224)?)? == 2
+        assert poll(mut s, 25)?.is_none()
+        assert stats(s)?.rr_received == 2 && s.rr_rtt_ms.is_some()
+        assert r.session.reception.prior_expected == 4 && r.session.reception.prior_received == 2
+    }
+}

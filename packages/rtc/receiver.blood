@@ -15,7 +15,7 @@ pub struct ReceiverExchange {
 }
 
 priv fn receiver_video() -> Video {
-    Video { enabled: true, mid: "v", pt: 96, profile_level_id: .Some("42e01f"),
+    Video { enabled: true, fb_nack_pli: true, mid: "v", pt: 96, profile_level_id: .Some("42e01f"),
         fmtp: "packetization-mode=1;profile-level-id=42e01f" }
 }
 
@@ -34,6 +34,7 @@ priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source
     text.push("m=video $port UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 $ip\r\na=mid:v\r\n$security")
     text.push("a=candidate:1 1 udp 2122260223 $ip $port typ host\r\na=end-of-candidates\r\n")
     text.push("a=$direction\r\na=rtcp-mux\r\na=rtpmap:96 H264/90000\r\na=fmtp:96 ${video.fmtp}\r\n")
+    text.push("a=rtcp-fb:96 nack pli\r\n")
     if source is .Some(ssrc) {
         text.push("a=msid:bloodrtc video\r\n")
         source_lines(mut text, ssrc, "video")
@@ -145,9 +146,7 @@ pub fn send_receiver_binary(mut r: Receiver, data: [u8]) needs { Rtc } fails { R
 }
 
 pub fn poll_receiver(mut r: Receiver, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
-    let event = poll(mut r.session, wait_ms)?
-    expire_frames(mut r.session.frames, Rtc.elapsed_ms())
-    event
+    poll(mut r.session, wait_ms)?
 }
 
 /// Observe the queue without taking a frame or consuming an Event.
@@ -194,9 +193,13 @@ priv fn receive_video(mut s: Session, n: u64, source: u32) needs { Rtc } {
         let padding = s.incoming[end - 1].to_u64()
         end = if padding == 0 || padding >= end - 12 { 12u64 } else { end - padding }
     }
-    if end > 12 { s.video_received += 1 }
+    let sequence = std.bytes.load_u16_be(s.incoming, 2)
+    let timestamp = std.bytes.load_u32_be(s.incoming, 4)
+    if end > 12 {
+        s.video_received += 1
+        record_reception(mut s.reception, sequence, timestamp, Rtc.now_us())
+    }
     // Authenticated malformed padding poisons this timestamp like an empty NAL.
     let packet = s.incoming.view_of()[..end]
-    assemble_video(mut s.frames, std.bytes.load_u16_be(packet, 2), std.bytes.load_u32_be(packet, 4),
-        (packet[1] & 128) != 0, packet[12..], Rtc.elapsed_ms())
+    assemble_video(mut s.frames, sequence, timestamp, (packet[1] & 128) != 0, packet[12..], Rtc.elapsed_ms())
 }

@@ -210,7 +210,8 @@ test "0029 AC-3 only authenticated negotiated SRTP survives poll and RTCP cannot
         }
         assert deliver_sample(mut r, s, first)? == 1
         assert deliver_sample(mut r, s, protected_sample(s, 3, s.ssrc, 96)?)? == 2
-        let report = receiver_report(r.session, r.session.ssrc, false)?
+        // Re-inject the production RR and its replay through the sender poll.
+        let report = read_datagram(s, r.session)?
         assert deliver_report(mut s, r.session, report)? == 1
         assert deliver_report(mut s, r.session, report)? == 1
     }

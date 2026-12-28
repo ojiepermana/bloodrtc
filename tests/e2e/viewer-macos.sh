@@ -51,6 +51,22 @@ Metal verified 120 x 80 for 42
 Receipt verified 42'
 cat "$fixture/log" "$fixture/result"
 
+# 0035 AC-4. Only the Viewer knows the choice, and only protected PLI
+# releases the selected IDR. One signaling directory serves both pictures.
+start recover recover
+RTC_VIEWER_TEST=recover "$fixture/viewer" --video "$fixture/recover" 42 >"$fixture/result" 2>"$fixture/log" ||
+    { cat "$fixture/log" >&2; exit 1; }
+finish recover
+test "$(cat "$fixture/recover.host")" = 'Host PLI 1 RequestKeyframe before IDR 96000
+Host applied 42'
+test "$(cat "$fixture/result")" = 'Viewer confirmed and rendered 42'
+grep -Fx 'Receipt verified 42' "$fixture/log"
+grep -Fx 'Recovered IDR 96000 after one invalid picture' "$fixture/log"
+test "$(grep '^Metal verified' "$fixture/log")" = 'Metal verified 96 x 64 for 0
+Metal verified 120 x 80 for 42'
+cat "$fixture/log" "$fixture/result"
+echo 'PASS 0035 one connection, negotiated PLI and recovery through Metal'
+
 start delayed late
 RTC_VIEWER_TEST=slow "$fixture/viewer" --video "$fixture/delayed" 42 >"$fixture/result" 2>"$fixture/log" ||
     { cat "$fixture/log" >&2; exit 1; }

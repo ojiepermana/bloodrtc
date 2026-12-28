@@ -138,6 +138,21 @@ priv fn report_timestamp(sender: Sender, hz: u64, now_ns: u64) -> u32 {
     (sender.timestamp.to_u64() + media_ticks(now_ns - sender.sent_ns, hz, 0)).to_u32()
 }
 
+priv fn write_cname(mut packet: Vec<u8>, offset: u64, source: u32) -> u64 {
+    // One SDES chunk for this source, including its END item and word padding.
+    let cname = source_cname()
+    let end = offset + 10 + cname.len()
+    let len = ((end + 1 + 3) / 4) * 4
+    packet.put_u16_be(offset, 0x81ca)
+    packet.put_u16_be(offset + 2, ((len - offset) / 4 - 1).to_u16())
+    packet.put_u32_be(offset + 4, source)
+    packet[offset + 8] = 1
+    packet[offset + 9] = cname.len().to_u8()
+    for i in 0..cname.len() { packet[offset + 10 + i] = cname.byte(i) }
+    for i in end..len { packet[i] = 0 }
+    len
+}
+
 priv fn report(mut s: Session, source: u32, sender: Sender, hz: u64, now_ns: u64, ntp: u64)
     needs { Rtc } fails { DisconnectReason } {
     s.outgoing.put_u32_be(0, 0x80c80006)
@@ -147,17 +162,7 @@ priv fn report(mut s: Session, source: u32, sender: Sender, hz: u64, now_ns: u64
     s.outgoing.put_u32_be(20, sender.packets)
     s.outgoing.put_u32_be(24, sender.octets)
 
-    // One SDES chunk for this source, including its END item and word padding.
-    let cname = source_cname()
-    let end = 38 + cname.len()
-    let len = ((end + 1 + 3) / 4) * 4
-    s.outgoing.put_u16_be(28, 0x81ca)
-    s.outgoing.put_u16_be(30, ((len - 28) / 4 - 1).to_u16())
-    s.outgoing.put_u32_be(32, source)
-    s.outgoing[36] = 1
-    s.outgoing[37] = cname.len().to_u8()
-    for i in 0..cname.len() { s.outgoing[38 + i] = cname.byte(i) }
-    for i in end..len { s.outgoing[i] = 0 }
+    let len = write_cname(mut s.outgoing, 28, source)
     let n = Rtc.protect_control(s.transport, mut s.outgoing, len.to_i32())
     if n <= 0 { fail .Protection }
     deadlines(s, Rtc.now())?
@@ -235,7 +240,11 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32,
         let packet = plain[at..end - pad]
         let kind = packet[1]
         let format = packet[0] & 31
-        if kind == 201 {
+        if kind == 200 && s.receiver_ssrc == .Some(std.bytes.load_u32_be(packet, 4)) {
+            // The compound's first SSRC does not identify subsequent SRs.
+            s.reception.lsr = (std.bytes.load_u64_be(packet, 8) >> 16).to_u32()
+            s.reception.sr_us = .Some((media_ns ?? (now * 1000000)) / 1000)
+        } else if kind == 201 {
             let reporter = std.bytes.load_u32_be(packet, 4)
             if (s.receiver_ssrc ?? reporter) == reporter {
                 rr = true
@@ -247,7 +256,7 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32,
             s.negotiated.video.fb_nack && s.negotiated.video.rtx_pt.is_some() &&
             std.bytes.load_u32_be(packet, 8) == s.ssrc {
             collect_nack(mut s.rtx.requested, packet)
-        } else if kind == 206 && s.negotiated.video.enabled {
+        } else if kind == 206 && s.receiver_ssrc.is_none() && s.negotiated.video.enabled {
             if format == 1 && s.negotiated.video.fb_nack_pli && std.bytes.load_u32_be(packet, 8) == s.ssrc {
                 pli = true
             } else if format == 4 && s.negotiated.video.fb_ccm_fir && fir_entries(mut s, packet) {

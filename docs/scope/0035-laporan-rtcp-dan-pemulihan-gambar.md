@@ -1,4 +1,4 @@
-# 0035. Laporan RTCP dan pemulihan gambar · planned
+# 0035. Laporan RTCP dan pemulihan gambar · done · Beta
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 12. Pemulihan video
 
@@ -14,6 +14,12 @@ Bertumpu pada [0034](0034-antrean-penerima-dengan-batas-waktu.md).
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Laporan RTCP dan pemulihan gambar`
+* [x] Rancang (spec) · `/architect Laporan RTCP dan pemulihan gambar`
+* [x] Kembangkan laporan dan pemulihan
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS
+
+[Spesifikasi](../specs/0035-laporan-rtcp-dan-pemulihan-gambar.md) · [Hasil](0035-laporan-rtcp-dan-pemulihan-gambar/final-report.md)
 
 [Sebelumnya 0034](0034-antrean-penerima-dengan-batas-waktu.md) · [Berikutnya 0036](0036-pemulihan-paket-nack-dan-rtx.md)

@@ -78,6 +78,12 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
                 }
                 demand.store(0, .Release)
             } else if initial && (sent == 0 || updated) { fail .WrongState }
+            if mode == "recover" && initial {
+                if !frame.keyframe || frame.timestamp_90khz != 96000 || bloodrtc.receiver_video_stats(mut viewer).invalid != 1 {
+                    fail .InvalidFrame
+                }
+                std.sys.Stdio.eprintln("Recovered IDR 96000 after one invalid picture")
+            }
             updated = initial
             initial = true
             if frames.try_send(move frame) is .Err(_) { fail .QueueFull }

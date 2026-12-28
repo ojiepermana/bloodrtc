@@ -17,12 +17,15 @@ test "0028 AC-1 AC-2 one IPv4 transport and only the negotiated H264 and data pr
         assert offer.contains("a=recvonly\r\na=rtcp-mux\r\na=rtpmap:96 H264/90000")
         assert offer.contains("a=setup:actpass") && offer.contains("a=end-of-candidates")
         assert offer.split("a=candidate:").len() == 2
-        for extra in ["audio", "H265", "rtx", "rtcp-fb", "extmap", "trickle"] {
+        for extra in ["audio", "H265", "rtx", "extmap", "trickle"] {
             assert !offer.contains(extra)
         }
+        assert offer.split("a=rtcp-fb:").len() == 2 && offer.contains("a=rtcp-fb:96 nack pli\r\n")
         let tx = answer_receiver(mut s, offer, ip)?
         let result = apply_receiver_answer(mut r, tx, receiver_answer(tx))?
         assert r.applied && phase(r.session) == .Bound && phase(s) == .Checking
+        assert result.video.fb_nack_pli && s.negotiated.video.fb_nack_pli
+        assert !result.video.fb_nack && !result.video.fb_ccm_fir && !result.video.fb_transport_cc
         assert result.video.enabled && result.video.codec == .H264 && result.video.pt == 96
         assert result.video.mid == "v" && result.video.fmtp == s.negotiated.video.fmtp
         assert result.video.profile_level_id == .Some("42e01f") && !result.audio_enabled
@@ -88,6 +91,7 @@ test "0028 AC-4 even bound malformed replies fail atomically before a valid retr
             ("setup:passive", "setup:actpass"), ("sha-256", "sha-1"), ("ice-pwd:", "pwd:"),
             ("ice-ufrag:", "ice-ufrag:!"), ("sctp-port:5000", "sctp-port:1"),
             ("262144", "0"), ("a=sendonly", "a=sendonly\r\na=sendonly"),
+            ("a=rtcp-fb:96 nack pli\r\n", ""), ("nack pli", "nack"), ("rtcp-fb:96", "rtcp-fb:97"),
             ("a=ssrc:", "a=ssrc: "), ("m=application", "m=audio")
         ] {
             let bad = ok.replace(from, to)

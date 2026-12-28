@@ -19,6 +19,6 @@ priv fn send_reference(mut session: bloodrtc.Session, number: u8, fault: str) ne
     let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
         sps: raw_sps, pps: raw_pps,
         data, keyframe: true,
-        timestamp_90khz: if number == 0 { 90000 } else { 93000 }
+        timestamp_90khz: if number == 0 { 90000 } else if fault == "recover" { 96000 } else { 93000 }
     })?
 }

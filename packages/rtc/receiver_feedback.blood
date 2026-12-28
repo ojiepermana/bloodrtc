@@ -1,0 +1,96 @@
+namespace bloodrtc
+
+// One authenticated video source. Count in arrival order, independent of
+// the frame queue. Keep absolute totals across report intervals and wraps.
+priv struct Reception {
+    highest: u64 = 0
+    expected: u64 = 0
+    received: u64 = 0
+    transit: u32 = 0
+    jitter16: u64 = 0
+    lsr: u32 = 0
+    sr_us: Option<u64> = .None
+    prior_expected: u64 = 0
+    prior_received: u64 = 0
+    rr_due_us: u64 = 0
+    pli_due_us: u64 = 0
+}
+
+priv fn record_reception(mut rx: Reception, sequence: u16, timestamp: u32, now_us: u64) {
+    let arrival = now_us / 100 * 9 + now_us % 100 * 9 / 100
+    let transit = (arrival + 4294967296 - timestamp.to_u64()).to_u32()
+    if rx.received == 0 {
+        rx.highest = sequence.to_u64()
+        rx.expected = 1
+    } else {
+        let step = sequence_step(sequence, rx.highest.to_u16())
+        if step < 32768 {
+            rx.highest += step
+            rx.expected += step
+        }
+        // Shortest signed transit difference, in 90 kHz ticks. Retain
+        // the four fractional bits between arrivals (RFC 3550, A.8).
+        let delta = (transit.to_u64() + 4294967296 - rx.transit.to_u64()).to_u32().to_u64()
+        rx.jitter16 = rx.jitter16 + std.num.min(delta, 4294967296 - delta) - ((rx.jitter16 + 8) >> 4)
+    }
+    rx.transit = transit
+    rx.received += 1
+}
+
+// The total is a signed 24 bit field, including late arrivals and duplicates.
+priv fn encoded_loss(expected: u64, received: u64) -> u32 {
+    if received > expected {
+        return (16777216 - std.num.min(received - expected, 8388608)).to_u32()
+    }
+    std.num.min(expected - received, 8388607).to_u32()
+}
+
+priv fn interval_loss(expected: u64, received: u64) -> u32 {
+    if received >= expected { return 0 }
+    std.num.min(((expected - received) * 256) / expected, 255).to_u32()
+}
+
+priv fn write_reception(mut packet: Vec<u8>, rx: Reception, source: u32, now_us: u64) {
+    let fraction = interval_loss(rx.expected - rx.prior_expected, rx.received - rx.prior_received)
+    packet.put_u32_be(8, source)
+    packet.put_u32_be(12, (fraction << 24) | encoded_loss(rx.expected, rx.received))
+    packet.put_u32_be(16, rx.highest.to_u32())
+    packet.put_u32_be(20, (rx.jitter16 >> 4).to_u32())
+    packet.put_u32_be(24, rx.lsr)
+    let delay = 0u64
+    if rx.sr_us is .Some(arrived) && now_us >= arrived {
+        let elapsed = now_us - arrived
+        delay = (elapsed / 1000000) * 65536 + ((elapsed % 1000000) * 65536) / 1000000
+    }
+    packet.put_u32_be(28, delay.to_u32())
+}
+
+priv fn send_receiver_feedback(mut s: Session, source: u32, now_us: u64) needs { Rtc } fails { DisconnectReason } {
+    let rx = s.reception
+    let rr = rx.received != rx.prior_received && now_us >= rx.rr_due_us
+    let pli = s.frames.needs_idr && s.negotiated.video.fb_nack_pli && now_us >= rx.pli_due_us
+    if !rr && !pli { return }
+    // A stand-alone PLI still needs an empty RR and SDES in this profile.
+    s.outgoing.put_u32_be(0, if rr { 0x81c90007u32 } else { 0x80c90001u32 })
+    s.outgoing.put_u32_be(4, s.ssrc)
+    if rr { write_reception(mut s.outgoing, rx, source, now_us) }
+    let len = write_cname(mut s.outgoing, if rr { 32 } else { 8 }, s.ssrc)
+    if pli {
+        s.outgoing.put_u32_be(len, 0x81ce0002)
+        s.outgoing.put_u32_be(len + 4, s.ssrc)
+        s.outgoing.put_u32_be(len + 8, source)
+        len += 12
+    }
+    let n = Rtc.protect_control(s.transport, mut s.outgoing, len.to_i32())
+    if n <= 0 { fail .Protection }
+    deadlines(s, Rtc.now())?
+    let sent = Rtc.send(s.transport, s.ice.active, s.outgoing.view_of()[..n.to_u64()])
+    if sent < 0 { fail .Io }
+    if sent == 0 { return }
+    if rr {
+        s.reception.prior_expected = rx.expected
+        s.reception.prior_received = rx.received
+        s.reception.rr_due_us = add_total(now_us, 500000)
+    }
+    if pli { s.reception.pli_due_us = add_total(now_us, 500000) }
+}

@@ -69,11 +69,20 @@ priv fn input_session(dir: str, mode: str, fault: str) needs { Desktop, bloodrtc
     let choice = Selection {}
     let finish = 0u64
     let confirm_at = 0u64
+    let waiting_for_pli = false
     while bloodrtc.Rtc.now() < until {
         if bloodrtc.poll(mut session, 10)? is .Some(event) {
             if event is .Connected {
                 if video { send_reference(mut session, 0, fault)? }
                 else { send_sample(mut session, 0)? }
+            }
+            if waiting_for_pli && event is .RequestKeyframe {
+                let count = bloodrtc.stats(session)?.pli_count
+                if count != 1 { fail .WrongState }
+                std.sys.Stdio.write_out("Host PLI $count RequestKeyframe before IDR 96000\n")?
+                send_reference(mut session, choice.number, fault)?
+                waiting_for_pli = false
+                finish = bloodrtc.Rtc.now() + 300
             }
             if apply_input(mut choice, event)? is .Some(reply) {
                 if video {
@@ -81,7 +90,15 @@ priv fn input_session(dir: str, mode: str, fault: str) needs { Desktop, bloodrtc
                     if fault == "wrong-ack" { reply[2] = 59 - choice.number }
                     if fault == "late" || fault == "invalid-late" { confirm_at = bloodrtc.Rtc.now() + 400 }
                     else { bloodrtc.send_binary(mut session, reply)? }
-                    if fault != "missing" {
+                    if fault == "recover" {
+                        // End an access unit with an AUD alone. Withhold the
+                        // chosen IDR until feedback arrives on this session.
+                        if bloodrtc.stats(session)?.pli_count != 0 { fail .WrongState }
+                        let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
+                            data: [0, 0, 0, 1, 0x09, 0xf0], timestamp_90khz: 93000
+                        })?
+                        waiting_for_pli = true
+                    } else if fault != "missing" {
                         let picture = if fault == "wrong-picture" { 59 - choice.number } else { choice.number }
                         send_reference(mut session, picture, fault)?
                     }
@@ -98,7 +115,7 @@ priv fn input_session(dir: str, mode: str, fault: str) needs { Desktop, bloodrtc
             confirm_at = 0
             finish = bloodrtc.Rtc.now() + 300
         }
-        if finish != 0 && confirm_at == 0 && bloodrtc.Rtc.now() >= finish {
+        if !waiting_for_pli && finish != 0 && confirm_at == 0 && bloodrtc.Rtc.now() >= finish {
             if bloodrtc.close(mut session) != .Complete { fail .WrongState }
             std.sys.Stdio.write_out("Host applied ${choice.number}\n")?
             return
