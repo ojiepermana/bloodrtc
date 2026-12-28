@@ -17,9 +17,11 @@ cd "$work"
 work=$PWD
 prefix=$work/package/.rtc-deps
 mkdir -p "$prefix" obj
-cp "$root"/*.blood package/
-cp -R "$root/native" package/
-cp -R "$root/scripts" package/
+rtc=$root
+if [ -f "$root/packages/rtc/package.blood" ]; then rtc=$root/packages/rtc; fi
+cp "$rtc"/*.blood package/
+cp -R "$rtc/native" package/
+cp -R "$rtc/scripts" package/
 
 unpack() {
     file="$1.tar.gz"

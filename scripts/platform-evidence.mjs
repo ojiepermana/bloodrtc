@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {arch, cpus, networkInterfaces, platform, release, version} from 'node:os'
 
 function provider(name) {
-  const pc = readFileSync('.rtc-deps/lib/pkgconfig/' + name + '.pc', 'utf8')
+  const pc = readFileSync('packages/rtc/.rtc-deps/lib/pkgconfig/' + name + '.pc', 'utf8')
   return pc.match(/^Version:\s*(\S+)/m)?.[1]
 }
 

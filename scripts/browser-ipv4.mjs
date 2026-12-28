@@ -1,4 +1,4 @@
-// Run from the package root after scripts/prepare-rtc.sh and --browser.
+// Run from the repository root after scripts/prepare-rtc.sh and --browser.
 // Offer and answer travel over private pipes only. Never log raw SDP.
 import { execFileSync, spawn } from 'node:child_process'
 import { readdirSync } from 'node:fs'
@@ -16,8 +16,9 @@ process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(tools, 'browsers')
 const { chromium } = createRequire(import.meta.url)(resolve(tools, 'node_modules/playwright'))
 const release = process.argv.includes('--release')
 const suffix = process.platform === 'win32' ? '.exe' : ''
-const exe = resolve((release ? '.blood/probe-release' : '.blood/probe') + suffix)
-execFileSync('blood', ['build', ...(release ? ['--release'] : []), 'bloodrtc.probe.main', '-o', exe], { stdio: 'pipe' })
+const host = process.argv.includes('--host')
+const exe = resolve('.blood/' + (host ? 'rtchost' : 'probe') + (release ? '-release' : '') + suffix)
+execFileSync('blood', ['build', ...(release ? ['--release'] : []), host ? 'rtchost.main' : 'bloodrtc.probe.main', '-o', exe], { stdio: 'pipe' })
 
 function frame(color) {
   return execFileSync(resolve(tools, 'ffmpeg' + suffix), [
@@ -179,7 +180,7 @@ async function offer(page, app, large, mode, limit, listen) {
         if (matches) input.send(data)
       }
     } else if (app) {
-      const input = pc.createDataChannel('input')
+      const input = pc.createDataChannel(mode === 'wrongChannel' ? 'control' : 'input')
       const expected = mode.startsWith('migrate') ? ['pong:17', 'pong:17'] : large ? ['pong:' + large, 'pong:17'] : ['pong:17']
       input.onopen = () => {
         observed.opens++
@@ -567,7 +568,7 @@ async function scenario(browser, network, address, mode, inspect = false, altern
     const done = batch?.done ?? once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
-    child.stdin.write(JSON.stringify({address: alternate ? [address, alternate].join(',') : address, offer: sdp, a, b, sps, pps, close_at, large, channels, message_limit, capacity, consent_loss: consentLoss, retry: multi,
+    child.stdin.write(JSON.stringify(host ? {address, offer: sdp, a, b, sps, pps} : {address: alternate ? [address, alternate].join(',') : address, offer: sdp, a, b, sps, pps, close_at, large, channels, message_limit, capacity, consent_loss: consentLoss, retry: multi,
       platform: Boolean(batch), again, min_bps: batch ? 4000000 : 0, max_bps: batch ? 4000000 : 0, tone: batch && bundle ? batch.tone : ''}) + '\n')
     const lines = batch?.lines ?? createInterface({input: child.stdout})[Symbol.asyncIterator]()
     let port, rebound = false
@@ -688,7 +689,20 @@ async function scenario(browser, network, address, mode, inspect = false, altern
       check(result.directions.join(',') === 'recvonly,recvonly' && result.audio >= 2, 'missing Opus ' + diagnostics)
       check(result.reports.includes('audio') && result.reports.includes('video'), 'missing sender reports ' + diagnostics)
     }
+    if (mode === 'wrongChannel') {
+      check(child.exitCode === 1 && rebound && events.includes('CLOSED rejected-channel') &&
+        result.messages === 0, 'unexpected channel accepted ' + diagnostics)
+      console.log('PASS', label, 'control rejected, no reply, port-rebound=true')
+      return
+    }
     check(succeeded && rebound, 'probe or port failure ' + diagnostics)
+    if (host) {
+      check(result.reverse && canonical(result.remote) === canonical(address) && result.port === port &&
+        result.pixels.join('') === 'AB' && result.decoded >= 2 && result.opens === 1 &&
+        result.messages === 1 && result.reply && events.includes('CLOSED 2 1'), 'Host failed ' + diagnostics)
+      console.log('PASS', diagnostics, 'pong:17 port-rebound=true')
+      return
+    }
     check(events.includes('EARLY Bound Checking'), 'invalid pre-ICE gate ' + diagnostics)
     if (close_at) {
       if (mode === 'message') check(result.opens === 1 && !result.messages, 'unexpected reply ' + diagnostics)
@@ -745,13 +759,17 @@ async function scenario(browser, network, address, mode, inspect = false, altern
 const lan = Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
   /^(en|eth|wlan)/.test(name) ? entries.filter(x => !x.internal && x.family === 'IPv4') : [])[0]?.address
 const messagesOnly = process.argv.includes('--messages')
-check(messagesOnly || process.argv.includes('--platform') || process.argv.includes('--migration') || lan, 'A LAN IPv4 interface is required for this test')
+check(host || messagesOnly || process.argv.includes('--platform') || process.argv.includes('--migration') || lan, 'A LAN IPv4 interface is required for this test')
 const args = ['--allow-loopback-in-peer-connection']
 if (process.argv.includes('--platform')) args.push('--autoplay-policy=no-user-gesture-required')
 const browser = await chromium.launch({channel: 'chromium', headless: true, args})
 async function runScenarios() {
   const runId = randomUUID()
   console.log('run_id', runId, 'Chromium', browser.version())
+  if (host) {
+    await scenario(browser, 'host', '127.0.0.1', 'input')
+    return scenario(browser, 'host', '127.0.0.1', 'wrongChannel')
+  }
   if (process.argv.includes('--platform')) {
     const tone = tonePacket()
     const child = spawn(exe, [], {stdio: ['pipe', 'pipe', 'inherit']})

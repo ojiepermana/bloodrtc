@@ -1,16 +1,17 @@
-// From the package root, after prepare-rtc.sh and prepare-rtc.sh --browser.
+// From the repository root, after prepare-rtc.sh and prepare-rtc.sh --browser.
 // Compare two trusted local commits with the same test probe and dependencies.
 import assert from 'node:assert/strict'
 import {spawn, execFileSync} from 'node:child_process'
 import {createSocket} from 'node:dgram'
 import {once} from 'node:events'
 import {createInterface} from 'node:readline'
-import {copyFileSync, mkdtempSync, rmSync, cpSync} from 'node:fs'
+import {mkdtempSync, rmSync} from 'node:fs'
 import {tmpdir,release} from 'node:os'
 import {resolve} from 'node:path'
 import {randomUUID, createHash} from 'node:crypto'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {transportEnvironment} from './platform-evidence.mjs'
+import {build} from './measure-build.mjs'
 import {summarize, compare} from './measure-metrics.mjs'
 
 const command = (name,...args) => execFileSync(name,args,{encoding:'utf8'}).trim()
@@ -20,14 +21,6 @@ process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(tools,'browsers')
 const {chromium} = await import('../.blood/rtc-tools/node_modules/playwright/index.mjs')
 const sources = process.argv.slice(2).map(ref => command('git','rev-parse','--verify','--end-of-options',ref+'^{commit}'))
 assert(process.platform === 'darwin' && sources.length === 2 && sources[0] !== sources[1])
-function build(dir,sha) {
-  const tree = mkdtempSync(dir+'/src')
-  const archive = execFileSync('git',['archive',sha,'*.blood','native'])
-  execFileSync('tar',['-xf','-','-C',tree],{input:archive})
-  for (const path of ['.rtc-deps/lib','.rtc-deps/include']) cpSync(path,tree+'/'+path,{recursive:true})
-  copyFileSync('measure.blood',tree+'/measure.blood')
-  execFileSync('blood',['build','--release','bloodrtc.measure.main','-o',dir+'/'+sha],{cwd:tree})
-}
 const encode = (...args) => execFileSync(tools+'/ffmpeg',['-v','error','-f','lavfi','-i',...args,'-'])
 const picture = encode('testsrc2=s=1280x720:r=25','-frames:v','1','-threads','1','-c:v','libx264',
   '-profile:v','baseline','-level','3.1','-crf','26','-f','h264').toString('hex')

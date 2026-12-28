@@ -4,14 +4,16 @@ set -eu
 cd "$(dirname "$0")/.."
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-video.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
+root=$PWD
+if [ -f packages/rtc/package.blood ]; then cd packages/rtc; fi
 cp ./*.blood "$fixture/"
 cp -R native "$fixture/"
 mkdir "$fixture/.rtc-deps"
 cp -R .rtc-deps/include .rtc-deps/lib "$fixture/.rtc-deps/"
 if [ "${1:-}" = --main10 ]; then
     shift
-    decoder="$PWD/scripts/main10.py"
-    python=${PYTHON:-"$PWD/.blood/hevc/bin/python"}
+    decoder="$root/scripts/main10.py"
+    python=${PYTHON:-"$root/.blood/hevc/bin/python"}
 fi
 cd "$fixture"
 # Only intercept the next media send in this isolated build. The retry still

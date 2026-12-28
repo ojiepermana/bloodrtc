@@ -5,6 +5,7 @@ set -eu
 cd "$(dirname "$0")/.."
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
+if [ -f packages/rtc/package.blood ]; then cd packages/rtc; fi
 cp ./*.blood "$fixture/"
 cp -R native "$fixture/"
 mkdir "$fixture/.rtc-deps"

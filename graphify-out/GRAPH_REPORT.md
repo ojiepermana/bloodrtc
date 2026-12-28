@@ -1,19 +1,19 @@
 # Graph Report - rtc  (2026-12-28)
 
 ## Corpus Check
-- 359 files · ~279,380 words
+- 376 files · ~282,892 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 3566 nodes · 12636 edges · 49 communities (47 shown, 2 thin omitted)
+- 3590 nodes · 12686 edges · 49 communities (47 shown, 2 thin omitted)
 - Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 1116 edges (avg confidence: 0.86)
 - Token cost: semantic extraction was unmetered.
-- Incremental update at Git HEAD 09a28d5aab includes 17 changed or added files and 0 deletions. Unrelated files retain their earlier snapshots.
-- Only planning and scope documents changed. Blood sources were checked separately. Existing communities retain their IDs.
+- Incremental update at Git HEAD 4e3d0c0f1c includes 69 changed or added files and 42 deletions. Unrelated files retain their earlier snapshots.
+- Blood declarations and calls use the changed source and blood map --sig. Existing communities retain their IDs.
 - Proposed specifications describe future work. The baseline recovered tailrtc_drain_tx_slab from platform-specific branches of tailrtc/src/tailrtc_media.c. The [baseline list of repeated edges](repeated-edges.json) records multiple locations in the original extraction.
 
 ## Graph Freshness
-- Built from commit: `09a28d5a`
+- Built from commit: `4e3d0c0f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -64,23 +64,23 @@
 
 ## God Nodes (most connected - your core abstractions)
 1. `Rtc` - 306 edges
-2. `release()` - 182 edges
-3. `create()` - 180 edges
-4. `bloodrtc` - 163 edges
+2. `release()` - 183 edges
+3. `create()` - 182 edges
+4. `bloodrtc` - 166 edges
 5. `Session` - 157 edges
-6. `Indeks spesifikasi · 23 Accepted, 1 In Progress, 1 Proposed` - 143 edges
+6. `Spesifikasi bloodrtc` - 145 edges
 7. `Config` - 127 edges
 8. `stats()` - 111 edges
-9. `answer()` - 109 edges
-10. `Indeks scope · 1 existing, 23 done, 2 in-progress, 13 planned` - 105 edges
+9. `answer()` - 110 edges
+10. `Scope bloodrtc` - 105 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `rtp_sender_header_len()` --semantically_similar_to--> `tailrtc_rtp_sender_header_len()`  [INFERRED] [semantically similar]
-  rtp_rtcp.blood → tailrtc/src/rtp_rtcp.c
+  packages/rtc/rtp_rtcp.blood → tailrtc/src/rtp_rtcp.c
 - `pack_playout_delay()` --semantically_similar_to--> `tailrtc_rtp_sender_set_playout_delay_bounds()`  [INFERRED] [semantically similar]
-  rtp_rtcp.blood → tailrtc/src/rtp_rtcp.c
+  packages/rtc/rtp_rtcp.blood → tailrtc/src/rtp_rtcp.c
 - `update_playout_delay()` --semantically_similar_to--> `tailrtc_rtp_sender_update_playout_delay()`  [INFERRED] [semantically similar]
-  rtp_rtcp.blood → tailrtc/src/rtp_rtcp.c
+  packages/rtc/rtp_rtcp.blood → tailrtc/src/rtp_rtcp.c
 - `0006. Penutupan dan kegagalan sesi · done` --conceptually_related_to--> `tailrtc_destroy()`  [INFERRED]
   docs/scope/0006-penutupan-dan-kegagalan-sesi.md → tailrtc/src/tailrtc.c
 - `0023. Statistik sesi untuk aplikasi · done` --conceptually_related_to--> `tailrtc_get_stats()`  [INFERRED]
@@ -88,8 +88,8 @@
 
 ## Import Cycles
 - 1-file cycle: `scripts/platform-evidence.test.mjs -> scripts/platform-evidence.test.mjs`
-- 1-file cycle: `scripts/browser-ipv4.mjs -> scripts/browser-ipv4.mjs`
 - 1-file cycle: `scripts/main10.py -> scripts/main10.py`
+- 1-file cycle: `scripts/browser-ipv4.mjs -> scripts/browser-ipv4.mjs`
 
 ## Hyperedges (group relationships)
 - **Penerimaan sesi IPv4 berdasarkan verifikasi, ulasan dan pengujian** — docs_scope_0002_video_dan_input_dalam_satu_sesi_ipv4_doc, docs_specs_0002_video_dan_input_dalam_satu_sesi_ipv4_doc, docs_scope_0002_video_dan_input_dalam_satu_sesi_ipv4_development_report_doc, docs_scope_0002_video_dan_input_dalam_satu_sesi_ipv4_review_report_doc, docs_scope_0002_video_dan_input_dalam_satu_sesi_ipv4_test_report_doc, docs_scope_0002_video_dan_input_dalam_satu_sesi_ipv4_final_report_doc [EXTRACTED 1.00]
@@ -145,7 +145,7 @@ Nodes (44): allow_self_signed(), dtls_bio_create(), dtls_bio_ctrl(), dtls_bio_de
 
 ### Community 9 - "Indeks cakupan bloodrtc"
 Cohesion: 0.01
-Nodes (338): LAN IPv4 dan loopback, SDP, BUNDLE · satu transport untuk beberapa MID, Jenis muatan RTP (PT), Penutupan dari callback, Annex B, Video H.264 mode 1, HEVC Main10 (+330 more)
+Nodes (343): LAN IPv4 dan loopback, SDP, BUNDLE · satu transport untuk beberapa MID, Jenis muatan RTP (PT), Penutupan dari callback, Annex B, Video H.264 mode 1, HEVC Main10 (+335 more)
 
 ### Community 10 - "Operasi kurva P256"
 Cohesion: 0.11
@@ -161,7 +161,7 @@ Nodes (34): ct_memeq(), hmac_sha1(), hmac_sha256(), is_zero_tx_id(), stun_check_
 
 ### Community 13 - "Spesifikasi transport lintas platform"
 Cohesion: 0.02
-Nodes (101): RFC 7675, RFC 8445, RFC 8489, AC-1 Versi dan platform pasangan nyata, AC-2 Gambar H.264, Opus, input dan balasan, AC-3 Dekode HEVC Main dan Main10 serta cadangan, AC-4 Renegosiasi audio dan penutupan kedua sisi, AC-5 Bukti per sesi tanpa SDP mentah dan data pribadi (+93 more)
+Nodes (102): RFC 7675, RFC 8445, RFC 8489, AC-1 Versi dan platform pasangan nyata, AC-2 Gambar H.264, Opus, input dan balasan, AC-3 Dekode HEVC Main dan Main10 serta cadangan, AC-4 Renegosiasi audio dan penutupan kedua sisi, AC-5 Bukti per sesi tanpa SDP mentah dan data pribadi (+94 more)
 
 ### Community 14 - "Statistik sesi TailRTC"
 Cohesion: 0.06
@@ -169,7 +169,7 @@ Nodes (33): tailrtc_stats_s, audio_bytes_sent, audio_enabled, audio_packets_sent
 
 ### Community 15 - "Prototipe Blood dan pengujian"
 Cohesion: 0.18
-Nodes (29): tailrtc_rtp_sender_set_playout_delay(), main(), pack_playout_delay(), rtp_sender_header_len(), Test playout bounds use 12 bits each, Test RTP extension IDs and word padding, Test RTT thresholds preserve previous delay in the transition range, update_playout_delay() (+21 more)
+Nodes (29): tailrtc_rtp_sender_set_playout_delay(), blood check dan blood test, blood map --sig, Panduan pengembangan Blood, Incremental graph updates, Batas jeda 12 bit, Header RTP 12, 20 atau 24 byte, Jeda pemutaran menurut RTT (+21 more)
 
 ### Community 16 - "Spesifikasi media dan kinerja"
 Cohesion: 0.01
@@ -213,7 +213,7 @@ Nodes (6): tailrtc_config_s, max_bitrate_bps, min_bitrate_bps, mtu, tailscale_on
 
 ### Community 33 - "Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)"
 Cohesion: 0.26
-Nodes (24): main(), Batas uji LAN satu komputer, Balasan ping:17 dan pong:17, ConsentRevoked dan ConsentExpired, Dua gambar merah lalu biru di Chromium, 0002/AC-1 · Satu port UDP untuk SDP, H.264 dan SCTP opsional, 0002/AC-2 · Verifikasi alamat dan identitas peer, 0002/AC-3 · Dua gambar H.264 berurutan (+16 more)
+Nodes (24): Batas uji LAN satu komputer, Balasan ping:17 dan pong:17, ConsentRevoked dan ConsentExpired, Dua gambar merah lalu biru di Chromium, 0002/AC-1 · Satu port UDP untuk SDP, H.264 dan SCTP opsional, 0002/AC-2 · Verifikasi alamat dan identitas peer, 0002/AC-3 · Dua gambar H.264 berurutan, 0002/AC-4 · Pesan dan balasan pada kanal input (+16 more)
 
 ### Community 36 - "Transport native"
 Cohesion: 0.03
@@ -221,7 +221,7 @@ Nodes (129): brtc_lock(), brtc_unlock(), as_ipv6(), bind_family(), brtc_bind(), 
 
 ### Community 37 - "Siklus hidup sesi Blood"
 Cohesion: 0.01
-Nodes (362): address_text(), ip_address(), ipv6(), local_addresses(), peer_allowed(), usable(), apply_bitrate_limits(), bitrate_due() (+354 more)
+Nodes (363): refill_video_budget(), assemble(), next_message(), opened(), send_text(), VideoBudget, PartialMessage, Satu pemilik I/O dan status jalur terpisah (+355 more)
 
 ### Community 38 - "Pengujian sesi Blood"
 Cohesion: 0.04
@@ -229,15 +229,15 @@ Nodes (220): create_context(), exchange(), known_answers(), main(), media(), rep
 
 ### Community 39 - "Pengujian peramban IPv4"
 Cohesion: 0.02
-Nodes (131): TrialLog, canonical(), check(), checkFirstPacket(), descriptors(), forbidden(), loopbackSocket(), migrationRelay() (+123 more)
+Nodes (137): TrialLog, exchange(), features(), ffmpeg(), finish(), picture(), read(), classify() (+129 more)
 
 ### Community 40 - "Pemeriksaan ICE Blood"
 Cohesion: 0.15
-Nodes (43): accept_dtls_source(), authenticated(), binding_packet(), binding_response(), clear_nominations(), consent_fresh(), consent_interval(), expire_nominations() (+35 more)
+Nodes (43): flush_video(), accept_dtls_source(), authenticated(), binding_packet(), binding_response(), clear_nominations(), consent_fresh(), consent_interval() (+35 more)
 
 ### Community 41 - "Pengecualian Git"
-Cohesion: 0.11
-Nodes (17): .blood/, /bloodrtc, /graphify-out/*, !/graphify-out/graph.json, !/graphify-out/graph.html, !/graphify-out/GRAPH_REPORT.md, !/graphify-out/repeated-edges.json, !/graphify-out/.graphify_labels.json (+9 more)
+Cohesion: 0.02
+Nodes (21): .blood/, /bloodrtc, /graphify-out/*, !/graphify-out/graph.json, !/graphify-out/graph.html, !/graphify-out/GRAPH_REPORT.md, !/graphify-out/repeated-edges.json, !/graphify-out/.graphify_labels.json (+13 more)
 
 ### Community 42 - "SCTP native"
 Cohesion: 0.09
@@ -245,19 +245,19 @@ Nodes (81): advance_timers(), assemble(), brtc_sctp_accepted(), brtc_sctp_exceed
 
 ### Community 43 - "Pengiriman video Blood"
 Cohesion: 0.04
-Nodes (112): early(), line(), probe_deferred(), run(), annex_start(), compact_video(), emit_nal(), emit_rtp() (+104 more)
+Nodes (112): av, fractions, pathlib, sys, Encode a known 10-bit picture or decode the receiver's two RTP payloads., brtc_advance(), brtc_backlog(), brtc_block_lanes() (+104 more)
 
 ### Community 44 - "Negosiasi SDP Blood"
 Cohesion: 0.17
-Nodes (37): active(), add_candidates(), answer(), render_answer(), rtp_lines(), source_cname(), source_lines(), video_lines() (+29 more)
+Nodes (37): IpAddress, active(), add_candidates(), answer(), render_answer(), rtp_lines(), source_cname(), source_lines() (+29 more)
 
 ### Community 45 - "Konfigurasi pengujian"
 Cohesion: 0.25
 Nodes (7): additionalTools = [], e2eTool = "playwright", filePattern = "*_tests.blood", gate = null, packageManager = "blood", testDir = ".", tool = "blood test"
 
 ### Community 46 - "Persiapan dependensi RTC"
-Cohesion: 0.40
-Nodes (5): fetch(), prepare-rtc.sh script, Pengikat FFI untuk OpenSSL, libSRTP dan usrsctp, OpenSSL 3.5.10, libSRTP 2.8.3 dan usrsctp 0.9.5.0, Uji browser IPv4 dengan Playwright, Chromium dan FFmpeg
+Cohesion: 0.29
+Nodes (4): Pengikat FFI untuk OpenSSL, libSRTP dan usrsctp, prepare-rtc.sh script, OpenSSL 3.5.10, libSRTP 2.8.3 dan usrsctp 0.9.5.0, Uji browser IPv4 dengan Playwright, Chromium dan FFmpeg
 
 ### Community 47 - "Jawaban SDP untuk beberapa bagian media"
 Cohesion: 0.38
@@ -269,10 +269,10 @@ Nodes (36): Verifikasi 3807aa5 · 49 tes Blood per mode dan 22 skenario Chromium
 
 ### Community 49 - "Identitas dan proteksi transport"
 Cohesion: 0.13
-Nodes (38): audio_send_result(), flush_audio(), protect_media(), receive_control(), record_send(), report(), send_audio(), send_reports() (+30 more)
+Nodes (38): Padding eksplisit TWCC · Lulus pada salinan sementara, 0005 AC-1 · Pemulihan pertukaran DTLS 1.2 pada kedua peran, 0005 AC-2 · Verifikasi sidik, profil dan pemasangan kunci, 0005 AC-3 · SRTP untuk media, SRTCP untuk kontrol dan SCTP melalui DTLS, 0005 AC-4 · Kontrol tidak sah tidak mengubah sesi, Sidik SHA-256 sertifikat peer dari SDP, Sertifikat ECDSA P-256 sementara per sesi, Peran klien atau server DTLS dari a=setup (+30 more)
 
 ## Knowledge Gaps
-- **615 isolated node(s):** `audio_bytes_sent`, `audio_enabled`, `audio_packets_sent`, `audio_stereo`, `available_outgoing_bitrate_bps` (+610 more)
+- **621 isolated node(s):** `audio_bytes_sent`, `audio_enabled`, `audio_packets_sent`, `audio_stereo`, `available_outgoing_bitrate_bps` (+616 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -280,16 +280,16 @@ Nodes (38): audio_send_result(), flush_audio(), protect_media(), receive_control
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `bloodrtc` connect `Prototipe Blood dan pengujian` to `Pemaketan video RTP`, `Indeks cakupan bloodrtc`, `Operasi kurva P256`, `Spesifikasi transport lintas platform`, `Spesifikasi media dan kinerja`, `Negosiasi dan interoperabilitas browser`, `Cakupan jaringan dan identitas`, `Peta modul TailRTC`, `Build dan lisensi`, `Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)`, `Transport native`, `Siklus hidup sesi Blood`, `Pengujian sesi Blood`, `Pengujian peramban IPv4`, `SCTP native`, `Pengiriman video Blood`, `Negosiasi SDP Blood`, `Persiapan dependensi RTC`, `Jawaban SDP untuk beberapa bagian media`, `Pemilihan peer dan persetujuan ICE`, `Identitas dan proteksi transport`?**
-  _High betweenness centrality (0.183) - this node is a cross-community bridge._
-- **Why does `Indeks spesifikasi · 23 Accepted, 1 In Progress, 1 Proposed` connect `Indeks cakupan bloodrtc` to `Sesi dan uji konektivitas`, `Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)`, `SCTP dan DataChannel`, `Transport dan antrean media`, `Siklus hidup sesi Blood`, `Operasi kurva P256`, `Negosiasi SDP Blood`, `Spesifikasi transport lintas platform`, `Jawaban SDP untuk beberapa bagian media`, `Pemilihan peer dan persetujuan ICE`, `Spesifikasi media dan kinerja`, `Negosiasi dan interoperabilitas browser`, `Prototipe Blood dan pengujian`, `Cakupan jaringan dan identitas`, `Identitas dan proteksi transport`, `Peta modul TailRTC`, `Bukti pengujian lokal`?**
-  _High betweenness centrality (0.151) - this node is a cross-community bridge._
+  _High betweenness centrality (0.203) - this node is a cross-community bridge._
+- **Why does `Spesifikasi bloodrtc` connect `Indeks cakupan bloodrtc` to `Sesi dan uji konektivitas`, `Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)`, `SCTP dan DataChannel`, `Transport dan antrean media`, `Siklus hidup sesi Blood`, `Operasi kurva P256`, `Negosiasi SDP Blood`, `Spesifikasi transport lintas platform`, `Jawaban SDP untuk beberapa bagian media`, `Pemilihan peer dan persetujuan ICE`, `Spesifikasi media dan kinerja`, `Negosiasi dan interoperabilitas browser`, `Prototipe Blood dan pengujian`, `Cakupan jaringan dan identitas`, `Identitas dan proteksi transport`, `Peta modul TailRTC`, `Bukti pengujian lokal`?**
+  _High betweenness centrality (0.135) - this node is a cross-community bridge._
 - **Why does `string.h` connect `Pemaketan video RTP` to `Sesi dan uji konektivitas`, `SCTP dan DataChannel`, `Estimasi bandwidth TWCC`, `Transport native`, `Proteksi SRTP dan SRTCP`, `Kriptografi Windows CNG`, `Kriptografi Apple`, `DTLS dengan OpenSSL`, `Transport dan antrean media`, `SCTP native`, `Operasi kurva P256`, `DTLS dengan Mbed TLS`, `Pemeriksaan ICE dan STUN`, `Penguraian tawaran SDP`, `Pembentukan jawaban SDP`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
-- **Are the 2 inferred relationships involving `Rtc` (e.g. with `Pengikat FFI untuk OpenSSL, libSRTP dan usrsctp` and `0002/AC-2 · Verifikasi alamat dan identitas peer`) actually correct?**
+  _High betweenness centrality (0.092) - this node is a cross-community bridge._
+- **Are the 2 inferred relationships involving `Rtc` (e.g. with `0002/AC-2 · Verifikasi alamat dan identitas peer` and `Pengikat FFI untuk OpenSSL, libSRTP dan usrsctp`) actually correct?**
   _`Rtc` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **Are the 4 inferred relationships involving `bloodrtc` (e.g. with `0001. Demo header RTP dan jeda pemutaran · existing` and `pack_playout_delay()`) actually correct?**
   _`bloodrtc` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `audio_bytes_sent`, `audio_enabled`, `audio_packets_sent` to the rest of the system?**
-  _615 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _621 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Sesi dan uji konektivitas` be split into smaller, more focused modules?**
   _Cohesion score 0.05171996124031008 - nodes in this community are weakly interconnected._

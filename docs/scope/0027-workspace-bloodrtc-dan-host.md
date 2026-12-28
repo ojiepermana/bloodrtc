@@ -1,4 +1,4 @@
-# 0027. Workspace BloodRTC dan Host · planned
+# 0027. Workspace BloodRTC dan Host
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 10. Sesi penerima IPv4
 
@@ -14,6 +14,12 @@ Bertumpu pada [pengirim yang ada](0002-video-dan-input-dalam-satu-sesi-ipv4.md) 
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Workspace BloodRTC dan Host`
+* [x] Rancang (spec) · `/architect Workspace BloodRTC dan Host`
+* [x] Kembangkan paket dan Host (AC-1 sampai AC-4)
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS · done
+
+[Spesifikasi](../specs/0027-workspace-bloodrtc-dan-host.md) · [Hasil](0027-workspace-bloodrtc-dan-host/final-report.md)
 
 [Sebelumnya 0026](0026-pengukuran-kinerja-sesi.md) · [Berikutnya 0028](0028-tawaran-sdp-dan-jawaban-receiver.md)

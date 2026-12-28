@@ -56,7 +56,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0024 | [Pengirim pada tiga sistem operasi](0024-pengirim-pada-tiga-sistem-operasi.md) | 9. Kompatibilitas | in-progress |
 | 0025 | [Interoperabilitas browser desktop](0025-interoperabilitas-browser-desktop.md) | 9. Kompatibilitas | in-progress |
 | 0026 | [Pengukuran kinerja sesi](0026-pengukuran-kinerja-sesi.md) | 9. Kompatibilitas | done |
-| 0027 | [Workspace BloodRTC dan Host](0027-workspace-bloodrtc-dan-host.md) | 10. Sesi penerima IPv4 | planned |
+| 0027 | [Workspace BloodRTC dan Host](0027-workspace-bloodrtc-dan-host.md) | 10. Sesi penerima IPv4 | done |
 | 0028 | [Tawaran SDP dan jawaban Receiver](0028-tawaran-sdp-dan-jawaban-receiver.md) | 10. Sesi penerima IPv4 | planned |
 | 0029 | [Koneksi IPv4 terlindungi untuk Receiver](0029-koneksi-ipv4-terlindungi-untuk-receiver.md) | 10. Sesi penerima IPv4 | planned |
 | 0030 | [Kanal input dibuka oleh Viewer](0030-kanal-input-dibuka-oleh-viewer.md) | 10. Sesi penerima IPv4 | planned |
@@ -92,7 +92,7 @@ Plan 02 dan 05 membedakan alamat yang diumumkan, alamat yang sedang diperiksa da
 
 Plan 05 dan 06 menunjukkan celah antara pengujian komponen dan pemakaian nyata. Misalnya, pengujian audio hanya memperlihatkan pertukaran pesan sebelum renegosiasi. Kemampuan bertukar pesan sesudah perubahan itu juga masuk target rilis.
 
-**[Receiver native dan monorepo macOS](../plan/07-receiver-native-macos.md)** · 0027 sampai 0039 · 13 planned
+**[Receiver native dan monorepo macOS](../plan/07-receiver-native-macos.md)** · 0027 sampai 0039 · 1 done, 12 planned
 
 | Fase | Scope | Bukti utama |
 |---|---|---|

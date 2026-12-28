@@ -1,0 +1,100 @@
+// The test driver supplies local signaling and two encoded reference frames.
+// Only the WebRTC session carries video and input between Host and Chromium.
+namespace rtchost
+
+@derive(std.Json)
+priv struct Offer {
+    address: str, offer: str, a: str, b: str, sps: str, pps: str
+}
+
+priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    let bytes = std.bytes.Bytes.new()
+    while bytes.len() < 1048576 {
+        if std.sys.Stdio.read_in(mut bytes)? == 0 { break }
+        if bytes.view_of()[bytes.len() - 1] == 10 { return bytes.to_str()? }
+    }
+    fail std.Malformed { at: bytes.len() }
+}
+
+priv fn run(input: Offer) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    if input.address != "127.0.0.1" { fail .WrongState }
+    let a = std.enc.hex_decode_vec(input.a)?
+    let b = std.enc.hex_decode_vec(input.b)?
+    let sps = std.enc.hex_decode_vec(input.sps)?
+    let pps = std.enc.hex_decode_vec(input.pps)?
+    let red = bloodrtc.VideoFrame {
+        data: a, timestamp_90khz: 90000, keyframe: true
+    }
+    let blue = bloodrtc.VideoFrame {
+        data: b, format: .Avcc,
+        sps, pps,
+        timestamp_90khz: 93000, keyframe: true
+    }
+    let session = bloodrtc.create(bloodrtc.Config {}, .None)?
+    defer bloodrtc.release(move session)
+    bloodrtc.set_preferred_codec(mut session, .H264)?
+    let port = bloodrtc.local_port(session)?
+    let address = bloodrtc.ip_address(input.address)?
+    let answer = bloodrtc.answer(mut session, input.offer, [address])?
+    std.sys.Stdio.write_out("BOUND $port\nSDP ${std.enc.hex_str(answer.sdp)}\n")?
+
+    let start = bloodrtc.Rtc.now()
+    let connected = 0u64
+    let sent_blue = false
+    let input_open = false
+    let replied = false
+    while bloodrtc.Rtc.now() - start < 14000 {
+        let event = bloodrtc.poll(mut session, 10)?
+        if event is .Some(e) {
+            match e {
+                .Connected => {
+                    connected = bloodrtc.Rtc.now()
+                    let _ = bloodrtc.send_video(mut session, red)?
+                },
+                // Message carries no channel ID. Admit only one input stream.
+                .ChannelOpened(label) => {
+                    if input_open || label != "input" {
+                        if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+                        std.sys.Stdio.write_out("CLOSED rejected-channel\n")?
+                        let _ = line()?
+                        fail .WrongState
+                    }
+                    input_open = true
+                },
+                .Message(bytes) => {
+                    if !input_open || replied || !std.bytes.eq(bytes, "ping:17") { fail .WrongState }
+                    bloodrtc.send_text(mut session, "pong:17")?
+                    replied = true
+                },
+                .Disconnected(_) => { fail .WrongState },
+                _ => {}
+            }
+        }
+        if connected == 0 { continue }
+        let elapsed = bloodrtc.Rtc.now() - connected
+        if !sent_blue && elapsed >= 800 {
+            let _ = bloodrtc.send_video(mut session, blue)?
+            sent_blue = true
+        }
+        // Keep polling while queued packets and the echo reach the browser.
+        if elapsed >= 2600 && sent_blue && replied {
+            if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+            std.sys.Stdio.write_out("CLOSED 2 1\n")?
+            let _ = line()? // The driver rebinds the port before acknowledging.
+            return
+        }
+    }
+    fail .WrongState
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bloodrtc.Rtc } {
+        try {
+            let input = std.json.decode<Offer>(line()?)?
+            run(input)?
+            0
+        } catch {
+            _ => { std.sys.Stdio.eprintln("Host session failed"); 1 }
+        }
+    }
+}

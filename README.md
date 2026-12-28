@@ -8,13 +8,17 @@
 
 **Sesi pertama.** [Scope 0002](docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4.md) menghubungkan satu pengirim Blood dengan satu browser melalui IPv4. Pengirim menerima penawaran SDP, mengirim H.264 dan dapat membalas pesan pada kanal `input` melalui port UDP yang sama. Pemulihan paket dan perluasan platform mengikuti [urutan pengembangan](docs/scope/index.md).
 
-**Negosiasi media.** [Scope 0003](docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media.md) menambahkan [jawaban SDP](sdp.blood) untuk video, Opus dan DataChannel pada satu transport. Posisi setiap bagian mengikuti tawaran, termasuk bagian yang ditolak dengan port nol. Urutan MID di BUNDLE menentukan pemilik kandidat. Audio berport nol dengan `bundle-only` tetap bisa diterima jika MID ada di grup.
+**Negosiasi media.** [Scope 0003](docs/scope/0003-jawaban-sdp-untuk-beberapa-bagian-media.md) menambahkan [jawaban SDP](packages/rtc/sdp.blood) untuk video, Opus dan DataChannel pada satu transport. Posisi setiap bagian mengikuti tawaran, termasuk bagian yang ditolak dengan port nol. Urutan MID di BUNDLE menentukan pemilik kandidat. Audio berport nol dengan `bundle-only` tetap bisa diterima jika MID ada di grup.
 
 **Proteksi transport.** [Scope 0005](docs/scope/0005-identitas-peer-dan-proteksi-transport.md) mengikat sertifikat peer pada sidik SHA-256 dari SDP. Video dan Opus memakai SRTP, laporan kontrol memakai SRTCP, dan DataChannel membawa pesan SCTP melalui DTLS 1.2.
 
+## Workspace macOS
+
+[Host](apps/host-macos/README.md) menggunakan API publik [bloodrtc](packages/rtc/README.md). Jalankan perintah dari akar workspace. Untuk menguji paket tanpa anggota lain lalu menjalankan konsumen eksternal, gunakan `./scripts/package-test.sh` setelah penyiapan native. Untuk membandingkan dua revisi, `node scripts/measure.mjs REV_A REV_B` memilih paket pada setiap revisi dan memakai driver saat ini. Lihat [syarat pengukuran](docs/scope/0026-pengukuran-kinerja-sesi/development-report.md).
+
 ## Menjalankan sesi IPv4
 
-Lingkungan uji awal memakai macOS arm64 dengan Blood 0.0.23, Command Line Tools, Perl, `curl`, `shasum` dan `uv`. [Skrip penyiapan](scripts/prepare-rtc.sh) memeriksa SHA-256 arsip sumber dan membangun OpenSSL 3.5.10, libSRTP 2.8.3 dan usrsctp 0.9.5.0 di `.rtc-deps/`. Lisensi masing-masing ikut disimpan di `.rtc-deps/licenses/`. Jalankan dari akar repositori.
+Lingkungan uji awal memakai macOS arm64 dengan Blood 0.0.23, Command Line Tools, Perl, CMake di PATH, `curl` dan `shasum`. [Skrip penyiapan](scripts/prepare-rtc.sh) memeriksa SHA-256 arsip sumber dan membangun OpenSSL 3.5.10, libSRTP 2.8.3 dan usrsctp 0.9.5.0 di `packages/rtc/.rtc-deps/`. Lisensi masing-masing ikut disimpan di `packages/rtc/.rtc-deps/licenses/`. Jalankan dari akar repositori.
 
 ```sh
 ./scripts/prepare-rtc.sh
@@ -24,14 +28,15 @@ blood test
 ./scripts/video-test.sh
 ```
 
-Uji browser memerlukan Node.js, npm dan antarmuka LAN IPv4 aktif. Opsi `--browser` menyiapkan Playwright, Chromium dan FFmpeg secara lokal. Uji menggunakan dua gambar sintetis dan tidak menangkap layar.
+Uji browser memerlukan Node.js, npm dan `uv`. Uji pengirim lengkap juga memerlukan antarmuka LAN IPv4 aktif. Opsi `--browser` menyiapkan Playwright, Chromium dan FFmpeg secara lokal. Uji menggunakan dua gambar sintetis dan tidak menangkap layar.
 
 ```sh
 ./scripts/prepare-rtc.sh --browser
+node scripts/browser-ipv4.mjs --host
 node scripts/browser-ipv4.mjs
 ```
 
-[Program uji Blood](probe.blood) memperlihatkan pemakaian [API sesi](session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Periksa `stats(session)?.datachannel_open` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
+[Program uji Blood](packages/rtc/probe.blood) memperlihatkan pemakaian [API sesi](packages/rtc/session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Periksa `stats(session)?.datachannel_open` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
 
@@ -39,7 +44,7 @@ Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah
 
 Dalam blok `provide { Rtc }`, gunakan `ip_address(text)?` untuk IP numerik atau pilih `ipv4` dan `ipv6` jika keluarga alamat sudah diketahui. Misalnya, `answer(mut session, offer, [ipv6("::1")?, ipv4("127.0.0.1")?])?` menawarkan kedua alamat loopback pada port yang sama bila sistem mendukungnya. Untuk LAN, berikan alamat antarmuka yang tersedia dan dapat dijangkau peer.
 
-[Mesin sesi](address.blood) memakai paling banyak 16 alamat lokal unik sesuai urutan masukan. IPv4 dan bentuk terpetakan seperti `::ffff:127.0.0.1` dihitung sekali. Jika bind dua keluarga gagal, sesi mencoba IPv4 dan mengabaikan kandidat IPv6. Bila tidak ada alamat lokal yang sesuai, Anda bisa mengulangi `answer` pada sesi yang sama setelah menerima `NoAddress`. Alamat link local IPv6 yang memerlukan identitas antarmuka dan nama mDNS tidak didukung.
+[Mesin sesi](packages/rtc/address.blood) memakai paling banyak 16 alamat lokal unik sesuai urutan masukan. IPv4 dan bentuk terpetakan seperti `::ffff:127.0.0.1` dihitung sekali. Jika bind dua keluarga gagal, sesi mencoba IPv4 dan mengabaikan kandidat IPv6. Bila tidak ada alamat lokal yang sesuai, Anda bisa mengulangi `answer` pada sesi yang sama setelah menerima `NoAddress`. Alamat link local IPv6 yang memerlukan identitas antarmuka dan nama mDNS tidak didukung.
 
 Setelah penyiapan browser, `node scripts/browser-ipv4.mjs --dual` menguji video dan input lewat loopback serta alamat LAN di satu komputer. Uji ini membutuhkan kedua keluarga alamat. `scripts/session-test.sh` menyimulasikan kegagalan bind secara terpisah.
 
@@ -61,11 +66,11 @@ Rentang `100.64.0.0/10` juga dipakai di luar Tailscale. Alamat yang lolos tidak 
 
 Setelah `Connected`, `stats(session)?.sctp_connected` menunjukkan apakah asosiasi pesan sudah siap. Peer dapat membuka beberapa kanal. Aplikasi menerima `ChannelOpened(label)` sekali per pembukaan setelah konfirmasi masuk antrean. Label peka terhadap huruf besar kecil.
 
-Kanal `mouse` dapat mengirim pesan masuk meskipun `send_text` masih menghasilkan `NotReady`. [Mesin](datachannel.blood) memilih kanal pertama selain `mouse`. Ketika `input` terbuka, balasan berikutnya memakai kanal itu. Jika peer menutup kanal terpilih, tunggu pembukaan baru. Ketika asosiasi berakhir, kedua penanda data menjadi salah dan video dapat terus berjalan.
+Kanal `mouse` dapat mengirim pesan masuk meskipun `send_text` masih menghasilkan `NotReady`. [Mesin](packages/rtc/datachannel.blood) memilih kanal pertama selain `mouse`. Ketika `input` terbuka, balasan berikutnya memakai kanal itu. Jika peer menutup kanal terpilih, tunggu pembukaan baru. Ketika asosiasi berakhir, kedua penanda data menjadi salah dan video dapat terus berjalan.
 
 ## Mengirim teks dan biner
 
-Gunakan [`send_text(mut session, "é")` atau `send_binary(mut session, [0u8, 255, 0])`](datachannel.blood). Keduanya menerima pesan kosong. Saat panggilan berhasil, sesi sudah menyalin isi dan mencatat kanal tujuan. Anda bisa langsung memakai ulang buffer. Terus panggil `poll` untuk mengirim antrean. Keberhasilan panggilan belum menjamin peer menerima pesan.
+Gunakan [`send_text(mut session, "é")` atau `send_binary(mut session, [0u8, 255, 0])`](packages/rtc/datachannel.blood). Keduanya menerima pesan kosong. Saat panggilan berhasil, sesi sudah menyalin isi dan mencatat kanal tujuan. Anda bisa langsung memakai ulang buffer. Terus panggil `poll` untuk mengirim antrean. Keberhasilan panggilan belum menjamin peer menerima pesan.
 
 Batas keluar ada di `negotiated.peer_max_message_size`. Tanpa atribut ukuran pada tawaran DataChannel, batasnya 65.536 byte. Nilai nol atau di atas 262.144 memakai batas lokal 262.144 byte. Teks dihitung dalam byte UTF-8. Aplikasi menerima satu `Message(bytes)` per pesan utuh, termasuk nol byte untuk pesan kosong. Jika Anda membutuhkan jenis pesan saat menerima, sepakati formatnya dengan peer.
 
@@ -78,13 +83,13 @@ Untuk menguji [pertukaran pesan](docs/specs/0016-pesan-teks-dan-biner.md) saja s
 
 ## Pemulihan dan urutan pesan
 
-Terus panggil `poll` selama sesi aktif agar [SCTP](native/sctp.c) dapat memproses konfirmasi dan mengirim ulang fragmen yang hilang. Jika ruang penerima habis, pengirim membatasi penjajakan hingga satu fragmen. Anda tidak perlu mengantrekan pesan yang sama lagi. Penutupan sesi dapat membatalkan kiriman yang belum dikonfirmasi.
+Terus panggil `poll` selama sesi aktif agar [SCTP](packages/rtc/native/sctp.c) dapat memproses konfirmasi dan mengirim ulang fragmen yang hilang. Jika ruang penerima habis, pengirim membatasi penjajakan hingga satu fragmen. Anda tidak perlu mengantrekan pesan yang sama lagi. Penutupan sesi dapat membatalkan kiriman yang belum dikonfirmasi.
 
-Urutan berlaku per kanal. Misalnya, klik pada `input` dapat tiba sebelum gerakan yang hilang pada `mouse`. Setelah peer melewati data melalui `FORWARD-TSN` yang disepakati, aplikasi hanya menerima pesan yang utuh. [Uji paket](scripts/sctp_test.c) memeriksa celah, duplikat dan pembukaan kembali ruang penerima. [Uji dua sesi](scripts/video-test.sh) menghilangkan satu fragmen dan memeriksa urutan panggilan balik.
+Urutan berlaku per kanal. Misalnya, klik pada `input` dapat tiba sebelum gerakan yang hilang pada `mouse`. Setelah peer melewati data melalui `FORWARD-TSN` yang disepakati, aplikasi hanya menerima pesan yang utuh. [Uji paket](packages/rtc/scripts/sctp_test.c) memeriksa celah, duplikat dan pembukaan kembali ruang penerima. [Uji dua sesi](scripts/video-test.sh) menghilangkan satu fragmen dan memeriksa urutan panggilan balik.
 
 ## Mengirim dari beberapa tugas
 
-Setelah `answer` berhasil, buat `let p = producer(session)?` dan pasang `defer Producer.release(move p)`. Tugas pekerja dapat meminjam [Producer](producer.blood) yang sama untuk memanggil `p.send_video(frame)`, `p.send_audio(opus, timestamp)`, `p.send_text(text)`, `p.send_binary(data)`, `p.set_bitrate_limits(min, max)` dan `p.stats()`. Pemilik harus terus memanggil `poll` atau `poll_with` sampai semua pekerja selesai atau sesi ditutup. Panggilan pekerja menunggu hasil penerimaan oleh pemilik. Pengiriman ke peer bisa terjadi kemudian.
+Setelah `answer` berhasil, buat `let p = producer(session)?` dan pasang `defer Producer.release(move p)`. Tugas pekerja dapat meminjam [Producer](packages/rtc/producer.blood) yang sama untuk memanggil `p.send_video(frame)`, `p.send_audio(opus, timestamp)`, `p.send_text(text)`, `p.send_binary(data)`, `p.set_bitrate_limits(min, max)` dan `p.stats()`. Pemilik harus terus memanggil `poll` atau `poll_with` sampai semua pekerja selesai atau sesi ditutup. Panggilan pekerja menunggu hasil penerimaan oleh pemilik. Pengiriman ke peer bisa terjadi kemudian.
 
 Gunakan fungsi sesi langsung pada thread pemilik, termasuk di callback. Menunggu hasil dari `Producer` pada thread itu dapat menghentikan pemrosesan. Di dalam callback, permintaan lewat `Producer` ditolak. Ketika sesi ditutup, permintaan yang masih menunggu penerimaan menghasilkan `Closed`.
 
@@ -113,15 +118,16 @@ Tawaran `passive` membuat sesi lokal bertindak sebagai klien DTLS. Tawaran `acti
 | `Disconnected(Protection)` | Periksa dukungan DTLS, kesepakatan profil dan keberhasilan pemasangan konteks. |
 | `Disconnected(HandshakeTimeout)` | Periksa keterjangkauan peer dan jadwal `poll`. Batas pertukaran DTLS adalah 30 detik sejak `Securing`. |
 
-Setelah `Disconnected`, lepaskan sesi dan buat sesi baru untuk mencoba lagi. [Penyedia native](native/transport.c) menyimpan kunci di sisi C, menghapus salinan sementara hasil ekspor dan melepas konteks saat sesi ditutup. Jika pengiriman mendeteksi kegagalan proteksi, ambil peristiwa terakhir lewat `poll`.
+Setelah `Disconnected`, lepaskan sesi dan buat sesi baru untuk mencoba lagi. [Penyedia native](packages/rtc/native/transport.c) menyimpan kunci di sisi C, menghapus salinan sementara hasil ekspor dan melepas konteks saat sesi ditutup. Jika pengiriman mendeteksi kegagalan proteksi, ambil peristiwa terakhir lewat `poll`.
 
 `sr_attempts` menghitung upaya kirim Sender Report (SR) setelah ada media terkirim, paling sering sekali setiap 500 ms per sumber. `rr_received` menghitung datagram sah yang memuat Receiver Report (RR). Sesi menyimpan riwayat 64 indeks per sumber untuk maksimal 16 sumber per arah. Laporan dari alamat lain, laporan rusak dan salinan yang sudah diterima tidak menambah hitungan.
 
-Untuk memeriksa penyedia secara terpisah setelah `blood test`, jalankan perintah berikut dari akar paket. [Uji native](scripts/transport_test.c) memakai vektor publik libSRTP dan menyimulasikan kegagalan pemasangan kunci hanya di program uji.
+Untuk memeriksa penyedia secara terpisah setelah `blood test`, jalankan perintah berikut dari akar workspace. [Uji native](packages/rtc/scripts/transport_test.c) memakai vektor publik libSRTP dan menyimulasikan kegagalan pemasangan kunci hanya di program uji.
 
 ```sh
-cc -std=c11 -I.rtc-deps/include -Wall -Wextra -Werror scripts/transport_test.c \
-  -L.rtc-deps/lib -lsrtp2 -lssl -lcrypto -lz -o .blood/transport_test
+mkdir -p .blood
+cc -std=c11 -Ipackages/rtc/.rtc-deps/include -Wall -Wextra -Werror packages/rtc/scripts/transport_test.c \
+  -Lpackages/rtc/.rtc-deps/lib -lsrtp2 -lssl -lcrypto -lz -o .blood/transport_test
 .blood/transport_test
 ```
 
@@ -129,7 +135,7 @@ cc -std=c11 -I.rtc-deps/include -Wall -Wextra -Werror scripts/transport_test.c \
 
 Periksa `answer(...).negotiated.audio_enabled` sebelum menyiapkan audio. Jika peer menerima `opus/48000/2`, `audio_pt` berisi nomor format RTP. Gunakan `audio_stereo` sebagai petunjuk untuk encoder. Nilainya berasal dari `stereo=1` atau `sprop-stereo=1` pada format yang dipilih dalam tawaran. Video tetap berjalan saat audio tidak tersedia.
 
-Setelah `Connected`, panggil [`send_audio(mut session, opus, timestamp_48khz)`](media.blood) sekali untuk setiap paket Opus yang sudah dikodekan. Timestamp menandai sampel pertama. Pada jam 48 kHz, dua paket berjarak 20 ms memakai waktu 48.000 dan 48.960, misalnya. Aplikasi boleh memakai ulang buffer setelah fungsi kembali.
+Setelah `Connected`, panggil [`send_audio(mut session, opus, timestamp_48khz)`](packages/rtc/media.blood) sekali untuk setiap paket Opus yang sudah dikodekan. Timestamp menandai sampel pertama. Pada jam 48 kHz, dua paket berjarak 20 ms memakai waktu 48.000 dan 48.960, misalnya. Aplikasi boleh memakai ulang buffer setelah fungsi kembali.
 
 | Hasil | Arti bagi aplikasi |
 | --- | --- |
@@ -184,7 +190,7 @@ Riwayat memuat hingga 2.048 paket yang berhasil dikirim. Jika entri sudah tertim
 
 ## Mengirim H.264
 
-Saat sesi masih `Bound`, aplikasi dapat memanggil `set_preferred_codec(mut session, .H264)?`. H.264 mode 1 sudah menjadi pilihan awal. Sesuaikan encoder dengan `negotiated.video.profile_level_id` yang bertipe `Option<str>` dan bernilai `None` untuk H.265. Setelah `Connected`, kirim satu gambar lengkap lewat [send_video](video.blood).
+Saat sesi masih `Bound`, aplikasi dapat memanggil `set_preferred_codec(mut session, .H264)?`. H.264 mode 1 sudah menjadi pilihan awal. Sesuaikan encoder dengan `negotiated.video.profile_level_id` yang bertipe `Option<str>` dan bernilai `None` untuk H.265. Setelah `Connected`, kirim satu gambar lengkap lewat [send_video](packages/rtc/video.blood).
 
 ```blood
 let frame = VideoFrame {
@@ -236,7 +242,7 @@ Pemilik I/O mengambil salinan dengan `let snapshot = stats(session)?`. Pekerja m
 
 Setelah terhubung, sesi terus mengirim ke alamat lama sampai calon baru menjawab pemeriksaan balik yang sesuai. Perpindahan IPv4 ke IPv6 atau sebaliknya mempertahankan nomor RTP dan kanal pesan. Aplikasi tidak menerima `Connected` kedua. Untuk menguji kedua arah melalui relay UDP lokal, jalankan `node scripts/browser-ipv4.mjs --migration --release`.
 
-Gunakan [`stats(session)?`](session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sedang ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan periksa `datachannel_open` sebelum membalas pesan.
+Gunakan [`stats(session)?`](packages/rtc/session.blood) untuk membaca keadaan saat operasi I/O terakhir. `ice_connected` mencatat bahwa jalur pernah dipilih. Nilainya bisa benar ketika `nominated` masih salah atau sesi sedang ditutup. `confirmed` menunjukkan bahwa tujuan aktif telah menjawab pemeriksaan balik. `rtt_ms` menyimpan sampel terakhir dalam milidetik. Tunggu `Connected` sebelum mengirim video dan periksa `datachannel_open` sebelum membalas pesan.
 
 `consent_until` memakai jam monoton `Rtc.now()`. Batas awalnya 30 detik sejak jalur dipilih. Hanya balasan sukses yang sah dari IP dan port aktif untuk transaksi yang masih berlaku yang memperpanjang izin 30 detik. Penolakan 403 yang sah dari calon menghapus calon itu. Penolakan yang sama dari tujuan aktif menutup sesi dengan `ConsentRevoked`. Saat tenggat tercapai, sesi ditutup dengan `ConsentExpired`.
 
@@ -246,7 +252,7 @@ Terus panggil `poll` agar pemeriksaan dan pemberitahuan berjalan meski tidak ada
 
 `answer` menghasilkan `Answer.sdp` untuk browser dan `Answer.negotiated` untuk aplikasi. Periksa `video.enabled` sebelum mengirim. Video yang dijawab `inactive` membuat `send_video` mengembalikan `Disabled` setelah terhubung. Paket pertama memakai `video.pt` serta ID `playout_delay_ext_id` dan `twcc_ext_id` yang disepakati. Izin umpan balik `fb_transport_cc` terpisah dari ID TWCC.
 
-Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu coba lagi dengan sesi yang sama. `NoVideo` berarti video tidak cocok. `InvalidOffer` mencakup MID ganda dan identitas transport yang bertentangan. [Tes negosiasi](sdp_tests.blood) mencakup batas masukan dan percobaan ulang.
+Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu coba lagi dengan sesi yang sama. `NoVideo` berarti video tidak cocok. `InvalidOffer` mencakup MID ganda dan identitas transport yang bertentangan. [Tes negosiasi](packages/rtc/sdp_tests.blood) mencakup batas masukan dan percobaan ulang.
 
 `audio_enabled`, `audio_pt`, `audio_stereo` dan `video.rtx_pt` menunjukkan hasil negosiasi. Lihat [pengiriman Opus](#mengirim-opus) untuk mengatur encoder dan menangani antrean penuh.
 
@@ -274,7 +280,7 @@ Folder [tailrtc/](tailrtc/) menyimpan salinan kode C dari commit tersebut. Salin
 
 ## Prototipe Blood
 
-[rtp_rtcp.blood](rtp_rtcp.blood) mengadaptasi perhitungan panjang header RTP dan batas jeda pemutaran dari [`src/rtp_rtcp.c` karya Lewis Orton](tailrtc/src/rtp_rtcp.c#L23). Setelah menyiapkan pustaka native, jalankan `blood run` untuk mencoba [demo perhitungan](main.blood) tanpa membuka sesi jaringan. Pengujian C memiliki [petunjuk tersendiri](tailrtc/README.md).
+[rtp_rtcp.blood](packages/rtc/rtp_rtcp.blood) mengadaptasi perhitungan panjang header RTP dan batas jeda pemutaran dari [`src/rtp_rtcp.c` karya Lewis Orton](tailrtc/src/rtp_rtcp.c#L23). Setelah menyiapkan pustaka native, jalankan `blood run bloodrtc.main` untuk mencoba [demo perhitungan](packages/rtc/main.blood) tanpa membuka sesi jaringan. Pengujian C memiliki [petunjuk tersendiri](tailrtc/README.md).
 
 ## Lisensi dan atribusi
 
