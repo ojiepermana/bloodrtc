@@ -15,6 +15,6 @@ export function build(dir, sha) {
   for (const path of ['.rtc-deps/lib', '.rtc-deps/include']) {
     cpSync('packages/rtc/' + path, tree + '/' + path, {recursive: true})
   }
-  copyFileSync('packages/rtc/measure.blood', tree + '/measure.blood')
+  copyFileSync('tools/probes/measure.blood', tree + '/measure.blood')
   execFileSync('blood', ['build', '--release', 'bloodrtc.measure.main', '-o', dir + '/' + sha], {cwd: tree})
 }

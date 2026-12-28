@@ -6,6 +6,8 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 ### Added
 
+- [Uji pemisahan pada macOS](docs/specs/0039-uji-pemisahan-rtc-host-dan-viewer.md) membangun Host dan Viewer dari repo terpisah dengan revisi RTC terkunci. Kedua aplikasi memeriksa video dan pilihan lewat IPv4. Pesan kesalahan membedakan format signaling dan pilihan yang tidak cocok.
+
 - [Pengukuran Receiver Blood di macOS](docs/specs/0037-statistik-dan-pengukuran-receiver-blood.md) menghubungkan statistik Host dan Viewer. Laporan memisahkan waktu tunggu balasan dari waktu hingga perubahan terlihat di jendela Viewer.
 
 - [Pemulihan paket di macOS](docs/specs/0036-pemulihan-paket-nack-dan-rtx.md) memungkinkan Receiver Blood meminta paket H.264 yang hilang lewat NACK. Jika kedua sisi menyepakati RTX, pengirim dapat memperbaiki gambar dari riwayatnya sebelum tenggat.

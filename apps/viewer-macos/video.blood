@@ -11,13 +11,13 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
     defer bloodrtc.release_receiver(move viewer)
     let measure = trace.session != 0
     defer { if measure && trace.closed_ns == 0 { record_video(mut trace, bloodrtc.receiver_video_stats(mut viewer)) } }
-    connect(mut viewer, dir, until)?
+    connect(mut viewer, dir, until, mode == "desktop-signal")?
     let opened = false
     let initial = false
     let sent = 0u8
     let ack = false
     let updated = false
-    let desktop = mode == "desktop" || mode == "desktop-hold" || mode == "desktop-disconnect"
+    let desktop = mode.starts_with("desktop")
     let held = 0u64
     let stale: Option<u32> = .None
     let replacements = 0u64
@@ -53,7 +53,7 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
                     trace.choice_id = 1
                     trace.sent_ns = bloodrtc.Rtc.media_now_ns()
                 }
-                bloodrtc.send_receiver_binary(mut viewer, [1u8, 1, sent])?
+                bloodrtc.send_receiver_binary(mut viewer, [if mode == "desktop-choice" { 99u8 } else { 1u8 }, 1, sent])?
                 if mode == "desktop-hold" {
                     held = bloodrtc.Rtc.now()
                     replacements = bloodrtc.receiver_video_stats(mut viewer).replaced
@@ -168,6 +168,8 @@ priv fn run_video(args: Vec<str>)
     if args.len() != 3 && args.len() != 5 { fail .WrongState }
     let fault = std.sys.Env.var("RTC_VIEWER_TEST") ?? ""
     let mode = if !desktop { fault } else if fault == "hold" { "desktop-hold" }
+        else if fault == "signal" { "desktop-signal" }
+        else if fault == "choice" { "desktop-choice" }
         else if fault == "disconnect" { "desktop-disconnect" } else { "desktop" }
     let steps: Vec<(str, u8)> = []
     let i = 1u64

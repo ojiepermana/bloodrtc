@@ -1,4 +1,4 @@
-# 0039. Uji pemisahan RTC, Host dan Viewer · planned · GA
+# 0039. Uji pemisahan RTC, Host dan Viewer · done · GA
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 13. Validasi dan pemisahan
 
@@ -14,6 +14,14 @@ Bertumpu pada [0038](0038-validasi-desktop-native-1080p60.md).
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Uji pemisahan RTC, Host dan Viewer`
+* [x] Rancang (spec) · `/architect Uji pemisahan RTC, Host dan Viewer`
+* [x] Kembangkan uji pemisahan
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS
+* [x] Dokumentasikan hasil
+* [x] done
+
+[Spesifikasi](../specs/0039-uji-pemisahan-rtc-host-dan-viewer.md) · [Hasil](0039-uji-pemisahan-rtc-host-dan-viewer/final-report.md)
 
 [Sebelumnya 0038](0038-validasi-desktop-native-1080p60.md)

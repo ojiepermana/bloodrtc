@@ -33,6 +33,8 @@ blood test
 
 Jalankan `./tests/e2e/viewer-macos.sh` untuk menguji [pemulihan gambar](docs/specs/0035-laporan-rtcp-dan-pemulihan-gambar.md). Dalam skenario pemulihan, Host menunggu permintaan keyframe dari Viewer sebelum mengirim gambar pilihan. Gunakan Host dan Viewer dari revisi yang sama karena pasangan Blood sekarang menyepakati `nack pli` untuk H.264.
 
+Untuk [menguji pemisahan tiga paket](docs/specs/0039-uji-pemisahan-rtc-host-dan-viewer.md), jalankan `./tests/e2e/split-macos.sh` pada macOS arm64 dalam sesi grafis dengan izin perekaman layar, akses unduhan, Blood 0.0.23 dan alat native di atas. Uji ini menyiapkan dependensi dari awal lalu membangun kedua aplikasi terhadap revisi Git lokal yang sama. Uji diulang dengan RTC di akar repo dan di subdirektori. Semua repo uji bersifat sementara. [Petunjuk RTC](packages/rtc/README.md#revisi-git-mandiri-pada-macos-arm64), [Host](apps/host-macos/README.md#build-mandiri-pada-macos-arm64) dan [Viewer](apps/viewer-macos/README.md#build-mandiri-pada-macos-arm64) menjelaskan cara mengulangnya sendiri.
+
 Untuk mencoba [sesi desktop macOS](docs/specs/0033-sesi-desktop-macos-tanpa-python.md), jalankan `./tests/e2e/desktop-macos.sh` dari sesi grafis. ScreenCaptureKit menangkap satu jendela uji milik Host. VideoToolbox mengodekan gambar bergerak menjadi H.264. Viewer membaca penanda gerak lalu mencocokkan angka pada gambar dengan balasan kanal `input`. Perintah `./tests/e2e/desktop-clean-macos.sh` membangun ulang dependensi native dan kedua aplikasi di direktori sementara. Gunakan CMake native di PATH.
 
 Uji browser memerlukan Node.js, npm dan `uv`. Uji pengirim lengkap juga memerlukan antarmuka LAN IPv4 aktif. Opsi `--browser` menyiapkan Playwright, Chromium dan FFmpeg secara lokal. Uji menggunakan dua gambar sintetis dan tidak menangkap layar.
@@ -43,7 +45,7 @@ node scripts/browser-ipv4.mjs --host
 node scripts/browser-ipv4.mjs
 ```
 
-[Program uji Blood](packages/rtc/probe.blood) memperlihatkan pemakaian [API sesi](packages/rtc/session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Periksa `stats(session)?.datachannel_open` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
+[Program uji Blood](tools/probes/probe.blood) memperlihatkan pemakaian [API sesi](packages/rtc/session.blood). Buat sesi dengan `create`, pasang `defer release(move session)` dan panggil `answer` dengan tawaran tepercaya serta alamat lokal. Terus panggil `poll` dari satu pemilik I/O, termasuk saat aplikasi sedang diam. Peristiwa `Connected` menandai kesiapan transport untuk video yang diizinkan. Periksa `stats(session)?.datachannel_open` sebelum membalas dengan `send_text`. Panggil `close` untuk melepaskan port.
 
 Aplikasi bertanggung jawab atas keaslian signaling dan izin menjalankan perintah desktop. Uji LAN di satu komputer menggunakan alamat antarmuka LAN setempat. Pengujian lintas perangkat memerlukan penerima kedua.
 

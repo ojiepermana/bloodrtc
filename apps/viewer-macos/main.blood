@@ -24,10 +24,11 @@ priv fn matches_sample(frame: bloodrtc.ReceivedFrame, number: u8) -> bool fails 
         std.bytes.eq(frame.data, std.enc.hex_decode_vec(expected)?)
 }
 
-priv fn connect(mut viewer: bloodrtc.Receiver, dir: str, until: u64)
-    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock }
+priv fn connect(mut viewer: bloodrtc.Receiver, dir: str, until: u64, foreign_offer: bool = false)
+    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    std.sys.write_text("$dir/offer.tmp", bloodrtc.receiver_offer(viewer))?
+    let offer = bloodrtc.receiver_offer(viewer)
+    std.sys.write_text("$dir/offer.tmp", if foreign_offer { "SIGNAL/2\r\n$offer" } else { offer })?
     std.sys.Fs.rename("$dir/offer.tmp", "$dir/offer")?
     while !std.sys.Fs.exists("$dir/answer")? {
         if std.tasks.scope_cancelled() || bloodrtc.Rtc.now() >= until { fail .NotReady }
@@ -36,7 +37,10 @@ priv fn connect(mut viewer: bloodrtc.Receiver, dir: str, until: u64)
     let request = std.sys.Fs.read_text("$dir/request")?
     let response = std.sys.Fs.read_text("$dir/answer")?
     let pair = bloodrtc.import_receiver_exchange(request, response)
-    let _ = bloodrtc.apply_receiver_answer(mut viewer, pair, response)?
+    if (try bloodrtc.apply_receiver_answer(mut viewer, pair, response)) is .Err(reason) {
+        std.sys.Stdio.eprintln("Incompatible signaling: rejected SDP exchange")
+        fail reason
+    }
     bloodrtc.start_receiver(mut viewer)?
 }
 

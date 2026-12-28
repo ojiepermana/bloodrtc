@@ -112,7 +112,7 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
     defer sh.clear_external(slot)
     let scene = ui.Scene.open<u8>(64, 400.0, 360.0)
     defer scene.close()
-    let desktop = mode == "desktop" || mode == "desktop-hold" || mode == "desktop-disconnect"
+    let desktop = mode.starts_with("desktop")
     let app = Screen { slot, motion: if desktop { 0 } else { 3 } }
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let job = 0u64

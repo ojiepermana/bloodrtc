@@ -1,1 +1,1 @@
-Workspace { members: ["packages/rtc", "apps/host-macos", "apps/viewer-macos"] }
+Workspace { members: ["packages/rtc", "apps/host-macos", "apps/viewer-macos", "tools/probes"] }

@@ -20,6 +20,7 @@ mkdir -p "$prefix" obj
 rtc=$root
 if [ -f "$root/packages/rtc/package.blood" ]; then rtc=$root/packages/rtc; fi
 cp "$rtc"/*.blood package/
+if [ -f "$root/tools/probes/probe.blood" ]; then cp "$root/tools/probes/probe.blood" package/; fi
 cp -R "$rtc/native" package/
 cp -R "$rtc/scripts" package/
 

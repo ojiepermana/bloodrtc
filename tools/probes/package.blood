@@ -1,0 +1,4 @@
+Package {
+    name: "bloodrtc.probe"
+    deps: [Dep { name: "bloodrtc", allow_ffi: true }]
+}

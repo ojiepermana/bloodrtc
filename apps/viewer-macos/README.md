@@ -81,3 +81,22 @@ Jalankan `./tests/e2e/viewer-macos.sh` untuk pengujian otomatis. Bentuk `--video
 ## Pengukuran desktop
 
 Anda bisa menjalankan [satu sesi loopback terukur](../../tests/e2e/measure/README.md) di Mac arm64. Viewer otomatis menunggu pola awal pada jendela miliknya sendiri melalui ScreenCaptureKit, memeriksa konfirmasi dan memeriksa perubahan piksel. Alat Blood menghitung RTT dan waktu perubahan jendela secara terpisah. Mode biasa hanya menjalankan pemeriksaan Metal yang sudah ada.
+
+## Build mandiri pada macOS arm64
+
+Gunakan Blood 0.0.23 dan Command Line Tools. Ambil revisi Git bloodrtc 0.1.0 yang menyertakan header, pustaka statis dan lisensi untuk Mac ini. Ikuti petunjuk penyiapan di README paket RTC. Di package.blood, ganti hanya deklarasi dependensi bloodrtc. Isi url dengan jalur absolut repo Git dan rev dengan SHA lengkap yang sama untuk kedua aplikasi. Viewer juga membutuhkan dependensi ui dari Blood dengan allow_ffi dan callback blood_ui_live_relayout_cb seperti di package.blood. Pertahankan commit UI dalam lock yang sudah diuji.
+
+```blood
+Dep { name: "bloodrtc", source: .Git { url: "/lokasi/rtc", rev: "SHA" }, caps: [.Stdio], allow_ffi: true }
+```
+
+Jika paket berada di subdirektori, tambahkan `path: "packages/rtc"` di dalam `.Git`. Dari akar aplikasi jalankan perintah berikut dan simpan package.lock bersama manifes.
+
+```sh
+blood pkg lock
+blood check
+BLOOD_NO_VERDICT_CACHE=1 blood test --frozen
+blood build rtcviewer.main --frozen -o /tmp/rtcviewer
+```
+
+Pada satu Mac, gunakan direktori privat kosong yang sama untuk `/tmp/rtchost --desktop DIR` dan `/tmp/rtcviewer --desktop DIR 17`. Izinkan perekaman layar untuk Host. Hapus direktori seusai sesi. Signaling desktop v1 memakai offer SDP, salinannya dalam request dan answer SDP. Pesan pilihan v1 di kanal input memakai [1, 1, 17] dan balasan [1, 2, 17]. Versi ini terpisah dari versi pustaka RTC dan mode pengukuran. Jika versi tidak cocok, kembalikan manifes serta lock pasangan yang lulus dan ulangi build.

@@ -96,7 +96,14 @@ priv fn send_capture(mut session: bloodrtc.Session, host: u64, until: u64, fault
         }
         if bloodrtc.poll(mut session, 8)? is .Some(event) {
             if event is .Connected { connected = true }
-            if apply_input(mut choice, event)? is .Some(reply) {
+            let input = match try apply_input(mut choice, event) {
+                .Ok(value) => value,
+                .Err(reason) => {
+                    if event is .Message(_) { std.sys.Stdio.eprintln("Incompatible input: expected choice v1") }
+                    fail reason
+                }
+            }
+            if input is .Some(reply) {
                 if choice.number != 17 && choice.number != 42 { fail .WrongState }
                 if trace.session != 0 { trace.accepted_ns = bloodrtc.Rtc.media_now_ns() }
                 if fault == "close" {

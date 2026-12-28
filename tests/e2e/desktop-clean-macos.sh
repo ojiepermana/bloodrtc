@@ -20,6 +20,8 @@ for tool in blood cmake; do
 done
 mkdir "$build/src"
 cp package.lock workspace.blood "$build/src/"
+mkdir -p "$build/src/tools"
+cp -R tools/probes "$build/src/tools/"
 for package in packages/rtc apps/host-macos apps/viewer-macos; do
     mkdir -p "$build/src/$package"
     cp "$package/"*.blood "$build/src/$package/"

@@ -16,11 +16,17 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-cc -Wall -Werror -fobjc-arc tests/e2e/desktop-access-unit.m -o "$fixture/access-unit" \
-    -framework AppKit -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo -framework VideoToolbox
-"$fixture/access-unit"
-blood build rtchost.main -o "$fixture/host"
-blood build rtcviewer.main -o "$fixture/viewer"
+if [ "$#" = 2 ]; then
+    cp "$1" "$fixture/host"
+    cp "$2" "$fixture/viewer"
+else
+    test "$#" = 0
+    cc -Wall -Werror -fobjc-arc tests/e2e/desktop-access-unit.m -o "$fixture/access-unit" \
+        -framework AppKit -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo -framework VideoToolbox
+    "$fixture/access-unit"
+    blood build rtchost.main -o "$fixture/host"
+    blood build rtcviewer.main -o "$fixture/viewer"
+fi
 
 for name in host viewer; do
     bin="$fixture/$name"
@@ -44,7 +50,9 @@ session() {
     number=$2
     decoder=${3:-}
     dir=$(mktemp -d "$fixture/sdp.XXXXXX")
-    RTC_DESKTOP_TEST="$fault" "$fixture/host" --desktop "$dir" >"$fixture/applied" 2>&1 &
+    host_fault=$fault
+    if [ "$fault" = incompatible ]; then host_fault=; fi
+    RTC_DESKTOP_TEST="$host_fault" "$fixture/host" --desktop "$dir" >"$fixture/applied" 2>&1 &
     host=$!
     RTC_VIEWER_TEST="$decoder" "$fixture/viewer" --desktop "$dir" "$number" >"$fixture/result" 2>"$fixture/log" &
     viewer=$!
@@ -67,6 +75,20 @@ session() {
     wait "$host" || host_status=$?
     host=
     cat "$fixture/applied" "$fixture/log" "$fixture/result"
+    if [ "$fault" = incompatible ]; then
+        test "$host_status" = 1 && test "$viewer_status" = 1 || exit 1
+        test ! -s "$fixture/result"
+        if grep -Eq '^(Host applied |Receipt verified )' "$fixture/applied" "$fixture/log"; then exit 1; fi
+        case "$decoder" in
+            signal)
+                grep -Fxq 'Incompatible signaling: expected desktop SDP v1' "$fixture/applied"
+                test ! -e "$dir/answer"
+                return ;;
+            choice)
+                grep -Fxq 'Incompatible input: expected choice v1' "$fixture/applied"
+                grep -Fxq 'Metal verified 00 marker 2' "$fixture/log" ;;
+        esac
+    fi
     if [ "$fault" = stop-error ]; then
         test "$host_status" = 1
         grep -Fxq 'Capture release failed' "$fixture/applied"
@@ -83,6 +105,7 @@ session() {
         grep -Fxq 'Metal verified 00 marker 1' "$fixture/log"
         grep -Fxq 'Metal verified 00 marker 2' "$fixture/log"
     fi
+    if [ "$fault" = incompatible ]; then return; fi
     if [ "$fault" = close ] || [ "$fault" = deny ]; then
         test "$host_status" = 1
         if [ "$fault" = close ]; then grep -Eq '^Capture stopped after ([2-9]|[1-9][0-9]+) frames$' "$fixture/applied"
@@ -123,7 +146,34 @@ session() {
         echo "Rejected $fault"
     fi
 }
+# Simulate a signaling peer that echoes the offer but answers in an unknown format.
+reject_answer() {
+    dir=$(mktemp -d "$fixture/sdp.XXXXXX")
+    "$fixture/viewer" "$dir" 17 >"$fixture/result" 2>"$fixture/log" &
+    viewer=$!
+    for i in $(seq 1 200); do
+        if [ -f "$dir/offer" ]; then break; fi
+        sleep .025
+    done
+    cp "$dir/offer" "$dir/request"
+    echo 'SIGNAL/2' >"$dir/answer.tmp"
+    mv "$dir/answer.tmp" "$dir/answer"
+    status=0
+    wait "$viewer" || status=$?
+    viewer=
+    test "$status" = 1
+    test ! -s "$fixture/result"
+    grep -Fx 'Incompatible signaling: rejected SDP exchange' "$fixture/log"
+}
 session "" 17
+reject_answer
+session incompatible 17 signal
+session incompatible 17 choice
+if [ "$#" = 2 ]; then
+    session "" 42
+    echo 'PASS 0039 standalone desktop, incompatible signaling and choice, reconnect'
+    exit 0
+fi
 session "" 17 hold
 session late-picture 42
 session wrong-picture 17

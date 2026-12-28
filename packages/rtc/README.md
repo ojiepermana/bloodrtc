@@ -11,7 +11,7 @@ blood run bloodrtc.main
 
 Skrip memeriksa SHA-256 tiga arsip dan memasang header, pustaka statis serta salinan lisensi ke `.rtc-deps` lokal. Siapkan ulang setelah berpindah mesin. Pustaka zlib berasal dari sistem. Skrip tidak memerlukan Python.
 
-Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", allow_ffi: true }` ke `deps`. Berikan layanan `bloodrtc.Rtc` seperti pada [contoh sesi](probe.blood). Aplikasi memanggil `create`, mendaftarkan `defer bloodrtc.release(move session)`, memberi tawaran dan alamat ke `answer`, lalu memanggil `poll` sampai terhubung. Kirim frame terenkode melalui `send_video`. Tunggu kanal input terbuka sebelum memanggil `send_text`. Tutup dengan `close`.
+Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", allow_ffi: true }` ke `deps`. Berikan layanan `bloodrtc.Rtc` seperti pada contoh sesi di bawah. Aplikasi memanggil `create`, mendaftarkan `defer bloodrtc.release(move session)`, memberi tawaran dan alamat ke `answer`, lalu memanggil `poll` sampai terhubung. Kirim frame terenkode melalui `send_video`. Tunggu kanal input terbuka sebelum memanggil `send_text`. Tutup dengan `close`.
 
 ## Lisensi
 
@@ -54,3 +54,15 @@ Contoh klien eksternal tersedia di `scripts/package-test.sh`. Dari akar workspac
 ### Hitungan gambar per sesi
 
 Anda bisa membaca statistik sebelum menutup Receiver. `received` menghitung waktu RTP berbeda ketika perakitan berurutan mencapai gambar, termasuk gambar yang langsung dibuang. Paket yang masih menunggu memakai `queued_timestamps`. Gambar yang seluruh paketnya hilang hanya dapat diketahui dengan mencocokkan catatan pengirim. `completed` menghitung gambar yang berhasil dirakit, `taken` menghitung pengambilan melalui `take_receiver_frame`. Satu gambar lengkap dapat diambil, diganti (`replaced`), habis masa tunggunya (`expired_ready`) atau masih tersedia (`ready`). `expired_ready` termasuk dalam `expired`. Penghitung paket seperti `initial_loss`, `residual_loss` dan `rtx_recovered` memiliki satuan paket. Penutupan membersihkan statistik sesi.
+
+## Revisi Git mandiri pada macOS arm64
+
+Blood 0.0.23 memeriksa hash seluruh isi dependensi. Untuk uji lokal, mulai di repo Git sementara berisi sumber paket ini saja. Jalankan penyiapan dan tes di atas dari cache kosong. Tambahkan hasil build baru ke revisi sementara sebelum aplikasi membuat lock.
+
+```sh
+git add -f .rtc-deps/include .rtc-deps/lib .rtc-deps/licenses
+git commit -m "Prepare local macOS dependency"
+git rev-parse HEAD
+```
+
+Kunci SHA lengkap tersebut pada kedua konsumen dengan `.Git`, `allow_ffi: true` untuk transport dan `caps: [.Stdio]` untuk demo bloodrtc.main. Untuk repo yang menyimpan paket di packages/rtc, tambahkan `path: "packages/rtc"`. Cache hasil fetch harus tetap utuh. Snapshot berisi pustaka khusus mesin uji dan tidak diterbitkan. Untuk kembali ke revisi sebelumnya, pulihkan pasangan package.blood dan package.lock milik konsumen lalu jalankan `blood check` dan ulangi build dengan `--frozen`. Driver uji pengirim berjalan sebagai anggota workspace tersendiri karena hanya aplikasi utama boleh memasang std.sys.Host.

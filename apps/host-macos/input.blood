@@ -60,7 +60,18 @@ priv fn input_session(dir: str, mode: str, fault: str) needs { Bench, Desktop, b
     let session = bloodrtc.create(config, .None)?
     defer bloodrtc.release(move session)
     let offer = std.sys.Fs.read_text("$dir/offer")?
-    let tx = bloodrtc.answer_receiver(mut session, offer, bloodrtc.ipv4("127.0.0.1")?)?
+    if desktop && !offer.starts_with("v=0\r\n") {
+        std.sys.Stdio.eprintln("Incompatible signaling: expected desktop SDP v1")
+        fail .IncompatibleOffer
+    }
+    let ip = bloodrtc.ipv4("127.0.0.1")?
+    let tx = match try bloodrtc.answer_receiver(mut session, offer, ip) {
+        .Ok(exchange) => exchange,
+        .Err(reason) => {
+            std.sys.Stdio.eprintln("Rejected signaling: invalid or unsupported offer")
+            fail reason
+        }
+    }
     std.sys.write_text("$dir/request", offer)?
     std.sys.write_text("$dir/answer.tmp", bloodrtc.receiver_answer(tx))?
     std.sys.Fs.rename("$dir/answer.tmp", "$dir/answer")?
