@@ -115,7 +115,7 @@ test "0028 AC-4 0036 AC-1 even bound malformed replies fail atomically before a 
             assert !r.session.negotiated.video.enabled && r.session.sctp_port == 0 && r.session.client == 0
         }
         let missing = ok.split("m=application")[0].clone()
-        assert (try validate_receiver_answer(missing)).is_err()
+        assert (try validate_receiver_answer(missing, r.profile)).is_err()
         let _ = apply_receiver_answer(mut r, tx, ok)?
         assert r.applied
     }
@@ -155,5 +155,25 @@ test "0036 AC-1 AC-4 the canonical 0035 answer leaves PLI enabled with no repair
         assert losses.initial_loss == 1 && losses.residual_loss == 1 && losses.rtx_recovered == 0
         assert deliver_sample(mut r, s, protected_sample(s, 4, s.ssrc, 224)?)? == 3
         assert take_receiver_frame(mut r) is .Some(frame) && frame.keyframe
+    }
+}
+
+test "0038 AC-1 level 4.2 is opt-in and rejects a level 3.1 answer before retry" {
+    provide { Rtc } {
+        let ip = ipv4("127.0.0.1")?
+        let r = create_receiver_1080p60(ip)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = receiver_offer(r)
+        assert offer.contains("profile-level-id=42e02a")
+        let pair = answer_receiver(mut s, offer, ip)?
+        let ok = receiver_answer(pair)
+        let changed = ok.replace("42e02a", "42e01f")
+        let wrong = import_receiver_exchange(offer, changed)
+        assert (try apply_receiver_answer(mut r, wrong, changed)) is .Err(.IncompatibleOffer)
+        let negotiated = apply_receiver_answer(mut r, pair, ok)?
+        assert negotiated.video.profile_level_id == .Some("42e02a")
+        assert negotiated.video.fmtp == s.negotiated.video.fmtp
     }
 }

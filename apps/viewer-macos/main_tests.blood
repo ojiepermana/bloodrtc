@@ -129,3 +129,18 @@ test "0033 AC-2 distinguish a moving marker from missing or duplicated white cel
     assert !marked_grid(pixels, 12, 8, image, 1.0, 0, 1)
     assert !marked_grid(pixels, 12, 8, image, 1.0, 0, 2)
 }
+
+test "0038 AC-3 reject unrelated or duplicate benchmark ACKs without changing the receipt time" {
+    let inputs: Vec<Sent> = []
+    assert !acknowledge([2u8, 2, 1, 17], mut inputs, 100)
+    inputs.push(Sent { id: 1, sent_ns: 110 })
+    assert acknowledge([2u8, 2, 1, 17], mut inputs, 120)
+    assert !acknowledge([2u8, 2, 1, 17], mut inputs, 130)
+    inputs.push(Sent { id: 2, sent_ns: 200 })
+    for bad in ["", "020202", "0202022a00", "0102022a", "0201022a", "02020111", "02020311", "02020211"] {
+        assert !acknowledge(std.enc.hex_decode_vec(bad)?, mut inputs, 210)
+        assert inputs[0].ack_ns == 120 && inputs[1].ack_ns == 0
+    }
+    assert acknowledge([2u8, 2, 2, 42], mut inputs, 220)
+    assert inputs[1].ack_ns == 220
+}

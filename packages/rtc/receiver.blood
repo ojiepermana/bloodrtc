@@ -4,6 +4,7 @@ namespace bloodrtc
 pub linear struct Receiver {
     priv session: Session
     priv offer: str
+    priv profile: str
     priv applied: bool = false
 }
 
@@ -14,20 +15,20 @@ pub struct ReceiverExchange {
     priv response: str
 }
 
-priv fn receiver_video(repair: bool) -> Video {
+priv fn receiver_video(repair: bool, profile: str) -> Video {
     Video { enabled: true, fb_nack_pli: true, fb_nack: repair, rtx_pt: if repair { .Some(97) } else { .None },
-        mid: "v", pt: 96, profile_level_id: .Some("42e01f"),
-        fmtp: "packetization-mode=1;profile-level-id=42e01f" }
+        mid: "v", pt: 96, profile_level_id: .Some(profile.clone()),
+        fmtp: "packetization-mode=1;profile-level-id=$profile" }
 }
 
 // Canonical two-section profile for the Blood pair. Only the sender has
 // an SSRC. Reconstructing the whole answer also checks c= and duplicates
 // that the more permissive browser offer parser intentionally ignores.
-priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source: Option<u32>, repair: Option<u32>) -> str {
+priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source: Option<u32>, repair: Option<u32>, profile: str) -> str {
     let sending = source.is_some()
     let version = if sending { 2u64 } else { 1u64 }
     let role = if sending { "passive" } else { "actpass" }
-    let video = receiver_video(!sending || repair.is_some())
+    let video = receiver_video(!sending || repair.is_some(), profile)
     let text = "v=0\r\no=- $origin $version IN IP4 $ip\r\ns=-\r\nt=0 0\r\na=group:BUNDLE v d\r\n"
     if sending { text.push("a=msid-semantic: WMS bloodrtc\r\n") }
     let security = "a=ice-ufrag:${identity.ufrag}\r\na=ice-pwd:${identity.password}\r\na=fingerprint:sha-256 ${fingerprint(identity.digest)}\r\na=setup:$role\r\n"
@@ -47,12 +48,21 @@ priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source
 }
 
 pub fn create_receiver(ip: IpAddress) -> Receiver needs { Rtc } fails { RtcError } {
+    receiver_with_profile(ip, "42e01f")?
+}
+
+/// Offer H.264 Constrained Baseline level 4.2 for a decoder supporting 1080p60.
+pub fn create_receiver_1080p60(ip: IpAddress) -> Receiver needs { Rtc } fails { RtcError } {
+    receiver_with_profile(ip, "42e02a")?
+}
+
+priv fn receiver_with_profile(ip: IpAddress, profile: str) -> Receiver needs { Rtc } fails { RtcError } {
     if !usable(ip, false) { fail .NoAddress }
     let address = address_text(ip)?
     let s = create(Config {}, .None)?
     s.input = .Idle
-    let offer = receiver_sdp(s.origin, address, s.port, s.local, .None, .None)
-    Receiver { session: move s, offer }
+    let offer = receiver_sdp(s.origin, address, s.port, s.local, .None, .None, profile)
+    Receiver { session: move s, offer, profile: profile.clone() }
 }
 
 pub fn release_receiver(move r: Receiver) needs { Rtc } {
@@ -76,7 +86,7 @@ pub fn import_receiver_exchange(request: str, response: str) -> ReceiverExchange
 
 pub fn receiver_answer(exchange: ReceiverExchange) -> str { exchange.response.clone() }
 
-priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint, u32, Option<u32>) needs { Rtc } fails { RtcError } {
+priv fn validate_receiver_answer(text: str, profile: str) -> (Identity, Endpoint, u32, Option<u32>) needs { Rtc } fails { RtcError } {
     let parts = parse_sections(text)?
     if parts.len() != 3 || parts[1].port == 0 { fail .IncompatibleOffer }
     let (remote, _) = credentials(parts[0], parts[1], 0)?
@@ -104,7 +114,7 @@ priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint, u32, Option<
     if origin == 0 || origin > 0x7fffffffffffffff || primary == 0 || primary > 4294967295 ||
         repair == .Some(primary.to_u32()) { fail .IncompatibleOffer }
     let port = parts[1].port
-    if text != receiver_sdp(origin, fields[5], port, remote, .Some(primary.to_u32()), repair) { fail .IncompatibleOffer }
+    if text != receiver_sdp(origin, fields[5], port, remote, .Some(primary.to_u32()), repair, profile) { fail .IncompatibleOffer }
     (remote, Endpoint { ip, port }, primary.to_u32(), repair)
 }
 
@@ -112,8 +122,8 @@ pub fn apply_receiver_answer(mut r: Receiver, exchange: ReceiverExchange, text: 
     live(r.session)?
     if r.applied { fail .WrongState }
     if exchange.request != r.offer || exchange.response != text { fail .IncompatibleOffer }
-    let (remote, peer, source, repair) = validate_receiver_answer(text)?
-    let result = Negotiated { video: receiver_video(repair.is_some()), has_application: true, peer_max_message_size: .Some(262144) }
+    let (remote, peer, source, repair) = validate_receiver_answer(text, r.profile)?
+    let result = Negotiated { video: receiver_video(repair.is_some(), r.profile), has_application: true, peer_max_message_size: .Some(262144) }
     r.session.receiver_ssrc = .Some(source)
     r.session.receiver_rtx_ssrc = repair
     r.session.remote = remote

@@ -1,0 +1,245 @@
+namespace benchmark
+
+@derive(std.Json)
+priv struct Source { marker: u64, source_ns: u64 }
+@derive(std.Json)
+priv struct Capture { marker: u64, choice: u64, capture_ns: u64, rtp: u64 }
+@derive(std.Json)
+priv struct Applied { id: u64, accepted_ns: u64, applied_ns: u64 }
+@derive(std.Json)
+priv struct Host {
+    session: u64, ok: bool, width: u64, height: u64, bytes: u64
+    sources: Vec<Source>, frames: Vec<Capture>, inputs: Vec<Applied>
+}
+@derive(std.Json)
+priv struct Frame { marker: u64, choice: u64, rtp: u64, gpu_ns: u64, duration_ns: u64 }
+@derive(std.Json)
+priv struct Observation { marker: u64, choice: u64, observed_ns: u64 }
+@derive(std.Json)
+priv struct Input { id: u64, sent_ns: u64, ack_ns: u64 }
+@derive(std.Json)
+priv struct Viewer {
+    session: u64, ok: bool, control: bool, width: u64, height: u64
+    frames: Vec<Frame>, observations: Vec<Observation>, inputs: Vec<Input>
+}
+
+@derive(std.Json)
+priv struct Distribution { n: u64, median: Option<u64> = .None, p95: Option<u64> = .None }
+
+priv fn distribution(move values: Vec<u64>) -> Distribution {
+    let n = values.len()
+    if n == 0 { return Distribution { n } }
+    values.sort()
+    Distribution { n, median: .Some(values[(n-1)/2]), p95: .Some(values[n-1-n/20]) }
+}
+
+@derive(std.Json)
+priv struct Counts {
+    warmup: u64 = 0, stable: u64 = 0, tail: u64 = 0, total: u64 = 0
+    repeats: u64 = 0, invalid: u64 = 0, stable_span_ns: u64 = 0
+    missing_stable: Vec<u64> = []
+}
+
+priv struct Series {
+    at: Vec<u64>
+    choices: Vec<u64>
+    last: u64 = 0
+    counts: Counts = Counts {}
+}
+
+priv fn series() -> Series {
+    Series { at: Vec.filled<u64>(1081, 0), choices: Vec.filled<u64>(1081, 0) }
+}
+
+// A held picture can be sampled repeatedly. Only the first observation counts.
+// Keep the first timestamp even on failure so gaps remain visible in the report.
+priv fn record(mut s: Series, marker: u64, choice: u64, at: u64) {
+    if marker == 0 && s.last == 0 { return }
+    if marker == 0 || marker > 1080 || choice > 18 || at == 0 || marker < s.last ||
+        at <= s.at[s.last] || choice < s.choices[s.last] {
+        s.counts.invalid += 1
+        return
+    }
+    if marker == s.last {
+        if choice != s.choices[marker] { s.counts.invalid += 1 }
+        s.counts.repeats += 1
+        return
+    }
+    s.last = marker
+    s.at[marker] = at
+    s.choices[marker] = choice
+    s.counts.total += 1
+    if marker <= 180 { s.counts.warmup += 1 }
+    else if marker <= 1020 { s.counts.stable += 1 }
+    else { s.counts.tail += 1 }
+}
+
+priv fn counts(s: Series) -> Counts {
+    let c = s.counts.clone()
+    for i in 181..1021 {
+        if s.at[i] == 0 { c.missing_stable.push(i) }
+    }
+    if s.at[181] != 0 && s.at[1020] > s.at[181] { c.stable_span_ns = s.at[1020] - s.at[181] }
+    c
+}
+
+// 840 samples span 839 intervals. Allow one display interval at either boundary.
+priv fn stable(c: Counts) -> bool {
+    c.stable == 840 && c.invalid == 0 && c.stable_span_ns >= 13966666666 && c.stable_span_ns <= 14000000000
+}
+
+@derive(std.Json)
+priv struct Cost {
+    isolated: bool, rebound: bool
+    host_seconds: f64, viewer_seconds: f64, host_cpu_seconds: f64, viewer_cpu_seconds: f64
+    baseline: Vec<u64>, active: Vec<u64>, host_exit: u64, viewer_exit: u64
+}
+
+@derive(std.Json)
+priv struct Report {
+    session: u64, control: bool, revision: str, machine: str
+    method: str = "sck-h264-metal-60-v1", load: str = "1920x1080-60-loopback", seed: u64 = 1
+    source: Counts, capture: Counts, gpu: Counts, window: Option<Counts>
+    capture_gpu_ns: Distribution, capture_window_ns: Distribution, source_window_ns: Distribution
+    command_ns: Distribution, rtt_ns: Distribution, visual_ns: Distribution
+    host_cpu_pct: f64, viewer_cpu_pct: f64, system_gpu_before_pct: Distribution, system_gpu_pct: Distribution
+    isolated: bool, rebound: bool, bytes: u64
+    host_seconds: f64, viewer_seconds: f64, host_exit: u64, viewer_exit: u64, video_bps: f64
+    failures: Vec<str>
+}
+
+priv fn analyze(h: Host, v: Viewer, cost: Cost, control: bool, revision: str, machine: str) -> Report {
+    let failures: Vec<str> = []
+    if !cost.isolated || !cost.rebound { failures.push("process or UDP isolation") }
+    if !h.ok || !v.ok || cost.host_exit != 0 || cost.viewer_exit != 0 { failures.push("session or shutdown failed") }
+    if h.session == 0 || h.session != v.session || v.control != control { failures.push("session mismatch") }
+    if h.width != 1920 || v.width != 1920 || h.height != 1080 || v.height != 1080 { failures.push("dimensions") }
+    if cost.baseline.is_empty() || cost.active.is_empty() || cost.host_seconds <= 0.0 || cost.viewer_seconds <= 0.0 ||
+        cost.host_cpu_seconds <= 0.0 || cost.viewer_cpu_seconds <= 0.0 || h.bytes == 0 { failures.push("missing cost") }
+    let src = series()
+    let cap = series()
+    let gpu = series()
+    let win = series()
+    let times = Map.new<u64, u64>()
+    let commands: Vec<u64> = []
+    let to_gpu: Vec<u64> = []
+    let to_window: Vec<u64> = []
+    let from_source: Vec<u64> = []
+    for s in h.sources { record(mut src, s.marker, 0, s.source_ns) }
+    let previous = 0u64
+    for i in 0..h.frames.len() {
+        let f = h.frames[i]
+        if f.rtp <= previous { cap.counts.invalid += 1 }
+        previous = f.rtp
+        times.insert(f.rtp, i)
+        record(mut cap, f.marker, f.choice, f.capture_ns)
+    }
+    for f in v.frames {
+        if f.marker == 0 { continue }
+        let .Some(index) = times.remove(f.rtp) else { gpu.counts.invalid += 1; continue }
+        let c = h.frames[index]
+        if f.marker != c.marker || f.choice != c.choice || f.gpu_ns <= c.capture_ns ||
+            f.duration_ns == 0 || f.duration_ns > f.gpu_ns - c.capture_ns {
+            gpu.counts.invalid += 1
+            continue
+        }
+        record(mut gpu, f.marker, f.choice, f.gpu_ns)
+        if f.marker >= 181 && f.marker <= 1020 {
+            commands.push(f.duration_ns)
+            to_gpu.push(f.gpu_ns - c.capture_ns)
+        }
+    }
+    for o in v.observations {
+        record(mut win, o.marker, o.choice, o.observed_ns)
+    }
+    for m in 1..1081 {
+        if cap.at[m] != 0 && (src.at[m] == 0 || cap.at[m] < src.at[m]) { cap.counts.invalid += 1 }
+        if win.at[m] == 0 { continue }
+        if gpu.at[m] == 0 || win.choices[m] != gpu.choices[m] || win.at[m] < cap.at[m] || win.at[m] < src.at[m] {
+            win.counts.invalid += 1
+            continue
+        }
+        if m >= 181 && m <= 1020 {
+            to_window.push(win.at[m] - cap.at[m])
+            from_source.push(win.at[m] - src.at[m])
+        }
+    }
+    let source = counts(src)
+    let capture = counts(cap)
+    let completed = counts(gpu)
+    let window = counts(win)
+    if source.total != 1080 || source.repeats != 0 || !stable(source) { failures.push("source cadence or count") }
+    if !stable(capture) { failures.push("capture cadence or count") }
+    if !stable(completed) { failures.push("GPU cadence or count") }
+    if control {
+        if !v.observations.is_empty() { failures.push("control observer active") }
+    } else if !stable(window) { failures.push("window cadence or count") }
+    let rtt: Vec<u64> = []
+    let visual: Vec<u64> = []
+    let last = 0u64
+    if h.inputs.len() != 18 || v.inputs.len() != 18 { failures.push("input count") }
+    for i in 0..std.num.min(h.inputs.len(), v.inputs.len()) {
+        let a = h.inputs[i]
+        let b = v.inputs[i]
+        if b.id != i+1 || a.id != b.id || b.sent_ns <= last || a.accepted_ns < b.sent_ns ||
+            a.applied_ns < a.accepted_ns || b.ack_ns < a.accepted_ns ||
+            (last != 0 && (b.sent_ns-last < 950000000 || b.sent_ns-last > 1050000000)) {
+            failures.push("invalid input ${i+1}")
+            continue
+        }
+        last = b.sent_ns
+        rtt.push(b.ack_ns - b.sent_ns)
+        for m in 1..1081 {
+            let choice = if control { gpu.choices[m] } else { win.choices[m] }
+            if choice != b.id { continue }
+            let seen = if control { gpu.at[m] } else { win.at[m] }
+            if cap.at[m] >= a.applied_ns && seen >= cap.at[m] { visual.push(seen - b.sent_ns) }
+            break
+        }
+    }
+    if visual.len() != 18 { failures.push("missing visual changes") }
+    Report {
+        session: h.session, control, revision: revision.clone(), machine: machine.clone(),
+        source, capture, gpu: completed, window: if control { .None } else { .Some(window) },
+        capture_gpu_ns: distribution(move to_gpu), capture_window_ns: distribution(move to_window),
+        source_window_ns: distribution(move from_source), command_ns: distribution(move commands),
+        rtt_ns: distribution(move rtt), visual_ns: distribution(move visual),
+        host_cpu_pct: percent(cost.host_cpu_seconds, cost.host_seconds),
+        viewer_cpu_pct: percent(cost.viewer_cpu_seconds, cost.viewer_seconds),
+        system_gpu_before_pct: distribution(cost.baseline.clone()), system_gpu_pct: distribution(cost.active.clone()),
+        host_seconds: cost.host_seconds, viewer_seconds: cost.viewer_seconds,
+        isolated: cost.isolated, rebound: cost.rebound, bytes: h.bytes,
+        host_exit: cost.host_exit, viewer_exit: cost.viewer_exit,
+        video_bps: if cost.host_seconds > 0.0 { h.bytes.to_f64()*8.0/cost.host_seconds } else { 0.0 },
+        failures
+    }
+}
+
+priv fn percent(cpu: f64, elapsed: f64) -> f64 {
+    if elapsed > 0.0 { 100.0*cpu/elapsed } else { 0.0 }
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    if args.len() != 7 { return 1 }
+    let h: Option<Host> = try std.json.decode<Host>(std.sys.Fs.read_text(args[0])?)
+    let v: Option<Viewer> = try std.json.decode<Viewer>(std.sys.Fs.read_text(args[1])?)
+    let cost = std.json.decode<Cost>(std.sys.Fs.read_text(args[2])?)?
+    let control = args[3] == "1"
+    let id = std.num.parse_u64(args[6]) ?? 0
+    let producer = h ?? Host { session: id, ok: false, width: 0, height: 0, bytes: 0, sources: [], frames: [], inputs: [] }
+    let consumer = v ?? Viewer { session: id, ok: false, control, width: 0, height: 0, frames: [], observations: [], inputs: [] }
+    let result = analyze(producer, consumer, cost, control, args[4], args[5])
+    if producer.session != id { result.failures.push("unexpected session") }
+    if h.is_none() { result.failures.push("missing or malformed Host trace") }
+    if v.is_none() { result.failures.push("missing or malformed Viewer trace") }
+    std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
+    if result.failures.is_empty() { 0 } else { 1 }
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try { run(std.os.args())? }
+        catch { _ => { std.sys.Stdio.eprintln("Missing or malformed benchmark trace"); 1 } }
+    }
+}

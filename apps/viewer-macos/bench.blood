@@ -1,0 +1,139 @@
+namespace rtcviewer
+
+priv extern service Bench {
+    fn open(control: u8) -> u64 = "viewer_bench_open"
+    fn tick(viewer: u64) -> i32 = "viewer_bench_tick"
+    fn submit(viewer: u64, sps: [u8], pps: [u8], slices: [u8]) -> i32 = "viewer_bench_submit"
+    fn present(viewer: u64, mut sample: [u64]) -> i32 = "viewer_bench_present"
+    fn read(viewer: u64, mut sample: [u64]) -> i32 = "viewer_bench_read"
+    fn close(viewer: u64) -> i32 = "viewer_bench_close"
+}
+
+@derive(std.Json)
+priv struct Rendered { marker: u64, choice: u64, rtp: u64, gpu_ns: u64, duration_ns: u64 }
+@derive(std.Json)
+priv struct Observation { marker: u64, choice: u64, observed_ns: u64 }
+@derive(std.Json)
+priv struct Sent { id: u64, sent_ns: u64, ack_ns: u64 = 0 }
+@derive(std.Json)
+priv struct BenchViewer {
+    session: u64, control: bool, ok: bool = false, width: u64 = 0, height: u64 = 0
+    frames: Vec<Rendered> = [], observations: Vec<Observation> = [], inputs: Vec<Sent> = []
+}
+
+priv fn number(id: u64) -> u8 { if id % 2 == 1 { 17 } else { 42 } }
+
+priv fn acknowledge(data: [u8], mut inputs: Vec<Sent>, at: u64) -> bool {
+    let id = inputs.len()
+    if id == 0 || data.len() != 4 || data[0] != 2 || data[1] != 2 ||
+        data[2].to_u64() != id || data[3] != number(id) || inputs[id-1].ack_ns != 0 { return false }
+    inputs[id-1].ack_ns = at
+    true
+}
+
+priv fn decode_sample(view: u64, frame: bloodrtc.ReceivedFrame) needs { Bench } fails { bloodrtc.RtcError } {
+    let data = frame.data.view_of()
+    if !frame.keyframe || data.len > 262144 { fail .InvalidFrame }
+    let .Some(pps) = nal_end(data, 0, 7) else { fail .InvalidFrame }
+    let .Some(idr) = nal_end(data, pps, 8) else { fail .InvalidFrame }
+    if Bench.submit(view, data[4..pps], data[pps+4..idr], data[idr..]) != 1 { fail .InvalidFrame }
+}
+
+priv fn consume(mut viewer: bloodrtc.Receiver, view: u64, until: u64, mut trace: BenchViewer)
+    needs { Bench, bloodrtc.Rtc, std.sys.Stdio } fails { bloodrtc.RtcError } {
+    let opened = false
+    let first = 0u64
+    let finish = 0u64
+    let stamps: Vec<u64> = []
+    let fields = Vec.filled<u64>(4, 0)
+    while bloodrtc.Rtc.now() < until {
+        if bloodrtc.poll_receiver(mut viewer, 1)? is .Some(event) {
+            match event {
+                .Connected => { bloodrtc.open_receiver_input(mut viewer)? }
+                .ChannelOpened(label) => {
+                    if opened || label != "input" { fail .WrongState }
+                    opened = true
+                }
+                .Message(data) => {
+                    if !acknowledge(data, mut trace.inputs, bloodrtc.Rtc.media_now_ns()) { fail .WrongState }
+                }
+                .Disconnected(_) => { fail .Closed }
+                _ => {}
+            }
+        }
+        if bloodrtc.take_receiver_frame(mut viewer) is .Some(frame) {
+            decode_sample(view, frame)?
+            stamps.push(frame.timestamp_90khz.to_u64())
+        }
+        let tick = Bench.tick(view)
+        if tick < 0 { fail .Io }
+        // Four decoded pictures absorb short transport bursts. Drain on the tail.
+        let pending = stamps.len() - trace.frames.len()
+        // Warmup losses make the frame count an unreliable tail indicator.
+        let draining = !trace.frames.is_empty() && trace.frames[trace.frames.len()-1].marker >= 1060
+        if tick > 0 && (pending >= 4 || (pending != 0 && draining)) {
+            if Bench.present(view, mut fields) != 1 { fail .InvalidFrame }
+            let marker = fields[0]
+            trace.frames.push(Rendered { marker, choice: fields[1], rtp: stamps[trace.frames.len()],
+                gpu_ns: fields[2], duration_ns: fields[3] })
+            if marker != 0 && first == 0 { first = bloodrtc.Rtc.media_now_ns() }
+            if marker == 1080 && finish == 0 { finish = bloodrtc.Rtc.now() + 200 }
+        }
+        let count = trace.inputs.len()
+        let now = bloodrtc.Rtc.media_now_ns()
+        if opened && first != 0 && count < 18 && now >= first + count*1000000000 {
+            if count > 0 && trace.inputs[count-1].ack_ns == 0 { fail .NotReady }
+            let id = count+1
+            bloodrtc.send_receiver_binary(mut viewer, [2u8, 1, id.to_u8(), number(id)])?
+            trace.inputs.push(Sent { id, sent_ns: now })
+        }
+        if !trace.control {
+            while Bench.read(view, mut fields) > 0 {
+                trace.observations.push(Observation { marker: fields[0], choice: fields[1], observed_ns: fields[2] })
+            }
+        }
+        if finish != 0 && bloodrtc.Rtc.now() >= finish {
+            if bloodrtc.close_receiver(mut viewer) != .Complete || count != 18 || trace.inputs[17].ack_ns == 0 {
+                fail .WrongState
+            }
+            return
+        }
+    }
+    fail .NotReady
+}
+
+priv fn play_bench(dir: str, mut trace: BenchViewer)
+    needs { Bench, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, ui.WindowHost }
+    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let viewer = bloodrtc.create_receiver_1080p60(bloodrtc.ipv4("127.0.0.1")?)?
+    defer bloodrtc.release_receiver(move viewer)
+    let until = bloodrtc.Rtc.now()+30000
+    let window = ui.Window.open(960.0, 540.0, "BloodRTC Benchmark", .Dark, .FloatingPanel {})
+    if !window.is_open() { fail .Io }
+    defer window.close()
+    let size = window.pixel_size()
+    trace.width = size.w.to_u64()
+    trace.height = size.h.to_u64()
+    if trace.width != 1920 || trace.height != 1080 { fail .Io }
+    let view = Bench.open(if trace.control { 1 } else { 0 })
+    if view == 0 { fail .Io }
+    let result: Option<()> = try {
+        connect(mut viewer, dir, until)?
+        consume(mut viewer, view, until, mut trace)?
+    }
+    if Bench.close(view) != 1 || !result.is_some() { fail .WrongState }
+}
+
+priv fn benchmark(dir: str)
+    needs { Bench, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Stdio, ui.WindowHost }
+    fails { std.sys.IoError, bloodrtc.RtcError } {
+    let parsed: Option<u64> = try std.num.parse_u64(std.sys.Env.var("RTC_MEASURE_SESSION") ?? "")
+    let .Some(session) = parsed else { fail .WrongState }
+    let control = std.sys.Env.var("RTC_BENCH_CONTROL") ?? ""
+    if session == 0 || (control != "0" && control != "1") { fail .WrongState }
+    let trace = BenchViewer { session, control: control == "1" }
+    let result: Option<()> = try play_bench(dir, mut trace)
+    trace.ok = result.is_some()
+    std.sys.Stdio.write_out("${std.json.encode(trace)}\n")?
+    if !trace.ok { fail .WrongState }
+}

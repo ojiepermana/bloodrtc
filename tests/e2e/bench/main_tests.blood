@@ -1,0 +1,69 @@
+namespace benchmark
+
+priv fn fixture() -> (Host, Viewer, Cost) {
+    let h = Host { session: 9, ok: true, width: 1920, height: 1080, bytes: 9000000,
+        sources: [], frames: [], inputs: [] }
+    let v = Viewer { session: 9, ok: true, control: false, width: 1920, height: 1080,
+        frames: [], observations: [], inputs: [] }
+    for i in 1..19 {
+        let t = i*1000000000
+        h.inputs.push(Applied { id: i, accepted_ns: t+100, applied_ns: t+200 })
+        v.inputs.push(Input { id: i, sent_ns: t, ack_ns: t+300 })
+    }
+    for m in 1..1081 {
+        let t = 1000000000 + (m-1)*1000000000/60
+        let id = (m-1)/60+1
+        h.sources.push(Source { marker: m, source_ns: t+300 })
+        h.frames.push(Capture { marker: m, choice: id, capture_ns: t+400, rtp: m*1500 })
+        v.frames.push(Frame { marker: m, choice: id, rtp: m*1500, gpu_ns: t+800, duration_ns: 200 })
+        v.observations.push(Observation { marker: m, choice: id, observed_ns: t+1000 })
+    }
+    (h, v, Cost { isolated: true, rebound: true, host_seconds: 20.0, viewer_seconds: 20.0, host_cpu_seconds: 5.0,
+        viewer_cpu_seconds: 21.0, baseline: [5], active: [10, 20], host_exit: 0, viewer_exit: 0 })
+}
+
+test "0038 AC-2 AC-4 full sequence and nearest rank latencies with one core CPU" {
+    let (h,v,c) = fixture()
+    let r = analyze(h,v,c,false,"rev","mac")
+    assert r.failures.is_empty()
+    assert r.gpu.stable == 840 && r.gpu.warmup == 180 && r.gpu.tail == 60
+    assert r.capture_gpu_ns.n == 840 && r.capture_gpu_ns.median == .Some(400)
+    assert r.source_window_ns.p95 == .Some(700) && r.capture_window_ns.median == .Some(600)
+    assert r.rtt_ns.median == .Some(300) && r.visual_ns.p95 == .Some(1000)
+    assert r.viewer_cpu_pct == 105.0 && r.video_bps == 3600000.0
+    assert distribution([8,1,5,3]).median == .Some(3)
+    assert distribution([]).p95.is_none()
+}
+
+test "0038 AC-2 AC-3 no interpolation across a gap or acknowledgement without a visible change" {
+    let (h,v,c) = fixture()
+    v.observations[500] = v.observations[499].clone()
+    let r = analyze(h,v,c,false,"rev","mac")
+    let .Some(w) = r.window else { assert false; return }
+    assert w.stable == 839 && w.missing_stable == [501u64] && !r.failures.is_empty()
+    v.observations.clear()
+    let lost = analyze(h,v,c,false,"rev","mac")
+    assert lost.visual_ns.n == 0 && lost.rtt_ns.n == 18 && !lost.failures.is_empty()
+    v.control = true
+    assert analyze(h,v,c,true,"rev","mac").failures.is_empty()
+    v.inputs[4].ack_ns = 0
+    assert !analyze(h,v,c,true,"rev","mac").failures.is_empty()
+}
+
+test "0038 AC-2 AC-5 reject late, reordered, unrelated or incomplete GPU and window evidence" {
+    let (h,v,c) = fixture()
+    v.observations[1019].observed_ns += 30000000
+    assert !analyze(h,v,c,false,"rev","mac").failures.is_empty()
+    v.observations[1019].observed_ns -= 30000000
+    v.observations[810].marker = 800
+    assert !analyze(h,v,c,false,"rev","mac").failures.is_empty()
+    v.observations[810].marker = 811
+    v.frames[500].rtp += 1
+    assert !analyze(h,v,c,false,"rev","mac").failures.is_empty()
+    v.frames[500].rtp -= 1
+    v.frames[500].duration_ns = 0
+    assert !analyze(h,v,c,false,"rev","mac").failures.is_empty()
+    v.frames[500].duration_ns = 200
+    c.host_exit = 1
+    assert !analyze(h,v,c,false,"rev","mac").failures.is_empty()
+}

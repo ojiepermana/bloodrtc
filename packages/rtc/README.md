@@ -27,7 +27,7 @@ Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", a
 
 Pakai alamat IPv4 yang dapat dijangkau kedua pemilik. Untuk dua proses pada satu Mac, gunakan `ipv4("127.0.0.1")`. Setiap proses menyediakan layanan `bloodrtc.Rtc` dan menjalankan satu loop I/O.
 
-1. Buat `viewer` dengan `create_receiver(ip)` dan daftarkan `defer bloodrtc.release_receiver(move viewer)`. Kirim teks lengkap `receiver_offer(viewer)` ke pengirim.
+1. Buat `viewer` dengan `create_receiver(ip)` untuk H.264 level 3.1 atau `create_receiver_1080p60(ip)` bila dekoder mendukung Constrained Baseline level 4.2. Daftarkan `defer bloodrtc.release_receiver(move viewer)`. Kirim teks lengkap `receiver_offer(viewer)` ke pengirim.
 2. Pada sesi pengirim baru, panggil `answer_receiver(mut sender, offer, ip)` dan jalankan `poll`. Kembalikan tawaran asli yang diterima bersama jawaban lengkap `receiver_answer(tx)` melalui signaling tepercaya. Aplikasi menjamin asal dan keutuhan keduanya. Jaga kerahasiaan SDP karena memuat kredensial ICE.
 3. Di proses penerima, buat `tx` dengan `import_receiver_exchange(request, response)` memakai kedua teks yang dikembalikan pengirim. Dalam satu proses, gunakan transaksi langsung dari `answer_receiver`. Panggil `apply_receiver_answer(mut viewer, tx, receiver_answer(tx))`. Tawaran harus sama dengan tawaran tertunda. Jawaban yang sah hanya dapat diterapkan sekali dan fase masih `Bound`.
 4. Panggil `start_receiver(mut viewer)` sekali. Jalankan `poll_receiver(mut viewer, 10)` terus, termasuk saat media diam. Periksa fase dengan `receiver_phase(viewer)`. Peristiwa `Connected` menandakan persetujuan aktif, identitas DTLS terverifikasi dan proteksi media siap.

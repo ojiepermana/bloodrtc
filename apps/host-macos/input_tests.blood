@@ -27,3 +27,14 @@ test "0030 AC-4 apply one valid selection and acknowledge the applied value" {
         assert choice.number == n
     }
 }
+
+test "0038 AC-3 benchmark requests require the next ID and its exact choice" {
+    assert accept_choice([2u8, 1, 1, 17], 1)
+    assert accept_choice([2u8, 1, 2, 42], 2)
+    assert accept_choice([2u8, 1, 18, 42], 18)
+    assert !accept_choice([2u8, 1, 0, 42], 0)
+    assert !accept_choice([2u8, 1, 19, 17], 19)
+    for bad in ["", "020102", "0201022a00", "0101022a", "0202022a", "02010111", "02010311", "02010211"] {
+        assert !accept_choice(std.enc.hex_decode_vec(bad)?, 2)
+    }
+}

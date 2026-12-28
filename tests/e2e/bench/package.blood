@@ -1,0 +1,1 @@
+Package { name: "benchmark", entry: "benchmark.main" }
