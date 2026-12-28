@@ -68,6 +68,9 @@ function pairedRuns(n) {
     const mac = {os:'macOS',kernel:'27.3',arch:'arm64',cpu:'test'}
     const config = {evidence:'browser',seed:26,peer:{...mac,chrome:'161'},
       sender:{...mac,blood:'test',build:'release',dtls:'OpenSSL 3.5.10',srtp:'libSRTP 2.8.3',ipv6:false},
+      method:'IPv4 loopback UDP Node '+process.version+' / ps time,rss Blood PID / rVFC RTP / 0023',
+      load:{video:'1280x720 H264 baseline all IDR',fps:25,encodedBps:8000000,mtu:1200,
+        opus:'20 ms 64 kbps',ping:'uint32 every 1000 ms, browser to Blood echo',sessions:1,media:'ab'.repeat(32)},
       networks:list(4,()=>({loss:0}))}
     const run = fixture()
     for (const interval of run.intervals) interval.network = {loss:0}
@@ -85,6 +88,30 @@ test('AC1: reject incomplete or inconsistent measurement environments',()=>{
   const rows = pairedRuns(2)
   rows[1].config.sender.dtls = 'OpenSSL 3.5.11'
   assert.throws(()=>compare(rows),/confounding/)
+})
+
+for (const key of ['method','load','seed']) {
+  test('AC1, AC4: reject pairs missing '+key+' on both sides',()=>{
+    const rows = pairedRuns(2)
+    for (const r of rows) delete r.config[key]
+    assert.throws(()=>compare(rows),new RegExp(key))
+  })
+}
+
+test('AC1, AC4: validate method, workload and seed before pairing',()=>{
+  const rows = pairedRuns(2)
+  for (const r of rows) r.config.seed = 0
+  assert.deepEqual(compare(rows).pairs,[[0,1]])
+  for (const [key,value] of [['method','  '],['seed',-1],['seed',2**32],['seed',1.5],['seed','26'],
+    ['video',''],['opus',null],['ping',42],['media','ab'],['fps',Infinity],['encodedBps',0],
+    ['mtu',-1],['sessions',1.5]]) {
+    const invalid = pairedRuns(2)
+    for (const {config} of invalid) {
+      const target = key in config ? config : config.load
+      target[key] = value
+    }
+    assert.throws(()=>compare(invalid),new RegExp(key))
+  }
 })
 
 test('AC4: reject interval drift or reordered phases',()=>{

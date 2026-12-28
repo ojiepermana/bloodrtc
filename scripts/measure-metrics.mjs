@@ -120,7 +120,19 @@ export function compare(runs) {
   assert.equal(revisions.length,2)
   const {config} = runs[0]
   assert(config?.evidence && new Set(runs.map(r=>r.id)).size===runs.length)
-  const {sender,peer,networks} = config
+  const {sender,peer,networks,method,load,seed} = config
+  assert(typeof method==='string' && method.trim(),'invalid method')
+  // The network simulator advances a uint32 state, including from seed zero.
+  assert(Number.isInteger(seed) && seed>=0 && seed<2**32,'invalid seed')
+  assert(load && typeof load==='object' && !Array.isArray(load),'invalid load')
+  for (const key of ['video','opus','ping']) {
+    assert(typeof load[key]==='string' && load[key].trim(),'invalid load.'+key)
+  }
+  assert(typeof load.media==='string' && /^[0-9a-f]{64}$/i.test(load.media),'invalid load.media')
+  assert(numeric(load.fps) && load.fps>0,'invalid load.fps')
+  for (const key of ['encodedBps','mtu','sessions']) {
+    assert(Number.isSafeInteger(load[key]) && load[key]>0,'invalid load.'+key)
+  }
   for (const host of [sender,peer]) {
     for (const key of ['os','kernel','cpu','arch']) assert(host?.[key]?.trim(), 'missing '+key)
   }
