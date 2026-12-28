@@ -1,51 +1,113 @@
 namespace rtchost
 
 priv extern service Desktop {
-    fn open(denied: u8) -> u64 = "desktop_open"
-    fn read(host: u64, mut bytes: [u8]) -> i32 = "desktop_read"
+    fn open(denied: u8, measure: u8) -> u64 = "desktop_open"
+    fn read(host: u64, mut bytes: [u8], mut sample: [u64]) -> i32 = "desktop_read"
     fn select(host: u64, number: u8) = "desktop_select"
     fn close_window(host: u64) = "desktop_close_window"
-    fn release(host: u64, stop_error: u8) -> i32 = "desktop_release"
+    fn release(host: u64, stop_error: u8, mut captures: u64) -> i32 = "desktop_release"
+}
+
+@derive(std.Json)
+priv struct Submission {
+    capture: u64, capture_ns: u64, rtp: u64, submit_ns: u64, packets: u64
+}
+
+@derive(std.Json)
+priv struct HostTrace {
+    session: u64
+    ok: bool = false
+    choice_id: u64 = 0
+    accepted_ns: u64 = 0
+    applied_ns: u64 = 0
+    submitted: Vec<Submission> = []
+    captured: u64 = 0
+    queued: u64 = 0
+    sent_packets: u64 = 0
+    sent_bytes: u64 = 0
+    rtx_packets: u64 = 0
+    nacks: u64 = 0
+    slab_drops: u64 = 0
+    closed_ns: u64 = 0
+}
+
+priv fn snapshot(session: bloodrtc.Session, mut trace: HostTrace) needs { bloodrtc.Rtc } {
+    if trace.session == 0 { return }
+    if (try bloodrtc.stats(session)) is .Ok(s) {
+        trace.queued = s.frames_queued
+        trace.sent_packets = s.video_packets_sent
+        trace.sent_bytes = s.video_bytes_sent
+        trace.rtx_packets = s.rtx_packets_sent
+        trace.nacks = s.nack_count
+        trace.slab_drops = s.slab_drops
+    }
 }
 
 priv fn stream_window(mut session: bloodrtc.Session, until: u64, fault: str)
-    needs { Desktop, bloodrtc.Rtc, std.sys.Stdio } fails { bloodrtc.RtcError, std.sys.IoError } {
+    needs { Desktop, bloodrtc.Rtc, std.sys.Stdio, std.sys.Env } fails { bloodrtc.RtcError, std.sys.IoError } {
     if fault != "" && fault != "deny" && fault != "close" && fault != "late-picture" &&
-        fault != "wrong-picture" && fault != "wrong-ack" && fault != "stop-error" {
+        fault != "wrong-picture" && fault != "wrong-ack" && fault != "stop-error" && fault != "disconnect" {
         fail .WrongState
     }
-    let host = Desktop.open(if fault == "deny" { 1 } else { 0 })
+    let id = std.sys.Env.var("RTC_MEASURE_SESSION") ?? "0"
+    let parsed: Option<u64> = try std.num.parse_u64(id)
+    let .Some(serial) = parsed else { fail .WrongState }
+    let trace = HostTrace { session: serial }
+    if fault == "disconnect" && serial == 0 { fail .WrongState }
+    let host = Desktop.open(if fault == "deny" { 1 } else { 0 }, if serial == 0 { 0 } else { 1 })
+    let result: Option<u8> = .None
+    let released = false
+    if host != 0 {
+        result = try send_capture(mut session, host, until, fault, mut trace)
+        if result.is_none() { snapshot(session, mut trace) }
+        released = Desktop.release(host, if fault == "stop-error" { 1 } else { 0 }, mut trace.captured) == 1
+    }
+    if serial != 0 {
+        trace.ok = released && result.is_some()
+        if trace.accepted_ns != 0 { trace.choice_id = 1 }
+        std.sys.Stdio.write_out("${std.json.encode(trace)}\n")?
+    }
     if host == 0 { fail .NotReady }
-    let result: Option<u8> = try send_capture(mut session, host, until, fault)
-    if Desktop.release(host, if fault == "stop-error" { 1 } else { 0 }) != 1 {
+    if !released {
         std.sys.Stdio.eprintln("Capture release failed")
         fail .Io
     }
     std.sys.Stdio.eprintln("Capture released")
     let .Some(number) = result else { fail .Closed }
-    std.sys.Stdio.write_out("Host applied $number\n")?
+    if serial == 0 { std.sys.Stdio.write_out("Host applied $number\n")? }
 }
 
-priv fn send_capture(mut session: bloodrtc.Session, host: u64, until: u64, fault: str) -> u8
+priv fn send_capture(mut session: bloodrtc.Session, host: u64, until: u64, fault: str, mut trace: HostTrace) -> u8
     needs { Desktop, bloodrtc.Rtc, std.sys.Stdio } fails { bloodrtc.RtcError } {
     let choice = Selection {}
     let connected = false
     let finish = 0u64
     let draw_at = 0u64
     let bytes = Vec.filled<u8>(65536, 0)
-    let stamp = 90000u32
+    let sample = Vec.filled<u64>(2, 0)
+    let stamp = 90000u64
     let count = 0u32
     while bloodrtc.Rtc.now() < until {
+        // A terminal poll releases the session before stats can be read.
+        if trace.session != 0 { snapshot(session, mut trace) }
+        if trace.session != 0 && fault == "disconnect" && trace.sent_packets != 0 {
+            let _ = bloodrtc.close(mut session)
+            fail .Closed
+        }
         if bloodrtc.poll(mut session, 8)? is .Some(event) {
             if event is .Connected { connected = true }
             if apply_input(mut choice, event)? is .Some(reply) {
                 if choice.number != 17 && choice.number != 42 { fail .WrongState }
+                if trace.session != 0 { trace.accepted_ns = bloodrtc.Rtc.media_now_ns() }
                 if fault == "close" {
                     Desktop.close_window(host)
                 } else {
                     let number = if fault == "wrong-picture" { 59 - choice.number } else { choice.number }
                     if fault == "late-picture" { draw_at = bloodrtc.Rtc.now() + 400 }
-                    else { Desktop.select(host, number) }
+                    else {
+                        Desktop.select(host, number)
+                        if trace.session != 0 { trace.applied_ns = bloodrtc.Rtc.media_now_ns() }
+                    }
                     if fault == "wrong-ack" { reply[2] = 59 - choice.number }
                     bloodrtc.send_binary(mut session, reply)?
                     finish = bloodrtc.Rtc.now() + 1000
@@ -54,22 +116,31 @@ priv fn send_capture(mut session: bloodrtc.Session, host: u64, until: u64, fault
         }
         if draw_at != 0 && bloodrtc.Rtc.now() >= draw_at {
             Desktop.select(host, choice.number)
+            if trace.session != 0 { trace.applied_ns = bloodrtc.Rtc.media_now_ns() }
             draw_at = 0
         }
-        let n = Desktop.read(host, mut bytes)
+        let n = Desktop.read(host, mut bytes, mut sample)
         if n < 0 {
             std.sys.Stdio.eprintln("Capture stopped after $count frames")
             fail .Closed
         }
         if connected && n > 0 {
-            let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
-                data: bytes[0..n.to_u64()], keyframe: true, timestamp_90khz: stamp
+            let submitted = if trace.session == 0 { 0u64 } else { bloodrtc.Rtc.media_now_ns() }
+            let packets = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
+                data: bytes[0..n.to_u64()], keyframe: true, timestamp_90khz: (stamp % 4294967296).to_u32()
             })?
+            if trace.session != 0 {
+                trace.submitted.push(Submission {
+                    capture: sample[0], capture_ns: sample[1], rtp: stamp, submit_ns: submitted, packets: packets.to_u64()
+                })
+            }
             stamp += 9000
             count += 1
         }
         if finish != 0 && bloodrtc.Rtc.now() >= finish {
+            snapshot(session, mut trace)
             if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+            if trace.session != 0 { trace.closed_ns = bloodrtc.Rtc.media_now_ns() }
             return choice.number
         }
     }

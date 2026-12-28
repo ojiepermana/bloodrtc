@@ -80,6 +80,8 @@ static NSData *accessUnit(CMSampleBufferRef sample) {
     NSData *latest;
     BOOL busy, stopped, streamEnded;
     int64_t tick;
+    BOOL measuring;
+    uint64_t captures, latestID, latestNS;
     CFTimeInterval next;
 }
 @end
@@ -97,7 +99,10 @@ static NSData *accessUnit(CMSampleBufferRef sample) {
     NSNumber *state = info.firstObject[SCStreamFrameInfoStatus];
     if (!pixels || !state || state.integerValue != SCFrameStatusComplete ||
         CVPixelBufferGetWidth(pixels) != 120 || CVPixelBufferGetHeight(pixels) != 80) return;
+    uint64_t received = measuring ? clock_gettime_nsec_np(CLOCK_MONOTONIC) : 0;
+    uint64_t captureID = 0;
     @synchronized(self) {
+        if (measuring) captureID = ++captures;
         if (stopped || busy) return;
         busy = YES;
     }
@@ -109,7 +114,13 @@ static NSData *accessUnit(CMSampleBufferRef sample) {
             @synchronized(self) {
                 busy = NO;
                 if (!stopped && !(flags & kVTEncodeInfo_FrameDropped)) {
-                    if (frame) latest = frame;
+                    if (frame) {
+                        latest = frame;
+                        // The encoder callback owns this sample's identity,
+                        // even if another sample arrived while it was busy.
+                        latestID = captureID;
+                        latestNS = received;
+                    }
                     else stopped = YES;
                 }
             }
@@ -142,12 +153,13 @@ static NSData *accessUnit(CMSampleBufferRef sample) {
 
 // Blood drives AppKit from its main polling loop. Asynchronous discovery
 // returns to that same thread before checking the original window identity.
-void *desktop_open(uint8_t denied) {
+void *desktop_open(uint8_t denied, uint8_t measure) {
     @autoreleasepool {
         [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
         [NSApp finishLaunching];
         HostCapture *host = [HostCapture new];
+        host->measuring = measure != 0;
         if (VTCompressionSessionCreate(NULL, 120, 80, kCMVideoCodecType_H264,
             NULL, NULL, NULL, NULL, NULL, &host->encoder)) return NULL;
         NSDictionary *properties = @{
@@ -197,7 +209,7 @@ void *desktop_open(uint8_t denied) {
     }
 }
 
-int32_t desktop_read(void *context, uint8_t *bytes, size_t capacity) {
+int32_t desktop_read(void *context, uint8_t *bytes, size_t capacity, uint64_t *sample, size_t fields) {
     @autoreleasepool {
         HostCapture *host = (__bridge HostCapture *)context;
         NSEvent *event = [NSApp nextEventMatchingMask:NSEventMaskAny untilDate:nil
@@ -214,6 +226,10 @@ int32_t desktop_read(void *context, uint8_t *bytes, size_t capacity) {
             if (host->stopped || !host->window.visible) return -1;
             if (host->latest.length > capacity) return -1;
             int32_t size = (int32_t)host->latest.length;
+            if (size && fields == 2) {
+                sample[0] = host->latestID;
+                sample[1] = host->latestNS;
+            }
             if (size) memcpy(bytes, host->latest.bytes, size);
             host->latest = nil;
             return size;
@@ -237,13 +253,14 @@ void desktop_close_window(void *context) {
     }
 }
 
-int32_t desktop_release(void *context, uint8_t simulateStopError) {
+int32_t desktop_release(void *context, uint8_t simulateStopError, uint64_t *captures) {
     @autoreleasepool {
         HostCapture *host = (__bridge_transfer HostCapture *)context;
         BOOL alreadyEnded;
         @synchronized(host) {
             alreadyEnded = host->streamEnded;
             host->stopped = YES;
+            *captures = host->captures;
             host->latest = nil;
         }
         BOOL ok = YES;

@@ -1,5 +1,13 @@
 namespace rtcviewer
 
+test "0037 AC-4 preserve the last live snapshot after taking a frame and disconnecting" {
+    let trace = ViewerTrace { session: 9 }
+    record_video(mut trace, bloodrtc.ReceiverVideoStats { received: 2, completed: 2, replaced: 1 })
+    record_video(mut trace, bloodrtc.ReceiverVideoStats { received: 2, completed: 2, replaced: 1, taken: 1 })
+    record_video(mut trace, bloodrtc.ReceiverVideoStats {})
+    assert trace.received == 2 && trace.completed == 2 && trace.replaced == 1 && trace.taken == 1
+}
+
 test "0030 AC-4 Viewer requires a choice from 1 through 255 and a matching v1 receipt" {
     assert selection("1")? == 1 && selection("255")? == 255
     for text in ["", "0", "256", "-1", "17x", "18446744073709551616"] {

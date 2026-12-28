@@ -1,6 +1,9 @@
 namespace rtcviewer
 
 priv extern service Decoder {
+    fn observe() -> u64 = "viewer_observe"
+    fn sample(observer: u64, x: f32, y: f32, w: f32, h: f32, mut cells: [u8]) -> u64 = "viewer_sample"
+    fn stop_observing(observer: u64) = "viewer_stop_observing"
     fn submit(sps: [u8], pps: [u8], idr: [u8]) -> u64 = "viewer_submit"
     fn ready(job: u64) -> i32 = "viewer_ready"
     fn pixels(job: u64) -> u64 = "viewer_pixels"
@@ -58,7 +61,8 @@ priv fn matches_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: 
 }
 
 // 0 is the unmarked reference mode. Bits 1 and 2 denote left and right.
-priv fn marked_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: f32, number: u8, marker: u8) -> bool {
+priv fn marked_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: f32, number: u8, marker: u8,
+    max_red: u8 = 60) -> bool {
     if (number != 0 && number != 17 && number != 42) ||
         width * height * 4 != bgra.len || scale <= 0.0 ||
         rect.x < 0.0 || rect.y < 0.0 || rect.w <= 0.0 || rect.h <= 0.0 { return false }
@@ -81,7 +85,7 @@ priv fn marked_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: f
                 if r < 200 || g < 200 || b < 200 { return false }
             } else if number == 0 {
                 if b < 105 || g > 95 || r > 70 { return false }
-            } else if g < 75 || g > 150 || r > 60 || b > 95 { return false }
+            } else if g < 75 || g > 150 || r > max_red || b > 95 { return false }
         }
     }
     true

@@ -8,8 +8,9 @@ Package {
     ffi: Ffi {
         symbols: ["viewer_*"]
         macos: Link {
-            c_sources: ["native/picture.c"]
-            frameworks: ["CoreFoundation", "CoreMedia", "CoreVideo", "VideoToolbox"]
+            c_sources: ["native/picture.c", "native/observe.m"]
+            c_flags: ["-fobjc-arc"]
+            frameworks: ["CoreFoundation", "CoreMedia", "CoreVideo", "VideoToolbox", "AppKit", "ScreenCaptureKit"]
         }
     }
 }

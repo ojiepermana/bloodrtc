@@ -1,0 +1,68 @@
+namespace rtcviewer
+
+@derive(std.Json)
+priv struct Presentation {
+    rtp: u32
+    taken_ns: u64
+    decoded_ns: u64 = 0
+    gpu_sync_ns: u64 = 0
+    changed: bool = false
+}
+
+@derive(std.Json)
+priv struct ViewerTrace {
+    session: u64
+    ok: bool = false
+    choice_id: u64 = 0
+    baseline_ns: u64 = 0
+    sent_ns: u64 = 0
+    receipt_ns: u64 = 0
+    observed_ns: u64 = 0
+    closed_ns: u64 = 0
+    frames: Vec<Presentation> = []
+    received: u64 = 0
+    completed: u64 = 0
+    taken: u64 = 0
+    invalid: u64 = 0
+    capacity: u64 = 0
+    incomplete: u64 = 0
+    replaced: u64 = 0
+    expired: u64 = 0
+    expired_ready: u64 = 0
+    initial_loss: u64 = 0
+    residual_loss: u64 = 0
+    rtx_recovered: u64 = 0
+}
+
+priv fn record_video(mut trace: ViewerTrace, s: bloodrtc.ReceiverVideoStats) {
+    // A disconnected session has discarded its inbox. Keep the live snapshot.
+    if s.received < trace.received { return }
+    trace.received = s.received
+    trace.completed = s.completed
+    trace.taken = s.taken
+    trace.invalid = s.invalid
+    trace.capacity = s.capacity
+    trace.incomplete = s.incomplete
+    trace.replaced = s.replaced
+    trace.expired = s.expired
+    trace.expired_ready = s.expired_ready
+    trace.initial_loss = s.initial_loss
+    trace.residual_loss = s.residual_loss
+    trace.rtx_recovered = s.rtx_recovered
+}
+
+// The independent observer receives only the video rectangle. Verify both
+// the initial pattern and the requested transition with the same grid test.
+priv fn observed(observer: u64, scene: ui.Scene<u8>, expected: u8) -> u64 needs { Decoder } {
+    let .Some(area) = scene.rect_of(ui.key("viewer").child("stream")) else { return 0 }
+    let grid = Vec.filled<u8>(12*8*4, 0)
+    let when = Decoder.sample(observer, area.x, area.y, area.w, area.h, mut grid)
+    if when != 0 {
+        let cells = ui.Rect { x: 0.0, y: 0.0, w: 12.0, h: 8.0 }
+        for marker in [1u8, 2] {
+            // WindowServer color conversion raises red slightly on green.
+            if marked_grid(grid, 12, 8, cells, 1.0, expected, marker, 85) { return when }
+        }
+    }
+    0
+}

@@ -46,7 +46,7 @@ priv fn send_sample(mut session: bloodrtc.Session, number: u8)
     let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame { data, timestamp_90khz: 93000 })?
 }
 
-priv fn input_session(dir: str, mode: str, fault: str) needs { Desktop, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+priv fn input_session(dir: str, mode: str, fault: str) needs { Desktop, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.sys.Env }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
     let video = mode == "video"
     let desktop = mode == "desktop"

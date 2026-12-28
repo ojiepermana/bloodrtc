@@ -1,0 +1,285 @@
+namespace measurement
+
+@derive(std.Json, Eq)
+priv struct Submission {
+    capture: u64, capture_ns: u64, rtp: u64, submit_ns: u64, packets: u64
+}
+
+@derive(std.Json, Eq)
+priv struct Host {
+    session: u64, ok: bool, choice_id: u64, accepted_ns: u64, applied_ns: u64
+    submitted: Vec<Submission>, captured: u64, queued: u64, sent_packets: u64, sent_bytes: u64
+    rtx_packets: u64, nacks: u64, slab_drops: u64, closed_ns: u64
+}
+
+@derive(std.Json, Eq)
+priv struct Frame {
+    rtp: u32, taken_ns: u64, decoded_ns: u64, gpu_sync_ns: u64, changed: bool
+}
+
+@derive(std.Json, Eq)
+priv struct Viewer {
+    session: u64, ok: bool, choice_id: u64, baseline_ns: u64, sent_ns: u64
+    receipt_ns: u64, observed_ns: u64, closed_ns: u64, frames: Vec<Frame>
+    received: u64, completed: u64, taken: u64, invalid: u64, capacity: u64, incomplete: u64
+    replaced: u64, expired: u64, expired_ready: u64, initial_loss: u64, residual_loss: u64, rtx_recovered: u64
+}
+
+@derive(std.Json, Eq)
+priv struct Setup {
+    revision: str, machine: str, method: str, load: str, seed: str
+}
+
+@derive(std.Json, Eq)
+priv struct Pair {
+    rtp_extended: u64, capture: u64, capture_to_decode_ns: Option<u64>, capture_to_gpu_sync_ns: Option<u64>
+}
+
+@derive(std.Json, Eq)
+priv struct Report {
+    setup: Setup
+    clock: str
+    host: Host
+    viewer: Viewer
+    pairs: Vec<Pair> = []
+    host_unpaired: Vec<u64> = []
+    submitted_after_viewer_close: Vec<u64> = []
+    viewer_unpaired: Vec<u32> = []
+    decoded: u64 = 0
+    gpu_synced: u64 = 0
+    not_submitted: Option<u64> = .None
+    input_rtt_ns: Option<u64> = .None
+    input_to_window_ns: Option<u64> = .None
+    changed_rtp_extended: Option<u64> = .None
+    failures: Vec<str> = []
+}
+
+@derive(std.Json)
+priv struct Partial {
+    setup: Setup
+    clock: str = "CLOCK_MONOTONIC ns"
+    host: Option<Host>
+    viewer: Option<Viewer>
+    failures: Vec<str> = []
+}
+
+priv fn valid(s: Setup) -> bool {
+    for field in [s.revision.clone(), s.machine.clone(), s.method.clone(), s.load.clone(), s.seed.clone()] {
+        if field.is_empty() || field.len() > 128 { return false }
+        for c in field.chars() {
+            if !(c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122 ||
+                c == 46 || c == 45 || c == 95 || c == 44 || c == 43) { return false }
+        }
+    }
+    true
+}
+
+priv fn verified(r: Report) -> bool {
+    valid(r.setup) && r.failures.is_empty() && r == report(r.setup.clone(), r.host.clone(), r.viewer.clone())
+}
+
+priv fn comparable(a: Report, b: Report) -> bool {
+    a.setup.method == b.setup.method && a.setup.load == b.setup.load &&
+        a.setup.seed == b.setup.seed && verified(a) && verified(b)
+}
+
+// The inbox has one slot for a complete frame and one for an assembly.
+// Subtract each disposition separately so corrupt counts cannot overflow.
+priv fn accounted(total: u64, counts: Vec<u64>) -> bool {
+    let left = total
+    for n in counts {
+        if n > left { return false }
+        left -= n
+    }
+    left <= 1
+}
+
+priv fn consistent(v: Viewer) -> bool {
+    v.taken == v.frames.len() && v.expired_ready <= v.expired &&
+        accounted(v.completed, [v.taken, v.replaced, v.expired_ready]) &&
+        accounted(v.received, [v.completed, v.invalid, v.capacity, v.incomplete, v.expired - v.expired_ready]) &&
+        v.rtx_recovered <= v.initial_loss && v.residual_loss <= v.initial_loss - v.rtx_recovered
+}
+
+priv fn elapsed(start: u64, end: u64) -> Option<u64> {
+    if start == 0 || end < start { return .None }
+    .Some(end - start)
+}
+
+// The short session must span less than half a 32 bit RTP cycle. Anchor
+// the receiver to the sender, including when the first received IDR follows
+// the wrap. The next missing timestamp never shifts subsequent matches.
+priv fn extend(first: u64, raw: u32) -> Option<u64> {
+    let period = 4294967296u64
+    let delta = (raw.to_u64() + period - first%period) % period
+    if delta >= period/2 || first > std.u64.MAX - delta { return .None }
+    .Some(first + delta)
+}
+
+priv fn correlate(mut report: Report) {
+    let samples = Map.new<u64, u64>()
+    let first = 0u64
+    let previous = 0u64
+    let capture = 0u64
+    for i in 0..report.host.submitted.len() {
+        let sample = report.host.submitted[i]
+        if i == 0 { first = sample.rtp }
+        if (i > 0 && sample.rtp <= previous) || sample.capture <= capture || sample.capture > report.host.captured ||
+            sample.packets == 0 || elapsed(sample.capture_ns, sample.submit_ns).is_none() ||
+            extend(first, (sample.rtp % 4294967296).to_u32()) != .Some(sample.rtp) {
+            report.failures.push("invalid submission or ambiguous RTP epoch")
+            return
+        }
+        samples.insert(sample.rtp, i)
+        previous = sample.rtp
+        capture = sample.capture
+    }
+    for frame in report.viewer.frames {
+        if frame.decoded_ns != 0 { report.decoded += 1 }
+        if frame.gpu_sync_ns != 0 { report.gpu_synced += 1 }
+        let .Some(rtp) = extend(first, frame.rtp) else { report.viewer_unpaired.push(frame.rtp); continue }
+        if !report.pairs.is_empty() && rtp <= previous { report.viewer_unpaired.push(frame.rtp); continue }
+        let .Some(index) = samples.remove(rtp) else { report.viewer_unpaired.push(frame.rtp); continue }
+        let sample = report.host.submitted[index]
+        if elapsed(sample.submit_ns, frame.taken_ns).is_none() {
+            report.failures.push("invalid capture clock")
+            report.viewer_unpaired.push(frame.rtp)
+            samples.insert(rtp, index)
+            continue
+        }
+        previous = rtp
+        let decode = elapsed(frame.taken_ns, frame.decoded_ns)
+        let sync = elapsed(frame.decoded_ns, frame.gpu_sync_ns)
+        if decode.is_none() || sync.is_none() { report.failures.push("missing decode or GPU synchronization") }
+        report.pairs.push(Pair {
+            rtp_extended: rtp, capture: sample.capture,
+            capture_to_decode_ns: if decode.is_some() { elapsed(sample.capture_ns, frame.decoded_ns) } else { .None },
+            capture_to_gpu_sync_ns: if decode.is_some() && sync.is_some() { elapsed(sample.capture_ns, frame.gpu_sync_ns) } else { .None }
+        })
+        if frame.changed {
+            // GPU readback gives an upper bound. The window can change before
+            // it finishes, but only after decode of the changed picture.
+            if report.changed_rtp_extended.is_some() || elapsed(report.host.applied_ns, sample.capture_ns).is_none() ||
+                decode.is_none() || elapsed(frame.decoded_ns, report.viewer.observed_ns).is_none() {
+                report.failures.push("unmatched visual change")
+            } else { report.changed_rtp_extended = .Some(rtp) }
+        }
+    }
+    for sample in report.host.submitted {
+        if samples.contains(sample.rtp) { report.host_unpaired.push(sample.rtp) }
+        if report.viewer.closed_ns != 0 && sample.submit_ns > report.viewer.closed_ns {
+            report.submitted_after_viewer_close.push(sample.rtp)
+        }
+    }
+}
+
+priv fn report(move setup: Setup, move host: Host, move viewer: Viewer) -> Report {
+    let result = Report { clock: "CLOCK_MONOTONIC ns", setup: move setup, host: move host, viewer: move viewer }
+    let h = result.host
+    let v = result.viewer
+    if !h.ok || h.closed_ns == 0 { result.failures.push("host failed or missing close") }
+    if !v.ok || v.closed_ns == 0 { result.failures.push("viewer failed or missing close") }
+    if h.closed_ns != 0 && (h.accepted_ns > h.closed_ns || h.applied_ns > h.closed_ns) {
+        result.failures.push("host input after host close")
+    }
+    // Network shutdown follows the last window observation. Host submissions
+    // can continue until the host closes its own session.
+    if v.closed_ns != 0 {
+        if v.baseline_ns > v.closed_ns || v.sent_ns > v.closed_ns ||
+            v.receipt_ns > v.closed_ns || v.observed_ns > v.closed_ns {
+            result.failures.push("viewer input or observation after viewer close")
+        }
+        for frame in v.frames {
+            if frame.taken_ns > v.closed_ns || frame.decoded_ns > v.closed_ns || frame.gpu_sync_ns > v.closed_ns {
+                result.failures.push("video frame event after viewer close")
+                break
+            }
+        }
+    }
+    if h.session == 0 || h.session != v.session {
+        result.failures.push("missing or different session")
+        return result
+    }
+    if h.captured >= h.submitted.len() { result.not_submitted = .Some(h.captured - h.submitted.len()) }
+    let packets = 0u64
+    let available = 0u64
+    let late_submission = false
+    for sample in h.submitted {
+        if v.closed_ns == 0 || sample.submit_ns <= v.closed_ns { available += 1 }
+        if sample.capture_ns > h.closed_ns || sample.submit_ns > h.closed_ns { late_submission = true }
+        if sample.packets > 2048 { result.failures.push("bad packet count"); return result }
+        packets += sample.packets
+    }
+    if h.closed_ns != 0 && late_submission { result.failures.push("capture or submission after host close") }
+    if h.queued != h.submitted.len() || h.sent_packets < h.rtx_packets ||
+        h.sent_packets - h.rtx_packets != packets {
+        result.failures.push("sender counters or unsent packets")
+    }
+    if !consistent(v) || v.received > available || v.rtx_recovered > h.rtx_packets {
+        result.failures.push("counter mismatch")
+    }
+    correlate(mut result)
+    if !result.viewer_unpaired.is_empty() { result.failures.push("unknown or duplicate receiver RTP") }
+    if h.choice_id != 1 || v.choice_id != h.choice_id || elapsed(v.baseline_ns, v.sent_ns).is_none() ||
+        elapsed(v.sent_ns, h.accepted_ns).is_none() {
+        result.failures.push("missing choice or baseline")
+        return result
+    }
+    if elapsed(h.accepted_ns, v.receipt_ns).is_some() { result.input_rtt_ns = elapsed(v.sent_ns, v.receipt_ns) }
+    if result.input_rtt_ns.is_none() { result.failures.push("missing verified receipt") }
+    if result.changed_rtp_extended.is_some() && elapsed(h.accepted_ns, h.applied_ns).is_some() && elapsed(h.applied_ns, v.observed_ns).is_some() {
+        result.input_to_window_ns = elapsed(v.sent_ns, v.observed_ns)
+    }
+    if result.input_to_window_ns.is_none() { result.failures.push("missing verified window change") }
+    result
+}
+
+priv fn merge(move setup: Setup, move host: Option<Host>, move viewer: Option<Viewer>) -> u8
+    needs { std.sys.Stdio } fails { std.sys.IoError } {
+    if host.is_none() || viewer.is_none() {
+        let partial = Partial { setup: move setup, host: move host, viewer: move viewer }
+        if partial.host.is_none() { partial.failures.push("missing or malformed Host trace") }
+        if partial.viewer.is_none() { partial.failures.push("missing or malformed Viewer trace") }
+        std.sys.Stdio.write_out("${std.json.encode(partial)}\n")?
+        return 1
+    }
+    let .Some(h) = host else { return 1 }
+    let .Some(v) = viewer else { return 1 }
+    let result = report(move setup, move h, move v)
+    std.sys.Stdio.write_out("${std.json.encode(result)}\n")?
+    if result.failures.is_empty() { 0 } else { 1 }
+}
+
+priv fn run(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    if args.len() == 3 && args[0] == "compare" {
+        let a = std.json.decode<Report>(std.sys.Fs.read_text(args[1])?)?
+        let b = std.json.decode<Report>(std.sys.Fs.read_text(args[2])?)?
+        if !comparable(a, b) { std.sys.Stdio.eprintln("Incompatible or failed measurement"); return 1 }
+        std.sys.Stdio.write_out("Comparable. RTT and window response in ns\n")?
+        for r in [a, b] {
+            let .Some(rtt) = r.input_rtt_ns else { return 1 }
+            let .Some(window) = r.input_to_window_ns else { return 1 }
+            std.sys.Stdio.write_out("${r.host.session} $rtt $window\n")?
+        }
+        return 0
+    }
+    if args.len() != 8 || args[0] != "merge" { return 1 }
+    let setup = Setup {
+        revision: args[3].clone(), machine: args[4].clone(), method: args[5].clone(),
+        load: args[6].clone(), seed: args[7].clone()
+    }
+    if !valid(setup) { return 1 }
+    let producer: Option<str> = try std.sys.Fs.read_text(args[1])
+    let consumer: Option<str> = try std.sys.Fs.read_text(args[2])
+    let h: Option<Host> = try std.json.decode<Host>(producer ?? "")
+    let v: Option<Viewer> = try std.json.decode<Viewer>(consumer ?? "")
+    merge(move setup, move h, move v)?
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try { run(std.os.args())? }
+        catch { _ => { std.sys.Stdio.eprintln("Missing or malformed measurement"); 1 } }
+    }
+}

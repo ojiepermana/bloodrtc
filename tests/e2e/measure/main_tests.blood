@@ -1,0 +1,242 @@
+namespace measurement
+
+priv fn setup() -> Setup {
+    Setup { revision: "abcd", machine: "arm64", method: "sck", load: "desktop", seed: "1" }
+}
+
+priv fn producer() -> Host {
+    Host {
+        session: 9, ok: true, choice_id: 1, accepted_ns: 41, applied_ns: 100,
+        submitted: [
+            Submission { capture: 1, capture_ns: 1, rtp: 4294967000, submit_ns: 2, packets: 3 },
+            Submission { capture: 3, capture_ns: 55, rtp: 4294976000, submit_ns: 56, packets: 3 },
+            Submission { capture: 4, capture_ns: 110, rtp: 4294985000, submit_ns: 111, packets: 3 },
+            Submission { capture: 5, capture_ns: 150, rtp: 4294994000, submit_ns: 151, packets: 3 }
+        ],
+        captured: 5, queued: 4, sent_packets: 12, sent_bytes: 900,
+        rtx_packets: 0, nacks: 0, slab_drops: 0, closed_ns: 161
+    }
+}
+
+priv fn consumer() -> Viewer {
+    Viewer {
+        session: 9, ok: true, choice_id: 1, baseline_ns: 13, sent_ns: 40,
+        receipt_ns: 45, observed_ns: 136, closed_ns: 140,
+        frames: [
+            Frame { rtp: 4294967000, taken_ns: 5, decoded_ns: 10, gpu_sync_ns: 11, changed: false },
+            Frame { rtp: 17704, taken_ns: 113, decoded_ns: 115, gpu_sync_ns: 120, changed: true }
+        ],
+        received: 3, completed: 3, taken: 2, invalid: 0, capacity: 0, incomplete: 0,
+        replaced: 1, expired: 0, expired_ready: 0, initial_loss: 0, residual_loss: 0, rtx_recovered: 0
+    }
+}
+
+test "0037 AC-2 unwrap sender clock across loss and replacement including a missing first frame" {
+    let r = report(setup(), producer(), consumer())
+    assert r.failures.is_empty()
+    assert r.pairs.len() == 2 && r.pairs[1].rtp_extended == 4294985000 && r.pairs[1].capture == 4
+    assert r.pairs[1].capture_to_decode_ns == .Some(5u64) && r.pairs[1].capture_to_gpu_sync_ns == .Some(10u64)
+    assert r.host_unpaired == [4294976000u64, 4294994000]
+    assert r.submitted_after_viewer_close == [4294994000u64] && r.not_submitted == .Some(1u64)
+    let v = consumer()
+    let _ = v.frames.try_remove(0)
+    v.taken = 1
+    assert report(setup(), producer(), move v).pairs[0].capture == 4
+    assert extend(4294967290, 0) == .Some(4294967296u64)
+    assert extend(0, 2147483648).is_none()
+}
+
+test "0037 AC-2 pair a first RTP timestamp of zero exactly once" {
+    let h = producer()
+    let v = consumer()
+    for i in 0..h.submitted.len() { h.submitted[i].rtp = i * 9000 }
+    v.frames[0].rtp = 0
+    v.frames[1].rtp = 18000
+    let r = report(setup(), h.clone(), v.clone())
+    assert r.failures.is_empty() && r.pairs.len() == 2
+    assert r.pairs[0].rtp_extended == 0 && r.pairs[0].capture == 1
+    assert r.changed_rtp_extended == .Some(18000u64)
+    v.frames[1].rtp = 0
+    let duplicate = report(setup(), h.clone(), move v)
+    assert duplicate.viewer_unpaired == [0u32] && !duplicate.failures.is_empty()
+    h.submitted[1].rtp = 0
+    assert !report(setup(), move h, r.viewer.clone()).failures.is_empty()
+}
+
+test "0037 AC-2 reject wrong sessions and unmatched, ambiguous or duplicate timestamps" {
+    let v = consumer()
+    v.session = 7
+    let mismatch = report(setup(), producer(), move v)
+    assert mismatch.pairs.is_empty() && !mismatch.failures.is_empty()
+    let unknown = consumer()
+    unknown.frames[1].rtp = 5
+    let orphan = report(setup(), producer(), move unknown)
+    assert orphan.viewer_unpaired == [5u32] && orphan.input_to_window_ns.is_none()
+    let duplicate = producer()
+    duplicate.submitted[1].rtp = duplicate.submitted[0].rtp
+    assert !report(setup(), move duplicate, consumer()).failures.is_empty()
+}
+
+test "0037 AC-3 delayed application is independent from verified receipt and missing pixels stay missing" {
+    let r = report(setup(), producer(), consumer())
+    assert r.input_rtt_ns == .Some(5u64) && r.input_to_window_ns == .Some(96u64)
+    let v = consumer()
+    v.observed_ns = 0
+    let missing = report(setup(), producer(), move v)
+    assert missing.input_to_window_ns.is_none() && !missing.failures.is_empty()
+    let bad = consumer()
+    bad.receipt_ns = 0
+    let failure = report(setup(), producer(), move bad)
+    assert failure.input_rtt_ns.is_none() && !failure.failures.is_empty()
+}
+
+test "0037 AC-3 observation follows change decode but may precede GPU readback" {
+    let v = consumer()
+    v.observed_ns = 116
+    let valid = report(setup(), producer(), v.clone())
+    assert valid.failures.is_empty() && valid.input_to_window_ns == .Some(76u64)
+    v.observed_ns = 114
+    let early = report(setup(), producer(), move v)
+    assert !early.failures.is_empty() && early.input_to_window_ns.is_none()
+    assert early.input_rtt_ns == .Some(5u64)
+}
+
+test "0037 AC-4 reconcile completed pictures, unfinished pictures and losses without overflow" {
+    let v = consumer()
+    v.replaced = 20
+    assert !report(setup(), producer(), v.clone()).failures.is_empty()
+    v.replaced = std.u64.MAX
+    assert !consistent(v)
+    v.replaced = 0
+    v.expired_ready = 1
+    v.expired = 1
+    assert consistent(v)
+    v.invalid = 1
+    assert !consistent(v)
+    v.received += 1
+    assert consistent(v)
+    v.initial_loss = 2
+    v.rtx_recovered = 1
+    v.residual_loss = 2
+    assert !consistent(v)
+}
+
+test "0037 AC-4 only submissions through viewer close can count as received" {
+    let v = consumer()
+    v.received = 4
+    v.invalid = 1
+    assert consistent(v)
+    let early = report(setup(), producer(), v.clone())
+    assert early.failures == ["counter mismatch"]
+    assert early.submitted_after_viewer_close == [4294994000u64]
+    v.closed_ns = 151
+    assert report(setup(), producer(), v.clone()).failures.is_empty()
+    v.closed_ns = 0
+    assert report(setup(), producer(), move v).failures == ["viewer failed or missing close"]
+}
+
+test "0037 AC-4 RTX recoveries require sender retransmissions" {
+    let v = consumer()
+    v.initial_loss = 1
+    v.rtx_recovered = 1
+    assert consistent(v)
+    assert report(setup(), producer(), v.clone()).failures == ["counter mismatch"]
+    let h = producer()
+    h.rtx_packets = 1
+    h.sent_packets += 1
+    h.nacks = 1
+    assert report(setup(), move h, move v).failures.is_empty()
+}
+
+test "0037 AC-4 bound each trace by its own shutdown and retain the sender tail" {
+    let h = producer()
+    let v = consumer()
+    h.closed_ns = 151
+    v.closed_ns = 136
+    let valid = report(setup(), h.clone(), v.clone())
+    assert valid.failures.is_empty() && valid.submitted_after_viewer_close == [4294994000u64]
+    h.closed_ns = 150
+    let late = report(setup(), h.clone(), v.clone())
+    assert !late.failures.is_empty() && late.host == h && late.pairs == valid.pairs
+    v.closed_ns = 135
+    let unseen = report(setup(), producer(), v.clone())
+    assert !unseen.failures.is_empty() && unseen.viewer == v && unseen.pairs == valid.pairs
+    v.closed_ns = 1
+    assert !report(setup(), producer(), move v).failures.is_empty()
+    h.closed_ns = 1
+    assert !report(setup(), move h, consumer()).failures.is_empty()
+    let gpu = consumer()
+    gpu.frames[1].gpu_sync_ns = 141
+    assert !report(setup(), producer(), move gpu).failures.is_empty()
+    let ack = consumer()
+    ack.receipt_ns = 141
+    assert !report(setup(), producer(), move ack).failures.is_empty()
+    let applied = producer()
+    applied.applied_ns = 162
+    assert report(setup(), move applied, consumer()).failures[0] == "host input after host close"
+}
+
+test "0037 AC-4 recompute status and durations even when failures were cleared" {
+    let a = report(setup(), producer(), consumer())
+    let b = a.clone()
+    b.host.ok = false
+    assert !comparable(a,b)
+    b.host.ok = true
+    b.input_rtt_ns = .Some(1)
+    assert !comparable(b,a)
+    b.input_rtt_ns = a.input_rtt_ns
+    b.input_to_window_ns = .Some(1)
+    assert !comparable(a,b)
+    b.input_to_window_ns = a.input_to_window_ns
+    b.viewer.replaced = 20
+    assert !comparable(a,b)
+}
+
+test "0037 AC-4 keep setup, session and intact trace when either file is missing or malformed" {
+    provide { std.sys.MemFs, std.sys.Stdio.Capture } {
+        let args: Vec<str> = ["merge", "host", "viewer", "abcd", "arm64", "sck", "desktop", "1"]
+        assert run(args)? == 1
+        let neither = std.json.decode<Partial>(std.sys.Stdio.Capture.stdout_text()?)?
+        assert neither.failures.len() == 2 && neither.setup == setup()
+        std.sys.Stdio.Capture.clear_stdout()
+        std.sys.write_text("viewer", std.json.encode(consumer()))?
+        std.sys.write_text("host", "")?
+        assert run(args)? == 1
+        let missing = std.json.decode<Partial>(std.sys.Stdio.Capture.stdout_text()?)?
+        assert missing.setup == setup() && missing.viewer == .Some(consumer()) && missing.host.is_none()
+        assert missing.failures == ["missing or malformed Host trace"]
+        std.sys.Stdio.Capture.clear_stdout()
+        std.sys.write_text("host", std.json.encode(producer()))?
+        std.sys.write_text("viewer", "{")?
+        assert run(args)? == 1
+        let bad = std.json.decode<Partial>(std.sys.Stdio.Capture.stdout_text()?)?
+        assert bad.setup == setup() && bad.host == .Some(producer()) && bad.viewer.is_none()
+        assert bad.failures == ["missing or malformed Viewer trace"]
+    }
+}
+
+test "0037 AC-4 reject absent labels, mismatched methods, loads, seeds and failed sessions" {
+    let a = report(setup(), producer(), consumer())
+    let b = report(setup(), producer(), consumer())
+    b.setup.revision = "later"
+    assert comparable(a,b)
+    b.setup.method = ""
+    assert !comparable(a,b) && !comparable(b,b)
+    b.setup.method = "alternate"
+    assert !comparable(a,b)
+    b.setup = setup()
+    b.setup.load = "other"
+    assert !comparable(a,b)
+    b.setup.load = ""
+    assert !comparable(b,b)
+    b.setup = setup()
+    b.setup.seed = "2"
+    assert !comparable(a,b)
+    b.setup.seed = ""
+    assert !comparable(b,b)
+    b.setup = setup()
+    b.failures.push("viewer failed")
+    assert !comparable(a,b)
+    b.setup.machine = "raw\nlog"
+    assert !valid(b.setup)
+}

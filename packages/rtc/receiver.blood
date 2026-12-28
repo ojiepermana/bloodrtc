@@ -184,6 +184,7 @@ pub fn take_receiver_frame(mut r: Receiver) -> Option<ReceivedFrame> needs { Rtc
         r.session.frames = FrameInbox {}
         return .None
     }
+    if r.session.frames.latest.is_some() { r.session.frames.losses.taken += 1 }
     std.mem.replace(mut r.session.frames.latest, .None)
 }
 

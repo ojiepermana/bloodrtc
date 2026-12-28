@@ -1,4 +1,4 @@
-# 0037. Statistik dan pengukuran Receiver Blood · planned
+# 0037. Statistik dan pengukuran Receiver Blood · done · Beta
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 13. Validasi dan pemisahan
 
@@ -14,6 +14,13 @@ Bertumpu pada [0033](0033-sesi-desktop-macos-tanpa-python.md) dan [0036](0036-pe
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Statistik dan pengukuran Receiver Blood`
+* [x] Rancang (spec) · `/architect Statistik dan pengukuran Receiver Blood`
+* [x] Kembangkan statistik dan pengukuran
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS
+* [x] done
+
+[Spesifikasi](../specs/0037-statistik-dan-pengukuran-receiver-blood.md) · [Hasil](0037-statistik-dan-pengukuran-receiver-blood/final-report.md)
 
 [Sebelumnya 0036](0036-pemulihan-paket-nack-dan-rtx.md) · [Berikutnya 0038](0038-validasi-desktop-native-1080p60.md)

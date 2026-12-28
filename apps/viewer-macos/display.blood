@@ -46,8 +46,9 @@ priv fn click(sh: ui.Window, scene: ui.Scene<u8>, number: u8) -> bool needs { ui
     sh.post_event(ui.engine.EV_DOWN, 0, x, y) && sh.post_event(ui.engine.EV_UP, 0, x, y)
 }
 
-priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job: u64, desktop: bool) -> bool
-    needs { Decoder, ui.WindowHost, ui.MacUnsafeHost, std.sys.Stdio } {
+priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job: u64, desktop: bool,
+    mut trace: ViewerTrace) -> bool
+    needs { bloodrtc.Rtc, Decoder, ui.WindowHost, ui.MacUnsafeHost, std.sys.Stdio } {
     let buffer = Decoder.pixels(job)
     if buffer == 0 { std.sys.Stdio.eprintln("Decode failed"); return false }
     let w = Decoder.width(buffer)
@@ -68,6 +69,7 @@ priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job:
     if size.is_empty() || size.byte_len() > 67108864 || root.w <= 0.0 { return false }
     let bgra = Vec.filled<u8>(size.byte_len(), 0)
     if sh.read_pixels(mut bgra) != bgra.len() { return false }
+    if trace.session != 0 { trace.frames[trace.frames.len()-1].gpu_sync_ns = bloodrtc.Rtc.media_now_ns() }
     let scale = size.w.to_f32()/root.w
     if desktop {
         for marker in [1u8, 2] {
@@ -96,16 +98,21 @@ priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job:
 }
 
 priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sync.Atomic<u8>,
-    receipt: std.sync.Atomic<u8>, demand: std.sync.Atomic<u8>, until: u64, auto: u8, mode: str) -> bool
+    receipt: std.sync.Atomic<u8>, demand: std.sync.Atomic<u8>, until: u64, auto: u8, mode: str,
+    mut trace: ViewerTrace) -> bool
     needs { bloodrtc.Rtc, std.sys.Stdio, std.sys.Clock, Decoder, ui.WindowHost, ui.MacUnsafeHost } {
     let .Some(slot) = ui.ExternalSlot.new(1) else { return false }
     let sh = ui.Window.open(400.0, 360.0, "BloodRTC Viewer", .Dark, .Standard { min_w_pt: 400.0, min_h_pt: 360.0 })
     if !sh.is_open() { return false }
     defer sh.close()
+    let measure = trace.session != 0
+    let observer = if measure { Decoder.observe() } else { 0u64 }
+    defer { if observer != 0 { Decoder.stop_observing(observer) } }
+    let baseline = !measure
     defer sh.clear_external(slot)
     let scene = ui.Scene.open<u8>(64, 400.0, 360.0)
     defer scene.close()
-    let desktop = mode == "desktop" || mode == "desktop-hold"
+    let desktop = mode == "desktop" || mode == "desktop-hold" || mode == "desktop-disconnect"
     let app = Screen { slot, motion: if desktop { 0 } else { 3 } }
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let job = 0u64
@@ -121,7 +128,11 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
         }
         let kind = scene.step_host(app, mut sh)
         if !(kind is .Idle) { let _ = sh.present(mut scene, kind, false) }
-        if desktop && app.motion == 3 && !clicked && auto != 0 {
+        if !baseline && app.initial {
+            trace.baseline_ns = observed(observer, scene, 0)
+            baseline = trace.baseline_ns != 0
+        }
+        if desktop && app.motion == 3 && !clicked && auto != 0 && baseline {
             if !click(sh, scene, auto) { return false }
             clicked = true
         }
@@ -138,6 +149,7 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
         if !app.updated && !media_failed && job == 0 && frames.try_recv() is .Ok(frame) {
             requested = false
             if !desktop && app.initial && app.number == 0 { return false }
+            if measure { trace.frames.push(Presentation { rtp: frame.timestamp_90khz, taken_ns: 0 }) }
             job = submit(frame)
             media_failed = job == 0
             if job != 0 && app.initial && mode == "close" {
@@ -153,7 +165,11 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
             }
         }
         if job != 0 && !hold && Decoder.ready(job) != 0 {
-            media_failed = !render(mut sh, mut scene, mut app, job, desktop)
+            if measure && Decoder.pixels(job) != 0 {
+                trace.frames[trace.frames.len()-1].decoded_ns = bloodrtc.Rtc.media_now_ns()
+            }
+            media_failed = !render(mut sh, mut scene, mut app, job, desktop, mut trace)
+            if measure && app.updated { trace.frames[trace.frames.len()-1].changed = true }
             Decoder.release(job)
             job = 0
             if !desktop && !media_failed && !app.updated && auto != 0 && !click(sh, scene, auto) { return false }
@@ -164,7 +180,10 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
             if desktop || app.number == 0 || ack != 0 { return false }
             continue
         }
-        if !app.complete && app.updated && ack == app.number {
+        if measure && app.updated && trace.observed_ns == 0 {
+            trace.observed_ns = observed(observer, scene, app.number)
+        }
+        if !app.complete && app.updated && ack == app.number && (!measure || trace.observed_ns != 0) {
             app.complete = true
             if desktop { frames.close() }
             scene.invalidate()

@@ -20,6 +20,12 @@ priv struct Picture {
 /// Current receiver storage and cumulative picture and packet losses in this session.
 @derive(Copy)
 pub struct ReceiverVideoStats {
+    // Distinct timestamps admitted in assembly order, including retired
+    // pictures. A waiting packet or an unseen timestamp is not a frame.
+    received: u64 = 0
+    completed: u64 = 0
+    taken: u64 = 0
+    expired_ready: u64 = 0
     queued_packets: u64 = 0
     queued_bytes: u64 = 0
     queued_timestamps: u64 = 0
@@ -194,6 +200,7 @@ priv fn skip_suffix(mut inbox: FrameInbox, sequence: u16, marker: bool) {
 priv fn retire_packet(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool, reason: PictureLoss) {
     skip_suffix(mut inbox, sequence, marker)
     if inbox.timestamp is .Some(last) && !newer_picture(timestamp, last) { return }
+    inbox.losses.received += 1
     inbox.timestamp = .Some(timestamp)
     count_picture_loss(mut inbox, reason)
 }
@@ -220,6 +227,7 @@ priv fn overflow_window(mut inbox: FrameInbox, sequence: u16, timestamp: u32, ma
 priv fn expire_frames(mut inbox: FrameInbox, now: u64) {
     if inbox.latest.is_some() && expired_frame(inbox.completed, now) {
         inbox.latest = .None
+        inbox.losses.expired_ready += 1
         inbox.losses.expired += 1
     }
     if inbox.pending is .Some(part) && expired_frame(part.started, now) {
@@ -260,6 +268,7 @@ priv fn ordered_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, mark
         abandon_picture(mut inbox, .Incomplete)
         return
     }
+    if inbox.timestamp != .Some(timestamp) { inbox.losses.received += 1 }
     if inbox.seeking_marker {
         if inbox.timestamp != .Some(timestamp) { count_picture_loss(mut inbox, .Incomplete) }
         inbox.timestamp = .Some(timestamp)
@@ -286,6 +295,7 @@ priv fn ordered_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, mark
     if part.fragment.is_some() || !part.picture { count_picture_loss(mut inbox, .Invalid); return }
     // Only a complete IDR admitted in assembly order can repair the chain.
     if part.idr { inbox.needs_idr = false }
+    inbox.losses.completed += 1
     if inbox.latest.is_some() { inbox.losses.replaced += 1 }
     inbox.latest = .Some(ReceivedFrame { data: move part.bytes, timestamp_90khz: timestamp, keyframe: part.idr })
     inbox.completed = now

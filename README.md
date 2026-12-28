@@ -187,6 +187,18 @@ Tangani `TargetBitrate(bps)` sejak awal. RTT pertama dari pemeriksaan ICE dapat 
 
 Baca `stats(session)?.target_bitrate_bps` untuk target terbaru. `available_outgoing_bitrate_bps` memakai estimasi yang sama. Perubahan kecil dari TWCC dapat menunggu hingga 200 ms sebelum pemberitahuan berikutnya selama aplikasi terus memanggil `poll`.
 
+## Mengukur sesi desktop di satu Mac
+
+Di macOS arm64, jalankan dua sesi IPv4 dengan jendela uji Host 120 × 80. Izinkan perekaman jendela saat diminta. Simpan keluaran JSON di luar repositori.
+
+```sh
+tests/e2e/measure-macos.sh normal > /tmp/rtc-a.json
+tests/e2e/measure-macos.sh normal > /tmp/rtc-b.json
+tests/e2e/measure-macos.sh compare /tmp/rtc-a.json /tmp/rtc-b.json
+```
+
+[Laporan Blood](tests/e2e/measure/README.md) mencocokkan frame memakai sesi dan waktu RTP. Periksa sampel yang tidak berpasangan karena Host masih dapat mengirim setelah Viewer tutup. Bandingkan waktu balasan pesan dengan waktu hingga ScreenCaptureKit melihat pilihan di jendela Viewer. Pengamatan ini tidak mengukur waktu panel fisik.
+
 ## Memulihkan paket video dengan RTX
 
 Pada pasangan Blood di macOS, terus panggil `poll_receiver` selama menunggu gambar. [Receiver](docs/specs/0036-pemulihan-paket-nack-dan-rtx.md) menawarkan RTX PT 97 untuk H.264 PT 96. Setelah melihat celah, penerima dapat meminta paket itu satu kali dalam jendela pengurutan. Salinan pertama yang sesuai mengisi celah. Batas tunggu gambar tetap 500 ms. Jawaban profil lama dengan PLI saja tetap dapat dipakai.

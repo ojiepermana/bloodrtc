@@ -50,3 +50,7 @@ Poll mengirim Receiver Report melalui SRTCP sesudah paket RTP asli pertama dan s
 Jika perakitan gagal, kapasitas terlampaui atau antrean paket melewati tenggat, poll meminta IDR lewat PLI dan mengulang paling cepat setiap 500 ms sampai IDR utuh yang lebih baru selesai dirakit. Celah yang masih bisa diurutkan serta hasil lengkap yang terganti atau kedaluwarsa saat menunggu decoder tidak memicu PLI. Pengirim dapat merespons peristiwa `RequestKeyframe` dengan IDR berikutnya.
 
 Contoh klien eksternal tersedia di `scripts/package-test.sh`. Dari akar workspace, jalankan `./scripts/receiver-test.sh` setelah menyiapkan dependensi. Dua proses Blood memakai direktori sementara privat untuk signaling. Pengirim mengirim satu paket SRTP H.264 melalui UDP dan memeriksa laporan SRTCP dari Receiver.
+
+### Hitungan gambar per sesi
+
+Anda bisa membaca statistik sebelum menutup Receiver. `received` menghitung waktu RTP berbeda ketika perakitan berurutan mencapai gambar, termasuk gambar yang langsung dibuang. Paket yang masih menunggu memakai `queued_timestamps`. Gambar yang seluruh paketnya hilang hanya dapat diketahui dengan mencocokkan catatan pengirim. `completed` menghitung gambar yang berhasil dirakit, `taken` menghitung pengambilan melalui `take_receiver_frame`. Satu gambar lengkap dapat diambil, diganti (`replaced`), habis masa tunggunya (`expired_ready`) atau masih tersedia (`ready`). `expired_ready` termasuk dalam `expired`. Penghitung paket seperti `initial_loss`, `residual_loss` dan `rtx_recovered` memiliki satuan paket. Penutupan membersihkan statistik sesi.
