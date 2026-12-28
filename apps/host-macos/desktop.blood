@@ -1,0 +1,77 @@
+namespace rtchost
+
+priv extern service Desktop {
+    fn open(denied: u8) -> u64 = "desktop_open"
+    fn read(host: u64, mut bytes: [u8]) -> i32 = "desktop_read"
+    fn select(host: u64, number: u8) = "desktop_select"
+    fn close_window(host: u64) = "desktop_close_window"
+    fn release(host: u64, stop_error: u8) -> i32 = "desktop_release"
+}
+
+priv fn stream_window(mut session: bloodrtc.Session, until: u64, fault: str)
+    needs { Desktop, bloodrtc.Rtc, std.sys.Stdio } fails { bloodrtc.RtcError, std.sys.IoError } {
+    if fault != "" && fault != "deny" && fault != "close" && fault != "late-picture" &&
+        fault != "wrong-picture" && fault != "wrong-ack" && fault != "stop-error" {
+        fail .WrongState
+    }
+    let host = Desktop.open(if fault == "deny" { 1 } else { 0 })
+    if host == 0 { fail .NotReady }
+    let result: Option<u8> = try send_capture(mut session, host, until, fault)
+    if Desktop.release(host, if fault == "stop-error" { 1 } else { 0 }) != 1 {
+        std.sys.Stdio.eprintln("Capture release failed")
+        fail .Io
+    }
+    std.sys.Stdio.eprintln("Capture released")
+    let .Some(number) = result else { fail .Closed }
+    std.sys.Stdio.write_out("Host applied $number\n")?
+}
+
+priv fn send_capture(mut session: bloodrtc.Session, host: u64, until: u64, fault: str) -> u8
+    needs { Desktop, bloodrtc.Rtc, std.sys.Stdio } fails { bloodrtc.RtcError } {
+    let choice = Selection {}
+    let connected = false
+    let finish = 0u64
+    let draw_at = 0u64
+    let bytes = Vec.filled<u8>(65536, 0)
+    let stamp = 90000u32
+    let count = 0u32
+    while bloodrtc.Rtc.now() < until {
+        if bloodrtc.poll(mut session, 8)? is .Some(event) {
+            if event is .Connected { connected = true }
+            if apply_input(mut choice, event)? is .Some(reply) {
+                if choice.number != 17 && choice.number != 42 { fail .WrongState }
+                if fault == "close" {
+                    Desktop.close_window(host)
+                } else {
+                    let number = if fault == "wrong-picture" { 59 - choice.number } else { choice.number }
+                    if fault == "late-picture" { draw_at = bloodrtc.Rtc.now() + 400 }
+                    else { Desktop.select(host, number) }
+                    if fault == "wrong-ack" { reply[2] = 59 - choice.number }
+                    bloodrtc.send_binary(mut session, reply)?
+                    finish = bloodrtc.Rtc.now() + 1000
+                }
+            }
+        }
+        if draw_at != 0 && bloodrtc.Rtc.now() >= draw_at {
+            Desktop.select(host, choice.number)
+            draw_at = 0
+        }
+        let n = Desktop.read(host, mut bytes)
+        if n < 0 {
+            std.sys.Stdio.eprintln("Capture stopped after $count frames")
+            fail .Closed
+        }
+        if connected && n > 0 {
+            let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
+                data: bytes[0..n.to_u64()], keyframe: true, timestamp_90khz: stamp
+            })?
+            stamp += 9000
+            count += 1
+        }
+        if finish != 0 && bloodrtc.Rtc.now() >= finish {
+            if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+            return choice.number
+        }
+    }
+    fail .NotReady
+}

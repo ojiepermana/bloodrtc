@@ -1,4 +1,4 @@
-# 0033. Sesi desktop macOS tanpa Python · planned · GA
+# 0033. Sesi desktop macOS tanpa Python · done · GA
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 11. Desktop macOS
 
@@ -14,6 +14,13 @@ Bertumpu pada [0032](0032-viewer-macos-menampilkan-video-dan-input.md).
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Sesi desktop macOS tanpa Python`
+* [x] Rancang (spec) · `/architect Sesi desktop macOS tanpa Python`
+* [x] Kembangkan sesi desktop dan uji penerimaan
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS
+* [x] Dokumentasikan rilis
+
+[Spesifikasi](../specs/0033-sesi-desktop-macos-tanpa-python.md) · [Hasil](0033-sesi-desktop-macos-tanpa-python/final-report.md)
 
 [Sebelumnya 0032](0032-viewer-macos-menampilkan-video-dan-input.md) · [Berikutnya 0034](0034-antrean-penerima-dengan-batas-waktu.md)

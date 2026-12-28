@@ -54,6 +54,11 @@ priv fn glyph(digit: u8) -> u16 {
 }
 
 priv fn matches_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: f32, number: u8) -> bool {
+    marked_grid(bgra, width, height, rect, scale, number, 0)
+}
+
+// 0 is the unmarked reference mode. Bits 1 and 2 denote left and right.
+priv fn marked_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: f32, number: u8, marker: u8) -> bool {
     if (number != 0 && number != 17 && number != 42) ||
         width * height * 4 != bgra.len || scale <= 0.0 ||
         rect.x < 0.0 || rect.y < 0.0 || rect.w <= 0.0 || rect.h <= 0.0 { return false }
@@ -66,7 +71,7 @@ priv fn matches_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: 
             let b = bgra[offset]
             let g = bgra[offset+1]
             let r = bgra[offset+2]
-            let ink = false
+            let ink = row == 6 && ((marker == 1 && col == 2) || (marker == 2 && col == 9))
             if row >= 1 && row <= 5 && col >= 2 && col <= 8 && col != 5 {
                 let digit = if col < 5 { number / 10 } else { number % 10 }
                 let bit = (5-row)*3 + 2 - (col-2)%4

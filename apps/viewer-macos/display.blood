@@ -5,6 +5,8 @@ priv struct Screen {
     initial: bool = false
     number: u8 = 0
     complete: bool = false
+    motion: u8 = 3
+    updated: bool = false
 }
 
 impl ui.App<u8> for Screen {
@@ -16,7 +18,8 @@ impl ui.App<u8> for Screen {
         v.col("viewer", ui.Box { h: .Fill, gap: 14.0, align: .Center, justify: .Center, style: root }, |mut v| {
             if s.initial {
                 v.image("stream", ui.Size { w: 360.0, h: 240.0 }, ui.ImageId.external(s.slot))
-                if s.number == 0 {
+                if s.motion != 3 { v.label("Memeriksa gerakan penanda…") }
+                else if s.number == 0 {
                     v.label("Pilih nomor untuk ditampilkan di video")
                     v.row("choices", ui.Box { gap: 12.0 }, |mut v| {
                         v.button_box("17", "17", .Fill, .Fixed { pt: 42.0 }, action, 17)
@@ -29,7 +32,7 @@ impl ui.App<u8> for Screen {
     }
 
     fn on(mut s: Screen, msg: u8, mut _cmds: ui.Cmds<u8>) {
-        if s.initial && s.number == 0 && (msg == 17 || msg == 42) { s.number = msg }
+        if s.initial && s.motion == 3 && s.number == 0 && (msg == 17 || msg == 42) { s.number = msg }
     }
 }
 
@@ -43,15 +46,16 @@ priv fn click(sh: ui.Window, scene: ui.Scene<u8>, number: u8) -> bool needs { ui
     sh.post_event(ui.engine.EV_DOWN, 0, x, y) && sh.post_event(ui.engine.EV_UP, 0, x, y)
 }
 
-priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job: u64) -> bool
+priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job: u64, desktop: bool) -> bool
     needs { Decoder, ui.WindowHost, ui.MacUnsafeHost, std.sys.Stdio } {
     let buffer = Decoder.pixels(job)
     if buffer == 0 { std.sys.Stdio.eprintln("Decode failed"); return false }
     let w = Decoder.width(buffer)
     let h = Decoder.height(buffer)
-    let edge = if app.initial { 10u64 } else { 8u64 }
+    let edge = if desktop || app.initial { 10u64 } else { 8u64 }
     if w != 12*edge || h != 8*edge { return false }
     if !sh.bind_external(app.slot, .PixelBuffer, buffer, true) { return false }
+    let first = !app.initial
     app.initial = true
     scene.invalidate()
     let kind = scene.step_host(app, mut sh)
@@ -63,13 +67,32 @@ priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job:
     let size = sh.pixel_size()
     if size.is_empty() || size.byte_len() > 67108864 || root.w <= 0.0 { return false }
     let bgra = Vec.filled<u8>(size.byte_len(), 0)
-    if sh.read_pixels(mut bgra) != bgra.len() ||
-        !matches_grid(bgra, size.w.to_u64(), size.h.to_u64(), area, size.w.to_f32()/root.w, app.number) {
-        std.sys.Stdio.eprintln("Rendered pixels rejected")
-        return false
+    if sh.read_pixels(mut bgra) != bgra.len() { return false }
+    let scale = size.w.to_f32()/root.w
+    if desktop {
+        for marker in [1u8, 2] {
+            if marked_grid(bgra, size.w.to_u64(), size.h.to_u64(), area, scale, 0, marker) {
+                if !app.updated && app.motion & marker == 0 {
+                    std.sys.Stdio.eprintln("Metal verified 00 marker $marker")
+                    app.motion = app.motion | marker
+                    if app.motion == 3 { scene.invalidate() }
+                }
+                if app.number != 0 { std.sys.Stdio.eprintln("Accepted in-flight 00") }
+                return !app.updated
+            }
+            if app.number != 0 && marked_grid(bgra, size.w.to_u64(), size.h.to_u64(), area, scale, app.number, marker) {
+                app.updated = true
+                std.sys.Stdio.eprintln("Metal verified $w x $h for ${app.number}")
+                return true
+            }
+        }
+    } else if matches_grid(bgra, size.w.to_u64(), size.h.to_u64(), area, scale, app.number) {
+        app.updated = !first
+        std.sys.Stdio.eprintln("Metal verified $w x $h for ${app.number}")
+        return true
     }
-    std.sys.Stdio.eprintln("Metal verified $w x $h for ${app.number}")
-    true
+    std.sys.Stdio.eprintln("Rendered pixels rejected")
+    false
 }
 
 priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sync.Atomic<u8>,
@@ -82,11 +105,12 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
     defer sh.clear_external(slot)
     let scene = ui.Scene.open<u8>(64, 400.0, 360.0)
     defer scene.close()
-    let app = Screen { slot }
+    let desktop = mode == "desktop"
+    let app = Screen { slot, motion: if desktop { 0 } else { 3 } }
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let job = 0u64
     defer { if job != 0 { Decoder.release(job) } }
-    let updated = false
+    let clicked = false
     let hold = false
     let media_failed = false
     while bloodrtc.Rtc.now() < until || (app.complete && auto == 0) {
@@ -96,13 +120,17 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
         }
         let kind = scene.step_host(app, mut sh)
         if !(kind is .Idle) { let _ = sh.present(mut scene, kind, false) }
+        if desktop && app.motion == 3 && !clicked && auto != 0 {
+            if !click(sh, scene, auto) { return false }
+            clicked = true
+        }
         let ack = receipt.load(.Acquire)
         if ack == 255 { break }
         if app.number != 0 && choice.load(.Acquire) == 0 {
             choice.store(app.number, .Release)
         }
-        if !media_failed && job == 0 && frames.try_recv() is .Ok(frame) {
-            if updated || (app.initial && app.number == 0) { return false }
+        if !app.updated && !media_failed && job == 0 && frames.try_recv() is .Ok(frame) {
+            if !desktop && app.initial && app.number == 0 { return false }
             job = submit(frame)
             media_failed = job == 0
             if job != 0 && app.initial && mode == "close" {
@@ -118,20 +146,20 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
             }
         }
         if job != 0 && !hold && Decoder.ready(job) != 0 {
-            updated = app.initial
-            media_failed = !render(mut sh, mut scene, mut app, job)
+            media_failed = !render(mut sh, mut scene, mut app, job, desktop)
             Decoder.release(job)
             job = 0
-            if !media_failed && !updated && auto != 0 && !click(sh, scene, auto) { return false }
+            if !desktop && !media_failed && !app.updated && auto != 0 && !click(sh, scene, auto) { return false }
         }
         // A failed response picture still owes its input receipt. Keep the
         // window responsive and the receiver running until that wait ends.
         if media_failed {
-            if app.number == 0 || ack != 0 { return false }
+            if desktop || app.number == 0 || ack != 0 { return false }
             continue
         }
-        if !app.complete && updated && ack == app.number {
+        if !app.complete && app.updated && ack == app.number {
             app.complete = true
+            if desktop { frames.close() }
             scene.invalidate()
             if auto != 0 && !sh.post_event(ui.engine.EV_QUIT, 0, 0, 0) { return false }
         }

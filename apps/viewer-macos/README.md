@@ -30,6 +30,30 @@ rmdir "$dir"
 
 [AGPL-3.0](LICENSE). Viewer memakai API bloodrtc 0.1.0 dan [penyedia native RTC](../../packages/rtc/README.md#lisensi).
 
+## Jendela desktop
+
+API ScreenCaptureKit untuk mencari jendela proses sendiri memerlukan macOS 14.4 atau lebih baru dan SDK yang menyediakan API tersebut. Pengujian memakai macOS 27.3.1 arm64.
+
+Gunakan macOS arm64 dengan sesi grafis aktif, SDK macOS dan akses tangkapan jendela uji Host. Setelah menyiapkan dependensi native, jalankan contoh ini dari akar workspace. Tunggu penanda putih berpindah di bawah angka 00, lalu klik 17 atau 42 dalam 30 detik. Jendela sumber Host menampilkan pilihan. Tutup Viewer sesudah konfirmasi muncul.
+
+```sh
+blood build rtchost.main -o .blood/host
+blood build rtcviewer.main -o .blood/viewer
+dir=$(mktemp -d)
+.blood/host --desktop "$dir" &
+host=$!
+.blood/viewer --desktop "$dir"
+wait "$host"
+rm "$dir/offer" "$dir/request" "$dir/answer"
+rmdir "$dir"
+```
+
+Viewer memeriksa kedua posisi penanda pada angka 00 dari hasil render Metal sebelum mengaktifkan tombol. Gambar 00 yang tiba sesudah klik masih boleh muncul selama menunggu video pilihan. Viewer memerlukan gambar 120 × 80 dengan kedua digit yang cocok dan balasan biner untuk nomor yang sama. Video dan pesan memakai satu sesi WebRTC IPv4 loopback. Hanya SDP yang masuk ke direktori privat.
+
+Jalankan `./tests/e2e/desktop-macos.sh` untuk dua pilihan otomatis dan kasus kegagalan. Bentuk `--desktop DIREKTORI 17` mengirim klik uji melalui antrean peristiwa jendela dengan tenggat sepuluh detik. Setiap sesi membuka direktori privat baru. Skrip memeriksa program arm64, dependensi, proses aktif, isi direktori, serta pemakaian ulang kedua port UDP sesudah sesi berakhir.
+
+Jalankan `./tests/e2e/desktop-clean-macos.sh` dengan Blood 0.0.23 dan CMake arm64 native di PATH serta akses unduh dependensi. Skrip menyalin sumber ke workspace sementara, menyiapkan HOME dan BLOOD_PKG_CACHE kosong, membatasi PATH ke alat sistem selain Python serta Blood dan CMake, lalu mengambil paket terkunci dan membangun pustaka native. Skrip menjalankan `blood check`, tes tanpa cache putusan dan uji desktop yang sama.
+
 ## Video bernomor
 
 Pada macOS arm64 dengan sesi grafis aktif, siapkan dependensi native seperti di atas. Versi pertama Blood UI mengikuti Blood 0.0.23 dalam `package.lock`. Gunakan direktori baru yang privat untuk setiap sesi. Contoh ini menunggu Anda memilih satu tombol dalam 30 detik. Setelah Host mengonfirmasi pilihan dan Viewer memeriksa video, Anda bisa menutup jendela.

@@ -46,21 +46,25 @@ priv fn send_sample(mut session: bloodrtc.Session, number: u8)
     let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame { data, timestamp_90khz: 93000 })?
 }
 
-priv fn input_session(dir: str, video: bool, fault: str) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+priv fn input_session(dir: str, mode: str, fault: str) needs { Desktop, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    let until = bloodrtc.Rtc.now() + (if video { 30000 } else { 10000 })
+    let video = mode == "video"
+    let desktop = mode == "desktop"
+    let until = bloodrtc.Rtc.now() + (if mode == "input" { 10000 } else { 30000 })
     while !std.sys.Fs.exists("$dir/offer")? {
         if bloodrtc.Rtc.now() >= until { fail .NotReady }
         std.time.sleep(std.time.millis(5))
     }
     // A 40 byte payload budget exercises STAP-A, single NAL and FU-A.
-    let session = bloodrtc.create(bloodrtc.Config { mtu: 60 }, .None)?
+    let config = if desktop { bloodrtc.Config {} } else { bloodrtc.Config { mtu: 60 } }
+    let session = bloodrtc.create(config, .None)?
     defer bloodrtc.release(move session)
     let offer = std.sys.Fs.read_text("$dir/offer")?
     let tx = bloodrtc.answer_receiver(mut session, offer, bloodrtc.ipv4("127.0.0.1")?)?
     std.sys.write_text("$dir/request", offer)?
     std.sys.write_text("$dir/answer.tmp", bloodrtc.receiver_answer(tx))?
     std.sys.Fs.rename("$dir/answer.tmp", "$dir/answer")?
+    if desktop { stream_window(mut session, until, fault)?; return }
 
     let choice = Selection {}
     let finish = 0u64
