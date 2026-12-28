@@ -1,4 +1,4 @@
-# 0029. Koneksi IPv4 terlindungi untuk Receiver · planned · GA
+# 0029. Koneksi IPv4 terlindungi untuk Receiver · GA
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 10. Sesi penerima IPv4
 
@@ -14,6 +14,13 @@ Bertumpu pada [0028](0028-tawaran-sdp-dan-jawaban-receiver.md).
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Koneksi IPv4 terlindungi untuk Receiver`
+* [x] Rancang (spec) · `/architect Koneksi IPv4 terlindungi untuk Receiver`
+* [x] Kembangkan transport Receiver (AC-1 sampai AC-5)
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS
+* [x] Dokumentasikan API dan perubahan
+
+[Spesifikasi](../specs/0029-koneksi-ipv4-terlindungi-untuk-receiver.md) · [Hasil](0029-koneksi-ipv4-terlindungi-untuk-receiver/final-report.md)
 
 [Sebelumnya 0028](0028-tawaran-sdp-dan-jawaban-receiver.md) · [Berikutnya 0030](0030-kanal-input-dibuka-oleh-viewer.md)

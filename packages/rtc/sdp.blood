@@ -247,6 +247,21 @@ priv fn transport_identity(parts: Vec<Section>, selected: Selection, current_rol
     (remote, client)
 }
 
+priv fn start_transport(mut s: Session, client: i32) needs { Rtc } fails { RtcError } {
+    // Rendering can be retried on the same port. Once provider setup begins,
+    // failure closes the still Bound session without any active event.
+    if Rtc.role(s.transport, client) != 1 {
+        let _ = close(mut s)
+        fail .Protection
+    }
+    let token = Rtc.start(s.transport)
+    if token == 0 {
+        let _ = close(mut s)
+        fail .Io
+    }
+    s.close_token = token
+}
+
 pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer needs { Rtc } fails { RtcError } {
     live(s)?
     if s.phase != .Bound { fail .WrongState }
@@ -263,18 +278,7 @@ pub fn answer(mut s: Session, offer: str, local_ips: [IpAddress]) -> Answer need
     }
     let version = 2u64
     let sdp = render_answer(s, parts, selected, client, addresses, version)?
-    // Rendering can be retried on the same port. Once provider setup begins,
-    // failure closes the still Bound session without any active event.
-    if Rtc.role(s.transport, client) != 1 {
-        let _ = close(mut s)
-        fail .Protection
-    }
-    let token = Rtc.start(s.transport)
-    if token == 0 {
-        let _ = close(mut s)
-        fail .Io
-    }
-    s.close_token = token
+    start_transport(mut s, client)?
     s.remote = remote
     s.ice.candidates = candidates
     s.client = client

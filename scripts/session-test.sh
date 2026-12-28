@@ -267,6 +267,94 @@ test "0006 fixture AC-1 AC-4 closing before answer stays silent and releases onc
     }
 }
 
+test "0029 fixture AC-4 both owners can close and rebind before start, during ICE, DTLS and after connection" {
+    provide { Rtc, Fixture } {
+        for step in 0..4 {
+            let r = create_receiver(ipv4("127.0.0.1")?)?
+            defer release_receiver(move r)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let local = r.session.port
+            let remote = local_port(s)?
+            if step == 0 {
+                assert receiver_phase(r) == .Bound && phase(s) == .Bound
+            } else if step == 3 {
+                connect_loopback(mut r, mut s)?
+            } else {
+                start_loopback(mut r, mut s)?
+                if step == 2 {
+                    for _ in 0..32 {
+                        assert poll_receiver(mut r, 1)? is .None
+                        assert poll(mut s, 1)? is .None
+                        if receiver_phase(r) == .Securing && phase(s) == .Securing { break }
+                    }
+                    assert receiver_phase(r) == .Securing && phase(s) == .Securing
+                } else {
+                    assert receiver_phase(r) == .Checking && phase(s) == .Checking
+                }
+            }
+            assert Fixture.rebind(local) == 0 && Fixture.rebind(remote) == 0
+            assert close_receiver(mut r) == .Complete && close_receiver(mut r) == .Complete
+            assert close(mut s) == .Complete && close(mut s) == .Complete
+            assert (try poll_receiver(mut r, 0)) is .Err(.Closed)
+            assert (try poll(mut s, 0)) is .Err(.Closed)
+            assert Fixture.rebind(local) == 1 && Fixture.rebind(remote) == 1
+        }
+    }
+}
+
+test "0029 fixture AC-1 AC-4 a 403 during nomination revokes consent once and frees the port" {
+    provide { Rtc, Fixture } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        start_loopback(mut r, mut s)?
+        assert poll_receiver(mut r, 0)? is .None
+        let local = loopback_peer(r.session)
+        let request = receive_binding(s, local)?
+        let username = "${s.local.ufrag}:${r.session.local.ufrag}"
+        assert authenticated(request, s.local.password, username, false) is .Some(binding) && binding.nominated
+        assert receiver_phase(r) == .Checking && !stats(r.session)?.ice_connected
+        assert Fixture.rebind(local.port) == 0
+        let denied = peer_error(request.view_of()[8..20], s.local.password, 0x0403)?
+        assert Rtc.send(s.transport, local, denied) == 1
+        assert poll_receiver(mut r, 25)? is .Some(.Disconnected(.ConsentRevoked))
+        assert receiver_phase(r) == .Closed && Fixture.rebind(local.port) == 1
+        assert (try poll_receiver(mut r, 0)) is .Err(.Closed)
+    }
+}
+
+test "0029 fixture AC-2 AC-4 receiver rejects a mismatched peer fingerprint once and frees the port" {
+    provide { Rtc, Fixture } {
+        let ip = ipv4("127.0.0.1")?
+        let r = create_receiver(ip)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let local = r.session.port
+        let offer = receiver_offer(r)
+        let tx = answer_receiver(mut s, offer, ip)?
+        let answer = receiver_answer(tx).replace(fingerprint(s.local.digest), fingerprint(r.session.local.digest))
+        let pair = import_receiver_exchange(offer, answer)
+        let _ = apply_receiver_answer(mut r, pair, answer)?
+        start_receiver(mut r)?
+        let ended = false
+        for _ in 0..128 {
+            if poll_receiver(mut r, 1)? is .Some(event) {
+                assert event is .Disconnected(.IdentityMismatch)
+                ended = true
+                break
+            }
+            // The server can complete its own verification first.
+            let _ = poll(mut s, 1)?
+        }
+        assert ended && receiver_phase(r) == .Closed && Fixture.rebind(local) == 1
+        assert !r.session.protected && (try poll_receiver(mut r, 0)) is .Err(.Closed)
+        assert close_receiver(mut r) == .Complete
+    }
+}
+
 test "0006 fixture AC-1 AC-4 failed identity frees the actual bound port" {
     provide { Rtc, Fixture } {
         Fixture.fault(1)

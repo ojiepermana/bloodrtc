@@ -34,9 +34,20 @@ pub fn main() -> u8 {
             let sdp = bloodrtc.receiver_answer(tx)
             let wrong = sdp.replace("a=sendonly", "a=inactive")
             if !((try bloodrtc.apply_receiver_answer(mut viewer, tx, wrong)) is .Err(.IncompatibleOffer)) { return 2 }
+            let stale = bloodrtc.import_receiver_exchange("stale", sdp)
+            if !((try bloodrtc.apply_receiver_answer(mut viewer, stale, sdp)) is .Err(.IncompatibleOffer)) { return 6 }
             let result = bloodrtc.apply_receiver_answer(mut viewer, tx, sdp)?
             if !result.video.enabled || result.video.pt != 96 || !result.has_application { return 3 }
             if !((try bloodrtc.apply_receiver_answer(mut viewer, tx, sdp)) is .Err(.WrongState)) { return 4 }
+            if bloodrtc.receiver_phase(viewer) != .Bound { return 7 }
+            bloodrtc.start_receiver(mut viewer)?
+            for _ in 0..128 {
+                let _ = bloodrtc.poll_receiver(mut viewer, 1)?
+                let _ = bloodrtc.poll(mut session, 1)?
+                if bloodrtc.receiver_phase(viewer) == .Connected && bloodrtc.phase(session) == .Connected { break }
+            }
+            if bloodrtc.receiver_phase(viewer) != .Connected || bloodrtc.phase(session) != .Connected { return 8 }
+            if bloodrtc.close_receiver(mut viewer) != .Complete { return 9 }
             if bloodrtc.close(mut session) != .Complete { return 5 }
             0
         } catch {

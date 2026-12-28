@@ -588,10 +588,10 @@
     "semantic_hash": "eae21596e62057d036c17aefaab70c8a"
   },
   "docs/scope/index.md": {
-    "mtime": 1798427487.7253132,
-    "seen": 1798427498.140291,
-    "ast_hash": "208ab413d255f3351401cf03ec18d3ff",
-    "semantic_hash": "208ab413d255f3351401cf03ec18d3ff"
+    "mtime": 1798429292.6502807,
+    "seen": 1798429300.027858,
+    "ast_hash": "701b241e068fcaaffe94bc019a8a566a",
+    "semantic_hash": "701b241e068fcaaffe94bc019a8a566a"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -744,10 +744,10 @@
     "semantic_hash": "a2a6475b040cb8ff0115a24758714f19"
   },
   "docs/specs/index.md": {
-    "mtime": 1798427487.7280562,
-    "seen": 1798427498.140291,
-    "ast_hash": "531f69d15bce48cbc4addfadb0c1d4c3",
-    "semantic_hash": "531f69d15bce48cbc4addfadb0c1d4c3"
+    "mtime": 1798429292.6528912,
+    "seen": 1798429300.027859,
+    "ast_hash": "052faec19aadfeae28ad9ad59f79c90a",
+    "semantic_hash": "052faec19aadfeae28ad9ad59f79c90a"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -924,10 +924,10 @@
     "semantic_hash": "c714035dc2e4e2093f0b06cb4bae8b07"
   },
   "CHANGELOG.md": {
-    "mtime": 1798381136.7653778,
-    "seen": 1798381477.234236,
-    "ast_hash": "71a7cfde29f075daa2fa5430761b5f05",
-    "semantic_hash": "71a7cfde29f075daa2fa5430761b5f05"
+    "mtime": 1798428255.0374498,
+    "seen": 1798429300.0278559,
+    "ast_hash": "a0a7a17c5d0a2c0fe21f50b5870c806f",
+    "semantic_hash": "a0a7a17c5d0a2c0fe21f50b5870c806f"
   },
   "docs/scope/0005-identitas-peer-dan-proteksi-transport/bugs/BUG-001.md": {
     "mtime": 1798347212.0253694,
@@ -978,10 +978,10 @@
     "semantic_hash": "1bb82ae80a7a5c55c4f3d53c300ef5ea"
   },
   "scripts/session-test.sh": {
-    "mtime": 1798425778.7564309,
-    "seen": 1798426628.749464,
-    "ast_hash": "8663633a6e55ce5abe2bb400586fb13a",
-    "semantic_hash": "8663633a6e55ce5abe2bb400586fb13a"
+    "mtime": 1798428607.5081646,
+    "seen": 1798429300.0278559,
+    "ast_hash": "a1ffeb972effde3c306218d5045f78b9",
+    "semantic_hash": "a1ffeb972effde3c306218d5045f78b9"
   },
   "docs/scope/0006-penutupan-dan-kegagalan-sesi/bugs/BUG-001.md": {
     "mtime": 1798354899.9731603,
@@ -1848,10 +1848,10 @@
     "semantic_hash": "d91ac1d6c9cc3549dc0f8e64fa6559f1"
   },
   "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md": {
-    "mtime": 1798419915.1072497,
-    "seen": 1798420161.0878358,
-    "ast_hash": "976b9705a1faddec5b1f7248e059ca59",
-    "semantic_hash": "976b9705a1faddec5b1f7248e059ca59"
+    "mtime": 1798429292.6474266,
+    "seen": 1798429300.0278568,
+    "ast_hash": "da5f31758798b4974bce654932b92ca6",
+    "semantic_hash": "da5f31758798b4974bce654932b92ca6"
   },
   "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md": {
     "mtime": 1798420058.287717,
@@ -1968,10 +1968,10 @@
     "semantic_hash": "1d0c95a202671f3c306ba214abcd2ac4"
   },
   "packages/rtc/ice.blood": {
-    "mtime": 1798383278.593821,
-    "seen": 1798426628.749452,
-    "ast_hash": "1c2e3522e0426a683bea0a6bac7800c1",
-    "semantic_hash": "1c2e3522e0426a683bea0a6bac7800c1"
+    "mtime": 1798428844.2047892,
+    "seen": 1798429300.0278468,
+    "ast_hash": "bb9717254dcf3db5a6502dbc281617c8",
+    "semantic_hash": "bb9717254dcf3db5a6502dbc281617c8"
   },
   "packages/rtc/ice_tests.blood": {
     "mtime": 1798381606.5397897,
@@ -1992,10 +1992,10 @@
     "semantic_hash": "3c4f2891317ae29071d015125195bef9"
   },
   "packages/rtc/media.blood": {
-    "mtime": 1798381096.0724528,
-    "seen": 1798426628.749454,
-    "ast_hash": "1e2f6a080ddc5ffcf1377e28f50b7207",
-    "semantic_hash": "1e2f6a080ddc5ffcf1377e28f50b7207"
+    "mtime": 1798428866.5228124,
+    "seen": 1798429300.027848,
+    "ast_hash": "67001916b48bb7e97bab72dba8173614",
+    "semantic_hash": "67001916b48bb7e97bab72dba8173614"
   },
   "packages/rtc/media_clock_tests.blood": {
     "mtime": 1798381606.5386863,
@@ -2082,10 +2082,10 @@
     "semantic_hash": "7a7ca1d3bd32ec9eb9346a3711dde687"
   },
   "packages/rtc/sdp.blood": {
-    "mtime": 1798380325.2241616,
-    "seen": 1798426628.7494578,
-    "ast_hash": "ab925769da196d846379c883d3d6779c",
-    "semantic_hash": "ab925769da196d846379c883d3d6779c"
+    "mtime": 1798427847.7842607,
+    "seen": 1798429300.027849,
+    "ast_hash": "93ab11e73edf97f6e57ad053a11b7561",
+    "semantic_hash": "93ab11e73edf97f6e57ad053a11b7561"
   },
   "packages/rtc/sdp_answer.blood": {
     "mtime": 1798380179.589473,
@@ -2106,10 +2106,10 @@
     "semantic_hash": "d16fc9e2bfdde431721a0cb168bd8d94"
   },
   "packages/rtc/session.blood": {
-    "mtime": 1798383278.594058,
-    "seen": 1798426628.749459,
-    "ast_hash": "629d9ff1199003b74777d91982fd597e",
-    "semantic_hash": "629d9ff1199003b74777d91982fd597e"
+    "mtime": 1798428223.2789783,
+    "seen": 1798429300.027849,
+    "ast_hash": "02fec496278fb7b33cae2827dbc1f8a4",
+    "semantic_hash": "02fec496278fb7b33cae2827dbc1f8a4"
   },
   "packages/rtc/session_tests.blood": {
     "mtime": 1798381606.5408902,
@@ -2118,10 +2118,10 @@
     "semantic_hash": "6961dfa61794f0cbce0baf20737ba6b6"
   },
   "packages/rtc/transport.blood": {
-    "mtime": 1798383278.5934746,
-    "seen": 1798426628.749459,
-    "ast_hash": "7ca0ce30e69e79056d99883af4308490",
-    "semantic_hash": "7ca0ce30e69e79056d99883af4308490"
+    "mtime": 1798427847.7851803,
+    "seen": 1798429300.02785,
+    "ast_hash": "fe62f99432e4bb9ca39b4e52f2c989aa",
+    "semantic_hash": "fe62f99432e4bb9ca39b4e52f2c989aa"
   },
   "packages/rtc/transport_tests.blood": {
     "mtime": 1798381739.681675,
@@ -2166,10 +2166,10 @@
     "semantic_hash": "2ee6c5b4c87ce5b138f7c83c2888d186"
   },
   "packages/rtc/native/transport.c": {
-    "mtime": 1798384317.3735025,
-    "seen": 1798426628.7494621,
-    "ast_hash": "a309b0e883d68f900458faffe0ebbe4b",
-    "semantic_hash": "a309b0e883d68f900458faffe0ebbe4b"
+    "mtime": 1798427873.6109407,
+    "seen": 1798429300.027854,
+    "ast_hash": "346a02733da0f1912b014a361cc277f5",
+    "semantic_hash": "346a02733da0f1912b014a361cc277f5"
   },
   "packages/rtc/scripts/prepare-rtc.sh": {
     "mtime": 1798425720.3250587,
@@ -2184,10 +2184,10 @@
     "semantic_hash": "fb8a95754c51f5241074fd2be4072b9c"
   },
   "packages/rtc/scripts/transport_test.c": {
-    "mtime": 1798384317.3742182,
-    "seen": 1798426628.749463,
-    "ast_hash": "95c56b95595c14e2596508073fcc8b2f",
-    "semantic_hash": "95c56b95595c14e2596508073fcc8b2f"
+    "mtime": 1798428098.3365145,
+    "seen": 1798429300.0278552,
+    "ast_hash": "097789e78f725e5f1c5be12646cf5f66",
+    "semantic_hash": "097789e78f725e5f1c5be12646cf5f66"
   },
   "scripts/measure-build.mjs": {
     "mtime": 1798425778.7573104,
@@ -2196,10 +2196,10 @@
     "semantic_hash": "5329bed4d87469ec4f21fec84c4ac9c5"
   },
   "scripts/package-test.sh": {
-    "mtime": 1798427000.731373,
-    "seen": 1798427498.1402829,
-    "ast_hash": "bb7db002f211638eff613ed4c38106b3",
-    "semantic_hash": "bb7db002f211638eff613ed4c38106b3"
+    "mtime": 1798428259.7695541,
+    "seen": 1798429300.0278552,
+    "ast_hash": "1ed635fe5729e99dd6818552e67b1264",
+    "semantic_hash": "1ed635fe5729e99dd6818552e67b1264"
   },
   "packages/rtc/.gitignore": {
     "mtime": 1798425852.7270505,
@@ -2250,16 +2250,16 @@
     "semantic_hash": "fd268a0938c9b3c36714c94a3d9ca146"
   },
   "packages/rtc/README.md": {
-    "mtime": 1798427004.3418598,
-    "seen": 1798427498.1402922,
-    "ast_hash": "987d21cec87d1e834ca7b89d7913333f",
-    "semantic_hash": "987d21cec87d1e834ca7b89d7913333f"
+    "mtime": 1798428259.7696872,
+    "seen": 1798429300.027859,
+    "ast_hash": "7e7492667f286d51232fae15726d0aaf",
+    "semantic_hash": "7e7492667f286d51232fae15726d0aaf"
   },
   "packages/rtc/receiver.blood": {
-    "mtime": 1798426942.266749,
-    "seen": 1798427498.1402822,
-    "ast_hash": "6cc0acaead47194af76863f2e71ac707",
-    "semantic_hash": "6cc0acaead47194af76863f2e71ac707"
+    "mtime": 1798428607.5067852,
+    "seen": 1798429300.027848,
+    "ast_hash": "f514893a3839ad55919276cf27c149f5",
+    "semantic_hash": "f514893a3839ad55919276cf27c149f5"
   },
   "packages/rtc/receiver_tests.blood": {
     "mtime": 1798426981.1010776,
@@ -2296,5 +2296,47 @@
     "seen": 1798427498.140291,
     "ast_hash": "646b5d3f59ae59d354408f95e2732a0b",
     "semantic_hash": "646b5d3f59ae59d354408f95e2732a0b"
+  },
+  "packages/rtc/receiver_transport_tests.blood": {
+    "mtime": 1798428844.2051256,
+    "seen": 1798429300.027849,
+    "ast_hash": "e846ec9e35ac371289272fc75df89118",
+    "semantic_hash": "e846ec9e35ac371289272fc75df89118"
+  },
+  "scripts/receiver-test.sh": {
+    "mtime": 1798428346.8173497,
+    "seen": 1798429300.0278559,
+    "ast_hash": "d91114270470c379dc654be7e7550017",
+    "semantic_hash": "d91114270470c379dc654be7e7550017"
+  },
+  "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver/development-report.md": {
+    "mtime": 1798428910.5472643,
+    "seen": 1798429300.0278568,
+    "ast_hash": "1f08b1563ec99bbdfd85cc1e243c3efe",
+    "semantic_hash": "1f08b1563ec99bbdfd85cc1e243c3efe"
+  },
+  "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver/final-report.md": {
+    "mtime": 1798429292.6553311,
+    "seen": 1798429300.0278568,
+    "ast_hash": "3c48affc79aeb7496020d4209990b773",
+    "semantic_hash": "3c48affc79aeb7496020d4209990b773"
+  },
+  "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver/review-report.md": {
+    "mtime": 1798428997.070615,
+    "seen": 1798429300.027858,
+    "ast_hash": "0b3125f8f7731846794239bd9da9ec6a",
+    "semantic_hash": "0b3125f8f7731846794239bd9da9ec6a"
+  },
+  "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver/test-report.md": {
+    "mtime": 1798429256.8429115,
+    "seen": 1798429300.027858,
+    "ast_hash": "e21f5723be3bfc9c9f847620f2169678",
+    "semantic_hash": "e21f5723be3bfc9c9f847620f2169678"
+  },
+  "docs/specs/0029-koneksi-ipv4-terlindungi-untuk-receiver.md": {
+    "mtime": 1798429292.6477776,
+    "seen": 1798429300.027859,
+    "ast_hash": "d621cf622aceb17b11187984d0cfc652",
+    "semantic_hash": "d621cf622aceb17b11187984d0cfc652"
   }
 }

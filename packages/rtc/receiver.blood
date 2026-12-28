@@ -1,15 +1,14 @@
 namespace bloodrtc
 
-// The socket is reserved, but polling and sender operations are deliberately
-// unavailable through this handle. ICE nomination follows SDP negotiation.
+// One owner drives the private session through the receiver API.
 pub linear struct Receiver {
     priv session: Session
     priv offer: str
     priv applied: bool = false
 }
 
-// A trusted local signaling exchange. Keep both texts private so the caller
-// cannot attach an unrelated answer to a currently pending offer.
+// The application vouches for the origin and pairing of the two texts.
+// Private fields keep both texts intact after import.
 pub struct ReceiverExchange {
     priv request: str
     priv response: str
@@ -65,9 +64,15 @@ pub fn answer_receiver(mut sender: Session, offer: str, ip: IpAddress) -> Receiv
     ReceiverExchange { request: offer.clone(), response: result.sdp }
 }
 
+/// Import both original texts returned together by a trusted sender.
+/// The signaling layer must ensure provenance and integrity of the pair.
+pub fn import_receiver_exchange(request: str, response: str) -> ReceiverExchange {
+    ReceiverExchange { request: request.clone(), response: response.clone() }
+}
+
 pub fn receiver_answer(exchange: ReceiverExchange) -> str { exchange.response.clone() }
 
-priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint) needs { Rtc } fails { RtcError } {
+priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint, u32) needs { Rtc } fails { RtcError } {
     let parts = parse_sections(text)?
     if parts.len() != 3 || parts[1].port == 0 { fail .IncompatibleOffer }
     let (remote, _) = credentials(parts[0], parts[1], 0)?
@@ -88,14 +93,16 @@ priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint) needs { Rtc 
     if origin == 0 || origin > 0x7fffffffffffffff || ssrc == 0 || ssrc > 4294967295 { fail .IncompatibleOffer }
     let port = parts[1].port
     if text != receiver_sdp(origin, fields[5], port, remote, .Some(ssrc.to_u32())) { fail .IncompatibleOffer }
-    (remote, Endpoint { ip, port })
+    (remote, Endpoint { ip, port }, ssrc.to_u32())
 }
 
 pub fn apply_receiver_answer(mut r: Receiver, exchange: ReceiverExchange, text: str) -> Negotiated needs { Rtc } fails { RtcError } {
+    live(r.session)?
     if r.applied { fail .WrongState }
     if exchange.request != r.offer || exchange.response != text { fail .IncompatibleOffer }
-    let (remote, peer) = validate_receiver_answer(text)?
+    let (remote, peer, source) = validate_receiver_answer(text)?
     let result = Negotiated { video: receiver_video(), has_application: true, peer_max_message_size: .Some(262144) }
+    r.session.receiver_ssrc = .Some(source)
     r.session.remote = remote
     r.session.ice.candidates = [peer]
     r.session.client = 1
@@ -105,4 +112,42 @@ pub fn apply_receiver_answer(mut r: Receiver, exchange: ReceiverExchange, text: 
     r.session.negotiated = result.clone()
     r.applied = true
     result
+}
+
+/// Start the sole IPv4 nomination. The validated passive answer makes us
+/// the DTLS client. ICE control is independent of this DTLS role.
+pub fn start_receiver(mut r: Receiver) needs { Rtc } fails { RtcError } {
+    live(r.session)?
+    if !r.applied || r.session.phase != .Bound { fail .WrongState }
+    let client = r.session.client
+    start_transport(mut r.session, client)?
+    r.session.ice.controlling = true
+    r.session.ice.deadline = Rtc.now() + 30000
+    r.session.ice.consent_start = .Some(Rtc.elapsed_ms())
+    r.session.phase = .Checking
+}
+
+pub fn receiver_phase(r: Receiver) -> Phase needs { Rtc } { phase(r.session) }
+
+pub fn poll_receiver(mut r: Receiver, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
+    poll(mut r.session, wait_ms)?
+}
+
+pub fn close_receiver(mut r: Receiver) -> CloseResult needs { Rtc } {
+    close(mut r.session)
+}
+
+// The fixed profile has neither CSRCs nor header extensions. A packet
+// becomes visible to the receiver only after the provider accepts it.
+priv fn receive_video(mut s: Session, n: u64, source: u32) needs { Rtc } {
+    if n <= 22 || (s.incoming[0] & 0xdf) != 0x80 ||
+        (s.incoming[1] & 0x7f) != s.negotiated.video.pt ||
+        std.bytes.load_u32_be(s.incoming, 8) != source { return }
+    let len = Rtc.unprotect(s.transport, mut s.incoming.slice_mut(0, n))
+    if len <= 12 { return }
+    if (s.incoming[0] & 0x20) != 0 {
+        let padding = s.incoming[len.to_u64() - 1]
+        if padding == 0 || padding.to_i32() >= len - 12 { return }
+    }
+    s.video_received += 1
 }

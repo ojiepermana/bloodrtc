@@ -57,7 +57,7 @@ typedef struct Transport {
     atomic_int stopping;
     int in_callback;
     SSL *ssl;
-    srtp_t tx, rx;
+    srtp_t tx, rx, video;
     uint32_t senders[MAX_SOURCES];
     ControlSource receivers[MAX_SOURCES];
     size_t sender_count, receiver_count;
@@ -251,6 +251,7 @@ void brtc_free(Transport *t) {
     if (!t) return;
     if (t->tx) srtp_dealloc(t->tx);
     if (t->rx) srtp_dealloc(t->rx);
+    if (t->video) srtp_dealloc(t->video);
     SSL_free(t->ssl);
 #ifdef _WIN32
     if (t->fd != INVALID_SOCKET) closesocket(t->fd);
@@ -743,18 +744,19 @@ int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
     return written == (int)n ? 1 : -1;
 }
 
-static int context(srtp_t *dst, int outbound, uint8_t *key) {
+static int context(srtp_t *dst, int outbound, uint8_t *key, uint32_t source) {
     srtp_policy_t p = {0};
     srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(&p.rtp);
     srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(&p.rtcp);
-    p.ssrc.type = outbound ? ssrc_any_outbound : ssrc_any_inbound;
+    p.ssrc.type = source ? ssrc_specific : (outbound ? ssrc_any_outbound : ssrc_any_inbound);
+    p.ssrc.value = source;
     p.key = key;
     p.window_size = REPLAY_WINDOW;
     return srtp_create(dst, &p) == srtp_err_status_ok;
 }
 
 // RFC 5764 section 4.2. Never expose exporter bytes across the ABI.
-int32_t brtc_install(Transport *t) {
+int32_t brtc_install(Transport *t, uint32_t source) {
     if (t->tx || t->rx || !SSL_is_init_finished(t->ssl) ||
         !SSL_get0_peer_certificate(t->ssl)) return 0;
     const SRTP_PROTECTION_PROFILE *p = SSL_get_selected_srtp_profile(t->ssl);
@@ -762,7 +764,7 @@ int32_t brtc_install(Transport *t) {
     ensure_srtp();
     const char label[] = "EXTRACTOR-dtls_srtp";
     uint8_t material[60], keys[2][30];
-    srtp_t tx = NULL, rx = NULL;
+    srtp_t tx = NULL, rx = NULL, video = NULL;
     int ok = initialized && SSL_export_keying_material(t->ssl, material, sizeof(material),
                                                         label, sizeof(label)-1, NULL, 0, 0);
     if (ok) {
@@ -771,18 +773,30 @@ int32_t brtc_install(Transport *t) {
             memcpy(keys[i]+16, material + 32 + i*14, 14);
         }
         int server = SSL_is_server(t->ssl);
-        ok = context(&tx, 1, keys[server]) && context(&rx, 0, keys[!server]);
+        ok = context(&tx, 1, keys[server], 0) && context(&rx, 0, keys[!server], 0);
+        // Invalid RTCP can remove a stream from rx. Keep RTP replay
+        // history on its own context, pinned to the negotiated SSRC.
+        if (ok && source) ok = context(&video, 0, keys[!server], source);
     }
     OPENSSL_cleanse(material, sizeof(material));
     OPENSSL_cleanse(keys, sizeof(keys));
     if (!ok) {
         if (tx) srtp_dealloc(tx);
         if (rx) srtp_dealloc(rx);
+        if (video) srtp_dealloc(video);
         return 0;
     }
     t->tx = tx;
     t->rx = rx;
+    t->video = video;
     return 1;
+}
+
+int32_t brtc_unprotect(Transport *t, uint8_t *packet, size_t n) {
+    if (!t->video || n <= 22 || n > INT_MAX) return 0;
+    int len = (int)n;
+    if (srtp_unprotect(t->video, packet, &len) != srtp_err_status_ok) return 0;
+    return len;
 }
 
 static uint32_t word(const uint8_t *p) {

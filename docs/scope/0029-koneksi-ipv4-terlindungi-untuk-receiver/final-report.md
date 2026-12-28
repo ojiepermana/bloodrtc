@@ -1,0 +1,9 @@
+# Hasil 0029 pada macOS arm64
+
+**AC-1 sampai AC-5 lulus.** Dua proses Blood terhubung melalui IPv4 loopback di satu Mac. Receiver memilih jalur ICE, memeriksa sidik sertifikat DTLS dan menerima satu paket video SRTP. Pengirim memeriksa satu laporan balik SRTCP. Kegagalan identitas, pencabutan izin dan kedaluwarsa mengakhiri sesi sekali. Pemilik dapat menutup kedua sisi dan memakai kembali port pada empat fase.
+
+[Verifikasi](development-report.md) mencakup pembaruan izin melewati 32 detik dan penghentian poll pengirim. [Ulasan independen](review-report.md) menyetujui seluruh 19 berkas setelah dua putaran perbaikan. [Uji akhir](test-report.md) meluluskan 149 tes workspace, 149 tes paket mandiri, klien eksternal, 18 tes sesi, lima kelompok native, dua skenario Host dan 38 skenario Chromium. Satu kegagalan sesaat 0015 AC-3 selama pengembangan tidak terulang dalam rangkaian akhir. Penyebabnya belum diketahui.
+
+Astra memimpin dan menulis spesifikasi. Subagen Astra memeriksa arsitektur dan Sol memeriksa silang. Sol mengimplementasikan kode dan tes. Subagen Astra terpisah mengulas tiap revisi dan subagen Sol baru menjalankan tes akhir. Pohon yang disetujui dan diuji adalah `0fdba292dbcfbedbd9a501b10936850d74fa4ca8` di atas `da6338e`. Perubahan penutup terbatas pada laporan, status, indeks dan graf. Pengiriman memakai satu commit untuk tugas transport di main tanpa PR. Untuk membatalkan, balikkan commit 0029 dan jalankan kembali rangkaian tes pengirim.
+
+[API Receiver](../../../packages/rtc/README.md#koneksi-receiver-ipv4) mengandalkan signaling lokal tepercaya yang menjaga asal dan keutuhan kedua teks SDP. Fixture memakai akses privat untuk memeriksa isi paket dan mengirim laporan uji. Pengujian LAN hanya mencakup pengirim lama. Pembukaan kanal input Receiver dan perakitan frame H.264 menunggu 0030 dan 0031.

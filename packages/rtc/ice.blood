@@ -1,7 +1,7 @@
 namespace bloodrtc
 
 @derive(Copy, Eq)
-priv enum CheckPurpose { Active, Candidate }
+priv enum CheckPurpose { Active, Candidate, Nominate }
 
 priv struct Nomination {
     endpoint: Endpoint
@@ -24,6 +24,7 @@ priv struct Check {
 }
 
 priv struct Ice {
+    controlling: bool = false
     tie: u64
     candidates: Vec<Endpoint> = []
     last_candidate_round: Option<u64> = .None
@@ -35,7 +36,7 @@ priv struct Ice {
     nominations: Vec<Nomination> = []
     next_nomination: u64 = 0
     confirmed: bool = false
-    // Unarmed while checking. Selection always installs the initial limit.
+    // The sender arms this at selection. start_receiver arms it before checking.
     deadline: u64 = std.u64.MAX
     consent_start: Option<u64> = .None
     handshake_until: u64 = 0
@@ -149,8 +150,9 @@ priv fn check(mut s: Session, endpoint: Endpoint, now: u64, purpose: CheckPurpos
     while b.len() % 4 != 0 { b.push_byte(0) }
     b.push_u32_be(0x00240004)
     b.push_u32_be(0x6effffff)
-    b.push_u32_be(0x80290008)
+    b.push_u32_be(if s.ice.controlling { 0x802a0008u32 } else { 0x80290008u32 })
     b.push_u64_be(s.ice.tie)
+    if purpose == .Nominate { b.push_u32_be(0x00250000) }
     sign_binding(mut b, s.remote.password)?
     // An unreachable address from SDP must not terminate another path.
     let sent = if purpose == .Candidate {
@@ -158,7 +160,7 @@ priv fn check(mut s: Session, endpoint: Endpoint, now: u64, purpose: CheckPurpos
     } else {
         Rtc.send(s.transport, endpoint, b)
     }
-    if sent < 0 && purpose == .Active { fail .Io }
+    if sent < 0 && purpose != .Candidate { fail .Io }
     if sent <= 0 { return }
     if purpose == .Active && s.ice.confirmed {
         s.ice.next_check = now + consent_interval(std.bytes.load_u16_be(id, 0))
@@ -183,7 +185,7 @@ priv fn reverse_check(mut s: Session, now: u64) needs { Rtc } fails { Disconnect
     s.ice.last_candidate_round = .Some(now)
     for i in 0..s.ice.candidates.len() {
         let endpoint = s.ice.candidates[i]
-        check(mut s, endpoint, now, .Candidate)?
+        check(mut s, endpoint, now, if s.ice.controlling { .Nominate } else { .Candidate })?
     }
 }
 
@@ -426,7 +428,7 @@ priv struct Binding {
     code: u16 = 0
 }
 
-priv fn authenticated(data: [u8], password: str, username: str) -> Option<Binding> needs { Rtc } {
+priv fn authenticated(data: [u8], password: str, username: str, local_controlling: bool) -> Option<Binding> needs { Rtc } {
     let n = data.len()
     if n < 52 || n % 4 != 0 || std.bytes.load_u16_be(data, 2).to_u64() != n - 20 ||
         std.bytes.load_u32_be(data, 4) != 0x2112a442 { return .None }
@@ -441,7 +443,7 @@ priv fn authenticated(data: [u8], password: str, username: str) -> Option<Bindin
     let at = 20u64
     let binding = Binding {}
     let named = false
-    let controlling = false
+    let role_seen = false
     let priority = false
     while at < mi {
         let attr = std.bytes.load_u16_be(data, at)
@@ -454,9 +456,9 @@ priv fn authenticated(data: [u8], password: str, username: str) -> Option<Bindin
         } else if attr == 0x0025 {
             if len != 0 || binding.nominated { return .None }
             binding.nominated = true
-        } else if attr == 0x802a {
-            if len != 8 || controlling { return .None }
-            controlling = true
+        } else if attr == 0x802a || attr == 0x8029 {
+            if len != 8 || role_seen || (attr == 0x8029) != local_controlling { return .None }
+            role_seen = true
         } else if attr == 0x0024 {
             if len != 4 || priority || std.bytes.load_u32_be(data, at) == 0 { return .None }
             priority = true
@@ -475,8 +477,8 @@ priv fn authenticated(data: [u8], password: str, username: str) -> Option<Bindin
         at += ((len + 3) / 4) * 4
     }
     if username.is_empty() {
-        if named || controlling || priority || binding.nominated { return .None }
-    } else if !named || !controlling || !priority { return .None }
+        if named || role_seen || priority || binding.nominated { return .None }
+    } else if !named || !role_seen || !priority || (local_controlling && binding.nominated) { return .None }
     .Some(binding)
 }
 
@@ -489,8 +491,16 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
     let id = packet[8..20]
     if kind == 1 {
         let username = "${s.local.ufrag}:${s.remote.ufrag}"
-        let .Some(request) = authenticated(packet, s.local.password, username) else { return }
+        let .Some(request) = authenticated(packet, s.local.password, username, s.ice.controlling) else { return }
         if request.code != 0 || request.mapped { return }
+        // The receiver has exactly one signaled peer. Its reverse checks
+        // need a reply, but cannot select a path or renew our consent.
+        if s.ice.controlling {
+            if endpoint == s.ice.active || s.ice.candidates.contains(endpoint) {
+                respond(s.transport, endpoint, s.local.password, id)?
+            }
+            return
+        }
         if s.ice.active.port != 0 && endpoint != s.ice.active {
             let reply = binding_response(endpoint, s.local.password, id)?
             if Rtc.send_candidate(s.transport, endpoint, reply) < 0 { return }
@@ -512,12 +522,13 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
             now < tx.sent || now - tx.sent >= 30000 || !std.bytes.eq(tx.id, id) { continue }
         let active = endpoint == s.ice.active
         if active != (tx.purpose == .Active) || (!active && !s.ice.candidates.contains(endpoint)) { continue }
-        let .Some(reply) = authenticated(packet, s.remote.password, "") else { return }
+        if s.ice.controlling && !active && tx.purpose != .Nominate { continue }
+        let .Some(reply) = authenticated(packet, s.remote.password, "", false) else { return }
         if kind == 0x0111 {
             if reply.mapped || reply.code == 0 { return }
             s.ice.pending[i].endpoint = Endpoint {}
             if reply.code != 403 { return }
-            if active { fail .ConsentRevoked }
+            if active || s.ice.controlling { fail .ConsentRevoked }
             remove_candidate(mut s.ice, endpoint)
             return
         }
@@ -528,6 +539,7 @@ priv fn binding_packet(mut s: Session, endpoint: Endpoint, packet: [u8], now: u6
         let latest = s.ice.last_sent.lookup(endpoint) ?? sent
         if s.ice.active.port == 0 {
             select_initial(mut s, endpoint, now)
+            if s.ice.controlling { s.ice.nominated = true }
         } else if !active {
             stop_probing(mut s.ice, endpoint)
             let .Some(index) = nomination_index(s.ice, endpoint) else { return }

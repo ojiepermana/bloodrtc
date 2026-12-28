@@ -6,6 +6,8 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 ### Added
 
+- Receiver membuka koneksi IPv4 ke pengirim Blood melalui `start_receiver`. Jalankan `poll_receiver` secara berkala untuk memproses nominasi ICE, verifikasi sertifikat dan pembaruan persetujuan. Lihat [panduan Receiver](packages/rtc/README.md#koneksi-receiver-ipv4).
+
 - `Producer` memungkinkan beberapa tugas mengirim media dan pesan, mengubah batas bitrate dan membaca statistik sambil pemilik menjalankan I/O.
 
 - `renegotiate` memperbarui Opus, arah video dan batas pesan pada sesi aktif tanpa membuka koneksi kedua.

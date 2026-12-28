@@ -76,6 +76,8 @@ pub linear struct Session {
     priv local: Identity
     priv remote: Identity = Identity {}
     priv phase: Phase = .Bound
+    priv receiver_ssrc: Option<u32> = .None
+    priv video_received: u64 = 0
     priv close_token: u64 = 0
     priv closing_reason: Option<DisconnectReason> = .None
     priv in_callback: bool = false
@@ -397,7 +399,7 @@ priv fn deadlines(s: Session, now: u64) needs { Rtc } fails { DisconnectReason }
     if !s.protected && s.phase == .Securing && now >= s.ice.handshake_until &&
         (s.ice.handshake_until < s.ice.deadline ||
             (s.ice.confirmed && s.ice.handshake_until == s.ice.deadline)) { fail .HandshakeTimeout }
-    if s.ice.active.port != 0 {
+    if s.ice.active.port != 0 || s.ice.controlling {
         if now >= s.ice.deadline { fail .ConsentExpired }
         if s.ice.consent_start is .Some(start) && !consent_fresh(start) { fail .ConsentExpired }
     }
@@ -487,7 +489,7 @@ priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     if status == 1 {
         let peer = Vec.filled<u8>(32, 0)
         if Rtc.peer(s.transport, mut peer) != 1 || Rtc.equal(s.remote.digest, peer) != 1 { fail .IdentityMismatch }
-        if Rtc.install(s.transport) != 1 { fail .Protection }
+        if Rtc.install(s.transport, s.receiver_ssrc ?? 0) != 1 { fail .Protection }
         deadlines(s, Rtc.now())?
         s.protected = true
         clear_nominations(mut s.ice)
@@ -562,8 +564,15 @@ priv fn step(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) -
                 receive_opening(mut s, source, n)?
             } else if Rtc.feed(s.transport, s.incoming.view_of()[..n]) != 1 { fail .Protection }
         } else if source == s.ice.active && source.port != 0 && s.phase == .Connected && s.protected &&
-            s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 && s.incoming[1] >= 192 && s.incoming[1] <= 223 {
-            if receive_control(mut s, n, now)? { event = .Some(.RequestKeyframe) }
+            s.ice.confirmed && first >= 128 && first <= 191 && n >= 22 {
+            if s.incoming[1] >= 192 && s.incoming[1] <= 223 {
+                let reporter = std.bytes.load_u32_be(s.incoming, 4)
+                if (s.receiver_ssrc ?? reporter) == reporter && receive_control(mut s, n, now)? {
+                    event = .Some(.RequestKeyframe)
+                }
+            } else if s.receiver_ssrc is .Some(ssrc) {
+                receive_video(mut s, n, ssrc)
+            }
         }
     }
     reverse_check(mut s, Rtc.now())?

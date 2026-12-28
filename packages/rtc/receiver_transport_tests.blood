@@ -1,0 +1,314 @@
+namespace bloodrtc
+
+priv fn start_loopback(mut r: Receiver, mut s: Session) needs { Rtc } fails { RtcError } {
+    let offer = receiver_offer(r)
+    let tx = answer_receiver(mut s, offer, ipv4("127.0.0.1")?)?
+    let text = receiver_answer(tx)
+    let pair = import_receiver_exchange(offer, text)
+    let _ = apply_receiver_answer(mut r, pair, text)?
+    start_receiver(mut r)?
+}
+
+priv fn connect_loopback(mut r: Receiver, mut s: Session) needs { Rtc } fails { RtcError } {
+    start_loopback(mut r, mut s)?
+    let sender = false
+    let viewer = false
+    for _ in 0..128 {
+        if poll_receiver(mut r, 1)? is .Some(event) {
+            if viewer || !(event is .Connected) { fail .WrongState }
+            viewer = true
+        }
+        if poll(mut s, 1)? is .Some(event) {
+            if sender || !(event is .Connected) { fail .WrongState }
+            sender = true
+        }
+        // Drain the SCTP handshake so each subsequent poll sees exactly
+        // the datagram under test, including the first active consent check.
+        if sender && viewer && stats(s)?.sctp_connected && stats(r.session)?.sctp_connected {
+            for _ in 0..8 {
+                if poll_receiver(mut r, 0)?.is_some() || poll(mut s, 0)?.is_some() { fail .WrongState }
+            }
+            return
+        }
+    }
+    fail .NotReady
+}
+
+test "0029 AC-1 AC-2 one reciprocal IPv4 nomination and one Connected each" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        assert (try start_receiver(mut r)) is .Err(.WrongState)
+        assert (try poll_receiver(mut r, 0)) is .Err(.WrongState)
+        connect_loopback(mut r, mut s)?
+        assert (try start_receiver(mut r)) is .Err(.WrongState)
+        assert receiver_phase(r) == .Connected && phase(s) == .Connected
+        for info in [stats(r.session)?, stats(s)?] {
+            assert info.confirmed && info.nominated && info.dtls_connected && info.connected
+        }
+        for _ in 0..8 {
+            assert poll_receiver(mut r, 1)? is .None
+            assert poll(mut s, 1)? is .None
+        }
+    }
+}
+
+test "0029 AC-1 AC-4 only an ordinary controlled reverse check gets a reply during nomination" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        start_loopback(mut r, mut s)?
+        let local = loopback_peer(r.session)
+        let remote = loopback_peer(s)
+        let username = "${r.session.local.ufrag}:${s.local.ufrag}"
+        let password = r.session.local.password
+        let wrong_role = peer_check(username, password, false)?
+        assert authenticated(wrong_role, password, username, false) is .Some(binding) && !binding.nominated
+        let now = Rtc.now()
+        let deadline = r.session.ice.deadline
+        reverse_check(mut s, now)?
+        let ordinary = receive_binding(r.session, remote)?
+        // Append USE-CANDIDATE to an ICE-CONTROLLED request and re-sign it.
+        let request = std.bytes.Bytes.new()
+        request.push_bytes(ordinary.view_of()[..ordinary.len() - 32])
+        request.push_u32_be(0x00250000)
+        sign_binding(mut request, password)?
+        let nominated = std.bytes.Bytes.into_vec(move request)
+        assert std.bytes.load_u32_be(nominated, nominated.len() - 36) == 0x00250000
+        assert authenticated(ordinary, password, username, true) is .Some(valid) && !valid.nominated
+        let buffer = Vec.filled<u8>(512, 0)
+        let from = Endpoint {}
+        for packet in [wrong_role, nominated] {
+            binding_packet(mut r.session, remote, packet, now + 1)?
+            assert Rtc.recv(s.transport, mut buffer, mut from, 10) == 0
+            assert receiver_phase(r) == .Checking && !stats(r.session)?.ice_connected
+            assert r.session.ice.deadline == deadline && r.session.ice.nominations.is_empty()
+        }
+        binding_packet(mut r.session, remote, ordinary, now + 2)?
+        let response = receive_binding(s, local)?
+        assert std.bytes.eq(response, peer_success(ordinary.view_of()[8..20], password, remote)?)
+        assert receiver_phase(r) == .Checking && !stats(r.session)?.ice_connected
+        assert r.session.ice.deadline == deadline && r.session.ice.nominations.is_empty()
+    }
+}
+
+test "0029 AC-1 AC-4 a live nomination must match the peer and transaction before DTLS" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        start_loopback(mut r, mut s)?
+        assert poll_receiver(mut r, 0)? is .None
+        let local = loopback_peer(r.session)
+        let remote = loopback_peer(s)
+        let check = receive_binding(s, local)?
+        let username = "${s.local.ufrag}:${r.session.local.ufrag}"
+        assert authenticated(check, s.local.password, username, false) is .Some(binding) && binding.nominated
+        let id = check.view_of()[8..20]
+        let ok = peer_success(id, s.local.password, local)?
+        let wrong_id = id.to_vec()
+        wrong_id[0] = wrong_id[0] ^ 1
+        let wrong = peer_success(wrong_id, s.local.password, local)?
+        let invalid = peer_success(id, "wrong", local)?
+        let now = Rtc.now()
+        let initial = r.session.ice.deadline
+        // Even an authenticated reverse check never selects a route. The
+        // configured sender gets its reply, another port gets nothing.
+        reverse_check(mut s, now)?
+        let inbound = receive_binding(r.session, remote)?
+        binding_packet(mut r.session, loopback_peer(other), inbound, now)?
+        binding_packet(mut r.session, remote, inbound, now)?
+        let response = receive_binding(s, local)?
+        assert std.bytes.eq(response, peer_success(inbound.view_of()[8..20], r.session.local.password, remote)?)
+        assert r.session.ice.deadline == initial && r.session.ice.nominations.is_empty()
+        binding_packet(mut r.session, loopback_peer(other), ok, now)?
+        binding_packet(mut r.session, remote, invalid, now)?
+        binding_packet(mut r.session, remote, wrong, now)?
+        r.session.ice.deadline = now + 30001
+        binding_packet(mut r.session, remote, ok, now + 30000)?
+        assert receiver_phase(r) == .Checking && !stats(r.session)?.ice_connected && !r.session.protected
+        // The same valid reply is already queued at the deadline.
+        r.session.ice.deadline = Rtc.now()
+        assert Rtc.send(s.transport, local, ok) == 1
+        assert poll_receiver(mut r, 0)? is .Some(.Disconnected(.ConsentExpired))
+        assert (try poll_receiver(mut r, 0)) is .Err(.Closed)
+    }
+}
+
+priv fn protected_sample(peer: Session, sequence: u16, source: u32, pt: u8, padding: Option<u8> = .None) -> Vec<u8>
+    needs { Rtc } fails { RtcError } {
+    let data = Vec.filled<u8>(512, 0)
+    data[0] = 0x80
+    data[1] = pt
+    data.put_u16_be(2, sequence)
+    data.put_u32_be(4, 90000)
+    data.put_u32_be(8, source)
+    data.put_u32_be(12, 0x65010203)
+    if padding is .Some(length) {
+        data[0] = 0xa0
+        data[15] = length
+    }
+    let n = Rtc.protect(peer.transport, mut data, 16)
+    if n != 26 { fail .Protection }
+    data.slice(0, n.to_u64())
+}
+
+priv fn deliver_sample(mut r: Receiver, from: Session, data: [u8]) -> u64
+    needs { Rtc } fails { RtcError } {
+    if Rtc.send(from.transport, loopback_peer(r.session), data) != 1 { fail .Io }
+    if poll_receiver(mut r, 25)?.is_some() { fail .WrongState }
+    r.session.video_received
+}
+
+test "0029 AC-3 only authenticated negotiated SRTP survives poll and RTCP cannot reset replay" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        connect_loopback(mut r, mut s)?
+        let first = protected_sample(s, 1, s.ssrc, 96)?
+        let damaged = first.clone()
+        damaged[12] = damaged[12] ^ 1
+        assert deliver_sample(mut r, other, first)? == 0
+        assert deliver_sample(mut r, s, damaged)? == 0
+        assert deliver_sample(mut r, s, protected_sample(s, 2, s.ssrc, 97)?)? == 0
+        assert deliver_sample(mut r, s, protected_sample(s, 1, s.audio_ssrc, 96)?)? == 0
+        assert deliver_sample(mut r, s, first)? == 1
+        assert deliver_sample(mut r, s, first)? == 1
+        assert deliver_sample(mut r, s, receiver_report(s, s.audio_ssrc, false)?)? == 1
+        assert stats(r.session)?.rr_received == 0
+        assert deliver_sample(mut r, s, receiver_report(s, s.ssrc, false)?)? == 1
+        assert stats(r.session)?.rr_received == 1
+        assert deliver_sample(mut r, s, receiver_report(s, s.ssrc, true)?)? == 1
+        assert stats(r.session)?.rr_received == 1
+        // A matching SR at the start of a compound cannot authorize a different RR reporter.
+        for reporter in [s.audio_ssrc, s.ssrc] {
+            let compound = Vec.filled<u8>(36, 0)
+            compound.put_u32_be(0, 0x80c80006)
+            compound.put_u32_be(4, s.ssrc)
+            compound.put_u32_be(28, 0x80c90001)
+            compound.put_u32_be(32, reporter)
+            assert deliver_sample(mut r, s, seal_feedback(s, compound)?)? == 1
+            assert stats(r.session)?.rr_received == (if reporter == s.ssrc { 2u64 } else { 1u64 })
+        }
+        assert deliver_sample(mut r, s, first)? == 1
+        assert deliver_sample(mut r, s, protected_sample(s, 3, s.ssrc, 96)?)? == 2
+        let report = receiver_report(r.session, r.session.ssrc, false)?
+        assert deliver_report(mut s, r.session, report)? == 1
+        assert deliver_report(mut s, r.session, report)? == 1
+    }
+}
+
+test "0029 AC-3 authenticated RTP padding must leave at least one payload byte" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert deliver_sample(mut r, s, protected_sample(s, 1, s.ssrc, 96, .Some(3))?)? == 1
+        assert deliver_sample(mut r, s, protected_sample(s, 2, s.ssrc, 96, .Some(0))?)? == 1
+        assert deliver_sample(mut r, s, protected_sample(s, 3, s.ssrc, 96, .Some(4))?)? == 1
+        assert deliver_sample(mut r, s, protected_sample(s, 4, s.ssrc, 96, .Some(5))?)? == 1
+        assert deliver_sample(mut r, s, protected_sample(s, 5, s.ssrc, 96)?)? == 2
+    }
+}
+
+test "0029 AC-4 only a reply to a fresh active check renews receiver consent" {
+    provide { Rtc } {
+        for revoke in [true, false] {
+            let r = create_receiver(ipv4("127.0.0.1")?)?
+            defer release_receiver(move r)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            connect_loopback(mut r, mut s)?
+            // Advance the probe schedule without sleeping five seconds.
+            r.session.ice.next_check = 0
+            r.session.ice.deadline = Rtc.now() + 1000
+            assert poll_receiver(mut r, 0)? is .None
+            let local = loopback_peer(r.session)
+            let remote = loopback_peer(s)
+            let request = receive_binding(s, local)?
+            let username = "${s.local.ufrag}:${r.session.local.ufrag}"
+            assert authenticated(request, s.local.password, username, false) is .Some(binding) && !binding.nominated
+            let id = request.view_of()[8..20]
+            let reply = peer_success(id, s.local.password, local)?
+            let before = r.session.ice.deadline
+            let now = Rtc.now()
+            binding_packet(mut r.session, remote, peer_success(id, "wrong", local)?, now)?
+            assert r.session.ice.deadline == before
+            binding_packet(mut r.session, remote, reply, now)?
+            assert r.session.ice.deadline == now + 30000
+            binding_packet(mut r.session, remote, reply, now + 1)?
+            assert r.session.ice.deadline == now + 30000
+            if revoke {
+                r.session.ice.next_check = 0
+                assert poll_receiver(mut r, 0)? is .None
+                let retry = receive_binding(s, local)?
+                let denied = peer_error(retry.view_of()[8..20], s.local.password, 0x0403)?
+                assert Rtc.send(s.transport, local, denied) == 1
+                assert poll_receiver(mut r, 10)? is .Some(.Disconnected(.ConsentRevoked))
+            } else {
+                let packet = protected_sample(s, 1, s.ssrc, 96)?
+                assert Rtc.send(s.transport, local, packet) == 1
+                r.session.ice.deadline = Rtc.now()
+                assert poll_receiver(mut r, 0)? is .Some(.Disconnected(.ConsentExpired))
+                assert r.session.video_received == 0
+            }
+            assert (try poll_receiver(mut r, 0)) is .Err(.Closed)
+            assert (try start_receiver(mut r)) is .Err(.Closed)
+        }
+    }
+}
+
+test "0029 AC-3 early protected video is discarded while the DTLS client awaits Finished" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        start_loopback(mut r, mut s)?
+        for _ in 0..128 {
+            assert poll_receiver(mut r, 1)? is .None
+            if poll(mut s, 1)? is .Some(.Connected) { break }
+        }
+        assert phase(s) == .Connected && receiver_phase(r) == .Securing
+        assert r.session.ice.confirmed && !r.session.protected
+        // Hold the final flight and let valid SRTP overtake it on the
+        // selected socket, then restore DTLS and retry the same datagram.
+        let flight: Vec<Vec<u8>> = []
+        let buffer = Vec.filled<u8>(65536, 0)
+        let from = Endpoint {}
+        for _ in 0..16 {
+            let n = Rtc.recv(r.session.transport, mut buffer, mut from, 0)
+            if n == 0 { break }
+            assert n > 0 && from == loopback_peer(s)
+            flight.push(buffer.slice(0, n.to_u64()))
+        }
+        assert !flight.is_empty()
+        let first = protected_sample(s, 1, s.ssrc, 96)?
+        assert deliver_sample(mut r, s, first)? == 0
+        for record in flight {
+            assert Rtc.send(s.transport, loopback_peer(r.session), record) == 1
+        }
+        for _ in 0..32 {
+            if poll_receiver(mut r, 5)? is .Some(.Connected) { break }
+        }
+        assert receiver_phase(r) == .Connected
+        for _ in 0..8 {
+            assert poll(mut s, 1)? is .None
+            assert poll_receiver(mut r, 1)? is .None
+        }
+        assert deliver_sample(mut r, s, first)? == 1
+    }
+}

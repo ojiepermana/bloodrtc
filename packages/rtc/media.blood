@@ -236,8 +236,11 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32,
         let kind = packet[1]
         let format = packet[0] & 31
         if kind == 201 {
-            rr = true
-            if receiver_blocks(mut s, packet, arrival) { sampled = true }
+            let reporter = std.bytes.load_u32_be(packet, 4)
+            if (s.receiver_ssrc ?? reporter) == reporter {
+                rr = true
+                if receiver_blocks(mut s, packet, arrival) { sampled = true }
+            }
         } else if kind == 205 && format == 15 {
             if twcc_feedback(mut s, plain[at..end], Rtc.now_us()) { sampled = true }
         } else if kind == 205 && format == 1 && s.negotiated.video.enabled &&

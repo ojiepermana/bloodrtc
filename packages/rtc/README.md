@@ -1,6 +1,6 @@
 # bloodrtc 0.1.0
 
-Paket pengirim WebRTC Blood pada macOS. Untuk memakai paket secara terpisah, salin direktori ini termasuk sumber native dan skrip. Mulai dengan Blood 0.0.23, Command Line Tools, Perl, CMake di PATH, curl dan shasum. Dari akar paket mandiri jalankan
+Paket pengirim dan penerima WebRTC Blood pada macOS arm64. Untuk memakai paket secara terpisah, salin direktori ini termasuk sumber native dan skrip. Mulai dengan Blood 0.0.23, Command Line Tools, Perl, CMake di PATH, curl dan shasum. Dari akar paket mandiri jalankan
 
 ```sh
 ./scripts/prepare-rtc.sh
@@ -23,8 +23,14 @@ Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", a
 | libSRTP 2.8.3 | `.rtc-deps/licenses/libSRTP.txt` |
 | usrsctp 0.9.5.0 | `.rtc-deps/licenses/usrsctp.md` |
 
-## Negosiasi Receiver IPv4
+## Koneksi Receiver IPv4
 
-Dalam satu proses tepercaya, panggil `create_receiver(ip)` dan daftarkan `defer bloodrtc.release_receiver(move viewer)`. Teruskan hasil `receiver_offer(viewer)` ke `answer_receiver(mut sender, offer, ip)` pada sesi pengirim baru. Simpan transaksi yang dikembalikan bersama teks `receiver_answer(tx)`. Jangan mencatat keduanya karena memuat kredensial ICE.
+Pakai alamat IPv4 yang dapat dijangkau kedua pemilik. Untuk dua proses pada satu Mac, gunakan `ipv4("127.0.0.1")`. Setiap proses menyediakan layanan `bloodrtc.Rtc` dan menjalankan satu loop I/O.
 
-`apply_receiver_answer(mut viewer, tx, sdp)` menerima jawaban lengkap dari pasangan Blood sekali saja. Jika teks atau transaksi keliru, coba lagi dengan pasangan asli. Hasilnya memuat H.264 dan batas SCTP. Tahap ini belum membuka koneksi Receiver atau kanal data. Contoh klien tersedia di `scripts/package-test.sh` pada workspace RTC.
+1. Buat `viewer` dengan `create_receiver(ip)` dan daftarkan `defer bloodrtc.release_receiver(move viewer)`. Kirim teks lengkap `receiver_offer(viewer)` ke pengirim.
+2. Pada sesi pengirim baru, panggil `answer_receiver(mut sender, offer, ip)` dan jalankan `poll`. Kembalikan tawaran asli yang diterima bersama jawaban lengkap `receiver_answer(tx)` melalui signaling tepercaya. Aplikasi menjamin asal dan keutuhan keduanya. Jaga kerahasiaan SDP karena memuat kredensial ICE.
+3. Di proses penerima, buat `tx` dengan `import_receiver_exchange(request, response)` memakai kedua teks yang dikembalikan pengirim. Dalam satu proses, gunakan transaksi langsung dari `answer_receiver`. Panggil `apply_receiver_answer(mut viewer, tx, receiver_answer(tx))`. Tawaran harus sama dengan tawaran tertunda. Jawaban yang sah hanya dapat diterapkan sekali dan fase masih `Bound`.
+4. Panggil `start_receiver(mut viewer)` sekali. Jalankan `poll_receiver(mut viewer, 10)` terus, termasuk saat media diam. Periksa fase dengan `receiver_phase(viewer)`. Peristiwa `Connected` menandakan persetujuan aktif, identitas DTLS terverifikasi dan proteksi media siap. Kanal input dan perakitan frame H.264 mengikuti pada tahap berikutnya.
+5. Untuk berhenti secara lokal, panggil `close_receiver(mut viewer)` pada fase mana pun. Pemilik menerima hasil `Complete` dan pemanggilan poll berikutnya mengembalikan kesalahan `Closed`. Jika transport gagal, poll mengembalikan `Disconnected` sekali. Buat Receiver baru untuk menyambung lagi.
+
+Contoh klien eksternal tersedia di `scripts/package-test.sh`. Dari akar workspace, jalankan `./scripts/receiver-test.sh` setelah menyiapkan dependensi. Dua proses Blood memakai direktori sementara privat untuk signaling. Pengirim mengirim satu paket SRTP H.264 melalui UDP dan memeriksa laporan SRTCP dari Receiver. Fixture mengakses sesi privat khusus untuk memeriksa paket dan mengirim laporan uji.
