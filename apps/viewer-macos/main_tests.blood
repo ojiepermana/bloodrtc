@@ -30,3 +30,58 @@ test "0031 AC-4 Viewer checks the chosen picture, every byte, RTP timestamp and 
     frame.data[frame.data.len() - 1] = 0xe1
     assert !matches_sample(frame, 42)?
 }
+
+test "0032 AC-4 split normalized Annex B keyframes through 64 KiB before decode" {
+    let data = std.enc.hex_decode_vec("00000001671122000000016833000000016544")?
+    assert reference_offsets(data, true) == .Some((7u64, 13u64))
+    assert reference_offsets(data, false).is_none()
+    for end in 0u64..data.len() {
+        assert reference_offsets(data[0..end], true).is_none()
+    }
+    while data.len() < 65536 { data.push(42) }
+    assert reference_offsets(data, true) == .Some((7u64, 13u64))
+    data.push(42)
+    assert reference_offsets(data, true).is_none()
+}
+
+test "0032 AC-4 require exactly one SPS, PPS and IDR in order before decode" {
+    for hex in [
+        "010000016711000000016822000000016533", // bad prefix
+        "000000016811000000016722000000016533", // reversed parameter sets
+        "000000016711000000016522000000016533", // wrong PPS
+        "000000016711000000016822000000014133", // non-IDR slice
+        "000000016711000000016533",             // missing PPS
+        "00000001000000016822000000016533",     // empty SPS
+        "00000001671100000001000000016533",     // empty PPS
+        "0000000167000000016822000000016533",   // header alone
+        "000000016711000000016822000000016533000000010644", // extra NAL
+        "0000000167110000000168220000000165330000010644"    // short prefix
+    ] {
+        let data = std.enc.hex_decode_vec(hex)?
+        assert reference_offsets(data, true).is_none()
+    }
+}
+
+test "0032 AC-2 verify Metal BGRA cells independently of UI text and receipt" {
+    // 42 on green, in the middle of a white area outside the video.
+    let rows = ["............", "..#.#.###...", "..#.#...#...", "..###.###...",
+                "....#.#.....", "....#.###...", "............", "............"]
+    let pixels = Vec.filled<u8>(16*10*4, 255)
+    let image = ui.Rect { x: 2.0, y: 1.0, w: 12.0, h: 8.0 }
+    for y in 0u64..8 {
+        for x in 0u64..12 {
+            if rows[y].byte(x) == 46 {
+                let i = ((y+1)*16 + x+2)*4
+                pixels[i] = 68
+                pixels[i+1] = 100
+                pixels[i+2] = 15
+            }
+        }
+    }
+    assert matches_grid(pixels, 16, 10, image, 1.0, 42)
+    assert !matches_grid(pixels, 16, 10, image, 1.0, 17)
+    assert !matches_grid(pixels, 16, 10, image, 1.0, 0)
+    assert !matches_grid(pixels, 15, 10, image, 1.0, 42)
+    pixels[4*(2*16+4)+1] = 10
+    assert !matches_grid(pixels, 16, 10, image, 1.0, 42)
+}

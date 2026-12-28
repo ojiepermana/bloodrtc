@@ -1,0 +1,83 @@
+namespace rtcviewer
+
+priv extern service Decoder {
+    fn submit(sps: [u8], pps: [u8], idr: [u8]) -> u64 = "viewer_submit"
+    fn ready(job: u64) -> i32 = "viewer_ready"
+    fn pixels(job: u64) -> u64 = "viewer_pixels"
+    fn release(job: u64) = "viewer_release"
+    fn width(pixels: u64) -> u64 = "viewer_width"
+    fn height(pixels: u64) -> u64 = "viewer_height"
+}
+
+// The reference stream uses exactly SPS, PPS and one IDR per access unit.
+// The receiver has already normalized all Annex B prefixes to four bytes.
+priv fn nal_end(bytes: [u8], offset: u64, kind: u8) -> Option<u64> {
+    if offset + 6 > bytes.len || !std.bytes.eq(bytes[offset..offset+4], [0u8,0,0,1]) ||
+        bytes[offset+4] & 31 != kind { return .None }
+    let i = offset + 5
+    while i + 3 <= bytes.len {
+        if i + 4 <= bytes.len && std.bytes.eq(bytes[i..i+4], [0u8,0,0,1]) {
+            if i == offset + 5 { return .None }
+            return .Some(i)
+        }
+        if std.bytes.eq(bytes[i..i+3], [0u8,0,1]) { return .None }
+        i += 1
+    }
+    .Some(bytes.len)
+}
+
+priv fn reference_offsets(data: [u8], keyframe: bool) -> Option<(u64, u64)> {
+    if !keyframe || data.len > 65536 { return .None }
+    let .Some(pps) = nal_end(data, 0, 7) else { return .None }
+    let .Some(idr) = nal_end(data, pps, 8) else { return .None }
+    if nal_end(data, idr, 5) != .Some(data.len) { return .None }
+    .Some((pps, idr))
+}
+
+priv fn submit(frame: bloodrtc.ReceivedFrame) -> u64 needs { Decoder } {
+    let data = frame.data.view_of()
+    let .Some((pps, idr)) = reference_offsets(data, frame.keyframe) else { return 0 }
+    Decoder.submit(data[4..pps], data[pps+4..idr], data[idr+4..])
+}
+
+// Independent 3 x 5 glyphs, top row first. Check both foreground and
+// background for every cell. Only the external image rectangle is sampled.
+priv fn glyph(digit: u8) -> u16 {
+    match digit {
+        0 => 0b111_101_101_101_111
+        1 => 0b010_110_010_010_111
+        7 => 0b111_001_010_010_010
+        4 => 0b101_101_111_001_001
+        2 => 0b111_001_111_100_111
+        _ => 0
+    }
+}
+
+priv fn matches_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: f32, number: u8) -> bool {
+    if (number != 0 && number != 17 && number != 42) ||
+        width * height * 4 != bgra.len || scale <= 0.0 ||
+        rect.x < 0.0 || rect.y < 0.0 || rect.w <= 0.0 || rect.h <= 0.0 { return false }
+    for row in 0u64..8 {
+        for col in 0u64..12 {
+            let x = ((rect.x + (col.to_f32() + 0.5) * rect.w / 12.0) * scale).to_u64()
+            let y = ((rect.y + (row.to_f32() + 0.5) * rect.h / 8.0) * scale).to_u64()
+            if x >= width || y >= height { return false }
+            let offset = (y * width + x) * 4
+            let b = bgra[offset]
+            let g = bgra[offset+1]
+            let r = bgra[offset+2]
+            let ink = false
+            if row >= 1 && row <= 5 && col >= 2 && col <= 8 && col != 5 {
+                let digit = if col < 5 { number / 10 } else { number % 10 }
+                let bit = (5-row)*3 + 2 - (col-2)%4
+                ink = (glyph(digit) >> bit.to_u16()) & 1 == 1
+            }
+            if ink {
+                if r < 200 || g < 200 || b < 200 { return false }
+            } else if number == 0 {
+                if b < 105 || g > 95 || r > 70 { return false }
+            } else if g < 75 || g > 150 || r > 60 || b > 95 { return false }
+        }
+    }
+    true
+}

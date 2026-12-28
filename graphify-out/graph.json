@@ -5714,6 +5714,102 @@
       "source_location": "L175"
     },
     {
+      "id": "apps_viewer_macos_native_picture_decode",
+      "label": "decode()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "decode()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L35"
+    },
+    {
+      "id": "apps_viewer_macos_native_picture_output",
+      "label": "output()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "output()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L27"
+    },
+    {
+      "id": "apps_viewer_macos_native_picture_viewer_height",
+      "label": "viewer_height()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "viewer_height()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L103"
+    },
+    {
+      "id": "apps_viewer_macos_native_picture_viewer_pixels",
+      "label": "viewer_pixels()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "viewer_pixels()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L101"
+    },
+    {
+      "id": "apps_viewer_macos_native_picture_viewer_ready",
+      "label": "viewer_ready()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "viewer_ready()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L100"
+    },
+    {
+      "id": "apps_viewer_macos_native_picture_viewer_release",
+      "label": "viewer_release()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "viewer_release()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L19"
+    },
+    {
+      "id": "apps_viewer_macos_native_picture_viewer_submit",
+      "label": "viewer_submit()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "viewer_submit()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L66"
+    },
+    {
+      "id": "apps_viewer_macos_native_picture_viewer_width",
+      "label": "viewer_width()",
+      "_callable": true,
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "viewer_width()",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L102"
+    },
+    {
       "id": "scripts_browser_ipv4_canonical",
       "label": "canonical()",
       "_callable": true,
@@ -12606,7 +12702,7 @@
       "file_type": "code",
       "kind": "fn",
       "norm_label": "input_session()",
-      "signature": "priv fn input_session(dir: str) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }",
+      "signature": "priv fn input_session(dir: str, video: bool, fault: str) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }",
       "source_file": "apps/host-macos/input.blood",
       "source_location": "L49"
     },
@@ -12625,6 +12721,90 @@
       "source_location": "L30"
     },
     {
+      "id": "apps_host_macos_reference_blood_send_reference",
+      "label": "send_reference()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "send_reference()",
+      "signature": "priv fn send_reference(mut session: bloodrtc.Session, number: u8, fault: str) needs { bloodrtc.Rtc } fails { std.Malformed, bloodrtc.RtcError }",
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L5"
+    },
+    {
+      "id": "apps_viewer_macos_display_blood_click",
+      "label": "click()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "click()",
+      "signature": "priv fn click(sh: ui.Window, scene: ui.Scene<u8>, number: u8) -> bool needs { ui.WindowHost }",
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L38"
+    },
+    {
+      "id": "apps_viewer_macos_display_blood_display",
+      "label": "display()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "display()",
+      "signature": "priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sync.Atomic<u8>,",
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L75"
+    },
+    {
+      "id": "apps_viewer_macos_display_blood_render",
+      "label": "render()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "render()",
+      "signature": "priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job: u64) -> bool",
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L46"
+    },
+    {
+      "id": "apps_viewer_macos_display_blood_screen_draw",
+      "label": "Screen.draw()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "screen.draw()",
+      "signature": "fn draw(s: Screen, mut v: ui.View<u8>)",
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L11"
+    },
+    {
+      "id": "apps_viewer_macos_display_blood_screen_on",
+      "label": "Screen.on()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "screen.on()",
+      "signature": "fn on(mut s: Screen, msg: u8, mut _cmds: ui.Cmds<u8>)",
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L31"
+    },
+    {
       "id": "apps_viewer_macos_main_blood_confirmed",
       "label": "confirmed()",
       "_callable": true,
@@ -12639,6 +12819,20 @@
       "source_location": "L9"
     },
     {
+      "id": "apps_viewer_macos_main_blood_connect",
+      "label": "connect()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "connect()",
+      "signature": "priv fn connect(mut viewer: bloodrtc.Receiver, dir: str, until: u64)",
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L27"
+    },
+    {
       "id": "apps_viewer_macos_main_blood_main",
       "label": "main()",
       "_callable": true,
@@ -12650,7 +12844,7 @@
       "norm_label": "main()",
       "signature": "pub fn main() -> u8",
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L86"
+      "source_location": "L92"
     },
     {
       "id": "apps_viewer_macos_main_blood_matches_sample",
@@ -12692,7 +12886,203 @@
       "norm_label": "session()",
       "signature": "priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }",
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L27"
+      "source_location": "L43"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_decoder_height",
+      "label": "Decoder.height()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "decoder.height()",
+      "signature": "fn height(pixels: u64) -> u64",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L9"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_decoder_pixels",
+      "label": "Decoder.pixels()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "decoder.pixels()",
+      "signature": "fn pixels(job: u64) -> u64",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L6"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_decoder_ready",
+      "label": "Decoder.ready()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "decoder.ready()",
+      "signature": "fn ready(job: u64) -> i32",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L5"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_decoder_release",
+      "label": "Decoder.release()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "decoder.release()",
+      "signature": "fn release(job: u64)",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L7"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_decoder_submit",
+      "label": "Decoder.submit()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "decoder.submit()",
+      "signature": "fn submit(sps: [u8], pps: [u8], idr: [u8]) -> u64",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L4"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_decoder_width",
+      "label": "Decoder.width()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "decoder.width()",
+      "signature": "fn width(pixels: u64) -> u64",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L8"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_glyph",
+      "label": "glyph()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "glyph()",
+      "signature": "priv fn glyph(digit: u8) -> u16",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L45"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_matches_grid",
+      "label": "matches_grid()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "matches_grid()",
+      "signature": "priv fn matches_grid(bgra: [u8], width: u64, height: u64, rect: ui.Rect, scale: f32, number: u8) -> bool",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L56"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_nal_end",
+      "label": "nal_end()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "nal_end()",
+      "signature": "priv fn nal_end(bytes: [u8], offset: u64, kind: u8) -> Option<u64>",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L14"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_reference_offsets",
+      "label": "reference_offsets()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "reference_offsets()",
+      "signature": "priv fn reference_offsets(data: [u8], keyframe: bool) -> Option<(u64, u64)>",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L29"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_submit",
+      "label": "submit()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "submit()",
+      "signature": "priv fn submit(frame: bloodrtc.ReceivedFrame) -> u64 needs { Decoder }",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L37"
+    },
+    {
+      "id": "apps_viewer_macos_video_blood_receive",
+      "label": "receive()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "receive()",
+      "signature": "priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,",
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L5"
+    },
+    {
+      "id": "apps_viewer_macos_video_blood_run_video",
+      "label": "run_video()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "run_video()",
+      "signature": "priv fn run_video(args: Vec<str>)",
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L78"
+    },
+    {
+      "id": "apps_viewer_macos_video_blood_video",
+      "label": "video()",
+      "_callable": true,
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "video()",
+      "signature": "priv fn video(dir: str, auto: u8, mode: str)",
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L56"
     },
     {
       "id": "desktop_probe_desktop_run",
@@ -17655,6 +18045,17 @@
       "source_location": "L12"
     },
     {
+      "id": "apps_viewer_macos_native_picture",
+      "label": "picture.c",
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "picture.c",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L1"
+    },
+    {
       "id": "scripts_browser_ipv4",
       "label": "browser-ipv4.mjs",
       "_origin": "ast",
@@ -18400,6 +18801,18 @@
       "norm_label": "sample",
       "source_file": "scripts/platform-evidence.test.mjs",
       "source_location": "L5"
+    },
+    {
+      "id": "viewer_picture_job",
+      "label": "ViewerPicture",
+      "_origin": "ast",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "struct",
+      "norm_label": "viewerpicture",
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L17"
     },
     {
       "id": "dword",
@@ -23108,6 +23521,40 @@
       "source_location": "L14"
     },
     {
+      "id": "apps_host_macos_reference_blood",
+      "label": "reference.blood",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "reference.blood",
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L1"
+    },
+    {
+      "id": "apps_viewer_macos_display_blood",
+      "label": "display.blood",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "display.blood",
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L1"
+    },
+    {
+      "id": "apps_viewer_macos_display_blood_screen",
+      "label": "Screen",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "struct",
+      "norm_label": "screen",
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L3"
+    },
+    {
       "id": "apps_viewer_macos_main_blood",
       "label": "main.blood",
       "_origin": "blood_source",
@@ -23154,6 +23601,42 @@
       "source_location": "L19"
     },
     {
+      "id": "apps_viewer_macos_main_tests_blood_0032_ac_2_verify_metal_bgra_cells_independently_of_ui_text_and_receipt",
+      "label": "0032 AC-2 verify Metal BGRA cells independently of UI text and receipt",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "test",
+      "norm_label": "0032 ac-2 verify metal bgra cells independently of ui text and receipt",
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L65"
+    },
+    {
+      "id": "apps_viewer_macos_main_tests_blood_0032_ac_4_require_exactly_one_sps_pps_and_idr_in_order_before_decode",
+      "label": "0032 AC-4 require exactly one SPS, PPS and IDR in order before decode",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "test",
+      "norm_label": "0032 ac-4 require exactly one sps, pps and idr in order before decode",
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L47"
+    },
+    {
+      "id": "apps_viewer_macos_main_tests_blood_0032_ac_4_split_normalized_annex_b_keyframes_through_64_kib_before_decode",
+      "label": "0032 AC-4 split normalized Annex B keyframes through 64 KiB before decode",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "test",
+      "norm_label": "0032 ac-4 split normalized annex b keyframes through 64 kib before decode",
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L34"
+    },
+    {
       "id": "apps_viewer_macos_package_blood",
       "label": "package.blood",
       "_origin": "blood_source",
@@ -23162,6 +23645,40 @@
       "file_type": "code",
       "norm_label": "package.blood",
       "source_file": "apps/viewer-macos/package.blood",
+      "source_location": "L1"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood",
+      "label": "picture.blood",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "picture.blood",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L1"
+    },
+    {
+      "id": "apps_viewer_macos_picture_blood_decoder",
+      "label": "Decoder",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "kind": "service",
+      "norm_label": "decoder",
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L3"
+    },
+    {
+      "id": "apps_viewer_macos_video_blood",
+      "label": "video.blood",
+      "_origin": "blood_source",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "file_type": "code",
+      "norm_label": "video.blood",
+      "source_file": "apps/viewer-macos/video.blood",
       "source_location": "L1"
     },
     {
@@ -24833,7 +25350,7 @@
       "file_type": "concept",
       "norm_label": "kontrak publik blood yang diusulkan",
       "source_file": "docs/specs/index.md",
-      "source_location": "L57",
+      "source_location": "L58",
       "source_url": null
     },
     {
@@ -24943,7 +25460,7 @@
       "norm_label": "kepemilikan data sesi",
       "rationale": "Masukan dipinjam saat operasi, sedangkan sesi menyimpan salinan atau hasil pemaketan. Pemanggil memiliki hasil negosiasi dan statistik.",
       "source_file": "docs/specs/index.md",
-      "source_location": "L75",
+      "source_location": "L76",
       "source_url": null
     },
     {
@@ -25612,6 +26129,38 @@
       "norm_label": "take_receiver_frame",
       "rationale": "Pembacaan sekali setelah setiap poll menjaga kompatibilitas Event dan membatasi memori.",
       "source_file": "docs/specs/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
+      "id": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_pilihan",
+      "label": "Kecocokan digit video dan konfirmasi input v1",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 13,
+      "community_name": "Spesifikasi transport lintas platform",
+      "contributor": null,
+      "file_type": "rationale",
+      "norm_label": "kecocokan digit video dan konfirmasi input v1",
+      "rationale": "Pemeriksaan piksel membedakan pilihan dengan paritas sama dan memastikan digit berasal dari video Host.",
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
+      "id": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_polling_rtc",
+      "label": "Polling RTC selama tampilan lambat atau dekode gagal",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 13,
+      "community_name": "Spesifikasi transport lintas platform",
+      "contributor": null,
+      "file_type": "rationale",
+      "norm_label": "polling rtc selama tampilan lambat atau dekode gagal",
+      "rationale": "Konfirmasi kanal dapat tiba setelah kegagalan media dan harus tetap dilayani.",
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
       "source_location": null,
       "source_url": null
     },
@@ -28013,7 +28562,7 @@
       "file_type": "concept",
       "norm_label": "bukti yang masih dibutuhkan untuk 0024 dan 0025",
       "source_file": "docs/specs/index.md",
-      "source_location": "L103",
+      "source_location": "L104",
       "source_url": null
     },
     {
@@ -28199,6 +28748,21 @@
       "source_url": null
     },
     {
+      "id": "apps_viewer_macos_readme_metal",
+      "label": "Pembacaan 96 sel video Metal melalui Blood UI",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "pembacaan 96 sel video metal melalui blood ui",
+      "source_file": "apps/viewer-macos/README.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
       "id": "apps_viewer_macos_readme_verifikasi_viewer",
       "label": "Pencocokan byte Annex B, timestamp RTP, keyframe dan konfirmasi tanpa dekode",
       "_origin": "semantic",
@@ -28230,6 +28794,38 @@
       "source_url": null
     },
     {
+      "id": "apps_host_macos_readme_video_bernomor",
+      "label": "Gambar IDR 00, 17 dan 42 dari Host",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "contributor": null,
+      "file_type": "rationale",
+      "norm_label": "gambar idr 00, 17 dan 42 dari host",
+      "rationale": "Warna, ukuran dan waktu RTP balasan sama agar digit membedakan pilihan.",
+      "source_file": "apps/host-macos/README.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
+      "id": "apps_viewer_macos_readme_videotoolbox",
+      "label": "Dekode VideoToolbox per IDR",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "contributor": null,
+      "file_type": "rationale",
+      "norm_label": "dekode videotoolbox per idr",
+      "rationale": "Sesi dekode baru menerapkan perubahan SPS dan ukuran tiap gambar.",
+      "source_file": "apps/viewer-macos/README.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
       "id": "docs_specs_index_status_dan_kegagalan_sesi",
       "label": "Status dan kegagalan sesi",
       "_origin": "semantic",
@@ -28242,7 +28838,7 @@
       "norm_label": "status dan kegagalan sesi",
       "rationale": "Izin kirim dan proteksi dapat selesai dalam urutan berbeda sebelum Connected. Kesiapan SCTP dan kanal diperiksa terpisah.",
       "source_file": "docs/specs/index.md",
-      "source_location": "L87",
+      "source_location": "L88",
       "source_url": null
     },
     {
@@ -31758,6 +32354,51 @@
       "source_url": null
     },
     {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_reference_offsets",
+      "label": "reference_offsets untuk validasi Annex B sebelum FFI",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "reference_offsets untuk validasi annex b sebelum ffi",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_sembilan_sesi",
+      "label": "Sembilan sesi Viewer macOS arm64",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "sembilan sesi viewer macos arm64",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_viewer_macos",
+      "label": "0032 \u00b7 Viewer macOS di IPv4 loopback",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "0032 \u00b7 viewer macos di ipv4 loopback",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
       "id": "docs_scope_0033_sesi_desktop_macos_tanpa_python_capture_jendela_dengan_screencapturekit",
       "label": "Capture jendela dengan ScreenCaptureKit",
       "_origin": "semantic",
@@ -32100,7 +32741,7 @@
       "file_type": "concept",
       "norm_label": "negotiated peer_max_message_size",
       "source_file": "docs/specs/index.md",
-      "source_location": "L80",
+      "source_location": "L81",
       "source_url": null
     },
     {
@@ -32115,7 +32756,7 @@
       "file_type": "concept",
       "norm_label": "pemetaan tailrtc_send_audio_packet ke send_audio",
       "source_file": "docs/specs/index.md",
-      "source_location": "L70",
+      "source_location": "L71",
       "source_url": null
     },
     {
@@ -32160,7 +32801,7 @@
       "file_type": "concept",
       "norm_label": "tiga pasangan browser macos untuk 0025",
       "source_file": "docs/specs/index.md",
-      "source_location": "L103",
+      "source_location": "L104",
       "source_url": null
     },
     {
@@ -32645,7 +33286,7 @@
     },
     {
       "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
-      "label": "0032. Viewer macOS menampilkan video dan input \u00b7 planned",
+      "label": "0032. Viewer macOS menampilkan video dan input \u00b7 done",
       "_origin": "semantic",
       "author": null,
       "captured_at": null,
@@ -32653,7 +33294,7 @@
       "community_name": "Indeks cakupan bloodrtc",
       "contributor": null,
       "file_type": "document",
-      "norm_label": "0032. viewer macos menampilkan video dan input \u00b7 planned",
+      "norm_label": "0032. viewer macos menampilkan video dan input \u00b7 done",
       "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
       "source_location": "L1",
       "source_url": null
@@ -33122,6 +33763,22 @@
       "norm_label": "videotestreceiver",
       "rationale": "Nama privat menghindari benturan dengan Receiver publik di paket tes video.",
       "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp/bugs/BUG-001.md",
+      "source_location": null,
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_diagnostik_tenggat",
+      "label": "BUG-001 \u00b7 Pemeriksaan tenggat pada kedua jalur keluar UI",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "rationale",
+      "norm_label": "bug-001 \u00b7 pemeriksaan tenggat pada kedua jalur keluar ui",
+      "rationale": "Penerima dapat menerbitkan kegagalan lebih dahulu sehingga UI melewatkan diagnostik gambar hilang.",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/bugs/BUG-001.md",
       "source_location": null,
       "source_url": null
     },
@@ -33866,6 +34523,17 @@
       "file_type": "document",
       "norm_label": "0031. frame h.264 dari paket srtp",
       "source_file": "docs/specs/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "label": "0032. Viewer macOS menampilkan video dan input",
+      "_origin": "semantic",
+      "community": 13,
+      "community_name": "Spesifikasi transport lintas platform",
+      "file_type": "document",
+      "norm_label": "0032. viewer macos menampilkan video dan input",
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
       "source_location": "L1"
     },
     {
@@ -41526,6 +42194,17 @@
       "source_location": "L1"
     },
     {
+      "id": "tests_e2e_viewer_macos",
+      "label": "viewer-macos.sh",
+      "_origin": "semantic",
+      "community": 37,
+      "community_name": "Siklus hidup sesi Blood",
+      "file_type": "code",
+      "norm_label": "viewer-macos.sh",
+      "source_file": "tests/e2e/viewer-macos.sh",
+      "source_location": "L1"
+    },
+    {
       "id": "workspace_blood",
       "label": "workspace.blood",
       "_origin": "semantic",
@@ -41534,6 +42213,17 @@
       "file_type": "code",
       "norm_label": "workspace.blood",
       "source_file": "workspace.blood",
+      "source_location": "L1"
+    },
+    {
+      "id": "workspace_package_lock",
+      "label": "package.lock",
+      "_origin": "semantic",
+      "community": 37,
+      "community_name": "Siklus hidup sesi Blood",
+      "file_type": "code",
+      "norm_label": "package.lock",
+      "source_file": "package.lock",
       "source_location": "L1"
     },
     {
@@ -44728,6 +45418,61 @@
       "source_location": "L1"
     },
     {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_doc",
+      "label": "BUG-001. Diagnostik saat gambar tidak tiba",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "bug-001. diagnostik saat gambar tidak tiba",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/bugs/BUG-001.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "label": "Verifikasi Viewer 0032",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "verifikasi viewer 0032",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "label": "Hasil 0032 di macOS arm64",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "hasil 0032 di macos arm64",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "label": "Ulasan 0032, main, 2026-12-28",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "ulasan 0032, main, 2026-12-28",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "label": "Uji akhir 0032 pada macOS",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "uji akhir 0032 pada macos",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": "L1"
+    },
+    {
       "id": "docs_scope_index_apa_yang_masuk_rilis",
       "label": "Apa yang masuk rilis pertama",
       "_origin": "semantic",
@@ -44912,7 +45657,7 @@
       "file_type": "document",
       "norm_label": "bukti yang masih dibutuhkan",
       "source_file": "docs/specs/index.md",
-      "source_location": "L101"
+      "source_location": "L102"
     },
     {
       "id": "docs_specs_index_cara_membaca_kontrak",
@@ -44923,7 +45668,7 @@
       "file_type": "document",
       "norm_label": "cara membaca kontrak",
       "source_file": "docs/specs/index.md",
-      "source_location": "L48"
+      "source_location": "L49"
     },
     {
       "id": "docs_specs_index_close_handle",
@@ -44934,7 +45679,7 @@
       "file_type": "document",
       "norm_label": "pelepasan oleh pemilik i/o",
       "source_file": "docs/specs/index.md",
-      "source_location": "L73"
+      "source_location": "L74"
     },
     {
       "id": "docs_specs_index_kesiapan_dan_kegagalan",
@@ -44945,7 +45690,7 @@
       "file_type": "document",
       "norm_label": "kesiapan dan kegagalan",
       "source_file": "docs/specs/index.md",
-      "source_location": "L85"
+      "source_location": "L86"
     },
     {
       "id": "docs_specs_index_kontrak_blood_bersama",
@@ -44956,7 +45701,7 @@
       "file_type": "document",
       "norm_label": "kontrak blood bersama",
       "source_file": "docs/specs/index.md",
-      "source_location": "L55"
+      "source_location": "L56"
     },
     {
       "id": "docs_specs_index_nilai_dan_umur_data",
@@ -44967,7 +45712,7 @@
       "file_type": "document",
       "norm_label": "nilai dan umur data",
       "source_file": "docs/specs/index.md",
-      "source_location": "L75"
+      "source_location": "L76"
     },
     {
       "id": "docs_specs_index_operasi_publik",
@@ -44978,7 +45723,7 @@
       "file_type": "document",
       "norm_label": "operasi publik",
       "source_file": "docs/specs/index.md",
-      "source_location": "L59"
+      "source_location": "L60"
     },
     {
       "id": "docs_specs_index_penerimaan_0007",
@@ -66795,6 +67540,17 @@
       "weight": 1.0
     },
     {
+      "source": "apps_viewer_macos_native_picture_decode",
+      "target": "apps_viewer_macos_native_picture_viewer_release",
+      "relation": "calls",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L63",
+      "weight": 1.0
+    },
+    {
       "source": "native_transport_brtc_bind",
       "target": "native_transport_bind_family",
       "relation": "calls",
@@ -73183,6 +73939,94 @@
       "confidence_score": 1.0,
       "source_file": "scripts/video-test.sh",
       "source_location": "L884",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_viewer_ready",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L100",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_viewer_pixels",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L101",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_viewer_width",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L102",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_viewer_height",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L103",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_viewer_release",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_output",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L27",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_decode",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L35",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "apps_viewer_macos_native_picture_viewer_submit",
+      "relation": "contains",
+      "_origin": "ast",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L66",
       "weight": 1.0
     },
     {
@@ -136622,7 +137466,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "docs/specs/index.md",
-      "source_location": "L70",
+      "source_location": "L71",
       "weight": 1.0
     },
     {
@@ -136703,6 +137547,39 @@
       "weight": 1.0
     },
     {
+      "source": "apps_host_macos_input_blood",
+      "target": "host_package",
+      "relation": "belongs_to",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/input.blood",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_reference_blood",
+      "target": "host_package",
+      "relation": "belongs_to",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood",
+      "target": "apps_viewer_macos_package_blood",
+      "relation": "belongs_to",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
       "source": "apps_viewer_macos_main_blood",
       "target": "apps_viewer_macos_package_blood",
       "relation": "belongs_to",
@@ -136710,6 +137587,39 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_tests_blood",
+      "target": "apps_viewer_macos_package_blood",
+      "relation": "belongs_to",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_package_blood",
+      "relation": "belongs_to",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood",
+      "target": "apps_viewer_macos_package_blood",
+      "relation": "belongs_to",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
       "source_location": "L1",
       "weight": 1.0
     },
@@ -136722,6 +137632,72 @@
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/main.blood",
       "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder_height",
+      "target": "apps_viewer_macos_native_picture_viewer_height",
+      "relation": "binds",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder_pixels",
+      "target": "apps_viewer_macos_native_picture_viewer_pixels",
+      "relation": "binds",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder_ready",
+      "target": "apps_viewer_macos_native_picture_viewer_ready",
+      "relation": "binds",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder_release",
+      "target": "apps_viewer_macos_native_picture_viewer_release",
+      "relation": "binds",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder_submit",
+      "target": "apps_viewer_macos_native_picture_viewer_submit",
+      "relation": "binds",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder_width",
+      "target": "apps_viewer_macos_native_picture_viewer_width",
+      "relation": "binds",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L8",
       "weight": 1.0
     },
     {
@@ -136809,7 +137785,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/input.blood",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -136820,7 +137796,18 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/input.blood",
-      "source_location": "L69",
+      "source_location": "L70",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_input_blood_input_session",
+      "target": "apps_host_macos_reference_blood_send_reference",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/input.blood",
+      "source_location": "L71",
       "weight": 1.0
     },
     {
@@ -136831,7 +137818,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/input.blood",
-      "source_location": "L70",
+      "source_location": "L74",
       "weight": 1.0
     },
     {
@@ -136842,7 +137829,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/input.blood",
-      "source_location": "L72",
+      "source_location": "L76",
       "weight": 1.0
     },
     {
@@ -136853,7 +137840,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/input.blood",
-      "source_location": "L78",
+      "source_location": "L98",
       "weight": 1.0
     },
     {
@@ -136890,6 +137877,237 @@
       "weight": 1.0
     },
     {
+      "source": "apps_host_macos_reference_blood_send_reference",
+      "target": "video_send_video",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_picture_blood_submit",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L106",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_native_picture_viewer_ready",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L120",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_picture_blood_decoder_ready",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L120",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_display_blood_render",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L122",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_display_blood_click",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L125",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_native_picture_viewer_release",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L88",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_picture_blood_decoder_release",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L88",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "transport_rtc_now",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L92",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_native_picture_viewer_pixels",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L48",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_picture_blood_decoder_pixels",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L48",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_native_picture_viewer_width",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L50",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_picture_blood_decoder_width",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L50",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_native_picture_viewer_height",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L51",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_picture_blood_decoder_height",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L51",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_picture_blood_matches_grid",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L67",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
+      "target": "receiver_receiver_offer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L30",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
+      "target": "transport_rtc_now",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
+      "target": "receiver_import_receiver_exchange",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L38",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
+      "target": "receiver_apply_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L39",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
+      "target": "receiver_start_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L40",
+      "weight": 1.0
+    },
+    {
       "source": "apps_viewer_macos_main_blood_main",
       "target": "apps_viewer_macos_main_blood_selection",
       "relation": "calls",
@@ -136897,7 +138115,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L91",
+      "source_location": "L101",
       "weight": 1.0
     },
     {
@@ -136908,12 +138126,34 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L91",
+      "source_location": "L101",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_main",
+      "target": "apps_viewer_macos_video_blood_run_video",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L97",
       "weight": 1.0
     },
     {
       "source": "apps_viewer_macos_main_blood_session",
       "target": "receiver_create_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L29",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_session",
+      "target": "receiver_release_receiver",
       "relation": "calls",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
@@ -136935,68 +138175,24 @@
     },
     {
       "source": "apps_viewer_macos_main_blood_session",
-      "target": "receiver_release_receiver",
-      "relation": "calls",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L30",
-      "weight": 1.0
-    },
-    {
-      "source": "apps_viewer_macos_main_blood_session",
       "target": "transport_rtc_now",
       "relation": "calls",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L31",
+      "source_location": "L29",
       "weight": 1.0
     },
     {
       "source": "apps_viewer_macos_main_blood_session",
-      "target": "receiver_receiver_offer",
+      "target": "apps_viewer_macos_main_blood_connect",
       "relation": "calls",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L32",
-      "weight": 1.0
-    },
-    {
-      "source": "apps_viewer_macos_main_blood_session",
-      "target": "receiver_import_receiver_exchange",
-      "relation": "calls",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L40",
-      "weight": 1.0
-    },
-    {
-      "source": "apps_viewer_macos_main_blood_session",
-      "target": "receiver_apply_receiver_answer",
-      "relation": "calls",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L41",
-      "weight": 1.0
-    },
-    {
-      "source": "apps_viewer_macos_main_blood_session",
-      "target": "receiver_start_receiver",
-      "relation": "calls",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L42",
+      "source_location": "L48",
       "weight": 1.0
     },
     {
@@ -137007,7 +138203,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L49",
+      "source_location": "L55",
       "weight": 1.0
     },
     {
@@ -137018,7 +138214,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L51",
+      "source_location": "L57",
       "weight": 1.0
     },
     {
@@ -137029,7 +138225,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L54",
+      "source_location": "L60",
       "weight": 1.0
     },
     {
@@ -137040,7 +138236,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L64",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -137051,7 +138247,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L64",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -137062,7 +138258,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L65",
+      "source_location": "L71",
       "weight": 1.0
     },
     {
@@ -137073,7 +138269,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L66",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -137107,6 +138303,270 @@
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main_tests.blood",
       "source_location": "L22",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_tests_blood_0032_ac_2_verify_metal_bgra_cells_independently_of_ui_text_and_receipt",
+      "target": "apps_viewer_macos_picture_blood_matches_grid",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L81",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_tests_blood_0032_ac_4_require_exactly_one_sps_pps_and_idr_in_order_before_decode",
+      "target": "apps_viewer_macos_picture_blood_reference_offsets",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L61",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_tests_blood_0032_ac_4_split_normalized_annex_b_keyframes_through_64_kib_before_decode",
+      "target": "apps_viewer_macos_picture_blood_reference_offsets",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L36",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_matches_grid",
+      "target": "apps_viewer_macos_picture_blood_glyph",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L73",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_reference_offsets",
+      "target": "apps_viewer_macos_picture_blood_nal_end",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L31",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_submit",
+      "target": "apps_viewer_macos_picture_blood_reference_offsets",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L39",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_submit",
+      "target": "apps_viewer_macos_native_picture_viewer_submit",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L40",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_submit",
+      "target": "apps_viewer_macos_picture_blood_decoder_submit",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L40",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_release_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "apps_viewer_macos_main_blood_connect",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "transport_rtc_now",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_poll_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L18",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_open_receiver_input",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "apps_viewer_macos_main_blood_confirmed",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_take_receiver_frame",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L38",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_send_receiver_binary",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_close_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L49",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_create_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "sdp_ipv4",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_run_video",
+      "target": "apps_viewer_macos_video_blood_video",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L81",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_run_video",
+      "target": "apps_viewer_macos_main_blood_selection",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L87",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "transport_rtc_now",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L63",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "apps_viewer_macos_video_blood_receive",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L66",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "apps_viewer_macos_display_blood_display",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -149716,6 +151176,50 @@
       "weight": 1.0
     },
     {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
       "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
       "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
       "relation": "cites",
@@ -149723,7 +151227,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
-      "source_location": "L19",
+      "source_location": "L25",
       "weight": 1.0
     },
     {
@@ -149738,6 +151242,61 @@
       "weight": 1.0
     },
     {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "apps_viewer_macos_readme_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
       "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_kepemilikan_tekstur_metal_di_viewer",
       "target": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
       "relation": "cites",
@@ -149746,6 +151305,39 @@
       "confidence_score": 1.0,
       "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
       "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": "L52",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": "L3",
       "weight": 1.0
     },
     {
@@ -154006,6 +155598,17 @@
       "weight": 1.0
     },
     {
+      "source": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_plan_07_receiver_native_macos_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
       "source": "docs_specs_index_doc",
       "target": "docs_plan_05_pengujian_doc",
       "relation": "cites",
@@ -154013,7 +155616,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L103",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -154024,7 +155627,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L103",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -154035,7 +155638,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L103",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -154194,13 +155797,35 @@
     },
     {
       "source": "docs_specs_index_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
       "target": "readme_lewis_orton",
       "relation": "cites",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L51",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -154211,7 +155836,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L51",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -164210,7 +165835,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L101",
+      "source_location": "L102",
       "weight": 1.0
     },
     {
@@ -164265,7 +165890,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L48",
+      "source_location": "L49",
       "weight": 1.0
     },
     {
@@ -164276,7 +165901,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L55",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -164287,7 +165912,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L70",
+      "source_location": "L71",
       "weight": 1.0
     },
     {
@@ -164298,7 +165923,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L73",
+      "source_location": "L74",
       "weight": 1.0
     },
     {
@@ -164408,7 +166033,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L59",
+      "source_location": "L60",
       "weight": 1.0
     },
     {
@@ -164419,7 +166044,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L75",
+      "source_location": "L76",
       "weight": 1.0
     },
     {
@@ -164430,7 +166055,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L85",
+      "source_location": "L86",
       "weight": 1.0
     },
     {
@@ -165237,6 +166862,105 @@
       "weight": 1.0
     },
     {
+      "source": "apps_host_macos_reference_blood",
+      "target": "apps_host_macos_reference_blood_send_reference",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood",
+      "target": "apps_viewer_macos_display_blood_screen_draw",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood",
+      "target": "apps_viewer_macos_display_blood_screen",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood",
+      "target": "apps_viewer_macos_display_blood_screen_on",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L31",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood",
+      "target": "apps_viewer_macos_display_blood_click",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L38",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood",
+      "target": "apps_viewer_macos_display_blood_render",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood",
+      "target": "apps_viewer_macos_display_blood_display",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L75",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_screen",
+      "target": "apps_viewer_macos_display_blood_screen_draw",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_screen",
+      "target": "apps_viewer_macos_display_blood_screen_on",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L31",
+      "weight": 1.0
+    },
+    {
       "source": "apps_viewer_macos_main_blood",
       "target": "apps_viewer_macos_main_blood_matches_sample",
       "relation": "defines",
@@ -165245,6 +166969,17 @@
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
       "source_location": "L15",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood",
+      "target": "apps_viewer_macos_main_blood_connect",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -165271,17 +167006,6 @@
     },
     {
       "source": "apps_viewer_macos_main_blood",
-      "target": "apps_viewer_macos_main_blood_main",
-      "relation": "defines",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L86",
-      "weight": 1.0
-    },
-    {
-      "source": "apps_viewer_macos_main_blood",
       "target": "apps_viewer_macos_main_blood_confirmed",
       "relation": "defines",
       "_origin": "semantic",
@@ -165289,6 +167013,17 @@
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
       "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood",
+      "target": "apps_viewer_macos_main_blood_main",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -165311,6 +167046,281 @@
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main_tests.blood",
       "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_tests_blood",
+      "target": "apps_viewer_macos_main_tests_blood_0032_ac_4_split_normalized_annex_b_keyframes_through_64_kib_before_decode",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L34",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_tests_blood",
+      "target": "apps_viewer_macos_main_tests_blood_0032_ac_4_require_exactly_one_sps_pps_and_idr_in_order_before_decode",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_tests_blood",
+      "target": "apps_viewer_macos_main_tests_blood_0032_ac_2_verify_metal_bgra_cells_independently_of_ui_text_and_receipt",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main_tests.blood",
+      "source_location": "L65",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture",
+      "target": "viewer_picture_job",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L17",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_nal_end",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L14",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_reference_offsets",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L29",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_decoder",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_submit",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L37",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_decoder_submit",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_glyph",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L45",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_decoder_ready",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_matches_grid",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L56",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_decoder_pixels",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_decoder_release",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_decoder_width",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L8",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood",
+      "target": "apps_viewer_macos_picture_blood_decoder_height",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder",
+      "target": "apps_viewer_macos_picture_blood_decoder_submit",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder",
+      "target": "apps_viewer_macos_picture_blood_decoder_ready",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder",
+      "target": "apps_viewer_macos_picture_blood_decoder_pixels",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder",
+      "target": "apps_viewer_macos_picture_blood_decoder_release",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder",
+      "target": "apps_viewer_macos_picture_blood_decoder_width",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L8",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_decoder",
+      "target": "apps_viewer_macos_picture_blood_decoder_height",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood",
+      "target": "apps_viewer_macos_video_blood_receive",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood",
+      "target": "apps_viewer_macos_video_blood_video",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L56",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood",
+      "target": "apps_viewer_macos_video_blood_run_video",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L78",
       "weight": 1.0
     },
     {
@@ -166898,6 +168908,17 @@
       "weight": 1.0
     },
     {
+      "source": "apps_viewer_macos_package_blood",
+      "target": "workspace_package_lock",
+      "relation": "depends_on",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/package.blood",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
       "source": "host_package",
       "target": "package",
       "relation": "depends_on",
@@ -166906,6 +168927,17 @@
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/package.blood",
       "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_viewer_submit",
+      "target": "apps_viewer_macos_native_picture_decode",
+      "relation": "dispatches",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -167349,6 +169381,72 @@
       "weight": 1.0
     },
     {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/bugs/BUG-001.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
       "source": "docs_specs_0027_workspace_bloodrtc_dan_host_doc",
       "target": "workspace_blood",
       "relation": "documents",
@@ -167423,6 +169521,28 @@
       "confidence_score": 1.0,
       "source_file": "docs/specs/0031-frame-h264-dari-paket-srtp.md",
       "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "receiver_take_receiver_frame",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L25",
       "weight": 1.0
     },
     {
@@ -167657,6 +169777,17 @@
       "weight": 1.0
     },
     {
+      "source": "apps_viewer_macos_package_blood",
+      "target": "apps_viewer_macos_native_picture",
+      "relation": "includes",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/package.blood",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
       "source": "rtc_prepare",
       "target": "package",
       "relation": "prepares",
@@ -167790,6 +169921,17 @@
     },
     {
       "source": "apps_host_macos_input_blood_apply_input",
+      "target": "apps_host_macos_input_blood_selection",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/input.blood",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_input_blood_apply_input",
       "target": "sdp_selection",
       "relation": "references",
       "_origin": "semantic",
@@ -167852,6 +169994,17 @@
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/input.blood",
       "source_location": "L56",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_input_blood_input_session",
+      "target": "apps_host_macos_input_blood_selection",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/input.blood",
+      "source_location": "L65",
       "weight": 1.0
     },
     {
@@ -167954,14 +170107,168 @@
       "weight": 1.0
     },
     {
-      "source": "apps_viewer_macos_main_blood_main",
+      "source": "apps_host_macos_reference_blood_send_reference",
+      "target": "video_videoframe",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_reference_blood_send_reference",
+      "target": "session_rtcerror",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_reference_blood_send_reference",
+      "target": "session_session",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_reference_blood_send_reference",
+      "target": "transport_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/reference.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "producer_receipt",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L117",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "datachannel_channel",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L75",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "receiver_video_receivedframe",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L75",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_picture_blood_decoder",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L77",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "transport_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L77",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_display",
+      "target": "apps_viewer_macos_display_blood_screen",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L85",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_display_blood_screen",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_display_blood_render",
+      "target": "apps_viewer_macos_picture_blood_decoder",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/display.blood",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
+      "target": "receiver_receiver",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L27",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
       "target": "transport_rtc",
       "relation": "references",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L87",
+      "source_location": "L28",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_connect",
+      "target": "session_rtcerror",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L29",
       "weight": 1.0
     },
     {
@@ -167972,7 +170279,29 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L90",
+      "source_location": "L100",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_main",
+      "target": "apps_viewer_macos_picture_blood_decoder",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L93",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_main_blood_main",
+      "target": "transport_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/main.blood",
+      "source_location": "L93",
       "weight": 1.0
     },
     {
@@ -168005,7 +170334,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main.blood",
-      "source_location": "L28",
+      "source_location": "L29",
       "weight": 1.0
     },
     {
@@ -168017,6 +170346,248 @@
       "confidence_score": 1.0,
       "source_file": "apps/viewer-macos/main_tests.blood",
       "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_decode",
+      "target": "viewer_picture_job",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L35",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_decode",
+      "target": "apps_viewer_macos_native_picture_output",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L38",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_output",
+      "target": "viewer_picture_job",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L27",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_viewer_pixels",
+      "target": "viewer_picture_job",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L101",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_viewer_ready",
+      "target": "viewer_picture_job",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L100",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_viewer_release",
+      "target": "viewer_picture_job",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_native_picture_viewer_submit",
+      "target": "viewer_picture_job",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/native/picture.c",
+      "source_location": "L66",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_submit",
+      "target": "apps_viewer_macos_picture_blood_decoder",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L37",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_picture_blood_submit",
+      "target": "receiver_video_receivedframe",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/picture.blood",
+      "source_location": "L37",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "producer_receipt",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L31",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "datachannel_channel",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "receiver_video_receivedframe",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "transport_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_receive",
+      "target": "session_rtcerror",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L8",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_run_video",
+      "target": "apps_viewer_macos_picture_blood_decoder",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L79",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_run_video",
+      "target": "transport_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L79",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_run_video",
+      "target": "session_rtcerror",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L80",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "apps_viewer_macos_picture_blood_decoder",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L57",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "transport_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L57",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "session_rtcerror",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L58",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "datachannel_channel",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L59",
+      "weight": 1.0
+    },
+    {
+      "source": "apps_viewer_macos_video_blood_video",
+      "target": "receiver_video_receivedframe",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/viewer-macos/video.blood",
+      "source_location": "L59",
       "weight": 1.0
     },
     {
@@ -186518,7 +189089,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L105",
+      "source_location": "L106",
       "weight": 1.0
     },
     {
@@ -186529,7 +189100,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L73",
+      "source_location": "L74",
       "weight": 1.0
     },
     {
@@ -186540,7 +189111,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L73",
+      "source_location": "L74",
       "weight": 1.0
     },
     {
@@ -186551,7 +189122,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L103",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -187046,7 +189617,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L50",
+      "source_location": "L51",
       "weight": 1.0
     },
     {
@@ -187057,7 +189628,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L53",
+      "source_location": "L54",
       "weight": 1.0
     },
     {
@@ -187068,7 +189639,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L57",
+      "source_location": "L58",
       "weight": 1.0
     },
     {
@@ -187079,7 +189650,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L66",
+      "source_location": "L67",
       "weight": 1.0
     },
     {
@@ -187101,7 +189672,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L72",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -187112,7 +189683,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L72",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -187123,7 +189694,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L72",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -187134,7 +189705,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L75",
+      "source_location": "L76",
       "weight": 1.0
     },
     {
@@ -187145,7 +189716,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L80",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -187156,7 +189727,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L87",
+      "source_location": "L88",
       "weight": 1.0
     },
     {
@@ -187167,7 +189738,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L87",
+      "source_location": "L88",
       "weight": 1.0
     },
     {
@@ -187189,7 +189760,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L81",
+      "source_location": "L82",
       "weight": 1.0
     },
     {
@@ -187200,7 +189771,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L83",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -187211,7 +189782,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L63",
+      "source_location": "L64",
       "weight": 1.0
     },
     {
@@ -187222,7 +189793,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L63",
+      "source_location": "L64",
       "weight": 1.0
     },
     {
@@ -187233,7 +189804,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L63",
+      "source_location": "L64",
       "weight": 1.0
     },
     {
@@ -187244,7 +189815,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L63",
+      "source_location": "L64",
       "weight": 1.0
     },
     {
@@ -187255,7 +189826,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L64",
+      "source_location": "L65",
       "weight": 1.0
     },
     {
@@ -187266,7 +189837,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L64",
+      "source_location": "L65",
       "weight": 1.0
     },
     {
@@ -187277,7 +189848,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L65",
+      "source_location": "L66",
       "weight": 1.0
     },
     {
@@ -187288,7 +189859,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L66",
+      "source_location": "L67",
       "weight": 1.0
     },
     {
@@ -187299,7 +189870,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L66",
+      "source_location": "L67",
       "weight": 1.0
     },
     {
@@ -187310,7 +189881,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L66",
+      "source_location": "L67",
       "weight": 1.0
     },
     {
@@ -187321,7 +189892,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L67",
+      "source_location": "L68",
       "weight": 1.0
     },
     {
@@ -187332,7 +189903,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -187343,7 +189914,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L69",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -187354,7 +189925,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L69",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -187365,7 +189936,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L71",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -187376,7 +189947,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L71",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -187387,7 +189958,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L71",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -187398,7 +189969,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L72",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -187409,7 +189980,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L72",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -187420,7 +189991,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L72",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -187706,7 +190277,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L87",
+      "source_location": "L88",
       "weight": 1.0
     },
     {
@@ -187717,7 +190288,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L91",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -187728,7 +190299,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/main.blood",
-      "source_location": "L100",
+      "source_location": "L107",
       "weight": 1.0
     },
     {
@@ -187740,6 +190311,17 @@
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/main.blood",
       "source_location": "L91",
+      "weight": 1.0
+    },
+    {
+      "source": "host_main_decl",
+      "target": "host_Offer_decl",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "apps/host-macos/main.blood",
+      "source_location": "L95",
       "weight": 1.0
     },
     {
@@ -191501,7 +194083,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -192253,6 +194835,17 @@
       "weight": 1.0
     },
     {
+      "source": "tests_e2e_viewer_macos",
+      "target": "producer_receipt",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "tests/e2e/viewer-macos.sh",
+      "source_location": "L48",
+      "weight": 1.0
+    },
+    {
       "source": "transport_rtc_buffered",
       "target": "native_sctp_brtc_sctp_buffered",
       "relation": "references",
@@ -192381,6 +194974,28 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/e2e/input-macos.sh",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_viewer_macos",
+      "target": "apps_viewer_macos_main_blood",
+      "relation": "tests",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "tests/e2e/viewer-macos.sh",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_viewer_macos",
+      "target": "host_main",
+      "relation": "tests",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "tests/e2e/viewer-macos.sh",
       "source_location": "L1",
       "weight": 1.0
     },
@@ -193294,7 +195909,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/specs/index.md",
-      "source_location": "L101",
+      "source_location": "L102",
       "weight": 1.0
     },
     {
@@ -193305,7 +195920,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/specs/index.md",
-      "source_location": "L75",
+      "source_location": "L76",
       "weight": 1.0
     },
     {
@@ -193316,7 +195931,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/specs/index.md",
-      "source_location": "L85",
+      "source_location": "L86",
       "weight": 1.0
     },
     {
@@ -193360,6 +195975,61 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp/test-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "target": "receiver_take_receiver_frame",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "receiver_take_receiver_frame",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "receiver_take_receiver_frame",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "target": "receiver_take_receiver_frame",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "target": "receiver_take_receiver_frame",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
       "source_location": "L1",
       "weight": 1.0
     },
@@ -193768,6 +196438,127 @@
       "confidence_score": 0.85,
       "source_file": "docs/specs/0015-pembukaan-dan-pemilihan-kanal.md",
       "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_doc",
+      "target": "apps_viewer_macos_display_blood",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/bugs/BUG-001.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "target": "apps_viewer_macos_display_blood",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "apps_viewer_macos_display_blood",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "apps_viewer_macos_display_blood",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "target": "apps_viewer_macos_display_blood",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "target": "apps_viewer_macos_display_blood",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "apps_viewer_macos_display_blood",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_viewer_macos",
+      "target": "apps_viewer_macos_display_blood_display",
+      "relation": "tests",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "tests/e2e/viewer-macos.sh",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_viewer_macos",
+      "target": "apps_viewer_macos_display_blood_render",
+      "relation": "tests",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "tests/e2e/viewer-macos.sh",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_viewer_macos",
+      "target": "apps_viewer_macos_video_blood_receive",
+      "relation": "tests",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "tests/e2e/viewer-macos.sh",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_viewer_macos",
+      "target": "apps_viewer_macos_video_blood_run_video",
+      "relation": "tests",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.9,
+      "source_file": "tests/e2e/viewer-macos.sh",
+      "source_location": "L2",
       "weight": 1.0
     },
     {
@@ -194570,7 +197361,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L103",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -194581,7 +197372,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L80",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -194592,7 +197383,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L87",
+      "source_location": "L88",
       "weight": 1.0
     },
     {
@@ -194790,7 +197581,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L52",
+      "source_location": "L53",
       "weight": 1.0
     },
     {
@@ -194858,6 +197649,216 @@
       "source_file": "docs/scope/0013-pengiriman-opus/test-report.md",
       "source_location": "L32",
       "weight": 1.0
+    },
+    {
+      "source": "apps_host_macos_readme_doc",
+      "target": "apps_host_macos_readme_video_bernomor",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "apps/host-macos/README.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "apps_host_macos_readme_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_pilihan",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "apps/host-macos/README.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "apps_viewer_macos_readme_doc",
+      "target": "apps_viewer_macos_readme_metal",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "apps/viewer-macos/README.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "apps_viewer_macos_readme_doc",
+      "target": "apps_viewer_macos_readme_videotoolbox",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "apps/viewer-macos/README.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_diagnostik_tenggat",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/bugs/BUG-001.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_viewer_macos",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/bugs/BUG-001.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_bugs_bug_001_diagnostik_tenggat",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_development_report_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_polling_rtc",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/development-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "apps_viewer_macos_readme_videotoolbox",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_viewer_macos",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_sembilan_sesi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_final_report_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_pilihan",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/final-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_reference_offsets",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_review_report_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_polling_rtc",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/review-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_sembilan_sesi",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_test_report_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_pilihan",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input/test-report.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_scope_index_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_viewer_macos",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/scope/index.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_pilihan",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_specs_0032_viewer_macos_menampilkan_video_dan_input_polling_rtc",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/specs/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "apps_viewer_macos_readme_metal",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/specs/index.md",
+      "source_location": null,
+      "weight": 1
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "apps_viewer_macos_readme_videotoolbox",
+      "relation": "references",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/specs/index.md",
+      "source_location": null,
+      "weight": 1
     },
     {
       "source": "docs_plan_01_peta_modul_batas_mesin_c",
@@ -199424,5 +202425,5 @@
       "source_file": "docs/specs/0005-identitas-peer-dan-proteksi-transport.md"
     }
   ],
-  "built_at_commit": "a6237d2dbbf554230f352468f6e4e7d18bbe6c9a"
+  "built_at_commit": "33061317f186317c711d9b7544aa1a68a5f1b798"
 }

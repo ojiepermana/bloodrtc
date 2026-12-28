@@ -18,3 +18,11 @@ Driver uji mengirim satu baris JSON berisi alamat, tawaran SDP dan dua gambar ac
 Jalankan `./tests/e2e/input-macos.sh` dari akar workspace setelah penyiapan native. Mode `./rtchost --input DIREKTORI` menunggu tawaran [Viewer](../viewer-macos/README.md) dalam direktori kosong privat yang sama selama paling lama sepuluh detik. Host mengembalikan tawaran yang diterima beserta jawaban SDP. Host hanya menerima satu kanal bernama `input`. Setelah menerima tiga byte `[1, 1, n]` dengan `n` dari 1 sampai 255, Host menerapkan pilihan lokal dan membalas `[1, 2, n]` lewat RTC. Nomor 17 dan 42 menjadi contoh format aplikasi v1.
 
 Saat terhubung, Host mengirim SPS, PPS dan gambar IDR merah 64 × 64. Ketika pilihan masuk, Host mengirim gambar P yang mengacu pada IDR itu. Nomor ganjil menghasilkan biru dan nomor genap menghasilkan hijau. Contoh memakai `mtu: 60` agar ketiga bentuk paket H.264 muncul dalam satu sesi. Semua gambar acuan tertanam di program.
+
+## Video bernomor
+
+Mode `--video DIREKTORI` memakai satu kanal input v1 dan satu koneksi IPv4 loopback. Dalam 30 detik Host menunggu tawaran, mengirim gambar 00 saat terhubung lalu menerima satu pilihan 17 atau 42. Host menentukan gambar dari isi pesan kanal. Kedua gambar balasan memakai warna yang sama. Perubahan digit berasal dari gambar yang dikirim lewat H.264.
+
+[Contoh tertanam](reference.blood) berisi tiga gambar IDR Baseline dengan SPS dan PPS. Angka putih memakai kisi 12 × 8. Gambar biru 96 × 64 memakai sel 8 piksel. Gambar hijau 120 × 80 memakai sel 10 piksel. Acuan dikodekan sebelumnya dengan x264, profil Baseline, level 3.1, YUV 4:2:0 dan QP 15. Setiap gambar berdiri sendiri. Waktu RTP untuk kedua pilihan sama.
+
+[Cara mencoba dengan Viewer](../viewer-macos/README.md#video-bernomor). Skrip `./tests/e2e/viewer-macos.sh` juga memakai argumen ketiga khusus uji. `late` menunda konfirmasi sambil tetap melakukan poll. `wrong-ack` mengubah nomor konfirmasi, `wrong-picture` menukar gambar, `invalid` mengirim irisan IDR rusak dan `missing` melewatkan gambar balasan. `invalid-late` mengirim irisan rusak lalu menunda konfirmasi selama 400 ms.

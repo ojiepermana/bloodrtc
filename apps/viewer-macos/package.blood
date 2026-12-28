@@ -1,5 +1,15 @@
 Package {
     name: "rtcviewer"
     entry: "rtcviewer.main"
-    deps: [Dep { name: "bloodrtc", allow_ffi: true }]
+    deps: [
+        Dep { name: "bloodrtc", allow_ffi: true }
+        Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+    ]
+    ffi: Ffi {
+        symbols: ["viewer_*"]
+        macos: Link {
+            c_sources: ["native/picture.c"]
+            frameworks: ["CoreFoundation", "CoreMedia", "CoreVideo", "VideoToolbox"]
+        }
+    }
 }

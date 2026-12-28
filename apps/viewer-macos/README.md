@@ -29,3 +29,25 @@ rmdir "$dir"
 ```
 
 [AGPL-3.0](LICENSE). Viewer memakai API bloodrtc 0.1.0 dan [penyedia native RTC](../../packages/rtc/README.md#lisensi).
+
+## Video bernomor
+
+Pada macOS arm64 dengan sesi grafis aktif, siapkan dependensi native seperti di atas. Versi pertama Blood UI mengikuti Blood 0.0.23 dalam `package.lock`. Gunakan direktori baru yang privat untuk setiap sesi. Contoh ini menunggu Anda memilih satu tombol dalam 30 detik. Setelah Host mengonfirmasi pilihan dan Viewer memeriksa video, Anda bisa menutup jendela.
+
+```sh
+blood build rtchost.main -o .blood/host
+blood build rtcviewer.main -o .blood/viewer
+dir=$(mktemp -d)
+.blood/host --video "$dir" &
+host=$!
+.blood/viewer --video "$dir"
+wait "$host"
+rm "$dir/offer" "$dir/request" "$dir/answer"
+rmdir "$dir"
+```
+
+Host mengirim gambar 00 berwarna biru (96 × 64). Pilih 17 atau 42. Latar video berubah hijau (120 × 80). Viewer memeriksa 96 sel termasuk bentuk kedua angka dari hasil Metal pada persegi panjang video. Blood UI menjalankan `flush_sync` lalu `read_pixels` untuk merender ulang pengajuan jendela yang sama ke tekstur yang bisa dibaca GPU. Kontrol berada di luar area uji. Viewer memerlukan gambar yang cocok serta balasan persis `[1, 2, n]` dalam urutan mana pun. Pemeriksaan ini menguji hasil render, tanpa mengukur kapan panel fisik menampilkan gambar.
+
+Satu tugas Blood memiliki RTC dan meneruskan frame melalui antrean berkapasitas satu. Viewer menerima satu SPS, PPS dan IDR per gambar, sampai 64 KiB. Adapter membuat salinan CoreMedia sebelum kembali dari FFI. Tiap gambar memakai sesi dekode VideoToolbox baru agar perubahan SPS dan ukuran langsung berlaku. Pekerja native memegang referensi sendiri sampai dekode selesai. UI mengikat BGRA sebagai tekstur eksternal Metal melalui `PixelBuffer`. Blood UI menahan buffer sampai GPU selesai. Penutupan melepas slot, membatalkan polling dan mengosongkan antrean. Pekerjaan dekode yang masih berjalan hanya memegang data miliknya.
+
+Jalankan `./tests/e2e/viewer-macos.sh` untuk pengujian otomatis. Bentuk `--video DIREKTORI 17 DIREKTORI_LAIN 42` membuka dua sesi berurutan dalam proses Viewer yang sama. Setiap sesi otomatis memiliki tenggat sepuluh detik. Viewer menyuntikkan klik ke tombol melalui antrean peristiwa jendela. Hanya penangan tombol yang mencatat nomor. Skrip menguji kedua urutan gambar dan konfirmasi, kesalahan video, tanda terima yang salah, gambar hilang, serta penutupan sebelum UI mengambil hasil dekode. Jika gambar balasan gagal didekode, Viewer tetap menunggu konfirmasi sampai diterima, jaringan gagal, jendela ditutup atau tenggat tercapai. Sesi itu tetap gagal. `RTC_VIEWER_TEST=slow` menahan tampilan selama 750 ms dan memeriksa konfirmasi selama jeda. `RTC_VIEWER_TEST=close` menutup jendela segera setelah menyerahkan gambar kedua ke decoder.

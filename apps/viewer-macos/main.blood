@@ -24,15 +24,13 @@ priv fn matches_sample(frame: bloodrtc.ReceivedFrame, number: u8) -> bool fails 
         std.bytes.eq(frame.data, std.enc.hex_decode_vec(expected)?)
 }
 
-priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+priv fn connect(mut viewer: bloodrtc.Receiver, dir: str, until: u64)
+    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    let viewer = bloodrtc.create_receiver(bloodrtc.ipv4("127.0.0.1")?)?
-    defer bloodrtc.release_receiver(move viewer)
-    let until = bloodrtc.Rtc.now() + 10000
     std.sys.write_text("$dir/offer.tmp", bloodrtc.receiver_offer(viewer))?
     std.sys.Fs.rename("$dir/offer.tmp", "$dir/offer")?
     while !std.sys.Fs.exists("$dir/answer")? {
-        if bloodrtc.Rtc.now() >= until { fail .NotReady }
+        if std.tasks.scope_cancelled() || bloodrtc.Rtc.now() >= until { fail .NotReady }
         std.time.sleep(std.time.millis(5))
     }
     let request = std.sys.Fs.read_text("$dir/request")?
@@ -40,6 +38,14 @@ priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.
     let pair = bloodrtc.import_receiver_exchange(request, response)
     let _ = bloodrtc.apply_receiver_answer(mut viewer, pair, response)?
     bloodrtc.start_receiver(mut viewer)?
+}
+
+priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let viewer = bloodrtc.create_receiver(bloodrtc.ipv4("127.0.0.1")?)?
+    defer bloodrtc.release_receiver(move viewer)
+    let until = bloodrtc.Rtc.now() + 10000
+    connect(mut viewer, dir, until)?
     let opened = false
     let initial = false
     let sent = false
@@ -84,9 +90,13 @@ priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc } {
+    provide { std.sys.Host, bloodrtc.Rtc, std.tasks.PoolTasks, ui.WindowHost, ui.MacUnsafeHost, Decoder } {
         try {
             let args = std.os.args()
+            if args.len() >= 2 && args[0] == "--video" {
+                run_video(args)?
+                return 0
+            }
             if args.len() != 2 { fail bloodrtc.RtcError.WrongState }
             session(args[0], selection(args[1])?)?
             0

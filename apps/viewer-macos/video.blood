@@ -1,0 +1,93 @@
+namespace rtcviewer
+
+// One task owns the receiver. The UI can hold a drawable or wait on Metal
+// without occupying that task. Each session gets its own one-frame mailbox.
+priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
+    choice: std.sync.Atomic<u8>, receipt: std.sync.Atomic<u8>, until: u64)
+    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let viewer = bloodrtc.create_receiver(bloodrtc.ipv4("127.0.0.1")?)?
+    defer bloodrtc.release_receiver(move viewer)
+    connect(mut viewer, dir, until)?
+    let opened = false
+    let initial = false
+    let sent = 0u8
+    let ack = false
+    let updated = false
+    while bloodrtc.Rtc.now() < until && !frames.is_closed() {
+        if bloodrtc.poll_receiver(mut viewer, 8)? is .Some(event) {
+            match event {
+                .Connected => { bloodrtc.open_receiver_input(mut viewer)? }
+                .ChannelOpened(label) => {
+                    if opened || label != "input" { fail .WrongState }
+                    opened = true
+                }
+                .Message(bytes) => {
+                    if ack || !confirmed(bytes, sent) {
+                        std.sys.Stdio.eprintln("Rejected input receipt")
+                        fail .WrongState
+                    }
+                    ack = true
+                    std.sys.Stdio.eprintln("Receipt verified $sent")
+                    receipt.store(sent, .Release)
+                }
+                .Disconnected(_) => { fail .Closed }
+                _ => {}
+            }
+        }
+        if bloodrtc.take_receiver_frame(mut viewer) is .Some(frame) {
+            if initial && (sent == 0 || updated) { fail .WrongState }
+            updated = initial
+            initial = true
+            if frames.try_send(move frame) is .Err(_) { fail .QueueFull }
+        }
+        if opened && initial && sent == 0 {
+            sent = choice.load(.Acquire)
+            if sent != 0 { bloodrtc.send_receiver_binary(mut viewer, [1u8, 1, sent])? }
+        }
+        if ack && updated {
+            if bloodrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
+            return
+        }
+    }
+    fail .NotReady
+}
+
+priv fn video(dir: str, auto: u8, mode: str)
+    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Decoder, ui.WindowHost, ui.MacUnsafeHost }
+    fails { std.sys.IoError, bloodrtc.RtcError } {
+    let frames = std.sync.Channel.new<bloodrtc.ReceivedFrame>(1)
+    defer std.sync.Channel.release(move frames)
+    let choice = std.sync.Atomic.new(0u8)
+    let receipt = std.sync.Atomic.new(0u8)
+    let until = bloodrtc.Rtc.now() + (if auto == 0 { 30000 } else { 10000 })
+    scope {
+        let network = fork {
+            let result: Option<()> = try receive(dir, frames, choice, receipt, until)
+            if result is .None { receipt.store(255, .Release) }
+            result.is_some()
+        }
+        let ok = display(frames, choice, receipt, until, auto, mode)
+        frames.close()
+        if !ok { std.tasks.Task.cancel(move network); fail .WrongState }
+        if !std.tasks.Task.join_ok(move network) { fail .WrongState }
+    }
+    std.sys.Stdio.write_out("Viewer confirmed and rendered ${choice.load(.Acquire)}\n")?
+}
+
+priv fn run_video(args: Vec<str>)
+    needs { std.sys.Env, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Decoder, ui.WindowHost, ui.MacUnsafeHost }
+    fails { std.sys.IoError, bloodrtc.RtcError, std.Malformed, std.Overflow } {
+    if args.len() == 2 { video(args[1], 0, "")?; return }
+    if args.len() != 3 && args.len() != 5 { fail .WrongState }
+    let mode = std.sys.Env.var("RTC_VIEWER_TEST") ?? ""
+    let steps: Vec<(str, u8)> = []
+    let i = 1u64
+    while i < args.len() {
+        let n = selection(args[i+1])?
+        if n != 17 && n != 42 { fail .WrongState }
+        steps.push((args[i].clone(), n))
+        i += 2
+    }
+    for (dir, n) in steps { video(dir, n, mode)? }
+}

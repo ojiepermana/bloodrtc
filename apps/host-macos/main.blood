@@ -95,7 +95,14 @@ pub fn main() -> u8 {
                 let input = std.json.decode<Offer>(line()?)?
                 run(input)?
             } else if args.len() == 2 && args[0] == "--input" {
-                input_session(args[1])?
+                input_session(args[1], false, "")?
+            } else if (args.len() == 2 || args.len() == 3) && args[0] == "--video" {
+                let fault = if args.len() == 3 { args[2] } else { "" }
+                if fault != "" && fault != "late" && fault != "invalid" && fault != "invalid-late" && fault != "missing" &&
+                    fault != "wrong-ack" && fault != "wrong-picture" {
+                    fail bloodrtc.RtcError.WrongState
+                }
+                input_session(args[1], true, fault)?
             } else {
                 fail bloodrtc.RtcError.WrongState
             }

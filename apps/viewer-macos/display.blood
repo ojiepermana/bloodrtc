@@ -1,0 +1,142 @@
+namespace rtcviewer
+
+priv struct Screen {
+    slot: ui.ExternalSlot
+    initial: bool = false
+    number: u8 = 0
+    complete: bool = false
+}
+
+impl ui.App<u8> for Screen {
+    fn draw(s: Screen, mut v: ui.View<u8>) {
+        let root = v.style(ui.Style.plain().with_bg(ui.Color.from_rgb(0x101921, 1.0)).with_pad_all(20.0))
+        let action = v.style(ui.Style.plain().with_radius(9.0).with_bg(ui.Color.from_rgb(0x176558, 1.0))
+            .with_hover_bg(ui.Color.from_rgb(0x207d6e, 1.0)).with_color(ui.Color.from_rgb(0xffffff, 1.0))
+            .with_font(ui.Font { size_pt: 19.0, align: .Center }))
+        v.col("viewer", ui.Box { h: .Fill, gap: 14.0, align: .Center, justify: .Center, style: root }, |mut v| {
+            if s.initial {
+                v.image("stream", ui.Size { w: 360.0, h: 240.0 }, ui.ImageId.external(s.slot))
+                if s.number == 0 {
+                    v.label("Pilih nomor untuk ditampilkan di video")
+                    v.row("choices", ui.Box { gap: 12.0 }, |mut v| {
+                        v.button_box("17", "17", .Fill, .Fixed { pt: 42.0 }, action, 17)
+                        v.button_box("42", "42", .Fill, .Fixed { pt: 42.0 }, action, 42)
+                    })
+                } else if s.complete { v.label("Pilihan dikonfirmasi. Tutup jendela untuk selesai.") }
+                else { v.label("Menunggu video dan konfirmasi dari Host…") }
+            } else { v.label("Menghubungkan ke Host…") }
+        })
+    }
+
+    fn on(mut s: Screen, msg: u8, mut _cmds: ui.Cmds<u8>) {
+        if s.initial && s.number == 0 && (msg == 17 || msg == 42) { s.number = msg }
+    }
+}
+
+// Derive click coordinates from the presented controls and send ordinary
+// host pointer events. Only App.on can turn these events into a choice.
+priv fn click(sh: ui.Window, scene: ui.Scene<u8>, number: u8) -> bool needs { ui.WindowHost } {
+    let id = ui.key("viewer").child("choices").child("$number")
+    let .Some(r) = scene.rect_of(id) else { return false }
+    let x = ((r.x + r.w / 2.0) * 16.0).to_i32()
+    let y = ((r.y + r.h / 2.0) * 16.0).to_i32()
+    sh.post_event(ui.engine.EV_DOWN, 0, x, y) && sh.post_event(ui.engine.EV_UP, 0, x, y)
+}
+
+priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job: u64) -> bool
+    needs { Decoder, ui.WindowHost, ui.MacUnsafeHost, std.sys.Stdio } {
+    let buffer = Decoder.pixels(job)
+    if buffer == 0 { std.sys.Stdio.eprintln("Decode failed"); return false }
+    let w = Decoder.width(buffer)
+    let h = Decoder.height(buffer)
+    let edge = if app.initial { 10u64 } else { 8u64 }
+    if w != 12*edge || h != 8*edge { return false }
+    if !sh.bind_external(app.slot, .PixelBuffer, buffer, true) { return false }
+    app.initial = true
+    scene.invalidate()
+    let kind = scene.step_host(app, mut sh)
+    // Metal keeps the bound pixel buffer alive through the command buffer.
+    // read_pixels replays this exact submission and waits for GPU completion.
+    if sh.flush_sync(scene.slab.v.decl.bytes.view_of(), kind, false) == 0 { return false }
+    let .Some(area) = scene.rect_of(ui.key("viewer").child("stream")) else { return false }
+    let .Some(root) = scene.rect_of(ui.key("viewer")) else { return false }
+    let size = sh.pixel_size()
+    if size.is_empty() || size.byte_len() > 67108864 || root.w <= 0.0 { return false }
+    let bgra = Vec.filled<u8>(size.byte_len(), 0)
+    if sh.read_pixels(mut bgra) != bgra.len() ||
+        !matches_grid(bgra, size.w.to_u64(), size.h.to_u64(), area, size.w.to_f32()/root.w, app.number) {
+        std.sys.Stdio.eprintln("Rendered pixels rejected")
+        return false
+    }
+    std.sys.Stdio.eprintln("Metal verified $w x $h for ${app.number}")
+    true
+}
+
+priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sync.Atomic<u8>,
+    receipt: std.sync.Atomic<u8>, until: u64, auto: u8, mode: str) -> bool
+    needs { bloodrtc.Rtc, std.sys.Stdio, std.sys.Clock, Decoder, ui.WindowHost, ui.MacUnsafeHost } {
+    let .Some(slot) = ui.ExternalSlot.new(1) else { return false }
+    let sh = ui.Window.open(400.0, 360.0, "BloodRTC Viewer", .Dark, .Standard { min_w_pt: 400.0, min_h_pt: 360.0 })
+    if !sh.is_open() { return false }
+    defer sh.close()
+    defer sh.clear_external(slot)
+    let scene = ui.Scene.open<u8>(64, 400.0, 360.0)
+    defer scene.close()
+    let app = Screen { slot }
+    let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let job = 0u64
+    defer { if job != 0 { Decoder.release(job) } }
+    let updated = false
+    let hold = false
+    let media_failed = false
+    while bloodrtc.Rtc.now() < until || (app.complete && auto == 0) {
+        if !sh.poll_inputs(8, mut events, mut scene, mut app, ui.OutlineText {}) {
+            if job != 0 { std.sys.Stdio.eprintln("Closed with decode result unconsumed") }
+            return app.complete
+        }
+        let kind = scene.step_host(app, mut sh)
+        if !(kind is .Idle) { let _ = sh.present(mut scene, kind, false) }
+        let ack = receipt.load(.Acquire)
+        if ack == 255 { break }
+        if app.number != 0 && choice.load(.Acquire) == 0 {
+            choice.store(app.number, .Release)
+        }
+        if !media_failed && job == 0 && frames.try_recv() is .Ok(frame) {
+            if updated || (app.initial && app.number == 0) { return false }
+            job = submit(frame)
+            media_failed = job == 0
+            if job != 0 && app.initial && mode == "close" {
+                hold = true
+                if !sh.post_event(ui.engine.EV_QUIT, 0, 0, 0) { return false }
+                continue
+            }
+            if job != 0 && app.initial && mode == "slow" {
+                if receipt.load(.Acquire) != 0 { return false }
+                std.time.sleep(std.time.millis(750))
+                if receipt.load(.Acquire) != app.number { return false }
+                std.sys.Stdio.eprintln("Receipt while presentation delayed")
+            }
+        }
+        if job != 0 && !hold && Decoder.ready(job) != 0 {
+            updated = app.initial
+            media_failed = !render(mut sh, mut scene, mut app, job)
+            Decoder.release(job)
+            job = 0
+            if !media_failed && !updated && auto != 0 && !click(sh, scene, auto) { return false }
+        }
+        // A failed response picture still owes its input receipt. Keep the
+        // window responsive and the receiver running until that wait ends.
+        if media_failed {
+            if app.number == 0 || ack != 0 { return false }
+            continue
+        }
+        if !app.complete && updated && ack == app.number {
+            app.complete = true
+            scene.invalidate()
+            if auto != 0 && !sh.post_event(ui.engine.EV_QUIT, 0, 0, 0) { return false }
+        }
+    }
+    // The receiver can reach the shared deadline while the window polls.
+    if bloodrtc.Rtc.now() >= until { std.sys.Stdio.eprintln("Viewer deadline exceeded") }
+    false
+}
