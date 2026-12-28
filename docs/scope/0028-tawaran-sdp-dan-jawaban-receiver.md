@@ -1,4 +1,4 @@
-# 0028. Tawaran SDP dan jawaban Receiver · planned
+# 0028. Tawaran SDP dan jawaban Receiver
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 10. Sesi penerima IPv4
 
@@ -14,6 +14,12 @@ Bertumpu pada [0027](0027-workspace-bloodrtc-dan-host.md).
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Tawaran SDP dan jawaban Receiver`
+* [x] Rancang (spec) · `/architect Tawaran SDP dan jawaban Receiver`
+* [x] Kembangkan transaksi dan validasi SDP (AC-1 sampai AC-4)
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS
+
+[Spesifikasi](../specs/0028-tawaran-sdp-dan-jawaban-receiver.md) · [Hasil](0028-tawaran-sdp-dan-jawaban-receiver/final-report.md)
 
 [Sebelumnya 0027](0027-workspace-bloodrtc-dan-host.md) · [Berikutnya 0029](0029-koneksi-ipv4-terlindungi-untuk-receiver.md)

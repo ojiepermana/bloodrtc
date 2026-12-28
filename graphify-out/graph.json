@@ -20815,6 +20815,53 @@
       "source_location": "L73"
     },
     {
+      "id": "receiver_tests",
+      "label": "receiver_tests.blood",
+      "_origin": "blood_source",
+      "community": 38,
+      "community_name": "Pengujian sesi Blood",
+      "file_type": "code",
+      "norm_label": "receiver_tests.blood",
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L1"
+    },
+    {
+      "id": "receiver_tests_3",
+      "label": "0028 AC-1 AC-2 one IPv4 transport and only the negotiated H264 and data profile",
+      "_origin": "blood_source",
+      "community": 38,
+      "community_name": "Pengujian sesi Blood",
+      "file_type": "code",
+      "kind": "test",
+      "norm_label": "0028 ac-1 ac-2 one ipv4 transport and only the negotiated h264 and data profile",
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L3"
+    },
+    {
+      "id": "receiver_tests_41",
+      "label": "0028 AC-3 same profile cannot swap transactions or bodies, replay or reuse a stale answer",
+      "_origin": "blood_source",
+      "community": 38,
+      "community_name": "Pengujian sesi Blood",
+      "file_type": "code",
+      "kind": "test",
+      "norm_label": "0028 ac-3 same profile cannot swap transactions or bodies, replay or reuse a stale answer",
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L41"
+    },
+    {
+      "id": "receiver_tests_72",
+      "label": "0028 AC-4 even bound malformed replies fail atomically before a valid retry",
+      "_origin": "blood_source",
+      "community": 38,
+      "community_name": "Pengujian sesi Blood",
+      "file_type": "code",
+      "kind": "test",
+      "norm_label": "0028 ac-4 even bound malformed replies fail atomically before a valid retry",
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L72"
+    },
+    {
       "id": "renegotiation_tests",
       "label": "renegotiation_tests.blood",
       "_origin": "blood_source",
@@ -22174,6 +22221,171 @@
       "source_location": "L9"
     },
     {
+      "id": "receiver",
+      "label": "receiver.blood",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "norm_label": "receiver.blood",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L1"
+    },
+    {
+      "id": "receiver_answer_receiver",
+      "label": "answer_receiver()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "answer_receiver()",
+      "qualified_name": "bloodrtc.answer_receiver",
+      "signature": "pub fn answer_receiver(mut sender: Session, offer: str, ip: IpAddress) -> ReceiverExchange needs",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L62"
+    },
+    {
+      "id": "receiver_apply_receiver_answer",
+      "label": "apply_receiver_answer()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "apply_receiver_answer()",
+      "qualified_name": "bloodrtc.apply_receiver_answer",
+      "signature": "pub fn apply_receiver_answer(mut r: Receiver, exchange: ReceiverExchange, text: str) -> Negotiated needs",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L94"
+    },
+    {
+      "id": "receiver_create_receiver",
+      "label": "create_receiver()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "create_receiver()",
+      "qualified_name": "bloodrtc.create_receiver",
+      "signature": "pub fn create_receiver(ip: IpAddress) -> Receiver needs",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L47"
+    },
+    {
+      "id": "receiver_receiver",
+      "label": "Receiver",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "struct",
+      "norm_label": "receiver",
+      "qualified_name": "bloodrtc.Receiver",
+      "signature": "pub linear struct Receiver",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L5"
+    },
+    {
+      "id": "receiver_receiver_answer",
+      "label": "receiver_answer()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "receiver_answer()",
+      "qualified_name": "bloodrtc.receiver_answer",
+      "signature": "pub fn receiver_answer(exchange: ReceiverExchange) -> str",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L68"
+    },
+    {
+      "id": "receiver_receiver_offer",
+      "label": "receiver_offer()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "receiver_offer()",
+      "qualified_name": "bloodrtc.receiver_offer",
+      "signature": "pub fn receiver_offer(r: Receiver) -> str",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L60"
+    },
+    {
+      "id": "receiver_receiver_sdp",
+      "label": "receiver_sdp()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "receiver_sdp()",
+      "qualified_name": "bloodrtc.receiver_sdp",
+      "signature": "priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source: Option<u32>) -> str",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L26"
+    },
+    {
+      "id": "receiver_receiver_video",
+      "label": "receiver_video()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "receiver_video()",
+      "qualified_name": "bloodrtc.receiver_video",
+      "signature": "priv fn receiver_video() -> Video",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L18"
+    },
+    {
+      "id": "receiver_receiverexchange",
+      "label": "ReceiverExchange",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "struct",
+      "norm_label": "receiverexchange",
+      "qualified_name": "bloodrtc.ReceiverExchange",
+      "signature": "pub struct ReceiverExchange",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L13"
+    },
+    {
+      "id": "receiver_release_receiver",
+      "label": "release_receiver()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "release_receiver()",
+      "qualified_name": "bloodrtc.release_receiver",
+      "signature": "pub fn release_receiver(move r: Receiver) needs",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L55"
+    },
+    {
+      "id": "receiver_validate_receiver_answer",
+      "label": "validate_receiver_answer()",
+      "_origin": "blood_source",
+      "community": 44,
+      "community_name": "Negosiasi SDP Blood",
+      "file_type": "code",
+      "kind": "fn",
+      "norm_label": "validate_receiver_answer()",
+      "qualified_name": "bloodrtc.validate_receiver_answer",
+      "signature": "priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint) needs",
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L70"
+    },
+    {
       "id": "sdp",
       "label": "sdp.blood",
       "_origin": "blood_source",
@@ -23382,7 +23594,7 @@
       "file_type": "concept",
       "norm_label": "kontrak publik blood yang diusulkan",
       "source_file": "docs/specs/index.md",
-      "source_location": "L53",
+      "source_location": "L54",
       "source_url": null
     },
     {
@@ -23492,7 +23704,7 @@
       "norm_label": "kepemilikan data sesi",
       "rationale": "Masukan dipinjam saat operasi, sedangkan sesi menyimpan salinan atau hasil pemaketan. Pemanggil memiliki hasil negosiasi dan statistik.",
       "source_file": "docs/specs/index.md",
-      "source_location": "L71",
+      "source_location": "L72",
       "source_url": null
     },
     {
@@ -26486,7 +26698,7 @@
       "file_type": "concept",
       "norm_label": "bukti yang masih dibutuhkan untuk 0024 dan 0025",
       "source_file": "docs/specs/index.md",
-      "source_location": "L99",
+      "source_location": "L100",
       "source_url": null
     },
     {
@@ -26684,7 +26896,7 @@
       "norm_label": "status dan kegagalan sesi",
       "rationale": "Izin kirim dan proteksi dapat selesai dalam urutan berbeda sebelum Connected. Kesiapan SCTP dan kanal diperiksa terpisah.",
       "source_file": "docs/specs/index.md",
-      "source_location": "L83",
+      "source_location": "L84",
       "source_url": null
     },
     {
@@ -30527,7 +30739,7 @@
       "file_type": "concept",
       "norm_label": "negotiated peer_max_message_size",
       "source_file": "docs/specs/index.md",
-      "source_location": "L76",
+      "source_location": "L77",
       "source_url": null
     },
     {
@@ -30542,7 +30754,7 @@
       "file_type": "concept",
       "norm_label": "pemetaan tailrtc_send_audio_packet ke send_audio",
       "source_file": "docs/specs/index.md",
-      "source_location": "L66",
+      "source_location": "L67",
       "source_url": null
     },
     {
@@ -30587,7 +30799,7 @@
       "file_type": "concept",
       "norm_label": "tiga pasangan browser macos untuk 0025",
       "source_file": "docs/specs/index.md",
-      "source_location": "L99",
+      "source_location": "L100",
       "source_url": null
     },
     {
@@ -31012,7 +31224,7 @@
     },
     {
       "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
-      "label": "0028. Tawaran SDP dan jawaban Receiver \u00b7 planned",
+      "label": "0028. Tawaran SDP dan jawaban Receiver",
       "_origin": "semantic",
       "author": null,
       "captured_at": null,
@@ -31020,7 +31232,7 @@
       "community_name": "Indeks cakupan bloodrtc",
       "contributor": null,
       "file_type": "document",
-      "norm_label": "0028. tawaran sdp dan jawaban receiver \u00b7 planned",
+      "norm_label": "0028. tawaran sdp dan jawaban receiver",
       "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
       "source_location": "L1",
       "source_url": null
@@ -32233,6 +32445,17 @@
       "file_type": "document",
       "norm_label": "0027. workspace bloodrtc dan host",
       "source_file": "docs/specs/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_specs_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "label": "0028. Tawaran SDP dan jawaban Receiver",
+      "_origin": "semantic",
+      "community": 13,
+      "community_name": "Spesifikasi transport lintas platform",
+      "file_type": "document",
+      "norm_label": "0028. tawaran sdp dan jawaban receiver",
+      "source_file": "docs/specs/0028-tawaran-sdp-dan-jawaban-receiver.md",
       "source_location": "L1"
     },
     {
@@ -42792,6 +43015,50 @@
       "source_location": "L1"
     },
     {
+      "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_development_report_doc",
+      "label": "Verifikasi 0028 pada macOS arm64",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "verifikasi 0028 pada macos arm64",
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/development-report.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "label": "Hasil 0028 pada macOS",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "hasil 0028 pada macos",
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_review_report_doc",
+      "label": "Ulasan 0028, main, 2026-12-28",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "ulasan 0028, main, 2026-12-28",
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/review-report.md",
+      "source_location": "L1"
+    },
+    {
+      "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_test_report_doc",
+      "label": "Uji akhir 0028 di macOS",
+      "_origin": "semantic",
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "file_type": "document",
+      "norm_label": "uji akhir 0028 di macos",
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/test-report.md",
+      "source_location": "L1"
+    },
+    {
       "id": "docs_scope_index_apa_yang_masuk_rilis",
       "label": "Apa yang masuk rilis pertama",
       "_origin": "semantic",
@@ -42976,7 +43243,7 @@
       "file_type": "document",
       "norm_label": "bukti yang masih dibutuhkan",
       "source_file": "docs/specs/index.md",
-      "source_location": "L97"
+      "source_location": "L98"
     },
     {
       "id": "docs_specs_index_cara_membaca_kontrak",
@@ -42987,7 +43254,7 @@
       "file_type": "document",
       "norm_label": "cara membaca kontrak",
       "source_file": "docs/specs/index.md",
-      "source_location": "L44"
+      "source_location": "L45"
     },
     {
       "id": "docs_specs_index_close_handle",
@@ -42998,7 +43265,7 @@
       "file_type": "document",
       "norm_label": "pelepasan oleh pemilik i/o",
       "source_file": "docs/specs/index.md",
-      "source_location": "L69"
+      "source_location": "L70"
     },
     {
       "id": "docs_specs_index_kesiapan_dan_kegagalan",
@@ -43009,7 +43276,7 @@
       "file_type": "document",
       "norm_label": "kesiapan dan kegagalan",
       "source_file": "docs/specs/index.md",
-      "source_location": "L81"
+      "source_location": "L82"
     },
     {
       "id": "docs_specs_index_kontrak_blood_bersama",
@@ -43020,7 +43287,7 @@
       "file_type": "document",
       "norm_label": "kontrak blood bersama",
       "source_file": "docs/specs/index.md",
-      "source_location": "L51"
+      "source_location": "L52"
     },
     {
       "id": "docs_specs_index_nilai_dan_umur_data",
@@ -43031,7 +43298,7 @@
       "file_type": "document",
       "norm_label": "nilai dan umur data",
       "source_file": "docs/specs/index.md",
-      "source_location": "L71"
+      "source_location": "L72"
     },
     {
       "id": "docs_specs_index_operasi_publik",
@@ -43042,7 +43309,7 @@
       "file_type": "document",
       "norm_label": "operasi publik",
       "source_file": "docs/specs/index.md",
-      "source_location": "L55"
+      "source_location": "L56"
     },
     {
       "id": "docs_specs_index_penerimaan_0007",
@@ -134675,7 +134942,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "docs/specs/index.md",
-      "source_location": "L66",
+      "source_location": "L67",
       "weight": 1.0
     },
     {
@@ -134918,6 +135185,644 @@
       "confidence_score": 1.0,
       "source_file": "scripts/package-test.sh",
       "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "session_release",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L27",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "session_local_port",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L28",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "sdp_ipv4",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L30",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "receiver_create_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L31",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "receiver_release_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L32",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "receiver_answer_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "receiver_receiver_offer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "receiver_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L34",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "receiver_apply_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L36",
+      "weight": 1.0
+    },
+    {
+      "source": "package_test",
+      "target": "session_close",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "scripts/package-test.sh",
+      "source_location": "L40",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_answer_receiver",
+      "target": "address_usable",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L63",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_answer_receiver",
+      "target": "sdp_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L64",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_apply_receiver_answer",
+      "target": "receiver_validate_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L97",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_apply_receiver_answer",
+      "target": "receiver_receiver_video",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L98",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_create_receiver",
+      "target": "address_usable",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L48",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_create_receiver",
+      "target": "address_address_text",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L49",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_create_receiver",
+      "target": "session_create",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L50",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_create_receiver",
+      "target": "receiver_receiver_sdp",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L51",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver_sdp",
+      "target": "receiver_receiver_video",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L31",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver_sdp",
+      "target": "sdp_fingerprint",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L34",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver_sdp",
+      "target": "sdp_answer_source_lines",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L40",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_release_receiver",
+      "target": "session_release",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L57",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "session_create",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "session_release",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "receiver_receiver_offer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L14",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "receiver_answer_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "receiver_apply_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L24",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "receiver_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L24",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "session_phase",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L25",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "sdp_ipv4",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "address_ipv6",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "receiver_create_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "receiver_release_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "sdp_ipv4",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L43",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "receiver_create_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L44",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "receiver_release_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L45",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "session_create",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L48",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "session_release",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L49",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "receiver_answer_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L52",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "receiver_receiver_offer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L52",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "receiver_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L54",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "receiver_apply_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L56",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_41",
+      "target": "session_close",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L64",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_validate_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L101",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "sdp_ipv4",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L74",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_create_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L75",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_release_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L76",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "session_create",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L77",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "session_release",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L78",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_answer_receiver",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L79",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_receiver_offer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L79",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L80",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_apply_receiver_answer",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L96",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_validate_receiver_answer",
+      "target": "sdp_parse_sections",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L71",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_validate_receiver_answer",
+      "target": "sdp_credentials",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L73",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_validate_receiver_answer",
+      "target": "sdp_sdp_number",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L78",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_validate_receiver_answer",
+      "target": "sdp_ipv4",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L79",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_validate_receiver_answer",
+      "target": "receiver_receiver_sdp",
+      "relation": "calls",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L90",
       "weight": 1.0
     },
     {
@@ -141544,13 +142449,35 @@
     },
     {
       "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "docs_specs_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L23",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
       "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
       "relation": "cites",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
-      "source_location": "L19",
+      "source_location": "L25",
       "weight": 1.0
     },
     {
@@ -141561,6 +142488,72 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_development_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_review_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_test_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_review_report_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_development_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/review-report.md",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_test_report_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_review_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/test-report.md",
       "source_location": "L3",
       "weight": 1.0
     },
@@ -145943,6 +146936,50 @@
       "weight": 1.0
     },
     {
+      "source": "docs_specs_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "docs_plan_07_receiver_native_macos_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "docs_plan_05_pengujian_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L100",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "docs_scope_0025_interoperabilitas_browser_desktop_final_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L100",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "docs_scope_0026_pengukuran_kinerja_sesi_final_report_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L100",
+      "weight": 1.0
+    },
+    {
       "source": "docs_specs_index_doc",
       "target": "docs_scope_0003_jawaban_sdp_untuk_beberapa_bagian_media_doc",
       "relation": "cites",
@@ -146010,13 +147047,35 @@
     },
     {
       "source": "docs_specs_index_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L43",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "docs_specs_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L43",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
       "target": "readme_lewis_orton",
       "relation": "cites",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L47",
+      "source_location": "L48",
       "weight": 1.0
     },
     {
@@ -146027,7 +147086,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L47",
+      "source_location": "L48",
       "weight": 1.0
     },
     {
@@ -146281,39 +147340,6 @@
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
       "source_location": "L9",
-      "weight": 1.0
-    },
-    {
-      "source": "docs_specs_index_doc",
-      "target": "docs_plan_05_pengujian_doc",
-      "relation": "cites",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "docs/specs/index.md",
-      "source_location": "L99",
-      "weight": 1.0
-    },
-    {
-      "source": "docs_specs_index_doc",
-      "target": "docs_scope_0025_interoperabilitas_browser_desktop_final_report_doc",
-      "relation": "cites",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "docs/specs/index.md",
-      "source_location": "L99",
-      "weight": 1.0
-    },
-    {
-      "source": "docs_specs_index_doc",
-      "target": "docs_scope_0026_pengukuran_kinerja_sesi_final_report_doc",
-      "relation": "cites",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "docs/specs/index.md",
-      "source_location": "L99",
       "weight": 1.0
     },
     {
@@ -156092,7 +157118,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L44",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -156103,7 +157129,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L51",
+      "source_location": "L52",
       "weight": 1.0
     },
     {
@@ -156114,7 +157140,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L66",
+      "source_location": "L67",
       "weight": 1.0
     },
     {
@@ -156125,7 +157151,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L69",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -156235,7 +157261,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L97",
+      "source_location": "L98",
       "weight": 1.0
     },
     {
@@ -156246,7 +157272,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L55",
+      "source_location": "L56",
       "weight": 1.0
     },
     {
@@ -156257,7 +157283,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L71",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -156268,7 +157294,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L81",
+      "source_location": "L82",
       "weight": 1.0
     },
     {
@@ -157053,6 +158079,160 @@
       "weight": 1.0
     },
     {
+      "source": "receiver",
+      "target": "receiver_receiverexchange",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_receiver_video",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L18",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_receiver_sdp",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_create_receiver",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_receiver",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_release_receiver",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L55",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_receiver_offer",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L60",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_answer_receiver",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L62",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_receiver_answer",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L68",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_validate_receiver_answer",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L70",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver",
+      "target": "receiver_apply_receiver_answer",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L94",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests",
+      "target": "receiver_tests_3",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests",
+      "target": "receiver_tests_41",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L41",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests",
+      "target": "receiver_tests_72",
+      "relation": "defines",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L72",
+      "weight": 1.0
+    },
+    {
       "source": "rtc_prepare",
       "target": "scripts_prepare_rtc_fetch",
       "relation": "defines",
@@ -157163,6 +158343,61 @@
       "weight": 1.0
     },
     {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_development_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/development-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_review_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/review-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_test_report_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/test-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
       "source": "docs_specs_0027_workspace_bloodrtc_dan_host_doc",
       "target": "workspace_blood",
       "relation": "documents",
@@ -157174,8 +158409,30 @@
       "weight": 1.0
     },
     {
+      "source": "docs_specs_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "receiver",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
       "source": "packages_rtc_readme_doc",
       "target": "package",
+      "relation": "documents",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/README.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "packages_rtc_readme_doc",
+      "target": "receiver",
       "relation": "documents",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
@@ -175782,7 +177039,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L101",
+      "source_location": "L102",
       "weight": 1.0
     },
     {
@@ -175793,7 +177050,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L69",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -175804,7 +177061,18 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L69",
+      "source_location": "L70",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
+      "target": "docs_specs_index_tiga_pasangan_browser_macos_untuk_0025",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L100",
       "weight": 1.0
     },
     {
@@ -176277,18 +177545,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L46",
-      "weight": 1.0
-    },
-    {
-      "source": "docs_specs_index_doc",
-      "target": "docs_scope_index_ulasan_ga",
-      "relation": "references",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "docs/specs/index.md",
-      "source_location": "L49",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -176315,13 +177572,24 @@
     },
     {
       "source": "docs_specs_index_doc",
+      "target": "docs_scope_index_ulasan_ga",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/specs/index.md",
+      "source_location": "L50",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_specs_index_doc",
       "target": "docs_specs_index_kontrak_publik_blood_yang_diusulkan",
       "relation": "references",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L53",
+      "source_location": "L54",
       "weight": 1.0
     },
     {
@@ -176332,7 +177600,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0
     },
     {
@@ -176343,7 +177611,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -176354,7 +177622,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -176365,7 +177633,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -176387,7 +177655,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L71",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -176398,7 +177666,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L76",
+      "source_location": "L77",
       "weight": 1.0
     },
     {
@@ -176409,7 +177677,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L83",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -176420,7 +177688,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L83",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -176435,17 +177703,6 @@
       "weight": 1.0
     },
     {
-      "source": "docs_specs_index_doc",
-      "target": "docs_specs_index_tiga_pasangan_browser_macos_untuk_0025",
-      "relation": "references",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "source_file": "docs/specs/index.md",
-      "source_location": "L99",
-      "weight": 1.0
-    },
-    {
       "source": "docs_specs_index_kepemilikan_data_sesi",
       "target": "session_session",
       "relation": "references",
@@ -176453,7 +177710,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L77",
+      "source_location": "L78",
       "weight": 1.0
     },
     {
@@ -176464,7 +177721,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L79",
+      "source_location": "L80",
       "weight": 1.0
     },
     {
@@ -176475,7 +177732,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L59",
+      "source_location": "L60",
       "weight": 1.0
     },
     {
@@ -176486,7 +177743,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L59",
+      "source_location": "L60",
       "weight": 1.0
     },
     {
@@ -176497,7 +177754,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L59",
+      "source_location": "L60",
       "weight": 1.0
     },
     {
@@ -176508,7 +177765,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L59",
+      "source_location": "L60",
       "weight": 1.0
     },
     {
@@ -176519,7 +177776,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L60",
+      "source_location": "L61",
       "weight": 1.0
     },
     {
@@ -176530,7 +177787,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L60",
+      "source_location": "L61",
       "weight": 1.0
     },
     {
@@ -176541,7 +177798,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L61",
+      "source_location": "L62",
       "weight": 1.0
     },
     {
@@ -176552,7 +177809,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0
     },
     {
@@ -176563,7 +177820,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0
     },
     {
@@ -176574,7 +177831,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L62",
+      "source_location": "L63",
       "weight": 1.0
     },
     {
@@ -176585,7 +177842,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L63",
+      "source_location": "L64",
       "weight": 1.0
     },
     {
@@ -176596,7 +177853,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L64",
+      "source_location": "L65",
       "weight": 1.0
     },
     {
@@ -176607,7 +177864,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L65",
+      "source_location": "L66",
       "weight": 1.0
     },
     {
@@ -176618,7 +177875,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L65",
+      "source_location": "L66",
       "weight": 1.0
     },
     {
@@ -176629,7 +177886,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L67",
+      "source_location": "L68",
       "weight": 1.0
     },
     {
@@ -176640,7 +177897,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L67",
+      "source_location": "L68",
       "weight": 1.0
     },
     {
@@ -176651,7 +177908,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L67",
+      "source_location": "L68",
       "weight": 1.0
     },
     {
@@ -176662,7 +177919,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -176673,7 +177930,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -176684,7 +177941,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L68",
+      "source_location": "L69",
       "weight": 1.0
     },
     {
@@ -176970,7 +178227,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L83",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -176981,7 +178238,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L87",
+      "source_location": "L88",
       "weight": 1.0
     },
     {
@@ -179357,7 +180614,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/specs/index.md",
-      "source_location": "L64",
+      "source_location": "L65",
       "weight": 1.0
     },
     {
@@ -179427,6 +180684,50 @@
       "weight": 1.0
     },
     {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_development_report_doc",
+      "target": "receiver_tests",
+      "relation": "reports",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/development-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_final_report_doc",
+      "target": "receiver_tests",
+      "relation": "reports",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_review_report_doc",
+      "target": "receiver_tests",
+      "relation": "reports",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/review-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_test_report_doc",
+      "target": "receiver_tests",
+      "relation": "reports",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/test-report.md",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
       "source": "package_test",
       "target": "package",
       "relation": "tests",
@@ -179446,6 +180747,204 @@
       "confidence_score": 1.0,
       "source_file": "apps/host-macos/main.blood",
       "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_answer_receiver",
+      "target": "receiver_receiverexchange",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L62",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_answer_receiver",
+      "target": "sdp_ipaddress",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L62",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_answer_receiver",
+      "target": "session_session",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L62",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_apply_receiver_answer",
+      "target": "receiver_receiver",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L94",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_apply_receiver_answer",
+      "target": "receiver_receiverexchange",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L94",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_apply_receiver_answer",
+      "target": "session_negotiated",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L94",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_create_receiver",
+      "target": "receiver_receiver",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_create_receiver",
+      "target": "sdp_ipaddress",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver",
+      "target": "session_session",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver_answer",
+      "target": "receiver_receiverexchange",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L68",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver_offer",
+      "target": "receiver_receiver",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L60",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver_sdp",
+      "target": "session_identity",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L26",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_receiver_video",
+      "target": "session_video",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L18",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_release_receiver",
+      "target": "receiver_receiver",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L55",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_3",
+      "target": "address_endpoint",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L36",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_tests_72",
+      "target": "receiver_receiverexchange",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver_tests.blood",
+      "source_location": "L95",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_validate_receiver_answer",
+      "target": "address_endpoint",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L70",
+      "weight": 1.0
+    },
+    {
+      "source": "receiver_validate_receiver_answer",
+      "target": "session_identity",
+      "relation": "uses",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "packages/rtc/receiver.blood",
+      "source_location": "L70",
       "weight": 1.0
     },
     {
@@ -180149,7 +181648,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/specs/index.md",
-      "source_location": "L97",
+      "source_location": "L98",
       "weight": 1.0
     },
     {
@@ -180160,7 +181659,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/specs/index.md",
-      "source_location": "L71",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -180171,7 +181670,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/specs/index.md",
-      "source_location": "L81",
+      "source_location": "L82",
       "weight": 1.0
     },
     {
@@ -181381,7 +182880,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L99",
+      "source_location": "L100",
       "weight": 1.0
     },
     {
@@ -181392,7 +182891,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L76",
+      "source_location": "L77",
       "weight": 1.0
     },
     {
@@ -181403,7 +182902,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L83",
+      "source_location": "L84",
       "weight": 1.0
     },
     {
@@ -181601,7 +183100,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/specs/index.md",
-      "source_location": "L48",
+      "source_location": "L49",
       "weight": 1.0
     },
     {
@@ -186005,5 +187504,5 @@
       "source_file": "docs/specs/0005-identitas-peer-dan-proteksi-transport.md"
     }
   ],
-  "built_at_commit": "4e3d0c0f1c7776aee15e047375f36c5a61fdf41c"
+  "built_at_commit": "816f67d89fbe4178b35078687f19dabd971f3717"
 }

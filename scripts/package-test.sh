@@ -26,7 +26,18 @@ pub fn main() -> u8 {
             let session = bloodrtc.create(bloodrtc.Config {}, .None)?
             defer bloodrtc.release(move session)
             let port = bloodrtc.local_port(session)?
-            if port == 0 || bloodrtc.close(mut session) != .Complete { return 1 }
+            if port == 0 { return 1 }
+            let ip = bloodrtc.ipv4("127.0.0.1")?
+            let viewer = bloodrtc.create_receiver(ip)?
+            defer bloodrtc.release_receiver(move viewer)
+            let tx = bloodrtc.answer_receiver(mut session, bloodrtc.receiver_offer(viewer), ip)?
+            let sdp = bloodrtc.receiver_answer(tx)
+            let wrong = sdp.replace("a=sendonly", "a=inactive")
+            if !((try bloodrtc.apply_receiver_answer(mut viewer, tx, wrong)) is .Err(.IncompatibleOffer)) { return 2 }
+            let result = bloodrtc.apply_receiver_answer(mut viewer, tx, sdp)?
+            if !result.video.enabled || result.video.pt != 96 || !result.has_application { return 3 }
+            if !((try bloodrtc.apply_receiver_answer(mut viewer, tx, sdp)) is .Err(.WrongState)) { return 4 }
+            if bloodrtc.close(mut session) != .Complete { return 5 }
             0
         } catch {
             _ => { 1 }

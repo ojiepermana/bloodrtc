@@ -1,0 +1,105 @@
+namespace bloodrtc
+
+test "0028 AC-1 AC-2 one IPv4 transport and only the negotiated H264 and data profile" {
+    provide { Rtc } {
+        let ip = ipv4("127.0.0.1")?
+        match try create_receiver(ipv6("::1")?) {
+            .Ok(unexpected) => { release_receiver(move unexpected); assert false }
+            .Err(reason) => { assert reason == .NoAddress }
+        }
+        let r = create_receiver(ip)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let offer = receiver_offer(r)
+        assert offer == receiver_offer(r)
+        assert offer.contains("a=group:BUNDLE v d\r\n")
+        assert offer.contains("a=recvonly\r\na=rtcp-mux\r\na=rtpmap:96 H264/90000")
+        assert offer.contains("a=setup:actpass") && offer.contains("a=end-of-candidates")
+        assert offer.split("a=candidate:").len() == 2
+        for extra in ["audio", "H265", "rtx", "rtcp-fb", "extmap", "trickle"] {
+            assert !offer.contains(extra)
+        }
+        let tx = answer_receiver(mut s, offer, ip)?
+        let result = apply_receiver_answer(mut r, tx, receiver_answer(tx))?
+        assert r.applied && phase(r.session) == .Bound && phase(s) == .Checking
+        assert result.video.enabled && result.video.codec == .H264 && result.video.pt == 96
+        assert result.video.mid == "v" && result.video.fmtp == s.negotiated.video.fmtp
+        assert result.video.profile_level_id == .Some("42e01f") && !result.audio_enabled
+        assert result.has_application && result.peer_max_message_size == .Some(262144)
+        assert s.negotiated.peer_max_message_size == result.peer_max_message_size
+        assert r.session.sctp_port == 5000 && s.sctp_port == 5000
+        assert r.session.client == 1 && s.client == 0
+        assert r.session.remote.digest == s.local.digest && s.remote.digest == r.session.local.digest
+        assert r.session.remote.password == s.local.password && s.remote.ufrag == r.session.local.ufrag
+        assert r.session.ice.candidates.len() == 1 && s.ice.candidates.len() == 1
+        assert r.session.ice.candidates[0] == Endpoint { ip, port: s.port }
+        assert s.ice.candidates[0] == Endpoint { ip, port: r.session.port }
+    }
+}
+
+test "0028 AC-3 same profile cannot swap transactions or bodies, replay or reuse a stale answer" {
+    provide { Rtc } {
+        let ip = ipv4("127.0.0.1")?
+        let a = create_receiver(ip)?
+        defer release_receiver(move a)
+        let b = create_receiver(ip)?
+        defer release_receiver(move b)
+        let x = create(Config {}, .None)?
+        defer release(move x)
+        let y = create(Config {}, .None)?
+        defer release(move y)
+        let first = answer_receiver(mut x, receiver_offer(a), ip)?
+        let second = answer_receiver(mut y, receiver_offer(b), ip)?
+        let one = receiver_answer(first)
+        let two = receiver_answer(second)
+        assert (try apply_receiver_answer(mut a, second, two)) is .Err(.IncompatibleOffer)
+        assert (try apply_receiver_answer(mut b, first, one)) is .Err(.IncompatibleOffer)
+        assert (try apply_receiver_answer(mut a, first, two)) is .Err(.IncompatibleOffer)
+        assert (try apply_receiver_answer(mut b, second, one)) is .Err(.IncompatibleOffer)
+        let _ = apply_receiver_answer(mut a, first, one)?
+        let _ = apply_receiver_answer(mut b, second, two)?
+        assert (try apply_receiver_answer(mut b, second, two)) is .Err(.WrongState)
+        assert b.session.remote.digest == y.local.digest
+        let _ = close(mut a.session)
+        let fresh = create_receiver(ip)?
+        defer release_receiver(move fresh)
+        assert (try apply_receiver_answer(mut fresh, first, one)) is .Err(.IncompatibleOffer)
+        assert !fresh.applied && fresh.session.ice.candidates.is_empty()
+    }
+}
+
+test "0028 AC-4 even bound malformed replies fail atomically before a valid retry" {
+    provide { Rtc } {
+        let ip = ipv4("127.0.0.1")?
+        let r = create_receiver(ip)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let tx = answer_receiver(mut s, receiver_offer(r), ip)?
+        let ok = receiver_answer(tx)
+        let port = s.port
+        for (from, to) in [
+            ("m=video $port", "m=video 0"), ("m=application $port", "m=application 0"),
+            ("BUNDLE v d", "BUNDLE d v"), ("mid:d", "mid:x"), ("sendonly", "recvonly"),
+            ("a=rtcp-mux", "a=inactive"), ("SAVPF 96", "SAVPF 97"), ("H264", "H265"),
+            ("42e01f", "64001f"), ("mode=1", "mode=0"), ("c=IN IP4", "c=IN IP6"),
+            ("udp 2122260223", "tcp 2122260223"), ("a=end-of-candidates\r\n", ""),
+            ("setup:passive", "setup:actpass"), ("sha-256", "sha-1"), ("ice-pwd:", "pwd:"),
+            ("ice-ufrag:", "ice-ufrag:!"), ("sctp-port:5000", "sctp-port:1"),
+            ("262144", "0"), ("a=sendonly", "a=sendonly\r\na=sendonly"),
+            ("a=ssrc:", "a=ssrc: "), ("m=application", "m=audio")
+        ] {
+            let bad = ok.replace(from, to)
+            assert bad != ok
+            let bound = ReceiverExchange { request: receiver_offer(r), response: bad.clone() }
+            assert (try apply_receiver_answer(mut r, bound, bad)).is_err()
+            assert !r.applied && r.session.remote.digest.is_empty() && r.session.ice.candidates.is_empty()
+            assert !r.session.negotiated.video.enabled && r.session.sctp_port == 0 && r.session.client == 0
+        }
+        let missing = ok.split("m=application")[0].clone()
+        assert (try validate_receiver_answer(missing)).is_err()
+        let _ = apply_receiver_answer(mut r, tx, ok)?
+        assert r.applied
+    }
+}

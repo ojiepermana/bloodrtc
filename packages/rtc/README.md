@@ -22,3 +22,9 @@ Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", a
 | OpenSSL 3.5.10 | `.rtc-deps/licenses/OpenSSL.txt` |
 | libSRTP 2.8.3 | `.rtc-deps/licenses/libSRTP.txt` |
 | usrsctp 0.9.5.0 | `.rtc-deps/licenses/usrsctp.md` |
+
+## Negosiasi Receiver IPv4
+
+Dalam satu proses tepercaya, panggil `create_receiver(ip)` dan daftarkan `defer bloodrtc.release_receiver(move viewer)`. Teruskan hasil `receiver_offer(viewer)` ke `answer_receiver(mut sender, offer, ip)` pada sesi pengirim baru. Simpan transaksi yang dikembalikan bersama teks `receiver_answer(tx)`. Jangan mencatat keduanya karena memuat kredensial ICE.
+
+`apply_receiver_answer(mut viewer, tx, sdp)` menerima jawaban lengkap dari pasangan Blood sekali saja. Jika teks atau transaksi keliru, coba lagi dengan pasangan asli. Hasilnya memuat H.264 dan batas SCTP. Tahap ini belum membuka koneksi Receiver atau kanal data. Contoh klien tersedia di `scripts/package-test.sh` pada workspace RTC.

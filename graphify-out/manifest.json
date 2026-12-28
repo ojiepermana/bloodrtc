@@ -588,10 +588,10 @@
     "semantic_hash": "eae21596e62057d036c17aefaab70c8a"
   },
   "docs/scope/index.md": {
-    "mtime": 1798426598.8191452,
-    "seen": 1798426628.7494678,
-    "ast_hash": "2c9d1bba912d3fb28c802d3797b652f1",
-    "semantic_hash": "2c9d1bba912d3fb28c802d3797b652f1"
+    "mtime": 1798427487.7253132,
+    "seen": 1798427498.140291,
+    "ast_hash": "208ab413d255f3351401cf03ec18d3ff",
+    "semantic_hash": "208ab413d255f3351401cf03ec18d3ff"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -744,10 +744,10 @@
     "semantic_hash": "a2a6475b040cb8ff0115a24758714f19"
   },
   "docs/specs/index.md": {
-    "mtime": 1798426598.8220108,
-    "seen": 1798426628.749469,
-    "ast_hash": "d4722b772f6979e5d894500307e7fda4",
-    "semantic_hash": "d4722b772f6979e5d894500307e7fda4"
+    "mtime": 1798427487.7280562,
+    "seen": 1798427498.140291,
+    "ast_hash": "531f69d15bce48cbc4addfadb0c1d4c3",
+    "semantic_hash": "531f69d15bce48cbc4addfadb0c1d4c3"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -1842,10 +1842,10 @@
     "semantic_hash": "f22020a575f1e532541296fbc79f142e"
   },
   "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md": {
-    "mtime": 1798420058.2875195,
-    "seen": 1798420161.0878358,
-    "ast_hash": "efe6233ca2fd8c208166cee78c2121bb",
-    "semantic_hash": "efe6233ca2fd8c208166cee78c2121bb"
+    "mtime": 1798427487.7198114,
+    "seen": 1798427498.1402838,
+    "ast_hash": "d91ac1d6c9cc3549dc0f8e64fa6559f1",
+    "semantic_hash": "d91ac1d6c9cc3549dc0f8e64fa6559f1"
   },
   "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md": {
     "mtime": 1798419915.1072497,
@@ -2196,10 +2196,10 @@
     "semantic_hash": "5329bed4d87469ec4f21fec84c4ac9c5"
   },
   "scripts/package-test.sh": {
-    "mtime": 1798425805.38691,
-    "seen": 1798426628.749464,
-    "ast_hash": "25b199755753a4e647b8af4f2d59d242",
-    "semantic_hash": "25b199755753a4e647b8af4f2d59d242"
+    "mtime": 1798427000.731373,
+    "seen": 1798427498.1402829,
+    "ast_hash": "bb7db002f211638eff613ed4c38106b3",
+    "semantic_hash": "bb7db002f211638eff613ed4c38106b3"
   },
   "packages/rtc/.gitignore": {
     "mtime": 1798425852.7270505,
@@ -2250,9 +2250,51 @@
     "semantic_hash": "fd268a0938c9b3c36714c94a3d9ca146"
   },
   "packages/rtc/README.md": {
-    "mtime": 1798425852.7223024,
-    "seen": 1798426628.749469,
-    "ast_hash": "8e4787038a77c83ff9c7d3d63b94f0ea",
-    "semantic_hash": "8e4787038a77c83ff9c7d3d63b94f0ea"
+    "mtime": 1798427004.3418598,
+    "seen": 1798427498.1402922,
+    "ast_hash": "987d21cec87d1e834ca7b89d7913333f",
+    "semantic_hash": "987d21cec87d1e834ca7b89d7913333f"
+  },
+  "packages/rtc/receiver.blood": {
+    "mtime": 1798426942.266749,
+    "seen": 1798427498.1402822,
+    "ast_hash": "6cc0acaead47194af76863f2e71ac707",
+    "semantic_hash": "6cc0acaead47194af76863f2e71ac707"
+  },
+  "packages/rtc/receiver_tests.blood": {
+    "mtime": 1798426981.1010776,
+    "seen": 1798427498.1402829,
+    "ast_hash": "de22b45f34554934de7443cd6cd62662",
+    "semantic_hash": "de22b45f34554934de7443cd6cd62662"
+  },
+  "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/development-report.md": {
+    "mtime": 1798427163.7260861,
+    "seen": 1798427498.1402838,
+    "ast_hash": "e89f78e1707e8f03778e2451201fef69",
+    "semantic_hash": "e89f78e1707e8f03778e2451201fef69"
+  },
+  "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/final-report.md": {
+    "mtime": 1798427487.7307985,
+    "seen": 1798427498.140285,
+    "ast_hash": "068636670b4a656cb46d9e84ce30b357",
+    "semantic_hash": "068636670b4a656cb46d9e84ce30b357"
+  },
+  "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/review-report.md": {
+    "mtime": 1798427250.4259083,
+    "seen": 1798427498.140285,
+    "ast_hash": "882b311a2f219983de9800d753a14be2",
+    "semantic_hash": "882b311a2f219983de9800d753a14be2"
+  },
+  "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/test-report.md": {
+    "mtime": 1798427470.0220659,
+    "seen": 1798427498.14029,
+    "ast_hash": "acec78e31b25e0899121201f6cf33aea",
+    "semantic_hash": "acec78e31b25e0899121201f6cf33aea"
+  },
+  "docs/specs/0028-tawaran-sdp-dan-jawaban-receiver.md": {
+    "mtime": 1798427487.7224534,
+    "seen": 1798427498.140291,
+    "ast_hash": "646b5d3f59ae59d354408f95e2732a0b",
+    "semantic_hash": "646b5d3f59ae59d354408f95e2732a0b"
   }
 }
