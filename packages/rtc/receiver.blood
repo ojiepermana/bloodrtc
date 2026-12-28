@@ -145,7 +145,20 @@ pub fn send_receiver_binary(mut r: Receiver, data: [u8]) needs { Rtc } fails { R
 }
 
 pub fn poll_receiver(mut r: Receiver, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
-    poll(mut r.session, wait_ms)?
+    let event = poll(mut r.session, wait_ms)?
+    expire_frames(mut r.session.frames, Rtc.elapsed_ms())
+    event
+}
+
+/// After each poll, even without an event, take the latest complete H.264
+/// frame once. Its Annex B data belongs to the caller and survives close.
+pub fn take_receiver_frame(mut r: Receiver) -> Option<ReceivedFrame> needs { Rtc } {
+    expire_frames(mut r.session.frames, Rtc.elapsed_ms())
+    if r.session.phase != .Connected || (try deadlines(r.session, Rtc.now())) is .Err(_) {
+        r.session.frames = FrameInbox {}
+        return .None
+    }
+    std.mem.replace(mut r.session.frames.latest, .None)
 }
 
 pub fn close_receiver(mut r: Receiver) -> CloseResult needs { Rtc } {
@@ -155,14 +168,19 @@ pub fn close_receiver(mut r: Receiver) -> CloseResult needs { Rtc } {
 // The fixed profile has neither CSRCs nor header extensions. A packet
 // becomes visible to the receiver only after the provider accepts it.
 priv fn receive_video(mut s: Session, n: u64, source: u32) needs { Rtc } {
-    if n <= 22 || (s.incoming[0] & 0xdf) != 0x80 ||
+    if n < 22 || (s.incoming[0] & 0xdf) != 0x80 ||
         (s.incoming[1] & 0x7f) != s.negotiated.video.pt ||
         std.bytes.load_u32_be(s.incoming, 8) != source { return }
     let len = Rtc.unprotect(s.transport, mut s.incoming.slice_mut(0, n))
-    if len <= 12 { return }
+    if len < 12 { return }
+    let end = len.to_u64()
     if (s.incoming[0] & 0x20) != 0 {
-        let padding = s.incoming[len.to_u64() - 1]
-        if padding == 0 || padding.to_i32() >= len - 12 { return }
+        let padding = s.incoming[end - 1].to_u64()
+        end = if padding == 0 || padding >= end - 12 { 12u64 } else { end - padding }
     }
-    s.video_received += 1
+    if end > 12 { s.video_received += 1 }
+    // Authenticated malformed padding poisons this timestamp like an empty NAL.
+    let packet = s.incoming.view_of()[..end]
+    assemble_video(mut s.frames, std.bytes.load_u16_be(packet, 2), std.bytes.load_u32_be(packet, 4),
+        (packet[1] & 128) != 0, packet[12..], Rtc.elapsed_ms())
 }

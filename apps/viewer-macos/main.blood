@@ -10,6 +10,20 @@ priv fn confirmed(bytes: [u8], expected: u8) -> bool {
     expected != 0 && bytes.len() == 3 && bytes[0] == 1 && bytes[1] == 2 && bytes[2] == expected
 }
 
+// Independent expectations include the start codes and parameter sets
+// that RTC reconstructs from the first aggregate.
+priv fn matches_sample(frame: bloodrtc.ReceivedFrame, number: u8) -> bool fails { std.Malformed } {
+    let expected = if number == 0 {
+        "000000016742c01fda109b0110000003001000000303c8f1832a0000000168ce0fc8000000016588843a118a000218f1c00040f63800087949c9c9d75d75d75d75d75d75e0"
+    } else if number % 2 == 1 {
+        "00000001419a2032bc291400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1c000501a380009bce27c4f89f3f9fcfe7f3f9fcfe7f3f9fcfe7f0"
+    } else {
+        "00000001419a2036bd47c700014d5fa8f8e00029abf51f1c0005357ea3e38000a6ae7f3f9fcfe7f3f9fcfe7f3f9fcfe0"
+    }
+    frame.keyframe == (number == 0) && frame.timestamp_90khz == (if number == 0 { 90000u32 } else { 93000u32 }) &&
+        std.bytes.eq(frame.data, std.enc.hex_decode_vec(expected)?)
+}
+
 priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
     let viewer = bloodrtc.create_receiver(bloodrtc.ipv4("127.0.0.1")?)?
@@ -26,24 +40,44 @@ priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.
     let pair = bloodrtc.import_receiver_exchange(request, response)
     let _ = bloodrtc.apply_receiver_answer(mut viewer, pair, response)?
     bloodrtc.start_receiver(mut viewer)?
+    let opened = false
+    let initial = false
     let sent = false
+    let receipt = false
+    let updated = false
     while bloodrtc.Rtc.now() < until {
-        let .Some(event) = bloodrtc.poll_receiver(mut viewer, 10)? else { continue }
-        match event {
-            .Connected => { bloodrtc.open_receiver_input(mut viewer)? }
-            .ChannelOpened(label) => {
-                if sent || label != "input" { fail .WrongState }
-                bloodrtc.send_receiver_binary(mut viewer, [1u8, 1, number])?
-                sent = true
+        if bloodrtc.poll_receiver(mut viewer, 10)? is .Some(event) {
+            match event {
+                .Connected => { bloodrtc.open_receiver_input(mut viewer)? }
+                .ChannelOpened(label) => {
+                    if opened || label != "input" { fail .WrongState }
+                    opened = true
+                }
+                .Message(bytes) => {
+                    if !sent || receipt || !confirmed(bytes, number) { fail .WrongState }
+                    receipt = true
+                }
+                .Disconnected(_) => { fail .Closed }
+                _ => {}
             }
-            .Message(bytes) => {
-                if !sent || !confirmed(bytes, number) { fail .WrongState }
-                if bloodrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
-                std.sys.Stdio.write_out("Viewer confirmed $number\n")?
-                return
+        }
+        if bloodrtc.take_receiver_frame(mut viewer) is .Some(frame) {
+            if !initial {
+                if !matches_sample(frame, 0)? { fail .WrongState }
+                initial = true
+            } else {
+                if !sent || updated || !matches_sample(frame, number)? { fail .WrongState }
+                updated = true
             }
-            .Disconnected(_) => { fail .Closed }
-            _ => {}
+        }
+        if opened && initial && !sent {
+            bloodrtc.send_receiver_binary(mut viewer, [1u8, 1, number])?
+            sent = true
+        }
+        if receipt && updated {
+            if bloodrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
+            std.sys.Stdio.write_out("Viewer confirmed $number\nViewer matched IDR and P $number\n")?
+            return
         }
     }
     fail .NotReady

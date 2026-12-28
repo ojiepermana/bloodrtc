@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798429952.5757775,
-    "seen": 1798431500.396917,
-    "ast_hash": "cf35e247a496b87ecf5581079a1e53e4",
-    "semantic_hash": "cf35e247a496b87ecf5581079a1e53e4"
+    "mtime": 1798432024.8165205,
+    "seen": 1798432869.786957,
+    "ast_hash": "82c42a0c2aac47511a1b425f9397da72",
+    "semantic_hash": "82c42a0c2aac47511a1b425f9397da72"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -588,10 +588,10 @@
     "semantic_hash": "eae21596e62057d036c17aefaab70c8a"
   },
   "docs/scope/index.md": {
-    "mtime": 1798431497.3945262,
-    "seen": 1798431500.39692,
-    "ast_hash": "c308bf21bb6dfdd3a56d1b2b9e820177",
-    "semantic_hash": "c308bf21bb6dfdd3a56d1b2b9e820177"
+    "mtime": 1798432824.995266,
+    "seen": 1798432869.7869592,
+    "ast_hash": "b65bbd742f3b95f44ab9174f77ef2cb7",
+    "semantic_hash": "b65bbd742f3b95f44ab9174f77ef2cb7"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -744,10 +744,10 @@
     "semantic_hash": "a2a6475b040cb8ff0115a24758714f19"
   },
   "docs/specs/index.md": {
-    "mtime": 1798430909.9752178,
-    "seen": 1798431500.39692,
-    "ast_hash": "5edc750f948ac43ad8d57ca1dc1b8a4e",
-    "semantic_hash": "5edc750f948ac43ad8d57ca1dc1b8a4e"
+    "mtime": 1798432824.9978054,
+    "seen": 1798432869.78696,
+    "ast_hash": "8205c8dafb1f1b17865bdc8b01f50570",
+    "semantic_hash": "8205c8dafb1f1b17865bdc8b01f50570"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -924,10 +924,10 @@
     "semantic_hash": "c714035dc2e4e2093f0b06cb4bae8b07"
   },
   "CHANGELOG.md": {
-    "mtime": 1798429952.5761836,
-    "seen": 1798431500.396916,
-    "ast_hash": "291041e13d626dc821277e913237a938",
-    "semantic_hash": "291041e13d626dc821277e913237a938"
+    "mtime": 1798432024.816986,
+    "seen": 1798432869.786956,
+    "ast_hash": "78a7c2a0c52f66394dfd62226fa2521e",
+    "semantic_hash": "78a7c2a0c52f66394dfd62226fa2521e"
   },
   "docs/scope/0005-identitas-peer-dan-proteksi-transport/bugs/BUG-001.md": {
     "mtime": 1798347212.0253694,
@@ -1038,10 +1038,10 @@
     "semantic_hash": "c597d0445683f933e232cae17759ce58"
   },
   "scripts/video-test.sh": {
-    "mtime": 1798425778.7565596,
-    "seen": 1798426628.749465,
-    "ast_hash": "9a47f0352ffc655832177115dca298fb",
-    "semantic_hash": "9a47f0352ffc655832177115dca298fb"
+    "mtime": 1798431774.6094627,
+    "seen": 1798432869.786955,
+    "ast_hash": "7673d39444e71140e6deac0acd49fc2f",
+    "semantic_hash": "7673d39444e71140e6deac0acd49fc2f"
   },
   "docs/scope/0007-pengiriman-h264/bugs/BUG-001.md": {
     "mtime": 1798356826.7249625,
@@ -1860,10 +1860,10 @@
     "semantic_hash": "b3905d82db277ea2e837141946c5c801"
   },
   "docs/scope/0031-frame-h264-dari-paket-srtp.md": {
-    "mtime": 1798419915.1074042,
-    "seen": 1798420161.087841,
-    "ast_hash": "869defc7483ed2138afd4ee2907773b3",
-    "semantic_hash": "869defc7483ed2138afd4ee2907773b3"
+    "mtime": 1798432824.9904075,
+    "seen": 1798432869.786958,
+    "ast_hash": "28149b6f37e25bfab808fd99596c325b",
+    "semantic_hash": "28149b6f37e25bfab808fd99596c325b"
   },
   "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md": {
     "mtime": 1798419915.1074808,
@@ -2106,10 +2106,10 @@
     "semantic_hash": "d16fc9e2bfdde431721a0cb168bd8d94"
   },
   "packages/rtc/session.blood": {
-    "mtime": 1798429607.8789816,
-    "seen": 1798431500.396914,
-    "ast_hash": "8199091fa2de61d49f55ac8c4436c5b1",
-    "semantic_hash": "8199091fa2de61d49f55ac8c4436c5b1"
+    "mtime": 1798431738.9154696,
+    "seen": 1798432869.7869508,
+    "ast_hash": "3d84a79ee2a8072738dc3670d4d7b054",
+    "semantic_hash": "3d84a79ee2a8072738dc3670d4d7b054"
   },
   "packages/rtc/session_tests.blood": {
     "mtime": 1798381606.5408902,
@@ -2208,10 +2208,10 @@
     "semantic_hash": "cc579692e3d953ba0b627f327f04f80d"
   },
   "apps/host-macos/README.md": {
-    "mtime": 1798429952.5766227,
-    "seen": 1798431500.396917,
-    "ast_hash": "7b5c1c1b8df4164c170144035e9cb0e3",
-    "semantic_hash": "7b5c1c1b8df4164c170144035e9cb0e3"
+    "mtime": 1798432024.815623,
+    "seen": 1798432869.786957,
+    "ast_hash": "2829a1e98e5507cdc84220271ead12b2",
+    "semantic_hash": "2829a1e98e5507cdc84220271ead12b2"
   },
   "docs/scope/0027-workspace-bloodrtc-dan-host/bugs/BUG-001.md": {
     "mtime": 1798426218.6148279,
@@ -2250,16 +2250,16 @@
     "semantic_hash": "fd268a0938c9b3c36714c94a3d9ca146"
   },
   "packages/rtc/README.md": {
-    "mtime": 1798429952.5751905,
-    "seen": 1798431500.3969212,
-    "ast_hash": "e43bbea57f67c918c21e4675531caa77",
-    "semantic_hash": "e43bbea57f67c918c21e4675531caa77"
+    "mtime": 1798432024.814838,
+    "seen": 1798432869.78696,
+    "ast_hash": "2096489022f96a710659ecf759d1384f",
+    "semantic_hash": "2096489022f96a710659ecf759d1384f"
   },
   "packages/rtc/receiver.blood": {
-    "mtime": 1798429607.8793795,
-    "seen": 1798431500.3969128,
-    "ast_hash": "ced84703706f7c6c669c7d26d7f4b881",
-    "semantic_hash": "ced84703706f7c6c669c7d26d7f4b881"
+    "mtime": 1798431738.9160044,
+    "seen": 1798432869.7869499,
+    "ast_hash": "de63cd715fb5d087e172c402eb6d10c1",
+    "semantic_hash": "de63cd715fb5d087e172c402eb6d10c1"
   },
   "packages/rtc/receiver_tests.blood": {
     "mtime": 1798426981.1010776,
@@ -2340,10 +2340,10 @@
     "semantic_hash": "d621cf622aceb17b11187984d0cfc652"
   },
   "apps/host-macos/input.blood": {
-    "mtime": 1798429660.9744842,
-    "seen": 1798431500.396905,
-    "ast_hash": "71ee7e66f658456e4cb103fed13f7a26",
-    "semantic_hash": "71ee7e66f658456e4cb103fed13f7a26"
+    "mtime": 1798431817.5537837,
+    "seen": 1798432869.7869482,
+    "ast_hash": "4903366bd580ba125b5311e6b0015824",
+    "semantic_hash": "4903366bd580ba125b5311e6b0015824"
   },
   "apps/host-macos/input_tests.blood": {
     "mtime": 1798429881.8665726,
@@ -2352,16 +2352,16 @@
     "semantic_hash": "df65037933159e41e6d122b8960fd9d1"
   },
   "apps/viewer-macos/main.blood": {
-    "mtime": 1798429685.095891,
-    "seen": 1798431500.396907,
-    "ast_hash": "e937d83474039f1b7d27c817b63c39d4",
-    "semantic_hash": "e937d83474039f1b7d27c817b63c39d4"
+    "mtime": 1798431817.554709,
+    "seen": 1798432869.7869492,
+    "ast_hash": "4347b89df28a8aa58d2c2ad476bc4a5b",
+    "semantic_hash": "4347b89df28a8aa58d2c2ad476bc4a5b"
   },
   "apps/viewer-macos/main_tests.blood": {
-    "mtime": 1798429881.8672264,
-    "seen": 1798431500.396908,
-    "ast_hash": "854799eb7dda62e3c36dd62a41f4980e",
-    "semantic_hash": "854799eb7dda62e3c36dd62a41f4980e"
+    "mtime": 1798432436.8009171,
+    "seen": 1798432869.7869492,
+    "ast_hash": "890023a5b2be40eda8153bc83fedc8f5",
+    "semantic_hash": "890023a5b2be40eda8153bc83fedc8f5"
   },
   "apps/viewer-macos/package.blood": {
     "mtime": 1798429685.0954967,
@@ -2370,16 +2370,16 @@
     "semantic_hash": "f1614c1b746ebeeace72bfb96d31f2c6"
   },
   "tests/e2e/input-macos.sh": {
-    "mtime": 1798429871.6107807,
-    "seen": 1798431500.396916,
-    "ast_hash": "0cde9398a96dc0eee569bf7460b7c057",
-    "semantic_hash": "0cde9398a96dc0eee569bf7460b7c057"
+    "mtime": 1798431817.554994,
+    "seen": 1798432869.786956,
+    "ast_hash": "8a31760aead7725620fab70a907743d9",
+    "semantic_hash": "8a31760aead7725620fab70a907743d9"
   },
   "apps/viewer-macos/README.md": {
-    "mtime": 1798429979.5668216,
-    "seen": 1798431500.396917,
-    "ast_hash": "f409dd33e7294d77406f9d9ea905ec30",
-    "semantic_hash": "f409dd33e7294d77406f9d9ea905ec30"
+    "mtime": 1798432024.8159928,
+    "seen": 1798432869.786957,
+    "ast_hash": "070fbaba698a907f155fd212b536b15d",
+    "semantic_hash": "070fbaba698a907f155fd212b536b15d"
   },
   "docs/scope/0030-kanal-input-dibuka-oleh-viewer/bugs/BUG-001.md": {
     "mtime": 1798430620.9588792,
@@ -2416,5 +2416,53 @@
     "seen": 1798431500.39692,
     "ast_hash": "f6a90fea3d77ef98c4530550e85ab285",
     "semantic_hash": "f6a90fea3d77ef98c4530550e85ab285"
+  },
+  "packages/rtc/receiver_video.blood": {
+    "mtime": 1798432052.170845,
+    "seen": 1798432869.7869499,
+    "ast_hash": "ee49b985467a2b6250163f94cb74dcce",
+    "semantic_hash": "ee49b985467a2b6250163f94cb74dcce"
+  },
+  "packages/rtc/receiver_video_tests.blood": {
+    "mtime": 1798432436.8005202,
+    "seen": 1798432869.7869499,
+    "ast_hash": "357318bd585734330d323cddeb6f764e",
+    "semantic_hash": "357318bd585734330d323cddeb6f764e"
+  },
+  "docs/scope/0031-frame-h264-dari-paket-srtp/bugs/BUG-001.md": {
+    "mtime": 1798432400.736278,
+    "seen": 1798432869.786958,
+    "ast_hash": "f07148b858278104a4c174191c997e8b",
+    "semantic_hash": "f07148b858278104a4c174191c997e8b"
+  },
+  "docs/scope/0031-frame-h264-dari-paket-srtp/development-report.md": {
+    "mtime": 1798432497.3400521,
+    "seen": 1798432869.786958,
+    "ast_hash": "a4f89ed5e32ecd6b30fc3d808b9731d4",
+    "semantic_hash": "a4f89ed5e32ecd6b30fc3d808b9731d4"
+  },
+  "docs/scope/0031-frame-h264-dari-paket-srtp/final-report.md": {
+    "mtime": 1798432817.404928,
+    "seen": 1798432869.786958,
+    "ast_hash": "3478fd0f897532f9e92c5dcbd06365e9",
+    "semantic_hash": "3478fd0f897532f9e92c5dcbd06365e9"
+  },
+  "docs/scope/0031-frame-h264-dari-paket-srtp/review-report.md": {
+    "mtime": 1798432576.3642635,
+    "seen": 1798432869.7869592,
+    "ast_hash": "8a81e51ac76a98bc9e1def5e11beb4e7",
+    "semantic_hash": "8a81e51ac76a98bc9e1def5e11beb4e7"
+  },
+  "docs/scope/0031-frame-h264-dari-paket-srtp/test-report.md": {
+    "mtime": 1798432788.405541,
+    "seen": 1798432869.7869592,
+    "ast_hash": "87e368c37ce5d9ed12e77b072acbadb6",
+    "semantic_hash": "87e368c37ce5d9ed12e77b072acbadb6"
+  },
+  "docs/specs/0031-frame-h264-dari-paket-srtp.md": {
+    "mtime": 1798432824.99292,
+    "seen": 1798432869.78696,
+    "ast_hash": "21feac830fb9bd96738db7dc52d47147",
+    "semantic_hash": "21feac830fb9bd96738db7dc52d47147"
   }
 }

@@ -60,7 +60,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0028 | [Tawaran SDP dan jawaban Receiver](0028-tawaran-sdp-dan-jawaban-receiver.md) | 10. Sesi penerima IPv4 | done |
 | 0029 | [Koneksi IPv4 terlindungi untuk Receiver](0029-koneksi-ipv4-terlindungi-untuk-receiver.md) | 10. Sesi penerima IPv4 | done |
 | 0030 | [Kanal input dibuka oleh Viewer](0030-kanal-input-dibuka-oleh-viewer.md) | 10. Sesi penerima IPv4 | done |
-| 0031 | [Frame H.264 dari paket SRTP](0031-frame-h264-dari-paket-srtp.md) | 10. Sesi penerima IPv4 | planned |
+| 0031 | [Frame H.264 dari paket SRTP](0031-frame-h264-dari-paket-srtp.md) | 10. Sesi penerima IPv4 | done |
 | 0032 | [Viewer macOS menampilkan video dan input](0032-viewer-macos-menampilkan-video-dan-input.md) | 11. Desktop macOS | planned |
 | 0033 | [Sesi desktop macOS tanpa Python](0033-sesi-desktop-macos-tanpa-python.md) | 11. Desktop macOS | planned |
 | 0034 | [Antrean penerima dengan batas waktu](0034-antrean-penerima-dengan-batas-waktu.md) | 12. Pemulihan video | planned |
@@ -92,7 +92,7 @@ Plan 02 dan 05 membedakan alamat yang diumumkan, alamat yang sedang diperiksa da
 
 Plan 05 dan 06 menunjukkan celah antara pengujian komponen dan pemakaian nyata. Misalnya, pengujian audio hanya memperlihatkan pertukaran pesan sebelum renegosiasi. Kemampuan bertukar pesan sesudah perubahan itu juga masuk target rilis.
 
-**[Receiver native dan monorepo macOS](../plan/07-receiver-native-macos.md)** · 0027 sampai 0039 · 4 done, 9 planned
+**[Receiver native dan monorepo macOS](../plan/07-receiver-native-macos.md)** · 0027 sampai 0039 · 5 done, 8 planned
 
 | Fase | Scope | Bukti utama |
 |---|---|---|

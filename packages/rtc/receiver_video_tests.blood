@@ -1,0 +1,263 @@
+namespace bloodrtc
+
+test "0031 AC-1 protected sources, padding, authentication and replay precede assembly" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        connect_loopback(mut r, mut s)?
+        let wrong_pt = protected_sample(s, 1, s.ssrc, 225)?
+        let packet = protected_sample(s, 2, s.ssrc, 224, .Some(2))?
+        let damaged = packet.clone()
+        damaged[damaged.len() - 1] = damaged[damaged.len() - 1] ^ 1
+        assert deliver_sample(mut r, other, packet)? == 0
+        assert deliver_sample(mut r, s, damaged)? == 0
+        assert deliver_sample(mut r, s, protected_sample(s, 1, s.audio_ssrc, 224)?)? == 0
+        assert deliver_sample(mut r, s, wrong_pt)? == 0
+        assert take_receiver_frame(mut r).is_none()
+        assert deliver_sample(mut r, s, packet)? == 1
+        assert take_receiver_frame(mut r) is .Some(frame) && std.bytes.eq(frame.data, [0u8, 0, 0, 1, 0x65, 1])
+        assert deliver_sample(mut r, s, packet)? == 1
+        assert take_receiver_frame(mut r).is_none()
+    }
+}
+
+test "0031 AC-1 malformed authenticated padding discards a partial picture and its suffix" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert deliver_sample(mut r, s, protected_sample(s, 1, s.ssrc, 96)?)? == 1
+        assert deliver_sample(mut r, s, protected_sample(s, 2, s.ssrc, 224, .Some(0))?)? == 1
+        assert deliver_sample(mut r, s, protected_sample(s, 3, s.ssrc, 224)?)? == 2
+        assert take_receiver_frame(mut r).is_none()
+    }
+}
+
+priv fn read_picture(mut r: Receiver, mut s: Session) -> ReceivedFrame needs { Rtc } fails { RtcError } {
+    let until = Rtc.now() + 1500
+    while Rtc.now() < until {
+        if poll(mut s, 1)?.is_some() || poll_receiver(mut r, 1)?.is_some() { fail .WrongState }
+        if take_receiver_frame(mut r) is .Some(frame) { return move frame }
+    }
+    fail .NotReady
+}
+
+test "0031 AC-2 AC-3 sender aggregation, single IDR and fragmented P match owned Annex B across wraps" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config { mtu: 60 }, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        s.sequence = 65534
+        let sps = std.enc.hex_decode_vec("6742c01fda109b0110000003001000000303c8f1832a")?
+        let pps = std.enc.hex_decode_vec("68ce0fc8")?
+        let idr = std.enc.hex_decode_vec("0000016588843a118a000218f1c00040f63800087949c9c9d75d75d75d75d75d75e0")?
+        let expected = std.enc.hex_decode_vec("000000016742c01fda109b0110000003001000000303c8f1832a0000000168ce0fc8000000016588843a118a000218f1c00040f63800087949c9c9d75d75d75d75d75d75e0")?
+        let first = VideoFrame { data: idr, sps, pps, timestamp_90khz: 4294967295, keyframe: true }
+        assert send_video(mut s, first)? == 2
+        let red = read_picture(mut r, mut s)?
+        assert red.timestamp_90khz == 4294967295 && red.keyframe && std.bytes.eq(red.data, expected)
+        assert take_receiver_frame(mut r).is_none()
+        let blue = std.enc.hex_decode_vec("00000001419a2032bc291400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1c000501a380009bce27c4f89f3f9fcfe7f3f9fcfe7f3f9fcfe7f0")?
+        assert send_video(mut s, VideoFrame { data: blue, timestamp_90khz: 0 })? == 3
+        let second = read_picture(mut r, mut s)?
+        assert second.timestamp_90khz == 0 && !second.keyframe && std.bytes.eq(second.data, blue)
+        assert r.session.video_received == 5
+        assert take_receiver_frame(mut r).is_none()
+        assert close_receiver(mut r) == .Complete
+        assert take_receiver_frame(mut r).is_none() && std.bytes.eq(red.data, expected)
+    }
+}
+
+test "0031 AC-3 gaps on either side of a marker lose the affected picture and late packets cannot revive it" {
+    let inbox = FrameInbox {}
+    let slice: Vec<u8> = [0x41, 1]
+    assemble_video(mut inbox, 65534, 1, true, slice, 10)
+    assert inbox.latest.is_some()
+    inbox.latest = .None
+    assemble_video(mut inbox, 0, 2, false, slice, 11)
+    assemble_video(mut inbox, 65535, 2, false, slice, 12)
+    assemble_video(mut inbox, 1, 2, true, slice, 13)
+    assert inbox.latest.is_none()
+    assemble_video(mut inbox, 2, 3, false, [0x7cu8, 0x85, 11], 14)
+    assemble_video(mut inbox, 4, 3, true, [0x7cu8, 0x45, 13], 15)
+    assemble_video(mut inbox, 3, 3, false, [0x7cu8, 5, 12], 16)
+    assemble_video(mut inbox, 5, 3, true, slice, 17)
+    assert inbox.latest.is_none()
+    assemble_video(mut inbox, 6, 4, true, slice, 18)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 4
+}
+
+test "0031 AC-3 late packets and duplicates leave a wrapping FU intact, timestamps cannot share fragments" {
+    let inbox = FrameInbox {}
+    assemble_video(mut inbox, 65534, 1, false, [0x67u8, 1], 1)
+    assemble_video(mut inbox, 65535, 2, false, [0x7cu8, 0x85, 1], 2)
+    assemble_video(mut inbox, 65535, 2, false, [0x7cu8, 0x85, 9], 3)
+    assemble_video(mut inbox, 0, 2, false, [0x7cu8, 5, 2], 4)
+    assemble_video(mut inbox, 65534, 1, true, [0x65u8, 8], 5)
+    assemble_video(mut inbox, 1, 2, true, [0x7cu8, 0x45, 3], 6)
+    assert inbox.latest is .Some(frame) && frame.keyframe && std.bytes.eq(frame.data, [0u8, 0, 0, 1, 0x65, 1, 2, 3])
+    inbox.latest = .None
+    assemble_video(mut inbox, 2, 2, true, [0x65u8, 1], 7)
+    assemble_video(mut inbox, 3, 3, false, [0x7cu8, 0x85, 1], 8)
+    assemble_video(mut inbox, 4, 4, true, [0x7cu8, 0x45, 2], 9)
+    assert inbox.latest.is_none()
+}
+
+test "0031 AC-3 malformed single NAL, STAP and FU payloads poison even a picture with a valid prefix" {
+    for hex in ["", "65", "8000", "8101", "0001", "6201", "7701", "78", "7800", "780000", "78000165",
+        "7800036501", "780002650100", "780002650100026001", "7800027801", "1800026501",
+        "7c", "7c85", "7cc501", "7ca501", "7c8001", "7c9801", "7c4501", "7c8501"] {
+        let inbox = FrameInbox {}
+        let payload = std.enc.hex_decode_vec(hex)?
+        assemble_video(mut inbox, 0, 1, false, [0x65u8, 1], 1)
+        assemble_video(mut inbox, 1, 1, true, payload, 2)
+        assemble_video(mut inbox, 2, 1, true, [0x65u8, 3], 3)
+        assert inbox.latest.is_none() && inbox.pending.is_none()
+        assemble_video(mut inbox, 3, 2, true, [0x41u8, 1], 4)
+        assert inbox.latest is .Some(frame) && !frame.keyframe
+    }
+}
+
+test "0031 AC-3 malformed FU continuations and parameter sets alone never publish" {
+    for hex in ["7c4101", "5c4501", "7c8501", "7c0501", "7c6501", "6501", "7800026501"] {
+        let inbox = FrameInbox {}
+        let payload = std.enc.hex_decode_vec(hex)?
+        assemble_video(mut inbox, 0, 1, true, [0x67u8, 1], 1)
+        assemble_video(mut inbox, 1, 2, false, [0x7cu8, 0x85, 1], 2)
+        assemble_video(mut inbox, 2, 2, true, payload, 3)
+        assemble_video(mut inbox, 3, 2, true, [0x41u8, 1], 4)
+        assert inbox.latest.is_none()
+    }
+}
+
+test "0031 AC-3 a new timestamp abandons an unmarked picture, an aggregate can end with a slice" {
+    let inbox = FrameInbox {}
+    assemble_video(mut inbox, 1, 1, false, [0x65u8, 1], 1)
+    assert inbox.latest.is_none()
+    let aggregate = std.enc.hex_decode_vec("78000267010002680200024103")?
+    assemble_video(mut inbox, 2, 2, true, aggregate, 2)
+    let expected = std.enc.hex_decode_vec("000000016701000000016802000000014103")?
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 2 && !frame.keyframe && std.bytes.eq(frame.data, expected)
+}
+
+test "0031 AC-3 inclusive packet and byte limits count start codes, overflow drops through the marker" {
+    for limit in [2048u64, 2049u64] {
+        let inbox = FrameInbox {}
+        for i in 0..limit {
+            assemble_video(mut inbox, i.to_u16(), 1, i + 1 == limit, [0x41u8, 1], 1)
+        }
+        assert inbox.latest.is_some() == (limit == 2048)
+    }
+    for extra in [0u64, 1u64] {
+        let inbox = FrameInbox {}
+        let bytes = Vec.filled<u8>(4092, 1)
+        bytes[0] = 0x41
+        for i in 0..1023 { assemble_video(mut inbox, i.to_u16(), 1, false, bytes, 1) }
+        if extra == 1 { bytes.push(1) }
+        assemble_video(mut inbox, 1023, 1, true, bytes, 1)
+        if extra == 0 {
+            assert inbox.latest is .Some(frame) && frame.data.len() == 4194304
+        } else {
+            assert inbox.latest.is_none() && inbox.pending.is_none()
+        }
+    }
+}
+
+test "0031 AC-3 FU-A continuations count only payload toward the 4 MiB Annex B limit" {
+    for extra in [0u64, 1u64] {
+        let inbox = FrameInbox {}
+        let fragment = Vec.filled<u8>(4098, 1)
+        fragment[0] = 0x7c
+        fragment[1] = 0x85
+        assemble_video(mut inbox, 0, 1, false, fragment, 1)
+        fragment[1] = 5
+        for i in 1..1023 { assemble_video(mut inbox, i.to_u16(), 1, false, fragment, 1) }
+        // 1023 bodies of 4096 bytes, plus the start code and reconstructed NAL header.
+        let last = Vec.filled<u8>(2 + 4096 - 5 + extra, 2)
+        last[0] = 0x7c
+        last[1] = 0x45
+        assemble_video(mut inbox, 1023, 1, true, last, 1)
+        if extra == 0 {
+            assert inbox.latest is .Some(frame) && frame.data.len() == 4194304 && frame.data[4194303] == 2
+        } else {
+            assert inbox.latest.is_none() && inbox.pending.is_none()
+            assemble_video(mut inbox, 1024, 1, true, [0x41u8, 1], 2)
+            assert inbox.latest.is_none()
+            assemble_video(mut inbox, 1025, 2, true, [0x41u8, 2], 3)
+            assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 2
+        }
+    }
+}
+
+test "0031 AC-3 independent assembly and replacement deadlines run from first and last packet respectively" {
+    let inbox = FrameInbox {}
+    let slice: Vec<u8> = [0x41, 1]
+    assemble_video(mut inbox, 1, 1, false, slice, 1)
+    assemble_video(mut inbox, 2, 1, false, slice, 500)
+    assemble_video(mut inbox, 3, 1, true, slice, 501)
+    assert inbox.latest.is_none() && inbox.pending.is_none()
+    assemble_video(mut inbox, 4, 2, true, slice, 502)
+    assemble_video(mut inbox, 5, 3, false, slice, 503)
+    assemble_video(mut inbox, 6, 3, true, slice, 1002)
+    assemble_video(mut inbox, 7, 4, false, slice, 1003)
+    expire_frames(mut inbox, 1501)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 3
+    expire_frames(mut inbox, 1502)
+    assert inbox.latest.is_none() && inbox.pending.is_some()
+    expire_frames(mut inbox, 1503)
+    assert inbox.pending.is_none()
+}
+
+test "0031 AC-3 consent expiry before take clears fresh frames and preserves one disconnect event" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        let now = Rtc.elapsed_ms()
+        assemble_video(mut r.session.frames, 1, 1, true, [0x41u8, 1], now)
+        assemble_video(mut r.session.frames, 2, 2, false, [0x41u8, 2], now)
+        assert r.session.frames.latest.is_some() && r.session.frames.pending.is_some()
+        r.session.ice.deadline = Rtc.now()
+        assert receiver_phase(r) == .Connected
+        assert take_receiver_frame(mut r).is_none()
+        assert r.session.frames.latest.is_none() && r.session.frames.pending.is_none()
+        assert poll_receiver(mut r, 0)? is .Some(.Disconnected(.ConsentExpired))
+        assert (try poll_receiver(mut r, 0)) is .Err(.Closed)
+    }
+}
+
+test "0031 AC-3 poll, take and close release receiver buffers and leave only the latest result" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        let now = Rtc.elapsed_ms()
+        let slice: Vec<u8> = [0x41, 1]
+        assemble_video(mut r.session.frames, 1, 1, true, slice, now)
+        assemble_video(mut r.session.frames, 2, 2, true, slice, now)
+        assert take_receiver_frame(mut r) is .Some(frame) && frame.timestamp_90khz == 2
+        assemble_video(mut r.session.frames, 3, 3, true, slice, 1)
+        assert take_receiver_frame(mut r).is_none()
+        assemble_video(mut r.session.frames, 4, 4, false, slice, 1)
+        assert poll_receiver(mut r, 0)? is .None
+        assert r.session.frames.pending.is_none()
+        assemble_video(mut r.session.frames, 5, 5, true, slice, now)
+        assemble_video(mut r.session.frames, 6, 6, false, slice, now)
+        assert r.session.frames.latest.is_some() && r.session.frames.pending.is_some()
+        assert close_receiver(mut r) == .Complete
+        assert r.session.frames.latest.is_none() && r.session.frames.pending.is_none()
+        assert take_receiver_frame(mut r).is_none()
+    }
+}

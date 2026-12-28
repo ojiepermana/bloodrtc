@@ -1,0 +1,120 @@
+namespace bloodrtc
+
+/// One encoded H.264 access unit with four byte Annex B start codes.
+pub struct ReceivedFrame {
+    data: Vec<u8>
+    timestamp_90khz: u32
+    keyframe: bool
+}
+
+priv struct Picture {
+    started: u64
+    packets: u64 = 0
+    bytes: Vec<u8> = []
+    fragment: Option<u8> = .None
+    picture: bool = false
+    idr: bool = false
+}
+
+// Keep the sequence and timestamp even when the assembly is discarded.
+// A later slice from a damaged or already published picture cannot restart it.
+priv struct FrameInbox {
+    sequence: Option<u16> = .None
+    timestamp: Option<u32> = .None
+    pending: Option<Picture> = .None
+    latest: Option<ReceivedFrame> = .None
+    completed: u64 = 0
+}
+
+priv fn expired_frame(start: u64, now: u64) -> bool {
+    start == 0 || now < start || now - start >= 500
+}
+
+priv fn expire_frames(mut inbox: FrameInbox, now: u64) {
+    if inbox.pending is .Some(part) && expired_frame(part.started, now) { inbox.pending = .None }
+    if inbox.latest.is_some() && expired_frame(inbox.completed, now) { inbox.latest = .None }
+}
+
+// The negotiated baseline profile carries ordinary slices, IDR and
+// non-picture units such as SEI, SPS and PPS. Reject nested packet headers.
+priv fn begin_nal(mut part: Picture, header: u8, body: [u8]) -> bool {
+    let kind = header & 31
+    if (header & 128) != 0 || kind == 0 || (kind >= 2 && kind <= 4) || kind > 12 || body.is_empty() ||
+        part.bytes.len() + 5 + body.len() > 4194304 { return false }
+    part.bytes.push_bytes([0u8, 0, 0, 1, header])
+    part.bytes.push_bytes(body)
+    if kind == 1 || kind == 5 { part.picture = true }
+    if kind == 5 { part.idr = true }
+    true
+}
+
+priv fn aggregate_nals(mut part: Picture, data: [u8]) -> bool {
+    let at = 1u64
+    let nri = 0u8
+    while at < data.len() {
+        if at + 2 > data.len() { return false }
+        let size = std.bytes.load_u16_be(data, at).to_u64()
+        at += 2
+        if size < 2 || at + size > data.len() { return false }
+        nri = std.num.max(nri, data[at] & 0x60)
+        if !begin_nal(mut part, data[at], data[at + 1..at + size]) { return false }
+        at += size
+    }
+    at > 1 && nri == (data[0] & 0x60)
+}
+
+priv fn append_packet(mut part: Picture, data: [u8]) -> bool {
+    if data.is_empty() || (data[0] & 128) != 0 { return false }
+    let kind = data[0] & 31
+    if kind != 28 {
+        if part.fragment.is_some() { return false }
+        if kind == 24 { return aggregate_nals(mut part, data) }
+        return begin_nal(mut part, data[0], data[1..])
+    }
+
+    // FU-A replaces the original NAL header. Every continuation must
+    // reconstruct the same header, including nal_ref_idc.
+    if data.len() <= 2 || (data[1] & 32) != 0 { return false }
+    let header = (data[0] & 0x60) | (data[1] & 31)
+    let last = (data[1] & 64) != 0
+    if (data[1] & 128) != 0 {
+        if last || part.fragment.is_some() { return false }
+        part.fragment = .Some(header)
+        return begin_nal(mut part, header, data[2..])
+    }
+    if part.fragment != .Some(header) || part.bytes.len() + (data.len() - 2) > 4194304 { return false }
+    part.bytes.push_bytes(data[2..])
+    if last { part.fragment = .None }
+    true
+}
+
+priv fn assemble_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool, payload: [u8], now: u64) {
+    expire_frames(mut inbox, now)
+    if inbox.sequence is .Some(previous) {
+        let step = (sequence.to_u64() + 65536 - previous.to_u64()) % 65536
+        if step == 0 || step >= 32768 { return }
+        // Even immediately after a marker, a missing packet could be the
+        // parameter sets or first slice of the arriving picture.
+        if step != 1 {
+            inbox.sequence = .Some(sequence)
+            inbox.timestamp = .Some(timestamp)
+            inbox.pending = .None
+            return
+        }
+    }
+    inbox.sequence = .Some(sequence)
+    if inbox.timestamp != .Some(timestamp) {
+        inbox.timestamp = .Some(timestamp)
+        inbox.pending = .Some(Picture { started: now })
+    }
+    let .Some(part) = std.mem.replace(mut inbox.pending, .None) else { return }
+    if now == 0 || part.packets >= 2048 || !append_packet(mut part, payload) { return }
+    part.packets += 1
+    if !marker {
+        inbox.pending = .Some(move part)
+        return
+    }
+    if part.fragment.is_some() || !part.picture { return }
+    inbox.latest = .Some(ReceivedFrame { data: move part.bytes, timestamp_90khz: timestamp, keyframe: part.idr })
+    inbox.completed = now
+}

@@ -25,6 +25,27 @@ priv fn apply_input(mut choice: Selection, event: bloodrtc.Event) -> Option<Vec<
     .None
 }
 
+// Three encoded 64 x 64 baseline samples. The initial IDR is red.
+// Either P slice references that same picture, so one choice fits a session.
+priv fn send_sample(mut session: bloodrtc.Session, number: u8)
+    needs { bloodrtc.Rtc } fails { bloodrtc.RtcError, std.Malformed } {
+    if number == 0 {
+        let sps = std.enc.hex_decode_vec("6742c01fda109b0110000003001000000303c8f1832a")?
+        let pps = std.enc.hex_decode_vec("68ce0fc8")?
+        let data = std.enc.hex_decode_vec("000000016588843a118a000218f1c00040f63800087949c9c9d75d75d75d75d75d75e0")?
+        let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
+            data, sps, pps, keyframe: true, timestamp_90khz: 90000
+        })?
+        return
+    }
+    let data = if number % 2 == 1 {
+        std.enc.hex_decode_vec("00000001419a2032bc291400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1c000501a380009bce27c4f89f3f9fcfe7f3f9fcfe7f3f9fcfe7f0")?
+    } else {
+        std.enc.hex_decode_vec("00000001419a2036bd47c700014d5fa8f8e00029abf51f1c0005357ea3e38000a6ae7f3f9fcfe7f3f9fcfe7f3f9fcfe0")?
+    }
+    let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame { data, timestamp_90khz: 93000 })?
+}
+
 priv fn input_session(dir: str) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
     let until = bloodrtc.Rtc.now() + 10000
@@ -32,7 +53,8 @@ priv fn input_session(dir: str) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock,
         if bloodrtc.Rtc.now() >= until { fail .NotReady }
         std.time.sleep(std.time.millis(5))
     }
-    let session = bloodrtc.create(bloodrtc.Config {}, .None)?
+    // A 40 byte payload budget exercises STAP-A, single NAL and FU-A.
+    let session = bloodrtc.create(bloodrtc.Config { mtu: 60 }, .None)?
     defer bloodrtc.release(move session)
     let offer = std.sys.Fs.read_text("$dir/offer")?
     let tx = bloodrtc.answer_receiver(mut session, offer, bloodrtc.ipv4("127.0.0.1")?)?
@@ -44,7 +66,9 @@ priv fn input_session(dir: str) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock,
     let finish = 0u64
     while bloodrtc.Rtc.now() < until {
         if bloodrtc.poll(mut session, 10)? is .Some(event) {
+            if event is .Connected { send_sample(mut session, 0)? }
             if apply_input(mut choice, event)? is .Some(reply) {
+                send_sample(mut session, choice.number)?
                 bloodrtc.send_binary(mut session, reply)?
                 // Poll through the next write and allow the reply to drain.
                 finish = bloodrtc.Rtc.now() + 300
