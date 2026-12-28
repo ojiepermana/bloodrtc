@@ -894,6 +894,15 @@ done:
     return n;
 }
 
+// A record received before the local OPEN can still be waiting for an
+// earlier TSN. Do not mistake a buffered confirmation for a fresh one.
+int32_t brtc_sctp_buffered(Association *a) {
+    brtc_lock(&lock);
+    int pending = a->rx_bytes || a->ready || a->assembly;
+    brtc_unlock(&lock);
+    return pending;
+}
+
 int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
                        const uint8_t *data, size_t n) {
     if (!n || n > DATA_SLOTS * DATA_BYTES || sid >= 64) return 0;

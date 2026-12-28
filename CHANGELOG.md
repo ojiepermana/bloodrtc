@@ -6,6 +6,8 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 ### Added
 
+- Viewer macOS meminta kanal `input` melalui `open_receiver_input`, lalu mengirim pesan biner dengan `send_receiver_binary`. [Uji dua aplikasi](tests/e2e/input-macos.sh) memeriksa pilihan dan konfirmasi Host lewat kanal itu.
+
 - Receiver membuka koneksi IPv4 ke pengirim Blood melalui `start_receiver`. Jalankan `poll_receiver` secara berkala untuk memproses nominasi ICE, verifikasi sertifikat dan pembaruan persetujuan. Lihat [panduan Receiver](packages/rtc/README.md#koneksi-receiver-ipv4).
 
 - `Producer` memungkinkan beberapa tugas mengirim media dan pesan, mengubah batas bitrate dan membaca statistik sambil pemilik menjalankan I/O.

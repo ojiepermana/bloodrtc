@@ -303,6 +303,39 @@ test "0029 fixture AC-4 both owners can close and rebind before start, during IC
     }
 }
 
+test "0030 fixture AC-3 close while requesting, awaiting ACK or queued, then reuse both ports" {
+    provide { Rtc, Fixture } {
+        for step in 0..3 {
+            let r = create_receiver(ipv4("127.0.0.1")?)?
+            defer release_receiver(move r)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            let local = r.session.port
+            let remote = local_port(s)?
+            connect_loopback(mut r, mut s)?
+            open_receiver_input(mut r)?
+            if step > 0 {
+                assert poll_receiver(mut r, 0)? is .None && r.session.input is .AwaitAck(0)
+            }
+            if step == 2 {
+                for _ in 0..64 {
+                    let _ = poll(mut s, 1)?
+                    if poll_receiver(mut r, 1)? is .Some(.ChannelOpened(_)) { break }
+                }
+                send_receiver_binary(mut r, [1u8, 1, 42])?
+                assert r.session.messages.len() == 1
+            }
+            assert Fixture.rebind(local) == 0 && Fixture.rebind(remote) == 0
+            assert close_receiver(mut r) == .Complete && close_receiver(mut r) == .Complete
+            assert r.session.input is .Ended && r.session.messages.is_empty() && r.session.channel.is_none()
+            assert (try open_receiver_input(mut r)) is .Err(.Closed)
+            assert (try send_receiver_binary(mut r, [17u8])) is .Err(.Closed)
+            assert close(mut s) == .Complete
+            assert Fixture.rebind(local) == 1 && Fixture.rebind(remote) == 1
+        }
+    }
+}
+
 test "0029 fixture AC-1 AC-4 a 403 during nomination revokes consent once and frees the port" {
     provide { Rtc, Fixture } {
         let r = create_receiver(ipv4("127.0.0.1")?)?

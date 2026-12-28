@@ -1,0 +1,60 @@
+namespace rtchost
+
+// Message carries no stream ID. Reject a second channel before applying
+// any input on it. Version 1 allows exactly one selection in this example.
+priv struct Selection {
+    opened: bool = false
+    number: u8 = 0
+}
+
+priv fn apply_input(mut choice: Selection, event: bloodrtc.Event) -> Option<Vec<u8>> fails { bloodrtc.RtcError } {
+    match event {
+        .ChannelOpened(label) => {
+            if choice.opened || label != "input" { fail .WrongState }
+            choice.opened = true
+        }
+        .Message(bytes) => {
+            if !choice.opened || choice.number != 0 || bytes.len() != 3 ||
+                bytes[0] != 1 || bytes[1] != 1 || bytes[2] == 0 { fail .WrongState }
+            choice.number = bytes[2]
+            return .Some([1, 2, choice.number])
+        }
+        .Disconnected(_) => { fail .Closed }
+        _ => {}
+    }
+    .None
+}
+
+priv fn input_session(dir: str) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let until = bloodrtc.Rtc.now() + 10000
+    while !std.sys.Fs.exists("$dir/offer")? {
+        if bloodrtc.Rtc.now() >= until { fail .NotReady }
+        std.time.sleep(std.time.millis(5))
+    }
+    let session = bloodrtc.create(bloodrtc.Config {}, .None)?
+    defer bloodrtc.release(move session)
+    let offer = std.sys.Fs.read_text("$dir/offer")?
+    let tx = bloodrtc.answer_receiver(mut session, offer, bloodrtc.ipv4("127.0.0.1")?)?
+    std.sys.write_text("$dir/request", offer)?
+    std.sys.write_text("$dir/answer.tmp", bloodrtc.receiver_answer(tx))?
+    std.sys.Fs.rename("$dir/answer.tmp", "$dir/answer")?
+
+    let choice = Selection {}
+    let finish = 0u64
+    while bloodrtc.Rtc.now() < until {
+        if bloodrtc.poll(mut session, 10)? is .Some(event) {
+            if apply_input(mut choice, event)? is .Some(reply) {
+                bloodrtc.send_binary(mut session, reply)?
+                // Poll through the next write and allow the reply to drain.
+                finish = bloodrtc.Rtc.now() + 300
+            }
+        }
+        if finish != 0 && bloodrtc.Rtc.now() >= finish {
+            if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+            std.sys.Stdio.write_out("Host applied ${choice.number}\n")?
+            return
+        }
+    }
+    fail .NotReady
+}

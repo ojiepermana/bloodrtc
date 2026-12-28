@@ -119,6 +119,7 @@ pub linear struct Session {
     priv sctp_port: u16 = 0
     priv association: Native = Native { raw: 0 }
     priv streams: u16 = 0
+    priv input: InputState = .Peer
     priv channel: Option<u16> = .None
     priv channels: Map<u16, Channel> = Map.new<u16, Channel>()
     priv opening: Map<u16, Channel> = Map.new<u16, Channel>()

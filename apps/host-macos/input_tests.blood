@@ -1,0 +1,29 @@
+namespace rtchost
+
+test "0030 AC-2 reject a wrong label or any extra channel before applying input" {
+    for label in ["other", "input", "mouse"] {
+        let choice = Selection {}
+        if label != "other" {
+            assert apply_input(mut choice, .ChannelOpened("input"))? is .None
+        }
+        assert (try apply_input(mut choice, .ChannelOpened(label.clone()))) is .Err(.WrongState)
+        assert choice.number == 0
+    }
+}
+
+test "0030 AC-4 apply one valid selection and acknowledge the applied value" {
+    for n in [1u8, 17, 42, 255] {
+        let choice = Selection {}
+        assert (try apply_input(mut choice, .Message([1, 1, n]))) is .Err(.WrongState)
+        let _ = apply_input(mut choice, .ChannelOpened("input"))?
+        for invalid in ["", "0101", "010100", "01011100", "020111", "010211"] {
+            let payload = std.enc.hex_decode_vec(invalid)?
+            assert (try apply_input(mut choice, .Message(payload))) is .Err(.WrongState)
+            assert choice.number == 0
+        }
+        let .Some(reply) = apply_input(mut choice, .Message([1, 1, n]))? else { fail bloodrtc.RtcError.WrongState }
+        assert choice.number == n && std.bytes.eq(reply, [1u8, 2, n])
+        assert (try apply_input(mut choice, .Message([1, 1, 23]))) is .Err(.WrongState)
+        assert choice.number == n
+    }
+}

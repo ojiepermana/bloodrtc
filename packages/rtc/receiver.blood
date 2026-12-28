@@ -47,6 +47,7 @@ pub fn create_receiver(ip: IpAddress) -> Receiver needs { Rtc } fails { RtcError
     if !usable(ip, false) { fail .NoAddress }
     let address = address_text(ip)?
     let s = create(Config {}, .None)?
+    s.input = .Idle
     let offer = receiver_sdp(s.origin, address, s.port, s.local, .None)
     Receiver { session: move s, offer }
 }
@@ -128,6 +129,20 @@ pub fn start_receiver(mut r: Receiver) needs { Rtc } fails { RtcError } {
 }
 
 pub fn receiver_phase(r: Receiver) -> Phase needs { Rtc } { phase(r.session) }
+
+/// Request one ordered, reliable input channel after Connected. Keep polling
+/// through association setup and wait for ChannelOpened before sending.
+pub fn open_receiver_input(mut r: Receiver) needs { Rtc } fails { RtcError } {
+    live(r.session)?
+    if r.session.phase != .Connected || !(r.session.input is .Idle) { fail .WrongState }
+    ready(mut r.session)?
+    r.session.input = .Requested
+}
+
+/// Queue a copy on the acknowledged input stream. Poll to drive delivery.
+pub fn send_receiver_binary(mut r: Receiver, data: [u8]) needs { Rtc } fails { RtcError } {
+    send_binary(mut r.session, data)?
+}
 
 pub fn poll_receiver(mut r: Receiver, wait_ms: u32) -> Option<Event> needs { Rtc } fails { RtcError } {
     poll(mut r.session, wait_ms)?

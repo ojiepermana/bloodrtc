@@ -1,0 +1,5 @@
+Package {
+    name: "rtcviewer"
+    entry: "rtcviewer.main"
+    deps: [Dep { name: "bloodrtc", allow_ffi: true }]
+}

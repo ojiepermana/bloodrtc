@@ -24,9 +24,12 @@ Lingkungan uji awal memakai macOS arm64 dengan Blood 0.0.23, Command Line Tools,
 ./scripts/prepare-rtc.sh
 blood check
 blood test
+./tests/e2e/input-macos.sh
 ./scripts/session-test.sh
 ./scripts/video-test.sh
 ```
+
+[Viewer](apps/viewer-macos/README.md) membuka kanal `input` lewat [Receiver IPv4](packages/rtc/README.md#koneksi-receiver-ipv4) setelah `Connected`. Uji `input-macos.sh` menjalankan Host dan Viewer sebagai dua proses Blood tanpa Python. SDP melewati direktori privat sementara. Host menerapkan pilihan 17 dan 42 dalam dua sesi loopback terpisah dan Viewer memeriksa balasan melalui kanal yang sama.
 
 Uji browser memerlukan Node.js, npm dan `uv`. Uji pengirim lengkap juga memerlukan antarmuka LAN IPv4 aktif. Opsi `--browser` menyiapkan Playwright, Chromium dan FFmpeg secara lokal. Uji menggunakan dua gambar sintetis dan tidak menangkap layar.
 

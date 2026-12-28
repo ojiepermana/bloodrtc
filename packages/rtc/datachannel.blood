@@ -1,5 +1,34 @@
 namespace bloodrtc
 
+// Ordinary senders accept peer OPENs. A Receiver can initiate exactly one
+// stream and never reuses its SID, even after a reset or association loss.
+priv enum InputState { Peer, Idle, Requested, AwaitAck(u16), Open, Ended }
+
+priv fn input_sid(s: Session) -> u16 {
+    if s.client == 1 { 0 } else { 1 }
+}
+
+priv fn request_input(mut s: Session) needs { Rtc } {
+    let sid = input_sid(s)
+    if sid >= s.streams || Rtc.buffered(s.association) != 0 { return }
+    // DCEP OPEN, ordered reliable, priority and reliability zero, no protocol.
+    let packet: Vec<u8> = [3, 0, 0, 0, 0, 0, 0, 0, 0, 5, 0, 0]
+    packet.push_bytes("input")
+    if Rtc.enqueue(s.association, sid, 50, packet) == 1 {
+        s.input = .AwaitAck(sid)
+    }
+}
+
+priv fn control_message(mut s: Session, sid: u16, bytes: [u8]) -> Option<Event> needs { Rtc } {
+    if s.input is .Peer { return opened(mut s, sid, bytes) }
+    let .AwaitAck(expected) = s.input else { return .None }
+    if sid != expected || sid >= s.streams || bytes.len() != 1 || bytes[0] != 2 { return .None }
+    s.input = .Open
+    s.channel = .Some(sid)
+    Rtc.interactive(s.association, sid)
+    .Some(.ChannelOpened("input"))
+}
+
 // Each DCEP OPEN belongs to one generation of a bidirectional SCTP stream.
 // A reset drops pending replies for that generation. The provider drains
 // any replies it already accepted before allowing reuse of the stream.
@@ -98,6 +127,7 @@ priv fn opened(mut s: Session, sid: u16, bytes: [u8]) -> Option<Event> needs { R
 }
 
 priv fn reset_channel(mut s: Session, sid: u16) {
+    if !(s.input is .Peer) && sid == input_sid(s) { s.input = .Ended }
     s.messages.retain(|m| m.sid != sid)
     let _ = s.opening.shift_remove(sid)
     let _ = s.channels.remove(sid)
@@ -109,6 +139,7 @@ priv fn reset_channel(mut s: Session, sid: u16) {
 }
 
 priv fn end_data(mut s: Session, draining: bool) needs { Rtc } {
+    if !(s.input is .Peer) { s.input = .Ended }
     s.messages.clear()
     if s.streams != 0 {
         s.streams = 0
@@ -181,11 +212,17 @@ priv fn next_message(mut s: Session) -> Option<Event> needs { Rtc } {
         end_data(mut s, false)
         return .None
     }
-    if n == 0 { return .None }
+    // Drain early records and reset notifications before admitting OPEN.
+    if n == 0 {
+        if s.input is .Requested { request_input(mut s) }
+        return .None
+    }
     let data = s.incoming.view_of()[..n.to_u64()]
     let .Some(bytes) = assemble(mut s.partial, sid, ppid, data, eor != 0) else { return .None }
-    if ppid == 50 { return opened(mut s, sid, bytes) }
-    if !s.channels.contains(sid) { return .None }
+    if ppid == 50 { return control_message(mut s, sid, bytes) }
+    if s.input is .Peer {
+        if !s.channels.contains(sid) { return .None }
+    } else if s.channel != .Some(sid) || (ppid != 53 && ppid != 57) { return .None }
     if ppid == 53 || (ppid == 51 && std.bytes.is_valid_utf8_range(bytes, 0, bytes.len())) {
         return .Some(.Message(bytes))
     }

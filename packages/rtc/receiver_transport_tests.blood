@@ -9,14 +9,21 @@ priv fn start_loopback(mut r: Receiver, mut s: Session) needs { Rtc } fails { Rt
     start_receiver(mut r)?
 }
 
-priv fn connect_loopback(mut r: Receiver, mut s: Session) needs { Rtc } fails { RtcError } {
+priv fn connect_loopback(mut r: Receiver, mut s: Session, queued_datagrams: u64 = 0)
+    needs { Rtc } fails { RtcError } {
     start_loopback(mut r, mut s)?
     let sender = false
     let viewer = false
-    for _ in 0..128 {
+    // A poll can return immediately for unrelated UDP traffic. Allow time
+    // for SCTP retransmission even when many polls consume no wait time.
+    let until = Rtc.now() + 2500
+    while Rtc.now() < until {
         if poll_receiver(mut r, 1)? is .Some(event) {
             if viewer || !(event is .Connected) { fail .WrongState }
             viewer = true
+            for _ in 0..queued_datagrams {
+                assert Rtc.send(s.transport, loopback_peer(r.session), [255u8]) == 1
+            }
         }
         if poll(mut s, 1)? is .Some(event) {
             if sender || !(event is .Connected) { fail .WrongState }
@@ -310,5 +317,249 @@ test "0029 AC-3 early protected video is discarded while the DTLS client awaits 
             assert poll_receiver(mut r, 1)? is .None
         }
         assert deliver_sample(mut r, s, first)? == 1
+    }
+}
+
+// Keep the association real while controlling the instant each SCTP record
+// becomes readable. This also lets tests withhold the Host's automatic ACK.
+priv fn move_records(from: Session, to: Session) needs { Rtc } {
+    let packet = Vec.filled<u8>(16384, 0)
+    for _ in 0..1024 {
+        let n = Rtc.packet(from.association, mut packet)
+        assert n >= 0
+        if n == 0 { return }
+        Rtc.accepted(from.association)
+        Rtc.ingest(to.association, packet.view_of()[..n.to_u64()])
+    }
+    assert false
+}
+
+priv fn peer_record(mut r: Receiver, s: Session, sid: u16, ppid: u32, data: [u8]) -> Option<Event> needs { Rtc } {
+    assert Rtc.enqueue(s.association, sid, ppid, data) == 1
+    move_records(s, r.session)
+    next_message(mut r.session)
+}
+
+test "0030 AC-1 request on Connected waits for SCTP and opens once on the local DTLS stream" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        assert (try open_receiver_input(mut r)) is .Err(.WrongState)
+        assert (try send_receiver_binary(mut r, [17u8])) is .Err(.NotReady)
+        start_loopback(mut r, mut s)?
+        let host = false
+        let viewer = false
+        let until = Rtc.now() + 2500
+        while Rtc.now() < until {
+            if poll_receiver(mut r, 1)? is .Some(event) {
+                if event is .Connected {
+                    assert !stats(r.session)?.sctp_connected
+                    open_receiver_input(mut r)?
+                    assert r.session.input is .Requested
+                    assert (try open_receiver_input(mut r)) is .Err(.WrongState)
+                } else {
+                    assert !viewer && event is .ChannelOpened(label) && label == "input"
+                    viewer = true
+                    send_receiver_binary(mut r, [1u8, 1, 17])?
+                }
+            }
+            if poll(mut s, 1)? is .Some(event) {
+                match event {
+                    .Connected => {}
+                    .ChannelOpened(label) => {
+                        assert !host && label == "input" && s.channel == .Some(0)
+                        assert s.channels.get(0)?.kind == 0 && s.channels.get(0)?.reliability == 0
+                        host = true
+                    }
+                    .Message(data) => {
+                        assert host && viewer && std.bytes.eq(data, [1u8, 1, 17])
+                        send_binary(mut s, [1u8, 2, data[2]])?
+                        for _ in 0..32 {
+                            assert poll(mut s, 1)? is .None
+                            if poll_receiver(mut r, 1)? is .Some(.Message(reply)) {
+                                assert std.bytes.eq(reply, [1u8, 2, 17])
+                                return
+                            }
+                        }
+                    }
+                    _ => { assert false }
+                }
+            }
+        }
+        assert false
+    }
+}
+
+test "0030 AC-1 AC-2 only the complete ACK after enqueue on the selected stream opens input" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert peer_record(mut r, s, 1, 50, dcep_open("input")) is .None
+        assert peer_record(mut r, s, 0, 50, [2u8]) is .None
+        // Two records already in SCTP when the application requests OPEN.
+        assert Rtc.enqueue(s.association, 0, 53, [7u8]) == 1
+        assert Rtc.enqueue(s.association, 0, 50, [2u8]) == 1
+        move_records(s, r.session)
+        open_receiver_input(mut r)?
+        assert next_message(mut r.session) is .None && r.session.input is .Requested
+        assert next_message(mut r.session) is .None && r.session.input is .Requested
+        assert next_message(mut r.session) is .None && r.session.input is .AwaitAck(0)
+        assert (try send_receiver_binary(mut r, [1u8])) is .Err(.NotReady)
+        assert (try open_receiver_input(mut r)) is .Err(.WrongState)
+        move_records(r.session, s)
+        let sid = 1u16
+        let ppid = 0u32
+        let end = 0i32
+        assert Rtc.message(s.association, mut s.incoming, mut sid, mut ppid, mut end) == 17
+        assert sid == 0 && ppid == 50 && end == 1
+        assert std.bytes.eq(s.incoming.view_of()[..17], dcep_open("input"))
+        assert peer_record(mut r, s, 0, 53, [2u8]) is .None
+        assert peer_record(mut r, s, 0, 50, [2u8, 0]) is .None
+        assert peer_record(mut r, s, 1, 50, [2u8]) is .None
+        assert peer_record(mut r, s, 0, 50, [1u8]) is .None
+        assert peer_record(mut r, s, 0, 50, dcep_open("input")) is .None
+        assert peer_record(mut r, s, 0, 50, [2u8]) is .Some(.ChannelOpened(label)) && label == "input"
+        assert peer_record(mut r, s, 0, 50, [2u8]) is .None
+        assert peer_record(mut r, s, 1, 53, [17u8]) is .None
+        assert peer_record(mut r, s, 0, 51, "text") is .None
+        assert peer_record(mut r, s, 0, 53, [42u8]) is .Some(.Message(data)) && std.bytes.eq(data, [42u8])
+        assert (try open_receiver_input(mut r)) is .Err(.WrongState)
+    }
+}
+
+test "0030 AC-1 AC-2 an early ACK behind a TSN gap cannot open input" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+
+        // Withhold the first ordered record so the ACK arrives before OPEN
+        // but cannot be read until the missing TSN arrives on the same SID.
+        assert Rtc.enqueue(s.association, 0, 53, [7u8]) == 1
+        let first = Vec.filled<u8>(16384, 0)
+        let n = Rtc.packet(s.association, mut first)
+        assert n > 0
+        Rtc.accepted(s.association)
+        assert Rtc.enqueue(s.association, 0, 50, [2u8]) == 1
+        move_records(s, r.session)
+        open_receiver_input(mut r)?
+        assert next_message(mut r.session) is .None && r.session.input is .Requested
+        assert Rtc.buffered(r.session.association) != 0
+
+        Rtc.ingest(r.session.association, first.view_of()[..n.to_u64()])
+        assert next_message(mut r.session) is .None && r.session.input is .Requested
+        assert next_message(mut r.session) is .None && r.session.input is .Requested
+        assert next_message(mut r.session) is .None && r.session.input is .AwaitAck(0)
+        move_records(r.session, s)
+        assert next_message(mut s) is .Some(.ChannelOpened(label)) && label == "input"
+        move_records(s, r.session)
+        assert next_message(mut r.session) is .Some(.ChannelOpened(label)) && label == "input"
+        assert peer_record(mut r, s, 0, 50, [2u8]) is .None
+    }
+}
+
+test "0030 AC-1 AC-2 retry blocked OPEN and respect stream parity and negotiated count" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        open_receiver_input(mut r)?
+        // Exercise the passive DTLS role with a negotiated limit of one.
+        r.session.client = 0
+        r.session.streams = 1
+        assert input_sid(r.session) == 1
+        request_input(mut r.session)
+        assert r.session.input is .Requested
+        assert control_message(mut r.session, 1, [2u8]) is .None
+        r.session.streams = 2
+        request_input(mut r.session)
+        assert r.session.input is .AwaitAck(1)
+        reset_channel(mut r.session, 1)
+        assert control_message(mut r.session, 1, [2u8]) is .None
+        assert r.session.input is .Ended
+    }
+}
+
+test "0030 AC-1 AC-2 a full provider queue delays OPEN until a slot becomes available" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        open_receiver_input(mut r)?
+        let block = Vec.filled<u8>(262144, 7)
+        for _ in 0..2 { assert Rtc.enqueue(r.session.association, 0, 53, block) == 1 }
+        assert next_message(mut r.session) is .None && r.session.input is .Requested
+        assert peer_record(mut r, s, 0, 50, [2u8]) is .None
+        assert r.session.input is .Requested
+        for _ in 0..64 {
+            move_records(r.session, s)
+            move_records(s, r.session)
+            assert next_message(mut r.session) is .None
+            if r.session.input is .AwaitAck(0) { break }
+        }
+        assert r.session.input is .AwaitAck(0)
+        assert stats(r.session)?.datachannel_open == false
+        end_data(mut r.session, false)
+        assert r.session.input is .Ended
+        assert control_message(mut r.session, 0, [2u8]) is .None
+        assert (try open_receiver_input(mut r)) is .Err(.WrongState)
+    }
+}
+
+test "0030 AC-2 AC-3 byte and entry limits survive reuse of the caller buffer, reset and association loss" {
+    provide { Rtc } {
+        for reset in [true, false] {
+            let r = create_receiver(ipv4("127.0.0.1")?)?
+            defer release_receiver(move r)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            connect_loopback(mut r, mut s)?
+            open_receiver_input(mut r)?
+            assert next_message(mut r.session) is .None && r.session.input is .AwaitAck(0)
+            assert control_message(mut r.session, 0, [2u8]) is .Some(.ChannelOpened(_))
+            let bytes = Vec.filled<u8>(262144, 42)
+            send_receiver_binary(mut r, bytes)?
+            bytes[0] = 17
+            assert r.session.messages[0].data[0] == 42
+            send_receiver_binary(mut r, bytes)?
+            assert (try send_receiver_binary(mut r, [1u8])) is .Err(.QueueFull)
+            bytes.push(0)
+            assert (try send_receiver_binary(mut r, bytes)) is .Err(.TooLarge)
+            for _ in 0..30 { send_receiver_binary(mut r, [])? }
+            assert (try send_receiver_binary(mut r, [])) is .Err(.QueueFull)
+            if reset {
+                reset_channel(mut r.session, 1)
+                assert r.session.messages.len() == 32
+                reset_channel(mut r.session, 0)
+            } else {
+                end_data(mut r.session, false)
+            }
+            assert r.session.messages.is_empty() && r.session.channel.is_none()
+            assert control_message(mut r.session, 0, [2u8]) is .None
+            assert (try open_receiver_input(mut r)) is .Err(.WrongState)
+            assert (try send_receiver_binary(mut r, [1u8])) is .Err(.NotReady)
+        }
+    }
+}
+
+test "0030 AC-1 loopback reaches SCTP when unrelated datagrams precede the first reply" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s, 136)?
+        assert stats(r.session)?.sctp_connected && stats(s)?.sctp_connected
     }
 }
