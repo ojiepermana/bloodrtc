@@ -48,6 +48,10 @@ priv fn read_picture(mut r: Receiver, mut s: Session) -> ReceivedFrame needs { R
     fail .NotReady
 }
 
+priv fn fragmented_slice() -> Vec<u8> fails { std.Malformed } {
+    std.enc.hex_decode_vec("00000001419a2032bc291400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1c000501a380009bce27c4f89f3f9fcfe7f3f9fcfe7f3f9fcfe7f0")?
+}
+
 test "0031 AC-2 AC-3 sender aggregation, single IDR and fragmented P match owned Annex B across wraps" {
     provide { Rtc } {
         let r = create_receiver(ipv4("127.0.0.1")?)?
@@ -65,7 +69,7 @@ test "0031 AC-2 AC-3 sender aggregation, single IDR and fragmented P match owned
         let red = read_picture(mut r, mut s)?
         assert red.timestamp_90khz == 4294967295 && red.keyframe && std.bytes.eq(red.data, expected)
         assert take_receiver_frame(mut r).is_none()
-        let blue = std.enc.hex_decode_vec("00000001419a2032bc291400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1400041b628000836c5000106d8a00020db1c000501a380009bce27c4f89f3f9fcfe7f3f9fcfe7f3f9fcfe7f0")?
+        let blue = fragmented_slice()?
         assert send_video(mut s, VideoFrame { data: blue, timestamp_90khz: 0 })? == 3
         let second = read_picture(mut r, mut s)?
         assert second.timestamp_90khz == 0 && !second.keyframe && std.bytes.eq(second.data, blue)
@@ -570,4 +574,229 @@ test "0034 AC-2 resync counts only pictures aged since their own first arrival a
         }
         assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 40
     }
+}
+
+test "0036 AC-2 AC-3 one encrypted IPv4 hole across rollover yields one exact frame in either arrival order" {
+    provide { Rtc } {
+        for original_first in [false, true] {
+            let r = create_receiver(ipv4("127.0.0.1")?)?
+            defer release_receiver(move r)
+            let s = create(Config { mtu: 60 }, .None)?
+            defer release(move s)
+            connect_loopback(mut r, mut s)?
+            s.sequence = 65535
+            s.rtx_sequence = 65535
+            let blue = fragmented_slice()?
+            assert send_video(mut s, VideoFrame { data: blue, timestamp_90khz: 90000 })? == 3
+            flush_video(mut s)?
+            let first = read_datagram(r.session, s)?
+            let held = read_datagram(r.session, s)?
+            let last = read_datagram(r.session, s)?
+            assert std.bytes.load_u32_be(held, 8) == s.ssrc && held[1] == 96
+            assert std.bytes.load_u16_be(held, 2) == 0 && std.bytes.load_u32_be(held, 4) == 90000
+            let start = Rtc.elapsed_ms()
+            assert deliver_sample(mut r, s, first)? == 1
+            assert deliver_sample(mut r, s, last)? == 2
+            assert take_receiver_frame(mut r).is_none()
+            assert receiver_video_stats(mut r).initial_loss == 1
+            s.video_sender.report_due_ns = std.u64.MAX
+            // Drive the real sender through the protected RR, then the NACK.
+            assert poll(mut s, 25)?.is_none()
+            assert poll(mut s, 25)?.is_none()
+            assert stats(s)?.nack_count == 1 && stats(s)?.rtx_packets_sent == 1
+            assert s.rtx.requested == [0u16] && stats(s)?.pli_count == 0
+            let wire = read_datagram(r.session, s)?
+            assert wire[1] == 97 && std.bytes.load_u32_be(wire, 8) == s.rtx_ssrc
+            assert std.bytes.load_u16_be(wire, 2) == 65535 && std.bytes.load_u32_be(wire, 4) == 90000
+            if original_first { assert deliver_sample(mut r, s, held)? == 3 }
+            let count = if original_first { 3u64 } else { 2u64 }
+            assert deliver_sample(mut r, s, wire)? == count
+            assert std.bytes.load_u16_be(r.session.incoming, 12) == 0
+            assert r.session.reception.expected == 3 && r.session.reception.received == count
+            assert Rtc.elapsed_ms() - start < 500
+            let .Some(frame) = take_receiver_frame(mut r) else { assert false; return }
+            assert frame.timestamp_90khz == 90000 && !frame.keyframe && std.bytes.eq(frame.data, blue)
+            // An RTX fill does not erase primary loss in the signed RR block.
+            if !original_first {
+                r.session.reception.rr_due_us = 0
+                send_receiver_feedback(mut r.session, s.ssrc, Rtc.now_us())?
+                let rr = read_feedback(s, r.session, 1, false)?
+                assert std.bytes.load_u32_be(rr, 12) == 0x80000001 && std.bytes.load_u32_be(rr, 16) == 65537
+            }
+            assert deliver_sample(mut r, s, held)? == 3
+            assert deliver_sample(mut r, s, wire)? == 3
+            assert take_receiver_frame(mut r).is_none()
+            let snapshot = receiver_video_stats(mut r)
+            assert snapshot.initial_loss == 1 && snapshot.residual_loss == 0 && snapshot.replaced == 0
+            assert snapshot.rtx_recovered == (if original_first { 0u64 } else { 1u64 })
+            assert r.session.reception.received == 3 && r.session.reception.highest == 65537
+            assert !r.session.frames.needs_idr && r.session.frames.gaps.is_empty()
+            // The late primary closes the gap in the next report.
+            r.session.reception.rr_due_us = 0
+            send_receiver_feedback(mut r.session, s.ssrc, Rtc.now_us())?
+            let rr = read_feedback(s, r.session, 1, false)?
+            assert std.bytes.load_u32_be(rr, 12) == 0 && std.bytes.load_u32_be(rr, 16) == 65537
+        }
+    }
+}
+
+test "0036 AC-3 reversed RTX across a marker keeps the next prefix once despite a late original" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config { mtu: 60 }, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        s.sequence = 100
+        s.rtx_sequence = 200
+        s.video_sender.report_due_ns = std.u64.MAX
+        let first = fragmented_slice()?
+        first[4] = 0x65
+        let second = fragmented_slice()?
+        assert send_video(mut s, VideoFrame { data: first, timestamp_90khz: 90000, keyframe: true })? == 3
+        assert send_video(mut s, VideoFrame { data: second, timestamp_90khz: 93000 })? == 3
+        flush_video(mut s)?
+        // Lose the end of the IDR and start of the P picture. Hold its marker until the IDR is taken.
+        let start = read_datagram(r.session, s)?
+        let middle = read_datagram(r.session, s)?
+        let _ = read_datagram(r.session, s)?
+        let original = read_datagram(r.session, s)?
+        let continuation = read_datagram(r.session, s)?
+        let end = read_datagram(r.session, s)?
+        assert deliver_sample(mut r, s, start)? == 1
+        assert deliver_sample(mut r, s, middle)? == 2
+        assert deliver_sample(mut r, s, continuation)? == 3
+        assert poll(mut s, 25)?.is_none()
+        assert poll(mut s, 25)?.is_none()
+        assert s.rtx.requested == [102u16, 103] && stats(s)?.rtx_packets_sent == 2
+        let marker = read_datagram(r.session, s)?
+        let prefix = read_datagram(r.session, s)?
+        assert marker[1] == 225 && std.bytes.load_u32_be(marker, 4) == 90000
+        assert prefix[1] == 97 && std.bytes.load_u32_be(prefix, 4) == 93000
+        assert deliver_sample(mut r, s, prefix)? == 3
+        assert std.bytes.load_u16_be(r.session.incoming, 12) == 103
+        assert deliver_sample(mut r, s, original)? == 4
+        let queued = receiver_video_stats(mut r)
+        assert queued.initial_loss == 2 && queued.rtx_recovered == 1 && queued.residual_loss == 0
+        assert queued.queued_packets == 2 && queued.queued_timestamps == 1 && queued.ready.is_none()
+        assert r.session.frames.gaps.len() == 1 && r.session.frames.gaps[0].sequence == 102
+        assert poll_receiver(mut r, 0)?.is_none()
+        let peer = Endpoint {}
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+        assert deliver_sample(mut r, s, marker)? == 4
+        assert std.bytes.load_u16_be(r.session.incoming, 12) == 102
+        let .Some(idr) = take_receiver_frame(mut r) else { assert false; return }
+        assert idr.timestamp_90khz == 90000 && idr.keyframe && std.bytes.eq(idr.data, first)
+        assert take_receiver_frame(mut r).is_none()
+        assert deliver_sample(mut r, s, end)? == 5
+        let .Some(next) = take_receiver_frame(mut r) else { assert false; return }
+        assert next.timestamp_90khz == 93000 && !next.keyframe && std.bytes.eq(next.data, second)
+        assert take_receiver_frame(mut r).is_none()
+        let done = receiver_video_stats(mut r)
+        assert done.initial_loss == 2 && done.rtx_recovered == 2 && done.residual_loss == 0
+        assert done.queued_packets == 0 && done.queued_bytes == 0 && r.session.frames.gaps.is_empty()
+        assert done.replaced == 0 && done.incomplete == 0 && done.invalid == 0
+        assert r.session.reception.expected == 6 && r.session.reception.received == 5
+        assert stats(s)?.nack_count == 1 && stats(s)?.rtx_packets_sent == 2
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+    }
+}
+
+test "0036 AC-3 an RTX that exceeds the byte limit preserves both requested gaps and the full queue" {
+    let inbox = FrameInbox {}
+    let slice: Vec<u8> = [0x65, 1]
+    assemble_video(mut inbox, 0, 10, false, slice, 1)
+    let payload = Vec.filled<u8>(65536, 1)
+    payload[0] = 0x41
+    for seq in 3u64..7 { assemble_video(mut inbox, seq.to_u16(), 10, seq == 6, payload, 2) }
+    assert inbox.gaps.len() == 2 && useful_gap(inbox, 2, .Some(10), false)
+    inbox.gaps[0].requested = true
+    inbox.gaps[1].requested = true
+    assemble_video(mut inbox, 2, 10, false, slice, 3, true)
+    let full = video_snapshot(inbox)
+    assert full.queued_bytes == 262144 && full.queued_packets == 4 && full.assembling
+    assert full.initial_loss == 2 && full.rtx_recovered == 0 && full.residual_loss == 0 && full.capacity == 0
+    assert inbox.gaps.len() == 2 && inbox.gaps[0].sequence == 1 && inbox.gaps[1].sequence == 2
+    assert inbox.gaps[0].requested && inbox.gaps[1].requested
+    // Both repairs now go straight into assembly, with no additional queue space.
+    assemble_video(mut inbox, 1, 10, false, slice, 4, true)
+    assemble_video(mut inbox, 2, 10, false, slice, 5, true)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 10 && frame.data.len() == 3 * 6 + 4 * 65540
+    assert inbox.gaps.is_empty() && inbox.waiting.is_empty() && inbox.queued_bytes == 0
+    assert inbox.losses.initial_loss == 2 && inbox.losses.rtx_recovered == 2 && inbox.losses.residual_loss == 0
+}
+
+priv fn protected_repair(peer: Session, sequence: u16, original: u16, source: u32, pt: u8 = 97, time: u32 = 0,
+    size: u64 = 17, padding: Option<u8> = .None) -> Vec<u8> needs { Rtc } fails { RtcError } {
+    let packet = Vec.filled<u8>(512, 0)
+    packet[0] = if padding.is_some() { 0xa0 } else { 0x80 }
+    packet[1] = pt
+    packet.put_u16_be(2, sequence)
+    packet.put_u32_be(4, time)
+    packet.put_u32_be(8, source)
+    packet.put_u16_be(12, original)
+    packet[14] = 0x7c
+    packet[15] = 5
+    packet[16] = 20
+    if padding is .Some(length) { packet[size - 1] = length }
+    let len = Rtc.protect(peer.transport, mut packet, size.to_i32())
+    if len <= 0 { fail .Protection }
+    packet.slice(0, len.to_u64())
+}
+
+test "0036 AC-3 authenticated RTX requires the requested original, timestamp, marker, PT and source" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        let other = create(Config {}, .None)?
+        defer release(move other)
+        connect_loopback(mut r, mut s)?
+        let source = s.rtx_ssrc
+        assert deliver_sample(mut r, s, protected_fragment(s, 4, 0x85, 10)?)? == 1
+        let early = protected_repair(s, 65530, 5, source)?
+        assert deliver_sample(mut r, s, early)? == 1
+        assert deliver_sample(mut r, s, protected_fragment(s, 6, 0x45, 30)?)? == 2
+        let good = protected_repair(s, 2, 5, source, 97, 0, 19, .Some(2))?
+        let damaged = good.clone()
+        damaged[14] = damaged[14] ^ 1
+        assert deliver_sample(mut r, other, good)? == 2
+        for wire in [
+            early, damaged, protected_repair(s, 65531, 5, s.audio_ssrc)?,
+            protected_repair(s, 65531, 5, source, 96)?, protected_repair(s, 65532, 5, source, 97, 1)?,
+            protected_repair(s, 65533, 8, source)?, protected_repair(s, 65534, 5, source, 225)?,
+            protected_repair(s, 65535, 5, source, 97, 0, 14)?, protected_repair(s, 0, 5, source, 97, 0, 13)?,
+            protected_repair(s, 1, 5, source, 97, 0, 17, .Some(0))?
+        ] {
+            assert deliver_sample(mut r, s, wire)? == 2
+            assert take_receiver_frame(mut r).is_none()
+            let snapshot = receiver_video_stats(mut r)
+            assert snapshot.initial_loss == 1 && snapshot.rtx_recovered == 0 && snapshot.queued_packets == 1
+            assert snapshot.invalid == 0 && snapshot.residual_loss == 0
+        }
+        assert deliver_sample(mut r, s, good)? == 2
+        assert deliver_sample(mut r, s, good)? == 2
+        assert deliver_sample(mut r, s, protected_repair(s, 3, 5, source)?)? == 2
+        assert take_receiver_frame(mut r) is .Some(frame) && std.bytes.eq(frame.data, [0u8, 0, 0, 1, 0x65, 10, 20, 30])
+        assert receiver_video_stats(mut r).rtx_recovered == 1 && r.session.reception.received == 2
+    }
+}
+
+test "0036 AC-4 a retired or overfull window accounts only unfilled holes with bounded storage" {
+    let inbox = FrameInbox {}
+    let nal: Vec<u8> = [0x65, 1]
+    assemble_video(mut inbox, 1, 1, false, nal, 1)
+    assemble_video(mut inbox, 6, 1, true, nal, 2)
+    assemble_video(mut inbox, 4, 1, false, nal, 3)
+    assemble_video(mut inbox, 4, 1, false, nal, 4)
+    assert inbox.gaps.len() == 3 && inbox.losses.initial_loss == 4
+    assemble_video(mut inbox, 66, 2, true, nal, 5)
+    assert inbox.waiting.is_empty() && inbox.gaps.is_empty() && inbox.losses.capacity == 2
+    assert inbox.losses.initial_loss == 63 && inbox.losses.residual_loss == 62
+    assemble_video(mut inbox, 32833, 3, true, nal, 6)
+    assert inbox.gaps.is_empty() && inbox.waiting.is_empty()
+    assert inbox.losses.initial_loss == 32829 && inbox.losses.residual_loss == 32828
+    assemble_video(mut inbox, 32834, 4, true, nal, 7)
+    assert !inbox.needs_idr && inbox.latest.is_some()
 }

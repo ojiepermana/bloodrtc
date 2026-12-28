@@ -252,7 +252,7 @@ priv fn control_feedback(mut s: Session, plain: [u8], now: u64, arrival: u32,
             }
         } else if kind == 205 && format == 15 {
             if twcc_feedback(mut s, plain[at..end], Rtc.now_us()) { sampled = true }
-        } else if kind == 205 && format == 1 && s.negotiated.video.enabled &&
+        } else if kind == 205 && format == 1 && s.receiver_ssrc.is_none() && s.negotiated.video.enabled &&
             s.negotiated.video.fb_nack && s.negotiated.video.rtx_pt.is_some() &&
             std.bytes.load_u32_be(packet, 8) == s.ssrc {
             collect_nack(mut s.rtx.requested, packet)

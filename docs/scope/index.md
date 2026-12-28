@@ -65,7 +65,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0033 | [Sesi desktop macOS tanpa Python](0033-sesi-desktop-macos-tanpa-python.md) | 11. Desktop macOS | done |
 | 0034 | [Antrean penerima dengan batas waktu](0034-antrean-penerima-dengan-batas-waktu.md) | 12. Pemulihan video | done |
 | 0035 | [Laporan RTCP dan pemulihan gambar](0035-laporan-rtcp-dan-pemulihan-gambar.md) | 12. Pemulihan video | done |
-| 0036 | [Pemulihan paket NACK dan RTX](0036-pemulihan-paket-nack-dan-rtx.md) | 12. Pemulihan video | planned |
+| 0036 | [Pemulihan paket NACK dan RTX](0036-pemulihan-paket-nack-dan-rtx.md) | 12. Pemulihan video | done |
 | 0037 | [Statistik dan pengukuran Receiver Blood](0037-statistik-dan-pengukuran-receiver-blood.md) | 13. Validasi dan pemisahan | planned |
 | 0038 | [Validasi desktop native 1080p60](0038-validasi-desktop-native-1080p60.md) | 13. Validasi dan pemisahan | planned |
 | 0039 | [Uji pemisahan RTC, Host dan Viewer](0039-uji-pemisahan-rtc-host-dan-viewer.md) | 13. Validasi dan pemisahan | planned |
@@ -92,7 +92,7 @@ Plan 02 dan 05 membedakan alamat yang diumumkan, alamat yang sedang diperiksa da
 
 Plan 05 dan 06 menunjukkan celah antara pengujian komponen dan pemakaian nyata. Misalnya, pengujian audio hanya memperlihatkan pertukaran pesan sebelum renegosiasi. Kemampuan bertukar pesan sesudah perubahan itu juga masuk target rilis.
 
-**[Receiver native dan monorepo macOS](../plan/07-receiver-native-macos.md)** · 0027 sampai 0039 · 9 done, 4 planned
+**[Receiver native dan monorepo macOS](../plan/07-receiver-native-macos.md)** · 0027 sampai 0039 · 10 done, 3 planned
 
 | Fase | Scope | Bukti utama |
 |---|---|---|

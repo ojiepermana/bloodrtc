@@ -12,7 +12,7 @@ priv fn rtp_lines(mut text: str, enabled: bool, pt: u8, codec: str, params: str)
     if !params.is_empty() { text.push("a=fmtp:$pt $params\r\n") }
 }
 
-priv fn video_lines(mut text: str, s: Session, video: Video) {
+priv fn video_lines(mut text: str, video: Video, primary: u32, repair: u32) {
     let codec = if video.codec == .H265 { "H265/90000" } else { "H264/90000" }
     let pt = video.pt
     rtp_lines(mut text, video.enabled, pt, codec, video.fmtp)
@@ -27,9 +27,9 @@ priv fn video_lines(mut text: str, s: Session, video: Video) {
     if video.playout_delay_ext_id is .Some(id) { text.push("a=extmap:$id ${playout_uri()}\r\n") }
     if video.twcc_ext_id is .Some(id) { text.push("a=extmap:$id ${twcc_uri()}\r\n") }
     text.push("a=msid:bloodrtc video\r\n")
-    if video.rtx_pt.is_some() { text.push("a=ssrc-group:FID ${s.ssrc} ${s.rtx_ssrc}\r\n") }
-    source_lines(mut text, s.ssrc, "video")
-    if video.rtx_pt.is_some() { source_lines(mut text, s.rtx_ssrc, "video") }
+    if video.rtx_pt.is_some() { text.push("a=ssrc-group:FID $primary $repair\r\n") }
+    source_lines(mut text, primary, "video")
+    if video.rtx_pt.is_some() { source_lines(mut text, repair, "video") }
 }
 
 priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, client: i32, local_ips: [IpAddress],
@@ -67,7 +67,7 @@ priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, clie
             sdp.push("a=end-of-candidates\r\n")
         }
         if i == selected.video {
-            video_lines(mut sdp, s, video)
+            video_lines(mut sdp, video, s.ssrc, s.rtx_ssrc)
         } else if i == selected.audio {
             let .Some(opus) = selected.opus else { fail .AnswerFailed }
             rtp_lines(mut sdp, opus.enabled, opus.pt, "opus/48000/2", opus.fmtp)

@@ -17,15 +17,20 @@ test "0028 AC-1 AC-2 one IPv4 transport and only the negotiated H264 and data pr
         assert offer.contains("a=recvonly\r\na=rtcp-mux\r\na=rtpmap:96 H264/90000")
         assert offer.contains("a=setup:actpass") && offer.contains("a=end-of-candidates")
         assert offer.split("a=candidate:").len() == 2
-        for extra in ["audio", "H265", "rtx", "extmap", "trickle"] {
+        for extra in ["audio", "H265", "extmap", "trickle"] {
             assert !offer.contains(extra)
         }
-        assert offer.split("a=rtcp-fb:").len() == 2 && offer.contains("a=rtcp-fb:96 nack pli\r\n")
+        assert offer.split("a=rtcp-fb:").len() == 3 && offer.contains("a=rtcp-fb:96 nack pli\r\n")
+        assert offer.contains("SAVPF 96 97\r\n") && offer.contains("a=rtcp-fb:96 nack\r\n")
+        assert offer.contains("a=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\n")
         let tx = answer_receiver(mut s, offer, ip)?
         let result = apply_receiver_answer(mut r, tx, receiver_answer(tx))?
         assert r.applied && phase(r.session) == .Bound && phase(s) == .Checking
         assert result.video.fb_nack_pli && s.negotiated.video.fb_nack_pli
-        assert !result.video.fb_nack && !result.video.fb_ccm_fir && !result.video.fb_transport_cc
+        assert result.video.fb_nack && result.video.rtx_pt == .Some(97)
+        assert s.negotiated.video.fb_nack && s.negotiated.video.rtx_pt == .Some(97)
+        assert r.session.receiver_ssrc == .Some(s.ssrc) && r.session.receiver_rtx_ssrc == .Some(s.rtx_ssrc)
+        assert !result.video.fb_ccm_fir && !result.video.fb_transport_cc
         assert result.video.enabled && result.video.codec == .H264 && result.video.pt == 96
         assert result.video.mid == "v" && result.video.fmtp == s.negotiated.video.fmtp
         assert result.video.profile_level_id == .Some("42e01f") && !result.audio_enabled
@@ -72,7 +77,7 @@ test "0028 AC-3 same profile cannot swap transactions or bodies, replay or reuse
     }
 }
 
-test "0028 AC-4 even bound malformed replies fail atomically before a valid retry" {
+test "0028 AC-4 0036 AC-1 even bound malformed replies fail atomically before a valid retry" {
     provide { Rtc } {
         let ip = ipv4("127.0.0.1")?
         let r = create_receiver(ip)?
@@ -82,6 +87,8 @@ test "0028 AC-4 even bound malformed replies fail atomically before a valid retr
         let tx = answer_receiver(mut s, receiver_offer(r), ip)?
         let ok = receiver_answer(tx)
         let port = s.port
+        let primary = s.ssrc
+        let repair = s.rtx_ssrc
         for (from, to) in [
             ("m=video $port", "m=video 0"), ("m=application $port", "m=application 0"),
             ("BUNDLE v d", "BUNDLE d v"), ("mid:d", "mid:x"), ("sendonly", "recvonly"),
@@ -92,12 +99,18 @@ test "0028 AC-4 even bound malformed replies fail atomically before a valid retr
             ("ice-ufrag:", "ice-ufrag:!"), ("sctp-port:5000", "sctp-port:1"),
             ("262144", "0"), ("a=sendonly", "a=sendonly\r\na=sendonly"),
             ("a=rtcp-fb:96 nack pli\r\n", ""), ("nack pli", "nack"), ("rtcp-fb:96", "rtcp-fb:97"),
+            ("SAVPF 96 97", "SAVPF 96"), ("a=rtcp-fb:96 nack\r\n", ""),
+            ("apt=96", "apt=97"), ("a=fmtp:97 apt=96\r\n", ""), ("rtx/90000", "rtx/8000"),
+            ("a=ssrc-group:FID $primary $repair\r\n", ""), ("FID $primary $repair", "FID $repair $primary"),
+            ("a=ssrc:$repair", "a=ssrc:$primary"), (" $repair\r\n", " 0\r\n"),
+            ("$primary", "0"), ("$repair", "$primary"),
             ("a=ssrc:", "a=ssrc: "), ("m=application", "m=audio")
         ] {
             let bad = ok.replace(from, to)
             assert bad != ok
             let bound = ReceiverExchange { request: receiver_offer(r), response: bad.clone() }
             assert (try apply_receiver_answer(mut r, bound, bad)).is_err()
+            assert r.session.receiver_ssrc.is_none() && r.session.receiver_rtx_ssrc.is_none()
             assert !r.applied && r.session.remote.digest.is_empty() && r.session.ice.candidates.is_empty()
             assert !r.session.negotiated.video.enabled && r.session.sctp_port == 0 && r.session.client == 0
         }
@@ -105,5 +118,42 @@ test "0028 AC-4 even bound malformed replies fail atomically before a valid retr
         assert (try validate_receiver_answer(missing)).is_err()
         let _ = apply_receiver_answer(mut r, tx, ok)?
         assert r.applied
+    }
+}
+
+test "0036 AC-1 AC-4 the canonical 0035 answer leaves PLI enabled with no repair source or requests" {
+    provide { Rtc } {
+        let ip = ipv4("127.0.0.1")?
+        let r = create_receiver(ip)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        // A peer supporting only 0035 answers the subset it understands.
+        let request = receiver_offer(r)
+        let legacy = request.replace("SAVPF 96 97", "SAVPF 96").replace("a=rtcp-fb:96 nack\r\n", "")
+            .replace("a=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\n", "")
+        let reply = receiver_answer(answer_receiver(mut s, legacy, ip)?)
+        assert reply.contains("a=rtcp-fb:96 nack pli\r\n") && !reply.contains("rtx") && !reply.contains("FID")
+        let pair = import_receiver_exchange(request, reply)
+        let result = apply_receiver_answer(mut r, pair, reply)?
+        assert result.video.fb_nack_pli && !result.video.fb_nack && result.video.rtx_pt.is_none()
+        assert r.session.receiver_ssrc == .Some(s.ssrc) && r.session.receiver_rtx_ssrc.is_none()
+        start_receiver(mut r)?
+        complete_loopback(mut r, mut s)?
+        assert deliver_sample(mut r, s, protected_fragment(s, 1, 0x85, 10)?)? == 1
+        let _ = read_feedback(s, r.session, 1, false)?
+        assert deliver_sample(mut r, s, protected_fragment(s, 3, 0x45, 30)?)? == 2
+        assert deliver_sample(mut r, s, protected_repair(s, 2, 2, s.rtx_ssrc)?)? == 2
+        let remote = Endpoint {}
+        assert Rtc.recv(s.transport, mut s.incoming, mut remote, 0) == 0
+        let .Some(part) = r.session.frames.pending else { assert false; return }
+        expire_frames(mut r.session.frames, part.started + 500)
+        assert poll_receiver(mut r, 0)?.is_none()
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert stats(s)?.nack_count == 0 && stats(s)?.pli_count == 1
+        let losses = receiver_video_stats(mut r)
+        assert losses.initial_loss == 1 && losses.residual_loss == 1 && losses.rtx_recovered == 0
+        assert deliver_sample(mut r, s, protected_sample(s, 4, s.ssrc, 224)?)? == 3
+        assert take_receiver_frame(mut r) is .Some(frame) && frame.keyframe
     }
 }

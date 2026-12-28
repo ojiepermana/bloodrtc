@@ -206,7 +206,7 @@ test "0035 AC-3 recoverable gap and slow decoder spare PLI, definitive loss and 
     assert inbox.losses.capacity == 1 && inbox.needs_idr
 }
 
-test "0035 AC-3 a protected reverse PLI targeting the viewer cannot request a keyframe" {
+test "0035 AC-3 0036 AC-3 protected reverse NACK and PLI targeting the viewer cannot request a keyframe" {
     provide { Rtc } {
         let r = create_receiver(ipv4("127.0.0.1")?)?
         defer release_receiver(move r)
@@ -218,10 +218,14 @@ test "0035 AC-3 a protected reverse PLI targeting the viewer cannot request a ke
         let pli = picture_loss(r.session.ssrc)
         pli.put_u32_be(4, s.ssrc)
         compound.push_bytes(pli)
+        let nack = loss_report(r.session.ssrc, 100, 15)
+        nack.put_u32_be(4, s.ssrc)
+        compound.push_bytes(nack)
         assert deliver_sample(mut r, s, seal_feedback(s, compound)?)? == 0
         assert r.session.reception.lsr == 0xba987654
         assert stats(r.session)?.pli_count == 0 && r.session.last_keyframe_request.is_none()
         assert r.session.last_impairment_ns.is_none()
+        assert stats(r.session)?.nack_count == 0 && r.session.rtx.requested.is_empty()
     }
 }
 
@@ -265,5 +269,65 @@ test "0035 AC-1 receiver poll answers a live SR and the sender accepts the secon
         assert poll(mut s, 25)?.is_none()
         assert stats(s)?.rr_received == 2 && s.rr_rtt_ms.is_some()
         assert r.session.reception.prior_expected == 4 && r.session.reception.prior_received == 2
+    }
+}
+
+test "0036 AC-3 one authenticated compound packs several holes across wrap and never repeats a sent request" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        let now = Rtc.elapsed_ms()
+        for seq in [65533u16, 1, 16, 18] {
+            assemble_video(mut r.session.frames, seq, 10, seq == 18, [0x65u8, 1], now)
+        }
+        assert receiver_video_stats(mut r).initial_loss == 18
+        send_receiver_feedback(mut r.session, s.ssrc, 1)?
+        let packet = read_datagram(s, r.session)?
+        assert Rtc.control(s.transport, mut packet) == 48
+        assert std.bytes.load_u32_be(packet, 0) == 0x80c90001
+        assert std.bytes.load_u32_be(packet, 8) == 0x81ca0004
+        assert std.bytes.load_u32_be(packet, 28) == 0x81cd0004
+        assert std.bytes.load_u32_be(packet, 32) == r.session.ssrc
+        assert std.bytes.load_u32_be(packet, 36) == s.ssrc
+        assert std.bytes.load_u16_be(packet, 40) == 65534 && std.bytes.load_u16_be(packet, 42) == 0xfffb
+        assert std.bytes.load_u16_be(packet, 44) == 15 && std.bytes.load_u16_be(packet, 46) == 2
+        assert !control_feedback(mut s, packet.view_of()[..48], 0, 0)
+        assert s.rtx.requested.len() == 18 && s.rtx.requested.contains(0) && s.rtx.requested.contains(17)
+        assert !s.rtx.requested.contains(1) && !s.rtx.requested.contains(16)
+        for _ in 0..3 { assert poll_receiver(mut r, 0)?.is_none() }
+        let peer = Endpoint {}
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+    }
+}
+
+test "0036 AC-4 missing history triggers a keyframe and a late repair cannot restart the damaged picture" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert deliver_sample(mut r, s, protected_fragment(s, 10, 0x85, 1)?)? == 1
+        assert poll(mut s, 25)?.is_none()
+        assert deliver_sample(mut r, s, protected_fragment(s, 12, 0x45, 3)?)? == 2
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert stats(s)?.nack_count == 1 && stats(s)?.rtx_packets_sent == 0 && stats(s)?.pli_count == 0
+        assert receiver_video_stats(mut r).residual_loss == 0
+        let .Some(part) = r.session.frames.pending else { assert false; return }
+        expire_frames(mut r.session.frames, part.started + 500)
+        assert poll_receiver(mut r, 0)?.is_none()
+        let _ = read_feedback(s, r.session, 0, true)?
+        assert deliver_sample(mut r, s, protected_repair(s, 1, 11, s.rtx_ssrc)?)? == 2
+        assert deliver_sample(mut r, s, protected_fragment(s, 11, 5, 2)?)? == 3
+        assert take_receiver_frame(mut r).is_none()
+        let losses = receiver_video_stats(mut r)
+        assert losses.initial_loss == 1 && losses.rtx_recovered == 0 && losses.residual_loss == 1
+        assert losses.expired == 1 && r.session.frames.gaps.is_empty()
+        assert deliver_sample(mut r, s, protected_sample(s, 13, s.ssrc, 224)?)? == 4
+        assert take_receiver_frame(mut r) is .Some(frame) && frame.keyframe && frame.timestamp_90khz == 90000
+        assert !r.session.frames.needs_idr && receiver_phase(r) == .Connected
     }
 }

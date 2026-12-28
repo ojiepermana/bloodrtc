@@ -342,10 +342,10 @@
     "semantic_hash": "b611f750f3ac2ee4d2e8ad910b2bd1e5"
   },
   "README.md": {
-    "mtime": 1798440778.8379288,
-    "seen": 1798442744.525949,
-    "ast_hash": "7aadd0d6d86e11414ebb89ac6e17c4f3",
-    "semantic_hash": "7aadd0d6d86e11414ebb89ac6e17c4f3"
+    "mtime": 1798442982.6470592,
+    "seen": 1798444782.9176772,
+    "ast_hash": "b31ded2bad2ace4765c710d1bd0ff9d6",
+    "semantic_hash": "b31ded2bad2ace4765c710d1bd0ff9d6"
   },
   "THIRD_PARTY_LICENSES.md": {
     "mtime": 1798288064.3612556,
@@ -588,10 +588,10 @@
     "semantic_hash": "eae21596e62057d036c17aefaab70c8a"
   },
   "docs/scope/index.md": {
-    "mtime": 1798442674.7284536,
-    "seen": 1798442744.525951,
-    "ast_hash": "431c5abd04638599e7c1dc067b03aa0b",
-    "semantic_hash": "431c5abd04638599e7c1dc067b03aa0b"
+    "mtime": 1798444732.7273812,
+    "seen": 1798444782.917679,
+    "ast_hash": "7dd0b9c0ebbbd9759eb4742373847fa6",
+    "semantic_hash": "7dd0b9c0ebbbd9759eb4742373847fa6"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -744,10 +744,10 @@
     "semantic_hash": "a2a6475b040cb8ff0115a24758714f19"
   },
   "docs/specs/index.md": {
-    "mtime": 1798442674.7309463,
-    "seen": 1798442744.525952,
-    "ast_hash": "fcbd354082577b183c79b6e7a76c483d",
-    "semantic_hash": "fcbd354082577b183c79b6e7a76c483d"
+    "mtime": 1798444732.729613,
+    "seen": 1798444782.91768,
+    "ast_hash": "89fce0c645f20d5734bf0a6ea3c07c5f",
+    "semantic_hash": "89fce0c645f20d5734bf0a6ea3c07c5f"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -924,10 +924,10 @@
     "semantic_hash": "c714035dc2e4e2093f0b06cb4bae8b07"
   },
   "CHANGELOG.md": {
-    "mtime": 1798440778.8375814,
-    "seen": 1798442744.525949,
-    "ast_hash": "d99c48c64577ffb8bcde5e3877c95a6e",
-    "semantic_hash": "d99c48c64577ffb8bcde5e3877c95a6e"
+    "mtime": 1798442982.646628,
+    "seen": 1798444782.9176772,
+    "ast_hash": "3d4b5ceb754a9d1e586481808621a7c7",
+    "semantic_hash": "3d4b5ceb754a9d1e586481808621a7c7"
   },
   "docs/scope/0005-identitas-peer-dan-proteksi-transport/bugs/BUG-001.md": {
     "mtime": 1798347212.0253694,
@@ -978,10 +978,10 @@
     "semantic_hash": "1bb82ae80a7a5c55c4f3d53c300ef5ea"
   },
   "scripts/session-test.sh": {
-    "mtime": 1798442174.4432707,
-    "seen": 1798442744.5259478,
-    "ast_hash": "de39fb985e35218436463ae74b3486dc",
-    "semantic_hash": "de39fb985e35218436463ae74b3486dc"
+    "mtime": 1798443383.1971667,
+    "seen": 1798444782.9176772,
+    "ast_hash": "3898b7545808ab8e8d00962b6d6777bb",
+    "semantic_hash": "3898b7545808ab8e8d00962b6d6777bb"
   },
   "docs/scope/0006-penutupan-dan-kegagalan-sesi/bugs/BUG-001.md": {
     "mtime": 1798354899.9731603,
@@ -1890,10 +1890,10 @@
     "semantic_hash": "33b17a8dc612409e21905af3ee5a58b7"
   },
   "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md": {
-    "mtime": 1798419915.107756,
-    "seen": 1798420161.0878432,
-    "ast_hash": "9b2a6ca519122435f49465be70cd5d5e",
-    "semantic_hash": "9b2a6ca519122435f49465be70cd5d5e"
+    "mtime": 1798444732.73147,
+    "seen": 1798444782.9176772,
+    "ast_hash": "df739a42ed3fb02d43ca283f5757dbfb",
+    "semantic_hash": "df739a42ed3fb02d43ca283f5757dbfb"
   },
   "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md": {
     "mtime": 1798419915.1078274,
@@ -1992,10 +1992,10 @@
     "semantic_hash": "3c4f2891317ae29071d015125195bef9"
   },
   "packages/rtc/media.blood": {
-    "mtime": 1798442174.442764,
-    "seen": 1798442744.52594,
-    "ast_hash": "57ae5b6e66322e1ddf3694be8961dc08",
-    "semantic_hash": "57ae5b6e66322e1ddf3694be8961dc08"
+    "mtime": 1798443038.7112486,
+    "seen": 1798444782.917666,
+    "ast_hash": "6f8f4d41103083a118f9bc3f455e30ab",
+    "semantic_hash": "6f8f4d41103083a118f9bc3f455e30ab"
   },
   "packages/rtc/media_clock_tests.blood": {
     "mtime": 1798381606.5386863,
@@ -2088,10 +2088,10 @@
     "semantic_hash": "93ab11e73edf97f6e57ad053a11b7561"
   },
   "packages/rtc/sdp_answer.blood": {
-    "mtime": 1798380179.589473,
-    "seen": 1798426628.7494578,
-    "ast_hash": "882a1e18ffbd9ff6995b8acd50050df8",
-    "semantic_hash": "882a1e18ffbd9ff6995b8acd50050df8"
+    "mtime": 1798443038.7103758,
+    "seen": 1798444782.917675,
+    "ast_hash": "d926e2e12d413e1099e570dff2389751",
+    "semantic_hash": "d926e2e12d413e1099e570dff2389751"
   },
   "packages/rtc/sdp_media.blood": {
     "mtime": 1798381606.536119,
@@ -2106,10 +2106,10 @@
     "semantic_hash": "d16fc9e2bfdde431721a0cb168bd8d94"
   },
   "packages/rtc/session.blood": {
-    "mtime": 1798440908.3738248,
-    "seen": 1798442744.5259478,
-    "ast_hash": "cd7be41980d880050ead6a2b237f0d53",
-    "semantic_hash": "cd7be41980d880050ead6a2b237f0d53"
+    "mtime": 1798443038.7111049,
+    "seen": 1798444782.917675,
+    "ast_hash": "f3de77bfe077572f9c4e06f8c157141d",
+    "semantic_hash": "f3de77bfe077572f9c4e06f8c157141d"
   },
   "packages/rtc/session_tests.blood": {
     "mtime": 1798381606.5408902,
@@ -2118,10 +2118,10 @@
     "semantic_hash": "6961dfa61794f0cbce0baf20737ba6b6"
   },
   "packages/rtc/transport.blood": {
-    "mtime": 1798429607.880249,
-    "seen": 1798431500.396915,
-    "ast_hash": "d6a7d10ac348c4e394c25e3cd8b31291",
-    "semantic_hash": "d6a7d10ac348c4e394c25e3cd8b31291"
+    "mtime": 1798443038.7108536,
+    "seen": 1798444782.917676,
+    "ast_hash": "29def6c3dffc950a8410046890d1dac0",
+    "semantic_hash": "29def6c3dffc950a8410046890d1dac0"
   },
   "packages/rtc/transport_tests.blood": {
     "mtime": 1798381739.681675,
@@ -2166,10 +2166,10 @@
     "semantic_hash": "4037445bd967e3464e1256c5a233d618"
   },
   "packages/rtc/native/transport.c": {
-    "mtime": 1798427873.6109407,
-    "seen": 1798429300.027854,
-    "ast_hash": "346a02733da0f1912b014a361cc277f5",
-    "semantic_hash": "346a02733da0f1912b014a361cc277f5"
+    "mtime": 1798443038.7116528,
+    "seen": 1798444782.917676,
+    "ast_hash": "ae702a92c9a5c2e0b20ec635f4632d54",
+    "semantic_hash": "ae702a92c9a5c2e0b20ec635f4632d54"
   },
   "packages/rtc/scripts/prepare-rtc.sh": {
     "mtime": 1798425720.3250587,
@@ -2184,10 +2184,10 @@
     "semantic_hash": "fb8a95754c51f5241074fd2be4072b9c"
   },
   "packages/rtc/scripts/transport_test.c": {
-    "mtime": 1798428098.3365145,
-    "seen": 1798429300.0278552,
-    "ast_hash": "097789e78f725e5f1c5be12646cf5f66",
-    "semantic_hash": "097789e78f725e5f1c5be12646cf5f66"
+    "mtime": 1798443643.3334992,
+    "seen": 1798444782.917676,
+    "ast_hash": "d3cc336437d2c3a89893bad4566feaf9",
+    "semantic_hash": "d3cc336437d2c3a89893bad4566feaf9"
   },
   "scripts/measure-build.mjs": {
     "mtime": 1798425778.7573104,
@@ -2250,22 +2250,22 @@
     "semantic_hash": "fd268a0938c9b3c36714c94a3d9ca146"
   },
   "packages/rtc/README.md": {
-    "mtime": 1798441224.7832026,
-    "seen": 1798442744.525952,
-    "ast_hash": "b5dda179a878ab0ff06dd5421ba08e9a",
-    "semantic_hash": "b5dda179a878ab0ff06dd5421ba08e9a"
+    "mtime": 1798443452.422835,
+    "seen": 1798444782.91768,
+    "ast_hash": "91f25545e4eccbb1064b3b7de072b7fa",
+    "semantic_hash": "91f25545e4eccbb1064b3b7de072b7fa"
   },
   "packages/rtc/receiver.blood": {
-    "mtime": 1798441683.6191974,
-    "seen": 1798442744.525941,
-    "ast_hash": "07ab63480ae36c9ddc2d34d5bfeb98be",
-    "semantic_hash": "07ab63480ae36c9ddc2d34d5bfeb98be"
+    "mtime": 1798443563.9923484,
+    "seen": 1798444782.9176672,
+    "ast_hash": "8abf144de19a8f77695b63af7b5731d6",
+    "semantic_hash": "8abf144de19a8f77695b63af7b5731d6"
   },
   "packages/rtc/receiver_tests.blood": {
-    "mtime": 1798441025.6885448,
-    "seen": 1798442744.5259469,
-    "ast_hash": "2e9b0366b346ce7ba57a4dd09415982a",
-    "semantic_hash": "2e9b0366b346ce7ba57a4dd09415982a"
+    "mtime": 1798443470.382956,
+    "seen": 1798444782.917669,
+    "ast_hash": "e38ed1ba3a71c711dfada67f2496439f",
+    "semantic_hash": "e38ed1ba3a71c711dfada67f2496439f"
   },
   "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver/development-report.md": {
     "mtime": 1798427163.7260861,
@@ -2298,10 +2298,10 @@
     "semantic_hash": "646b5d3f59ae59d354408f95e2732a0b"
   },
   "packages/rtc/receiver_transport_tests.blood": {
-    "mtime": 1798441224.7829294,
-    "seen": 1798442744.5259469,
-    "ast_hash": "1c6f8b70af62e9c4685fb1e95dad4f82",
-    "semantic_hash": "1c6f8b70af62e9c4685fb1e95dad4f82"
+    "mtime": 1798443624.0731752,
+    "seen": 1798444782.917669,
+    "ast_hash": "5ca1f7452dba57b645a6dbdb75c3d60e",
+    "semantic_hash": "5ca1f7452dba57b645a6dbdb75c3d60e"
   },
   "scripts/receiver-test.sh": {
     "mtime": 1798441025.6889665,
@@ -2418,16 +2418,16 @@
     "semantic_hash": "f6a90fea3d77ef98c4530550e85ab285"
   },
   "packages/rtc/receiver_video.blood": {
-    "mtime": 1798440908.374237,
-    "seen": 1798442744.5259469,
-    "ast_hash": "7d5ef6c3d6bfc96f9af1b7c6131efa38",
-    "semantic_hash": "7d5ef6c3d6bfc96f9af1b7c6131efa38"
+    "mtime": 1798443563.9921348,
+    "seen": 1798444782.9176698,
+    "ast_hash": "2a8309366389010876a319801adf08a1",
+    "semantic_hash": "2a8309366389010876a319801adf08a1"
   },
   "packages/rtc/receiver_video_tests.blood": {
-    "mtime": 1798439777.5401454,
-    "seen": 1798440485.903651,
-    "ast_hash": "bc455c55f6759f9e388f3a112e367a41",
-    "semantic_hash": "bc455c55f6759f9e388f3a112e367a41"
+    "mtime": 1798444299.010327,
+    "seen": 1798444782.917674,
+    "ast_hash": "01f1c6530017c2ae71420dbc9e39692f",
+    "semantic_hash": "01f1c6530017c2ae71420dbc9e39692f"
   },
   "docs/scope/0031-frame-h264-dari-paket-srtp/bugs/BUG-001.md": {
     "mtime": 1798432400.736278,
@@ -2634,16 +2634,16 @@
     "semantic_hash": "efb8e48ec0b5c7fcfe76e4eb1c2a29e6"
   },
   "packages/rtc/receiver_feedback.blood": {
-    "mtime": 1798441502.8102481,
-    "seen": 1798442744.525941,
-    "ast_hash": "a6f30b81d68fead5e03963c55bac9b50",
-    "semantic_hash": "a6f30b81d68fead5e03963c55bac9b50"
+    "mtime": 1798443143.1084175,
+    "seen": 1798444782.917668,
+    "ast_hash": "ba0e7fdd7a1b57f43eb6fa7b24e52b52",
+    "semantic_hash": "ba0e7fdd7a1b57f43eb6fa7b24e52b52"
   },
   "packages/rtc/receiver_feedback_tests.blood": {
-    "mtime": 1798442129.4003885,
-    "seen": 1798442744.5259461,
-    "ast_hash": "ecfd0be875eedc1079124508d3ed29ba",
-    "semantic_hash": "ecfd0be875eedc1079124508d3ed29ba"
+    "mtime": 1798443296.4609468,
+    "seen": 1798444782.917668,
+    "ast_hash": "11f623415dca9ba77b62e23e34d59dc3",
+    "semantic_hash": "11f623415dca9ba77b62e23e34d59dc3"
   },
   "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar/development-report.md": {
     "mtime": 1798442287.2661865,
@@ -2674,5 +2674,35 @@
     "seen": 1798442744.525951,
     "ast_hash": "0bf4cf633abc8b97afabd4ee02562d88",
     "semantic_hash": "0bf4cf633abc8b97afabd4ee02562d88"
+  },
+  "docs/scope/0036-pemulihan-paket-nack-dan-rtx/development-report.md": {
+    "mtime": 1798444327.5392394,
+    "seen": 1798444782.917678,
+    "ast_hash": "431a22800b6f51199d4b84a6f921adb3",
+    "semantic_hash": "431a22800b6f51199d4b84a6f921adb3"
+  },
+  "docs/scope/0036-pemulihan-paket-nack-dan-rtx/final-report.md": {
+    "mtime": 1798444726.5177846,
+    "seen": 1798444782.917678,
+    "ast_hash": "7eda3420074f5e23fa2906b2aae7b5a2",
+    "semantic_hash": "7eda3420074f5e23fa2906b2aae7b5a2"
+  },
+  "docs/scope/0036-pemulihan-paket-nack-dan-rtx/review-report.md": {
+    "mtime": 1798444414.0281062,
+    "seen": 1798444782.917678,
+    "ast_hash": "ec51796e130c6b521f8ab168d63ce0ef",
+    "semantic_hash": "ec51796e130c6b521f8ab168d63ce0ef"
+  },
+  "docs/scope/0036-pemulihan-paket-nack-dan-rtx/test-report.md": {
+    "mtime": 1798444694.9553568,
+    "seen": 1798444782.917679,
+    "ast_hash": "a9da0ee4d4f4d153b68996b04e805312",
+    "semantic_hash": "a9da0ee4d4f4d153b68996b04e805312"
+  },
+  "docs/specs/0036-pemulihan-paket-nack-dan-rtx.md": {
+    "mtime": 1798444726.5237606,
+    "seen": 1798444782.917679,
+    "ast_hash": "7b2935d5cc3bd3098f076b615dcb2ce0",
+    "semantic_hash": "7b2935d5cc3bd3098f076b615dcb2ce0"
   }
 }

@@ -271,6 +271,33 @@ cat >> session_tests.blood <<'BLOOD'
 
 priv fn unexpected_event(_event: Event) { assert false }
 
+test "0036 fixture AC-4 a blocked NACK retries once on idle poll and keeps the original expiry" {
+    provide { Rtc, Fixture } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert deliver_sample(mut r, s, protected_fragment(s, 1, 0x85, 10)?)? == 1
+        assert poll(mut s, 25)?.is_none()
+        let .Some(part) = r.session.frames.pending else { assert false; return }
+        let started = part.started
+        Fixture.fault(10)
+        assert deliver_sample(mut r, s, protected_fragment(s, 3, 0x45, 30)?)? == 2
+        assert !r.session.frames.gaps[0].requested
+        let peer = Endpoint {}
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+        assert poll_receiver(mut r, 0)?.is_none()
+        assert r.session.frames.gaps[0].requested
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert stats(s)?.nack_count == 1 && s.rtx.requested == [2u16]
+        assert poll_receiver(mut r, 0)?.is_none()
+        assert Rtc.recv(s.transport, mut s.incoming, mut peer, 0) == 0
+        expire_frames(mut r.session.frames, started + 500)
+        assert r.session.frames.gaps.is_empty() && receiver_video_stats(mut r).residual_loss == 1
+    }
+}
+
 test "0035 fixture AC-1 AC-3 a blocked RR and PLI retry once on idle poll with the same interval" {
     provide { Rtc, Fixture } {
         let r = create_receiver(ipv4("127.0.0.1")?)?

@@ -12,6 +12,11 @@ priv fn start_loopback(mut r: Receiver, mut s: Session) needs { Rtc } fails { Rt
 priv fn connect_loopback(mut r: Receiver, mut s: Session, queued_datagrams: u64 = 0)
     needs { Rtc } fails { RtcError } {
     start_loopback(mut r, mut s)?
+    complete_loopback(mut r, mut s, queued_datagrams)?
+}
+
+priv fn complete_loopback(mut r: Receiver, mut s: Session, queued_datagrams: u64 = 0)
+    needs { Rtc } fails { RtcError } {
     let sender = false
     let viewer = false
     // A poll can return immediately for unrelated UDP traffic. Allow time
@@ -212,8 +217,13 @@ test "0029 AC-3 only authenticated negotiated SRTP survives poll and RTCP cannot
         assert deliver_sample(mut r, s, protected_sample(s, 3, s.ssrc, 96)?)? == 2
         // Re-inject the production RR and its replay through the sender poll.
         let report = read_datagram(s, r.session)?
+        let nack = read_datagram(s, r.session)?
         assert deliver_report(mut s, r.session, report)? == 1
         assert deliver_report(mut s, r.session, report)? == 1
+        // Sequence 2 was rejected. The ensuing NACK reaches an empty history.
+        assert Rtc.send(r.session.transport, loopback_peer(s), nack) == 1
+        assert poll(mut s, 25)? is .Some(.RequestKeyframe)
+        assert stats(s)?.nack_count == 1 && s.rtx.requested == [2u16]
     }
 }
 

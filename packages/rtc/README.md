@@ -41,7 +41,11 @@ Sesudah autentikasi, Receiver dapat menunggu celah hingga 500 ms. Antrean memuat
 
 `receiver_video_stats(mut viewer)` membaca `ReceiverVideoStats` tanpa mengambil gambar. `queued_packets`, `queued_bytes` dan `queued_timestamps` mengukur isi antrean. `assembling` menandai rakitan aktif dan `ready` berisi waktu RTP hasil lengkap yang tersedia. Penghitung per gambar membedakan tenggat (`expired`), kapasitas (`capacity`), penggantian hasil (`replaced`), isi rusak (`invalid`) dan gambar terputus (`incomplete`). Sesi baru dimulai dengan antrean kosong dan semua penghitung nol.
 
-Profil kanonis H.264 PT 96 menyepakati `nack pli` pada kedua sisi. Gunakan versi Host dan Viewer yang sama. Poll mengirim Receiver Report melalui SRTCP sesudah paket RTP pertama dan setiap 500 ms bila ada paket baru. Laporan menyertakan kehilangan, urutan tertinggi, jitter 90 kHz dan waktu sejak Sender Report terakhir dari sumber video.
+Viewer menawarkan H.264 PT 96 dengan Generic NACK, PLI dan RTX PT 97 (`apt=96`). Jawaban dengan RTX harus memasangkan dua SSRC berbeda dan bukan nol melalui FID. Viewer juga menerima jawaban kanonis 0035 dengan PLI saja.
+
+Jika RTX disepakati, poll meminta tiap nomor hilang yang masih berguna sekali melalui NACK dalam paket gabungan RR dan SDES. Kiriman yang tertunda dicoba lagi selama celah masih aktif. Paket asli yang menyusul dan RTX berbagi antrean dan tenggat 500 ms. Salinan pertama yang sah mengisi celah. `initial_loss` menghitung nomor paket yang sempat hilang, `rtx_recovered` menghitung nomor yang diisi RTX dan `residual_loss` menghitung nomor yang tetap hilang saat dilewati. Selama masih menunggu, celah aktif belum masuk `residual_loss`.
+
+Poll mengirim Receiver Report melalui SRTCP sesudah paket RTP asli pertama dan setiap 500 ms bila ada paket asli baru. Laporan menyertakan kehilangan, urutan tertinggi, jitter 90 kHz dan waktu sejak Sender Report terakhir dari sumber video. Paket RTX tidak mengubah perhitungan ini.
 
 Jika perakitan gagal, kapasitas terlampaui atau antrean paket melewati tenggat, poll meminta IDR lewat PLI dan mengulang paling cepat setiap 500 ms sampai IDR utuh yang lebih baru selesai dirakit. Celah yang masih bisa diurutkan serta hasil lengkap yang terganti atau kedaluwarsa saat menunggu decoder tidak memicu PLI. Pengirim dapat merespons peristiwa `RequestKeyframe` dengan IDR berikutnya.
 

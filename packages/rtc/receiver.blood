@@ -14,30 +14,32 @@ pub struct ReceiverExchange {
     priv response: str
 }
 
-priv fn receiver_video() -> Video {
-    Video { enabled: true, fb_nack_pli: true, mid: "v", pt: 96, profile_level_id: .Some("42e01f"),
+priv fn receiver_video(repair: bool) -> Video {
+    Video { enabled: true, fb_nack_pli: true, fb_nack: repair, rtx_pt: if repair { .Some(97) } else { .None },
+        mid: "v", pt: 96, profile_level_id: .Some("42e01f"),
         fmtp: "packetization-mode=1;profile-level-id=42e01f" }
 }
 
 // Canonical two-section profile for the Blood pair. Only the sender has
 // an SSRC. Reconstructing the whole answer also checks c= and duplicates
 // that the more permissive browser offer parser intentionally ignores.
-priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source: Option<u32>) -> str {
+priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source: Option<u32>, repair: Option<u32>) -> str {
     let sending = source.is_some()
     let version = if sending { 2u64 } else { 1u64 }
     let role = if sending { "passive" } else { "actpass" }
-    let direction = if sending { "sendonly" } else { "recvonly" }
-    let video = receiver_video()
+    let video = receiver_video(!sending || repair.is_some())
     let text = "v=0\r\no=- $origin $version IN IP4 $ip\r\ns=-\r\nt=0 0\r\na=group:BUNDLE v d\r\n"
     if sending { text.push("a=msid-semantic: WMS bloodrtc\r\n") }
     let security = "a=ice-ufrag:${identity.ufrag}\r\na=ice-pwd:${identity.password}\r\na=fingerprint:sha-256 ${fingerprint(identity.digest)}\r\na=setup:$role\r\n"
-    text.push("m=video $port UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 $ip\r\na=mid:v\r\n$security")
+    text.push("m=video $port UDP/TLS/RTP/SAVPF 96")
+    if video.fb_nack { text.push(" 97") }
+    text.push("\r\nc=IN IP4 $ip\r\na=mid:v\r\n$security")
     text.push("a=candidate:1 1 udp 2122260223 $ip $port typ host\r\na=end-of-candidates\r\n")
-    text.push("a=$direction\r\na=rtcp-mux\r\na=rtpmap:96 H264/90000\r\na=fmtp:96 ${video.fmtp}\r\n")
-    text.push("a=rtcp-fb:96 nack pli\r\n")
     if source is .Some(ssrc) {
-        text.push("a=msid:bloodrtc video\r\n")
-        source_lines(mut text, ssrc, "video")
+        video_lines(mut text, video, ssrc, repair ?? 0)
+    } else {
+        text.push("a=recvonly\r\na=rtcp-mux\r\na=rtpmap:96 H264/90000\r\na=fmtp:96 ${video.fmtp}\r\n")
+        text.push("a=rtcp-fb:96 nack\r\na=rtcp-fb:96 nack pli\r\na=rtpmap:97 rtx/90000\r\na=fmtp:97 apt=96\r\n")
     }
     text.push("m=application $port UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 $ip\r\na=mid:d\r\n$security")
     text.push("a=sctp-port:5000\r\na=max-message-size:262144\r\n")
@@ -49,7 +51,7 @@ pub fn create_receiver(ip: IpAddress) -> Receiver needs { Rtc } fails { RtcError
     let address = address_text(ip)?
     let s = create(Config {}, .None)?
     s.input = .Idle
-    let offer = receiver_sdp(s.origin, address, s.port, s.local, .None)
+    let offer = receiver_sdp(s.origin, address, s.port, s.local, .None, .None)
     Receiver { session: move s, offer }
 }
 
@@ -74,7 +76,7 @@ pub fn import_receiver_exchange(request: str, response: str) -> ReceiverExchange
 
 pub fn receiver_answer(exchange: ReceiverExchange) -> str { exchange.response.clone() }
 
-priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint, u32) needs { Rtc } fails { RtcError } {
+priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint, u32, Option<u32>) needs { Rtc } fails { RtcError } {
     let parts = parse_sections(text)?
     if parts.len() != 3 || parts[1].port == 0 { fail .IncompatibleOffer }
     let (remote, _) = credentials(parts[0], parts[1], 0)?
@@ -84,27 +86,36 @@ priv fn validate_receiver_answer(text: str) -> (Identity, Endpoint, u32) needs {
     if fields.len() != 6 { fail .IncompatibleOffer }
     let origin = sdp_number(fields[1]) ?? 0
     let ip = ipv4(fields[5])?
-    let ssrc = 0u64
+    let primary = 0u64
+    let repair: Option<u32> = .None
     for line in parts[1].lines {
-        if line.starts_with("a=ssrc:") {
+        if line.starts_with("a=ssrc-group:FID ") {
+            let pair = line.split(" ")
+            if pair.len() != 3 { fail .IncompatibleOffer }
+            let second = sdp_number(pair[2]) ?? 0
+            if second == 0 || second > 4294967295 { fail .IncompatibleOffer }
+            repair = .Some(second.to_u32())
+        } else if line.starts_with("a=ssrc:") {
             let end = line.find_from(" ", 7) ?? line.len()
-            ssrc = sdp_number(line[7..end]) ?? 0
+            primary = sdp_number(line[7..end]) ?? 0
             break
         }
     }
-    if origin == 0 || origin > 0x7fffffffffffffff || ssrc == 0 || ssrc > 4294967295 { fail .IncompatibleOffer }
+    if origin == 0 || origin > 0x7fffffffffffffff || primary == 0 || primary > 4294967295 ||
+        repair == .Some(primary.to_u32()) { fail .IncompatibleOffer }
     let port = parts[1].port
-    if text != receiver_sdp(origin, fields[5], port, remote, .Some(ssrc.to_u32())) { fail .IncompatibleOffer }
-    (remote, Endpoint { ip, port }, ssrc.to_u32())
+    if text != receiver_sdp(origin, fields[5], port, remote, .Some(primary.to_u32()), repair) { fail .IncompatibleOffer }
+    (remote, Endpoint { ip, port }, primary.to_u32(), repair)
 }
 
 pub fn apply_receiver_answer(mut r: Receiver, exchange: ReceiverExchange, text: str) -> Negotiated needs { Rtc } fails { RtcError } {
     live(r.session)?
     if r.applied { fail .WrongState }
     if exchange.request != r.offer || exchange.response != text { fail .IncompatibleOffer }
-    let (remote, peer, source) = validate_receiver_answer(text)?
-    let result = Negotiated { video: receiver_video(), has_application: true, peer_max_message_size: .Some(262144) }
+    let (remote, peer, source, repair) = validate_receiver_answer(text)?
+    let result = Negotiated { video: receiver_video(repair.is_some()), has_application: true, peer_max_message_size: .Some(262144) }
     r.session.receiver_ssrc = .Some(source)
+    r.session.receiver_rtx_ssrc = repair
     r.session.remote = remote
     r.session.ice.candidates = [peer]
     r.session.client = 1
@@ -183,9 +194,11 @@ pub fn close_receiver(mut r: Receiver) -> CloseResult needs { Rtc } {
 // The fixed profile has neither CSRCs nor header extensions. A packet
 // becomes visible to the receiver only after the provider accepts it.
 priv fn receive_video(mut s: Session, n: u64, source: u32) needs { Rtc } {
-    if n < 22 || (s.incoming[0] & 0xdf) != 0x80 ||
-        (s.incoming[1] & 0x7f) != s.negotiated.video.pt ||
-        std.bytes.load_u32_be(s.incoming, 8) != source { return }
+    if n < 22 || (s.incoming[0] & 0xdf) != 0x80 { return }
+    let pt = s.incoming[1] & 0x7f
+    let sender = std.bytes.load_u32_be(s.incoming, 8)
+    let repair = s.receiver_rtx_ssrc == .Some(sender) && s.negotiated.video.rtx_pt == .Some(pt)
+    if !repair && (sender != source || pt != s.negotiated.video.pt) { return }
     let len = Rtc.unprotect(s.transport, mut s.incoming.slice_mut(0, n))
     if len < 12 { return }
     let end = len.to_u64()
@@ -195,11 +208,19 @@ priv fn receive_video(mut s: Session, n: u64, source: u32) needs { Rtc } {
     }
     let sequence = std.bytes.load_u16_be(s.incoming, 2)
     let timestamp = std.bytes.load_u32_be(s.incoming, 4)
+    let marker = (s.incoming[1] & 128) != 0
+    let now = Rtc.elapsed_ms()
+    if repair {
+        if end < 16 { return }
+        let original = std.bytes.load_u16_be(s.incoming, 12)
+        assemble_video(mut s.frames, original, timestamp, marker, s.incoming.view_of()[14..end], now, true)
+        return
+    }
     if end > 12 {
         s.video_received += 1
         record_reception(mut s.reception, sequence, timestamp, Rtc.now_us())
     }
     // Authenticated malformed padding poisons this timestamp like an empty NAL.
     let packet = s.incoming.view_of()[..end]
-    assemble_video(mut s.frames, sequence, timestamp, (packet[1] & 128) != 0, packet[12..], Rtc.elapsed_ms())
+    assemble_video(mut s.frames, sequence, timestamp, marker, packet[12..], now)
 }

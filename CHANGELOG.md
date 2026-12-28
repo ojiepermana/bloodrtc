@@ -6,6 +6,8 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 ### Added
 
+- [Pemulihan paket di macOS](docs/specs/0036-pemulihan-paket-nack-dan-rtx.md) memungkinkan Receiver Blood meminta paket H.264 yang hilang lewat NACK. Jika kedua sisi menyepakati RTX, pengirim dapat memperbaiki gambar dari riwayatnya sebelum tenggat.
+
 - [Receiver Blood di macOS](docs/specs/0035-laporan-rtcp-dan-pemulihan-gambar.md) mengirim Receiver Report melalui SRTCP dan meminta keyframe saat kehilangan gambar. Perbarui Host dan Viewer bersama karena profil SDP pasangan Blood kini mensyaratkan PLI.
 
 - [Receiver](packages/rtc/README.md) menunggu hingga 500 ms untuk melengkapi gambar H.264 ketika paket datang tidak berurutan. Aplikasi dapat memeriksa jumlah gambar yang dibuang karena kedaluwarsa, kapasitas penuh atau penggantian oleh gambar baru.

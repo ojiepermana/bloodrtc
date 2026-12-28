@@ -189,6 +189,8 @@ Baca `stats(session)?.target_bitrate_bps` untuk target terbaru. `available_outgo
 
 ## Memulihkan paket video dengan RTX
 
+Pada pasangan Blood di macOS, terus panggil `poll_receiver` selama menunggu gambar. [Receiver](docs/specs/0036-pemulihan-paket-nack-dan-rtx.md) menawarkan RTX PT 97 untuk H.264 PT 96. Setelah melihat celah, penerima dapat meminta paket itu satu kali dalam jendela pengurutan. Salinan pertama yang sesuai mengisi celah. Batas tunggu gambar tetap 500 ms. Jawaban profil lama dengan PLI saja tetap dapat dipakai.
+
 Jika peer menawarkan NACK umum dan `rtx/90000` dengan `apt` yang menunjuk PT video terpilih, jawaban SDP memasangkan kedua SSRC melalui `FID`. Terus panggil `poll` atau `poll_with`. Sesi menangani NACK untuk SSRC video asli dan mengirim ulang muatan melalui SRTP. Peer membaca nomor urut asli dari dua byte pertama muatan RTX.
 
 Riwayat memuat hingga 2.048 paket yang berhasil dikirim. Jika entri sudah tertimpa atau umurnya melewati 2.000 ms, aplikasi dapat menerima `RequestKeyframe` dengan jeda yang sama seperti PLI dan FIR. Permintaan berulang yang terlalu cepat dan anggaran yang habis tidak memicu keyframe. Tanpa RTX, PLI dan FIR tetap tersedia jika disepakati.

@@ -17,7 +17,7 @@ priv struct Picture {
     overflow: bool = false
 }
 
-/// Current receiver storage and cumulative picture losses in this session.
+/// Current receiver storage and cumulative picture and packet losses in this session.
 @derive(Copy)
 pub struct ReceiverVideoStats {
     queued_packets: u64 = 0
@@ -30,6 +30,15 @@ pub struct ReceiverVideoStats {
     replaced: u64 = 0
     invalid: u64 = 0
     incomplete: u64 = 0
+    // Packet counts, separate from picture losses and primary RTP reports.
+    initial_loss: u64 = 0
+    rtx_recovered: u64 = 0
+    residual_loss: u64 = 0
+}
+
+priv struct VideoGap {
+    sequence: u16
+    requested: bool = false
 }
 
 priv struct WaitingPacket {
@@ -46,6 +55,9 @@ priv struct FrameInbox {
     sequence: Option<u16> = .None
     timestamp: Option<u32> = .None
     waiting: Vec<WaitingPacket> = []
+    // Sorted in sequence order relative to the assembly cursor. The
+    // largest queued step is 64, leaving at most 63 holes.
+    gaps: Vec<VideoGap> = []
     queued_bytes: u64 = 0
     seeking_marker: bool = false
     losses: ReceiverVideoStats = ReceiverVideoStats {}
@@ -164,8 +176,16 @@ priv fn retired_picture(inbox: FrameInbox, timestamp: u32) -> bool {
     inbox.pending.is_none() && inbox.timestamp == .Some(timestamp)
 }
 
-priv fn skip_suffix(mut inbox: FrameInbox, sequence: u16, marker: bool) {
+priv fn advance_sequence(mut inbox: FrameInbox, sequence: u16) {
+    let previous = inbox.sequence ?? sequence
+    let step = sequence_step(sequence, previous)
+    if step > 1 { inbox.losses.residual_loss += step - 1 }
+    inbox.gaps.retain(|gap| sequence_step(gap.sequence, previous) > step)
     inbox.sequence = .Some(sequence)
+}
+
+priv fn skip_suffix(mut inbox: FrameInbox, sequence: u16, marker: bool) {
+    advance_sequence(mut inbox, sequence)
     inbox.seeking_marker = !marker
 }
 
@@ -233,7 +253,7 @@ priv fn expire_frames(mut inbox: FrameInbox, now: u64) {
 
 priv fn ordered_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool,
     payload: [u8], arrived: u64, now: u64) {
-    inbox.sequence = .Some(sequence)
+    advance_sequence(mut inbox, sequence)
     // This sequence consumed a required packet. Keep the last timestamp
     // retired so a continuation cannot publish a picture with a hole.
     if inbox.timestamp is .Some(last) && last != timestamp && !newer_picture(timestamp, last) {
@@ -271,8 +291,49 @@ priv fn ordered_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, mark
     inbox.completed = now
 }
 
-priv fn assemble_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool, payload: [u8], now: u64) {
+// A hole belongs to the same sequence window as its queued neighbours.
+// Across a marker the exact timestamp may be unknown, but the replacement
+// must still fit between the surrounding timestamps in RTP order.
+priv fn useful_gap(inbox: FrameInbox, sequence: u16, repair_time: Option<u32> = .None, marker: bool = false) -> bool {
+    let .Some(previous) = inbox.sequence else { return false }
+    let step = sequence_step(sequence, previous)
+    let left = 0u64
+    let right = 65u64
+    let before = inbox.timestamp ?? 0
+    let ended = inbox.pending.is_none()
+    let after = 0u32
+    for packet in inbox.waiting {
+        let at = sequence_step(packet.sequence, previous)
+        if at < step && at > left {
+            left = at
+            before = packet.timestamp
+            ended = packet.marker
+        }
+        if at > step && at < right {
+            right = at
+            after = packet.timestamp
+        }
+    }
+    if right > 64 || (left == 0 && inbox.seeking_marker) ||
+        ((ended || before != after) && !newer_picture(after, before)) { return false }
+    let .Some(timestamp) = repair_time else { return true }
+    if timestamp == before {
+        if ended { return false }
+    } else if !newer_picture(timestamp, before) || (!ended && step == left + 1) { return false }
+    if timestamp == after { return !marker }
+    newer_picture(after, timestamp) && (marker || step + 1 < right)
+}
+
+priv fn assemble_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool, payload: [u8],
+    now: u64, repair: bool = false) {
     expire_frames(mut inbox, now)
+    if repair {
+        let requested = false
+        for gap in inbox.gaps {
+            if gap.sequence == sequence && gap.requested { requested = true; break }
+        }
+        if !requested || !useful_gap(inbox, sequence, .Some(timestamp), marker) { return }
+    }
     if inbox.sequence is .Some(previous) {
         let step = sequence_step(sequence, previous)
         if step == 0 || step >= 32768 { return }
@@ -280,10 +341,14 @@ priv fn assemble_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, mar
             // A gap inside a discarded picture cannot be repaired. Only
             // advance if no earlier queued picture still needs that gap.
             let retired = retired_picture(inbox, timestamp)
+            let farthest = 0u64
             for packet in inbox.waiting {
                 if packet.sequence == sequence { return }
-                if sequence_step(packet.sequence, previous) < step { retired = false }
+                let offset = sequence_step(packet.sequence, previous)
+                farthest = std.num.max(farthest, offset)
+                if offset < step { retired = false }
             }
+            if step > farthest { inbox.losses.initial_loss += step - farthest - 1 }
             if retired {
                 skip_suffix(mut inbox, sequence, marker)
                 drain_waiting(mut inbox, now)
@@ -292,12 +357,25 @@ priv fn assemble_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, mar
             let times = waiting_times(inbox)
             let full = step > 64 || payload.len() > 262144 - inbox.queued_bytes ||
                 (times.len() == 4 && !times.contains(timestamp))
-            if full { overflow_window(mut inbox, sequence, timestamp, marker); return }
+            // An optional repair must not evict an otherwise recoverable window.
+            if full {
+                if !repair { overflow_window(mut inbox, sequence, timestamp, marker) }
+                return
+            }
+            if step > farthest {
+                for offset in (farthest + 1)..step {
+                    inbox.gaps.push(VideoGap { sequence: (previous.to_u64() + offset).to_u16() })
+                }
+            } else {
+                inbox.gaps.retain(|gap| gap.sequence != sequence)
+            }
+            if repair { inbox.losses.rtx_recovered += 1 }
             inbox.waiting.push(WaitingPacket { sequence, timestamp, marker, arrived: now, payload: payload.to_vec() })
             inbox.queued_bytes += payload.len()
             return
         }
     }
+    if repair { inbox.losses.rtx_recovered += 1 }
     ordered_video(mut inbox, sequence, timestamp, marker, payload, now, now)
     drain_waiting(mut inbox, now)
 }

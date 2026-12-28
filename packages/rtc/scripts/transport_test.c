@@ -46,7 +46,7 @@ static void known_answers(void) {
     Transport t = {0};
     uint8_t packet[512];
     ensure_srtp();
-    assert(initialized && context(&t.tx, 1, key, 0));
+    assert(initialized && context(&t.tx, 1, key, 0, 0));
     memcpy(packet, rtp, 12);
     memset(packet + 12, 0xab, 16);
     assert(brtc_protect(&t, packet, sizeof(packet), 28) == 38);
@@ -70,10 +70,20 @@ static void media(Transport *from, Transport *to) {
             plain[2] = i < 2 ? 255 : 0;
             memcpy(packet, plain, sizeof(plain));
             int len = brtc_protect(from, packet, sizeof(packet), sizeof(plain));
-            assert(len == 26 && srtp_unprotect(to->rx, packet, &len) == srtp_err_status_ok);
-            assert(len == 16 && !memcmp(packet, plain, sizeof(plain)));
+            assert(len == 26);
+            uint8_t replay[26];
+            memcpy(replay, packet, sizeof replay);
+            assert(brtc_unprotect(to, packet, len) == 16);
+            assert(!brtc_unprotect(to, replay, sizeof replay));
+            assert(!memcmp(packet, plain, sizeof(plain)));
+            // The control context has an independent replay history.
+            assert(srtp_unprotect(to->rx, replay, &len) == srtp_err_status_ok);
+            assert(len == 16 && !memcmp(replay, plain, sizeof(plain)));
         }
     }
+    uint8_t foreign[512] = {0x80, 97, 0, 1, 0, 0, 0, 1, 0, 0, 0, 3};
+    assert(brtc_protect(from, foreign, sizeof(foreign), 16) == 26);
+    assert(!brtc_unprotect(to, foreign, 26));
 }
 
 static void reports(Transport *from, Transport *to) {
@@ -121,7 +131,7 @@ static void exchange(enum Scenario scenario) {
             Transport *t = peers[i];
             if (!state[i]) {
                 state[i] = brtc_handshake(t);
-                if (state[i] == 1 && scenario == LOST_FINISHED) assert(brtc_install(t, 0));
+                if (state[i] == 1 && scenario == LOST_FINISHED) assert(brtc_install(t, 0, 0));
             } else if (state[i] == 1 && scenario == LOST_FINISHED) {
                 assert(!brtc_read(t, packet, sizeof(packet)));
             }
@@ -150,11 +160,12 @@ static void exchange(enum Scenario scenario) {
             if (scenario == LOST_FINISHED) {
                 assert(dropped && t->tx && t->rx);
             } else if (scenario == NORMAL) {
-                assert(brtc_install(t, 0));
+                assert(!brtc_install(t, 0, 2) && !brtc_install(t, 1, 1));
+                assert(brtc_install(t, 1, 2));
             } else {
                 fail_receiver = scenario == INSTALL_ERROR ? ssrc_any_inbound :
                                 scenario == VIDEO_ERROR ? ssrc_specific : 0;
-                assert(!brtc_install(t, 42) && !fail_receiver && !t->tx && !t->rx && !t->video);
+                assert(!brtc_install(t, 42, 43) && !fail_receiver && !t->tx && !t->rx && !t->video);
                 assert(!brtc_write(t, packet, 12) && brtc_read(t, packet, sizeof(packet)) < 0);
                 assert(brtc_protect(t, packet, sizeof(packet), 12) < 0);
                 assert(brtc_protect_control(t, packet, sizeof(packet), 8) < 0);

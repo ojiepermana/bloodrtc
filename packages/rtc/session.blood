@@ -77,6 +77,7 @@ pub linear struct Session {
     priv remote: Identity = Identity {}
     priv phase: Phase = .Bound
     priv receiver_ssrc: Option<u32> = .None
+    priv receiver_rtx_ssrc: Option<u32> = .None
     priv reception: Reception = Reception {}
     priv video_received: u64 = 0
     priv frames: FrameInbox = FrameInbox {}
@@ -494,7 +495,7 @@ priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     if status == 1 {
         let peer = Vec.filled<u8>(32, 0)
         if Rtc.peer(s.transport, mut peer) != 1 || Rtc.equal(s.remote.digest, peer) != 1 { fail .IdentityMismatch }
-        if Rtc.install(s.transport, s.receiver_ssrc ?? 0) != 1 { fail .Protection }
+        if Rtc.install(s.transport, s.receiver_ssrc ?? 0, s.receiver_rtx_ssrc ?? 0) != 1 { fail .Protection }
         deadlines(s, Rtc.now())?
         s.protected = true
         clear_nominations(mut s.ice)

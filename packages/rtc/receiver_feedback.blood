@@ -65,16 +65,47 @@ priv fn write_reception(mut packet: Vec<u8>, rx: Reception, source: u32, now_us:
     packet.put_u32_be(28, delay.to_u32())
 }
 
+// PID covers the first gap and BLP the next 16 sequence numbers,
+// including across wrap. Commit the request only after a successful send.
+priv fn write_nack(mut packet: Vec<u8>, at: u64, sender: u32, source: u32, missing: [u16]) -> u64 {
+    let end = at + 12
+    let pid = 0u16
+    let bits = 0u16
+    for sequence in missing {
+        let step = sequence_step(sequence, pid)
+        if end == at + 12 || step > 16 {
+            pid = sequence
+            bits = 0
+            packet.put_u16_be(end, pid)
+            end += 4
+        } else {
+            bits = bits | (1u16 << (step - 1).to_u16())
+        }
+        packet.put_u16_be(end - 2, bits)
+    }
+    packet.put_u32_be(at, 0x81cd0000 | ((end - at) / 4 - 1).to_u32())
+    packet.put_u32_be(at + 4, sender)
+    packet.put_u32_be(at + 8, source)
+    end
+}
+
 priv fn send_receiver_feedback(mut s: Session, source: u32, now_us: u64) needs { Rtc } fails { DisconnectReason } {
     let rx = s.reception
     let rr = rx.received != rx.prior_received && now_us >= rx.rr_due_us
     let pli = s.frames.needs_idr && s.negotiated.video.fb_nack_pli && now_us >= rx.pli_due_us
-    if !rr && !pli { return }
+    let missing = Vec.new<u16>()
+    if s.negotiated.video.fb_nack && s.receiver_rtx_ssrc.is_some() {
+        for gap in s.frames.gaps {
+            if !gap.requested && useful_gap(s.frames, gap.sequence) { missing.push(gap.sequence) }
+        }
+    }
+    if !rr && !pli && missing.is_empty() { return }
     // A stand-alone PLI still needs an empty RR and SDES in this profile.
     s.outgoing.put_u32_be(0, if rr { 0x81c90007u32 } else { 0x80c90001u32 })
     s.outgoing.put_u32_be(4, s.ssrc)
     if rr { write_reception(mut s.outgoing, rx, source, now_us) }
     let len = write_cname(mut s.outgoing, if rr { 32 } else { 8 }, s.ssrc)
+    if !missing.is_empty() { len = write_nack(mut s.outgoing, len, s.ssrc, source, missing) }
     if pli {
         s.outgoing.put_u32_be(len, 0x81ce0002)
         s.outgoing.put_u32_be(len + 4, s.ssrc)
@@ -87,6 +118,11 @@ priv fn send_receiver_feedback(mut s: Session, source: u32, now_us: u64) needs {
     let sent = Rtc.send(s.transport, s.ice.active, s.outgoing.view_of()[..n.to_u64()])
     if sent < 0 { fail .Io }
     if sent == 0 { return }
+    if !missing.is_empty() {
+        for i in 0..s.frames.gaps.len() {
+            if missing.contains(s.frames.gaps[i].sequence) { s.frames.gaps[i].requested = true }
+        }
+    }
     if rr {
         s.reception.prior_expected = rx.expected
         s.reception.prior_received = rx.received
