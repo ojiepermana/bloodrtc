@@ -96,7 +96,7 @@ priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job:
 }
 
 priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sync.Atomic<u8>,
-    receipt: std.sync.Atomic<u8>, until: u64, auto: u8, mode: str) -> bool
+    receipt: std.sync.Atomic<u8>, demand: std.sync.Atomic<u8>, until: u64, auto: u8, mode: str) -> bool
     needs { bloodrtc.Rtc, std.sys.Stdio, std.sys.Clock, Decoder, ui.WindowHost, ui.MacUnsafeHost } {
     let .Some(slot) = ui.ExternalSlot.new(1) else { return false }
     let sh = ui.Window.open(400.0, 360.0, "BloodRTC Viewer", .Dark, .Standard { min_w_pt: 400.0, min_h_pt: 360.0 })
@@ -105,11 +105,12 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
     defer sh.clear_external(slot)
     let scene = ui.Scene.open<u8>(64, 400.0, 360.0)
     defer scene.close()
-    let desktop = mode == "desktop"
+    let desktop = mode == "desktop" || mode == "desktop-hold"
     let app = Screen { slot, motion: if desktop { 0 } else { 3 } }
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let job = 0u64
     defer { if job != 0 { Decoder.release(job) } }
+    let requested = false
     let clicked = false
     let hold = false
     let media_failed = false
@@ -129,7 +130,13 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
         if app.number != 0 && choice.load(.Acquire) == 0 {
             choice.store(app.number, .Release)
         }
+        if desktop && !app.updated && !media_failed && job == 0 && !requested {
+            if mode == "desktop-hold" && clicked && app.number == 0 { continue }
+            requested = true
+            demand.store(1, .Release)
+        }
         if !app.updated && !media_failed && job == 0 && frames.try_recv() is .Ok(frame) {
+            requested = false
             if !desktop && app.initial && app.number == 0 { return false }
             job = submit(frame)
             media_failed = job == 0

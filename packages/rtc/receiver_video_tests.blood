@@ -76,7 +76,7 @@ test "0031 AC-2 AC-3 sender aggregation, single IDR and fragmented P match owned
     }
 }
 
-test "0031 AC-3 gaps on either side of a marker lose the affected picture and late packets cannot revive it" {
+test "0034 AC-1 recover gaps on either side of a marker and suppress later slices" {
     let inbox = FrameInbox {}
     let slice: Vec<u8> = [0x41, 1]
     assemble_video(mut inbox, 65534, 1, true, slice, 10)
@@ -85,12 +85,13 @@ test "0031 AC-3 gaps on either side of a marker lose the affected picture and la
     assemble_video(mut inbox, 0, 2, false, slice, 11)
     assemble_video(mut inbox, 65535, 2, false, slice, 12)
     assemble_video(mut inbox, 1, 2, true, slice, 13)
-    assert inbox.latest.is_none()
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 2 && frame.data.len() == 18
+    inbox.latest = .None
     assemble_video(mut inbox, 2, 3, false, [0x7cu8, 0x85, 11], 14)
     assemble_video(mut inbox, 4, 3, true, [0x7cu8, 0x45, 13], 15)
     assemble_video(mut inbox, 3, 3, false, [0x7cu8, 5, 12], 16)
     assemble_video(mut inbox, 5, 3, true, slice, 17)
-    assert inbox.latest.is_none()
+    assert inbox.latest is .Some(frame) && std.bytes.eq(frame.data, [0u8, 0, 0, 1, 0x65, 11, 12, 13])
     assemble_video(mut inbox, 6, 4, true, slice, 18)
     assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 4
 }
@@ -121,6 +122,7 @@ test "0031 AC-3 malformed single NAL, STAP and FU payloads poison even a picture
         assemble_video(mut inbox, 1, 1, true, payload, 2)
         assemble_video(mut inbox, 2, 1, true, [0x65u8, 3], 3)
         assert inbox.latest.is_none() && inbox.pending.is_none()
+        assert inbox.losses.invalid == 1 && inbox.losses.capacity == 0
         assemble_video(mut inbox, 3, 2, true, [0x41u8, 1], 4)
         assert inbox.latest is .Some(frame) && !frame.keyframe
     }
@@ -155,6 +157,8 @@ test "0031 AC-3 inclusive packet and byte limits count start codes, overflow dro
             assemble_video(mut inbox, i.to_u16(), 1, i + 1 == limit, [0x41u8, 1], 1)
         }
         assert inbox.latest.is_some() == (limit == 2048)
+        assemble_video(mut inbox, limit.to_u16(), 1, true, [0x41u8, 2], 2)
+        assert inbox.losses.capacity == limit - 2048 && inbox.losses.invalid == 0
     }
     for extra in [0u64, 1u64] {
         let inbox = FrameInbox {}
@@ -163,6 +167,8 @@ test "0031 AC-3 inclusive packet and byte limits count start codes, overflow dro
         for i in 0..1023 { assemble_video(mut inbox, i.to_u16(), 1, false, bytes, 1) }
         if extra == 1 { bytes.push(1) }
         assemble_video(mut inbox, 1023, 1, true, bytes, 1)
+        assemble_video(mut inbox, 1024, 1, true, [0x41u8, 2], 2)
+        assert inbox.losses.capacity == extra && inbox.losses.invalid == 0
         if extra == 0 {
             assert inbox.latest is .Some(frame) && frame.data.len() == 4194304
         } else {
@@ -191,6 +197,7 @@ test "0031 AC-3 FU-A continuations count only payload toward the 4 MiB Annex B l
             assert inbox.latest.is_none() && inbox.pending.is_none()
             assemble_video(mut inbox, 1024, 1, true, [0x41u8, 1], 2)
             assert inbox.latest.is_none()
+            assert inbox.losses.capacity == 1 && inbox.losses.invalid == 0
             assemble_video(mut inbox, 1025, 2, true, [0x41u8, 2], 3)
             assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 2
         }
@@ -259,5 +266,308 @@ test "0031 AC-3 poll, take and close release receiver buffers and leave only the
         assert close_receiver(mut r) == .Complete
         assert r.session.frames.latest.is_none() && r.session.frames.pending.is_none()
         assert take_receiver_frame(mut r).is_none()
+    }
+}
+
+priv fn protected_fragment(peer: Session, sequence: u16, kind: u8, body: u8) -> Vec<u8>
+    needs { Rtc } fails { RtcError } {
+    let packet = Vec.filled<u8>(512, 0)
+    packet[0] = 128
+    packet[1] = if kind == 0x45 { 224 } else { 96 }
+    packet.put_u16_be(2, sequence)
+    packet.put_u32_be(4, 0)
+    packet.put_u32_be(8, peer.ssrc)
+    packet[12] = 0x7c
+    packet[13] = kind
+    packet[14] = body
+    if Rtc.protect(peer.transport, mut packet, 15) != 25 { fail .Protection }
+    packet.slice(0, 25)
+}
+
+test "0034 AC-1 SRTP loopback matches ordered Annex B across sequence wrap with marker first and duplicate" {
+    provide { Rtc } {
+        for reordered in [false, true] {
+            let r = create_receiver(ipv4("127.0.0.1")?)?
+            defer release_receiver(move r)
+            let s = create(Config {}, .None)?
+            defer release(move s)
+            connect_loopback(mut r, mut s)?
+            let start = protected_fragment(s, 65534, 0x85, 10)?
+            let middle = protected_fragment(s, 65535, 5, 20)?
+            let end = protected_fragment(s, 0, 0x45, 30)?
+            assert deliver_sample(mut r, s, start)? == 1
+            if reordered {
+                assert deliver_sample(mut r, s, end)? == 2
+                assert deliver_sample(mut r, s, end)? == 2
+                let stats = receiver_video_stats(mut r)
+                assert stats.queued_packets == 1 && stats.queued_bytes == 3 && stats.queued_timestamps == 1
+                assert stats.assembling && stats.ready.is_none() && take_receiver_frame(mut r).is_none()
+                assert deliver_sample(mut r, s, middle)? == 3
+            } else {
+                assert deliver_sample(mut r, s, middle)? == 2
+                assert deliver_sample(mut r, s, end)? == 3
+            }
+            assert receiver_video_stats(mut r).ready == .Some(0u32)
+            assert take_receiver_frame(mut r) is .Some(frame) && frame.keyframe && frame.timestamp_90khz == 0 &&
+                std.bytes.eq(frame.data, [0u8, 0, 0, 1, 0x65, 10, 20, 30])
+            assert take_receiver_frame(mut r).is_none() && receiver_video_stats(mut r).queued_packets == 0
+        }
+    }
+}
+
+test "0034 AC-1 modular sequence and timestamp reject backward and ambiguous halves across pictures" {
+    let inbox = FrameInbox {}
+    let data: Vec<u8> = [0x41, 2]
+    assemble_video(mut inbox, 65534, 4294967295, true, data, 10)
+    assemble_video(mut inbox, 0, 0, true, data, 11)
+    assemble_video(mut inbox, 32766, 1, true, data, 12)
+    assemble_video(mut inbox, 65535, 0, false, [0x67u8, 1], 13)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 0 && !frame.keyframe &&
+        std.bytes.eq(frame.data, [0u8, 0, 0, 1, 0x67, 1, 0, 0, 0, 1, 0x41, 2])
+    assert inbox.losses.replaced == 1 && inbox.waiting.is_empty()
+    inbox.latest = .None
+    assemble_video(mut inbox, 1, 4294967295, true, data, 14)
+    assemble_video(mut inbox, 2, 2147483648, true, data, 15)
+    assert inbox.latest.is_none()
+    assemble_video(mut inbox, 3, 1, true, data, 16)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 1
+}
+
+test "0034 AC-1 a rejected timestamp in the middle of a FU retires the picture once in sequence order" {
+    for middle in [9u32, 2147483658u32] {
+        for marker_first in [false, true] {
+            let inbox = FrameInbox {}
+            assemble_video(mut inbox, 1, 10, false, [0x7cu8, 0x85, 10], 1)
+            if marker_first { assemble_video(mut inbox, 3, 10, true, [0x7cu8, 0x45, 30], 2) }
+            assemble_video(mut inbox, 2, middle, false, [0x7cu8, 5, 20], 3)
+            if !marker_first { assemble_video(mut inbox, 3, 10, true, [0x7cu8, 0x45, 30], 4) }
+            assert inbox.latest.is_none() && inbox.pending.is_none() && inbox.waiting.is_empty()
+            assemble_video(mut inbox, 4, 10, true, [0x65u8, 40], 5)
+            assert inbox.latest.is_none() && inbox.losses.incomplete == 1 && inbox.losses.invalid == 0
+            assemble_video(mut inbox, 5, 11, true, [0x65u8, 50], 6)
+            assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 11 && inbox.losses.incomplete == 1
+        }
+    }
+}
+
+test "0034 AC-1 duplicate and old sequences with rejected timestamps leave a FU intact" {
+    let inbox = FrameInbox {}
+    assemble_video(mut inbox, 1, 10, false, [0x7cu8, 0x85, 10], 1)
+    assemble_video(mut inbox, 1, 9, false, [0x7cu8, 5, 99], 2)
+    assemble_video(mut inbox, 0, 2147483658, false, [0x7cu8, 5, 99], 3)
+    assemble_video(mut inbox, 2, 10, false, [0x7cu8, 5, 20], 4)
+    assemble_video(mut inbox, 3, 10, true, [0x7cu8, 0x45, 30], 5)
+    assert inbox.latest is .Some(frame) && std.bytes.eq(frame.data, [0u8, 0, 0, 1, 0x65, 10, 20, 30])
+    assert inbox.losses.incomplete == 0 && inbox.losses.invalid == 0
+}
+
+test "0034 AC-2 waiting starts at first arrival and duplicate markers cannot renew it" {
+    for delay in [499u64, 500u64] {
+        let inbox = FrameInbox {}
+        let slice: Vec<u8> = [0x41, 2]
+        assemble_video(mut inbox, 1, 10, true, slice, 1)
+        inbox.latest = .None
+        assemble_video(mut inbox, 3, 11, true, slice, 10)
+        assemble_video(mut inbox, 3, 11, true, [0x41u8, 3], 509)
+        assemble_video(mut inbox, 2, 11, false, [0x67u8, 1], 10 + delay)
+        if delay == 499 {
+            assert inbox.latest is .Some(frame) && frame.data[11] == 2
+            assert inbox.losses.expired == 0
+            expire_frames(mut inbox, 1008)
+            assert inbox.latest.is_some()
+            expire_frames(mut inbox, 1009)
+        }
+        assert inbox.latest.is_none() && inbox.losses.expired == 1
+        assemble_video(mut inbox, 4, 11, true, slice, 1010)
+        assert inbox.latest.is_none() && inbox.losses.expired == 1
+        assemble_video(mut inbox, 5, 12, true, slice, 1011)
+        assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 12
+    }
+}
+
+test "0034 AC-2 reading stats alone expires ready and waiting pictures once at 500 ms" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let now = Rtc.elapsed_ms()
+        assemble_video(mut r.session.frames, 1, 10, true, [0x65u8, 7], now)
+        assemble_video(mut r.session.frames, 3, 11, true, [0x65u8, 8], now)
+        let initial = receiver_video_stats(mut r)
+        assert initial.ready == .Some(10u32) && initial.queued_packets == 1 && initial.expired == 0
+        r.session.frames.completed = now - 500
+        r.session.frames.waiting[0].arrived = now - 500
+        let stats = receiver_video_stats(mut r)
+        assert stats.ready.is_none() && stats.queued_packets == 0 && stats.queued_bytes == 0 && stats.expired == 2
+        assert receiver_video_stats(mut r).expired == 2
+    }
+}
+
+test "0034 AC-2 poll and take independently expire idle pictures once and release queues on close" {
+    provide { Rtc } {
+        let r = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        let data: Vec<u8> = [0x65, 7]
+        let now = Rtc.elapsed_ms()
+        assemble_video(mut r.session.frames, 0, 0, true, data, now)
+        let .Some(owned) = take_receiver_frame(mut r) else { assert false; return }
+        assemble_video(mut r.session.frames, 1, 1, true, data, now)
+        assemble_video(mut r.session.frames, 2, 2, true, data, now)
+        assemble_video(mut r.session.frames, 4, 3, true, data, now)
+        assert receiver_video_stats(mut r).replaced == 1
+        r.session.frames.waiting[0].arrived = now - 500
+        assert poll_receiver(mut r, 0)?.is_none()
+        assert r.session.frames.waiting.is_empty() && receiver_video_stats(mut r).expired == 1
+        r.session.frames.completed = now - 500
+        assert take_receiver_frame(mut r).is_none() && receiver_video_stats(mut r).expired == 2
+        assemble_video(mut r.session.frames, 5, 4, false, data, now)
+        assemble_video(mut r.session.frames, 7, 4, true, data, now)
+        assert receiver_video_stats(mut r).assembling && receiver_video_stats(mut r).queued_packets == 1
+        assert close_receiver(mut r) == .Complete
+        let stats = receiver_video_stats(mut r)
+        assert !stats.assembling && stats.ready.is_none() && stats.queued_bytes == 0 && stats.queued_packets == 0
+        assert std.bytes.eq(owned.data, [0u8, 0, 0, 1, 0x65, 7])
+        let other = create_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move other)
+        let clean = receiver_video_stats(mut other)
+        assert clean.expired == 0 && clean.replaced == 0 && clean.capacity == 0 && clean.queued_packets == 0
+    }
+}
+
+test "0034 AC-3 inclusive pending packet and byte ceilings recover at a known marker" {
+    let slice: Vec<u8> = [0x41, 1]
+    for count in [4u64, 63u64] {
+        let inbox = FrameInbox {}
+        assemble_video(mut inbox, 0, 1, false, slice, 1)
+        let payload = Vec.filled<u8>(if count == 4 { 65536 } else { 3 }, 1)
+        for i in 2..count+2 { assemble_video(mut inbox, i.to_u16(), 1, false, payload, 2) }
+        let stats = video_snapshot(inbox)
+        assert stats.queued_packets == count && stats.queued_bytes == count * payload.len()
+        assert stats.queued_timestamps == 1 && stats.capacity == 0
+        let overflow = (count + 2).to_u16()
+        assemble_video(mut inbox, overflow, 1, true, slice, 3)
+        assert inbox.losses.capacity == 1 && inbox.pending.is_none() && inbox.waiting.is_empty()
+        assemble_video(mut inbox, 1, 1, true, slice, 4)
+        assemble_video(mut inbox, overflow + 1, 2, true, slice, 5)
+        assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 2
+    }
+}
+
+test "0034 AC-3 four queued timestamps exclude active assembly and a missing marker requires resync" {
+    let inbox = FrameInbox {}
+    let data: Vec<u8> = [0x65, 1]
+    assemble_video(mut inbox, 0, 1, false, data, 10)
+    for i in 2u64..6 { assemble_video(mut inbox, i.to_u16(), i.to_u32(), true, data, 11) }
+    assert video_snapshot(inbox).queued_timestamps == 4 && inbox.pending.is_some()
+    assemble_video(mut inbox, 6, 6, false, data, 12)
+    assert inbox.losses.capacity == 6 && inbox.waiting.is_empty() && inbox.pending.is_none()
+    assemble_video(mut inbox, 7, 7, false, data, 13)
+    assemble_video(mut inbox, 8, 7, true, data, 14)
+    assert inbox.latest.is_none() && inbox.losses.incomplete == 1 && inbox.losses.capacity == 6
+    assemble_video(mut inbox, 9, 8, true, data, 15)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 8
+}
+
+test "0034 AC-2 a missing middle expires once with its assembly and recovers a newer consecutive picture" {
+    let inbox = FrameInbox {}
+    let slice: Vec<u8> = [0x65, 1]
+    assemble_video(mut inbox, 10, 0, false, slice, 10)
+    assemble_video(mut inbox, 12, 0, true, slice, 200)
+    assemble_video(mut inbox, 13, 1, true, slice, 350)
+    expire_frames(mut inbox, 509)
+    assert inbox.pending.is_some() && inbox.waiting.len() == 2
+    expire_frames(mut inbox, 510)
+    assert inbox.pending.is_none() && inbox.waiting.is_empty() && inbox.queued_bytes == 0
+    assert inbox.losses.expired == 1 && inbox.losses.incomplete == 0
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 1
+    assemble_video(mut inbox, 11, 0, false, slice, 511)
+    assert inbox.losses.expired == 1 && inbox.losses.replaced == 0
+}
+
+test "0034 AC-2 a missing marker during a timed out gap blocks ambiguous tails through the next marker" {
+    let inbox = FrameInbox {}
+    let slice: Vec<u8> = [0x41, 1]
+    assemble_video(mut inbox, 1, 1, true, slice, 10)
+    inbox.latest = .None
+    assemble_video(mut inbox, 3, 2, false, slice, 20)
+    assemble_video(mut inbox, 4, 2, false, slice, 21)
+    expire_frames(mut inbox, 520)
+    assert inbox.waiting.is_empty() && inbox.losses.expired == 1
+    assemble_video(mut inbox, 5, 3, true, slice, 521)
+    assert inbox.latest.is_none() && inbox.losses.incomplete == 1
+    assemble_video(mut inbox, 6, 4, true, slice, 522)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 4
+}
+
+test "0034 AC-2 an expired picture consumes its marker without opening another wait" {
+    let slice: Vec<u8> = [0x41, 1]
+    for queued in [false, true] {
+        let inbox = FrameInbox {}
+        assemble_video(mut inbox, 1, 11, false, slice, 10)
+        if queued { assemble_video(mut inbox, 3, 11, true, slice, 400) }
+        expire_frames(mut inbox, 510)
+        if !queued { assemble_video(mut inbox, 3, 11, true, slice, 511) }
+        assert inbox.waiting.is_empty() && inbox.queued_bytes == 0 && inbox.losses.expired == 1
+        assemble_video(mut inbox, 4, 12, true, slice, 512)
+        assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 12
+        assert inbox.losses.expired == 1 && inbox.losses.incomplete == 0
+    }
+}
+
+test "0034 AC-2 a retired marker cannot skip a recoverable earlier picture" {
+    let inbox = FrameInbox {}
+    let slice: Vec<u8> = [0x41, 1]
+    assemble_video(mut inbox, 1, 10, true, slice, 1)
+    inbox.latest = .None
+    assemble_video(mut inbox, 3, 20, true, slice, 10)
+    assemble_video(mut inbox, 4, 10, true, slice, 11)
+    assemble_video(mut inbox, 2, 20, false, [0x67u8, 1], 12)
+    assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 20 && frame.data.len() == 12
+    assert inbox.losses.expired == 0 && inbox.losses.incomplete == 0
+}
+
+test "0034 AC-2 after active expiry a queued successor ages from its first packet" {
+    let slice: Vec<u8> = [0x41, 1]
+    for marker_first in [false, true] {
+        for age in [499u64, 500u64] {
+            let inbox = FrameInbox {}
+            assemble_video(mut inbox, 1, 10, false, slice, 10)
+            assemble_video(mut inbox, 3, 10, false, slice, 20)
+            if marker_first { assemble_video(mut inbox, 5, 20, true, slice, 30) }
+            assemble_video(mut inbox, 4, 20, !marker_first, slice, if marker_first { 400 } else { 30 })
+            expire_frames(mut inbox, 30 + age)
+            assert inbox.latest.is_none() && inbox.waiting.is_empty() && inbox.queued_bytes == 0
+            if age == 499 {
+                assert inbox.losses.expired == 1 && inbox.losses.incomplete == 1
+            } else {
+                assert inbox.losses.expired == 2 && inbox.losses.incomplete == 0
+            }
+            assemble_video(mut inbox, if marker_first { 6 } else { 5 }, 30, true, slice, 531)
+            assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 30
+        }
+    }
+}
+
+test "0034 AC-2 resync counts only pictures aged since their own first arrival as expired" {
+    let slice: Vec<u8> = [0x41, 1]
+    for early_marker in [false, true] {
+        let inbox = FrameInbox {}
+        assemble_video(mut inbox, 1, 10, true, slice, 1)
+        inbox.latest = .None
+        assemble_video(mut inbox, 3, 20, false, slice, 10)
+        if early_marker { assemble_video(mut inbox, 5, 30, true, slice, 10) }
+        assemble_video(mut inbox, 4, 30, !early_marker, slice, 400)
+        expire_frames(mut inbox, 510)
+        assert inbox.latest.is_none() && inbox.waiting.is_empty() && inbox.queued_bytes == 0
+        if early_marker {
+            assert inbox.losses.expired == 2 && inbox.losses.incomplete == 0
+            assemble_video(mut inbox, 6, 40, true, slice, 511)
+        } else {
+            assert inbox.losses.expired == 1 && inbox.losses.incomplete == 1
+            assemble_video(mut inbox, 5, 40, true, slice, 511)
+        }
+        assert inbox.latest is .Some(frame) && frame.timestamp_90khz == 40
     }
 }

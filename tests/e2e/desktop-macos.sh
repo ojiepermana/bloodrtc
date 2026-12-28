@@ -60,10 +60,11 @@ C
 session() {
     fault=$1
     number=$2
+    decoder=${3:-}
     dir=$(mktemp -d "$fixture/sdp.XXXXXX")
     RTC_DESKTOP_TEST="$fault" "$fixture/host" --desktop "$dir" >"$fixture/applied" 2>&1 &
     host=$!
-    "$fixture/viewer" --desktop "$dir" "$number" >"$fixture/result" 2>"$fixture/log" &
+    RTC_VIEWER_TEST="$decoder" "$fixture/viewer" --desktop "$dir" "$number" >"$fixture/result" 2>"$fixture/log" &
     viewer=$!
     if [ -z "$fault" ] || [ "$fault" = late-picture ]; then
         # Sample both live apps and reject any child process.
@@ -114,6 +115,21 @@ session() {
         test "$(cat "$fixture/result")" = "Viewer confirmed and rendered $number"
         grep -Fxq "Metal verified 120 x 80 for $number" "$fixture/log"
         grep -Fxq "Receipt verified $number" "$fixture/log"
+        if [ "$decoder" = hold ]; then
+            awk -v number="$number" '
+                /^Decoder held / {if (stage != 0) exit 1; stage=1}
+                /^Receipt verified / {if (stage != 1 || $3 != number) exit 1; stage=2}
+                /^Held RTP / {if (stage < 1 || stage > 2) exit 1; stale=$3; seen=1}
+                /^Decoder resumed / {
+                    if (stage != 2 || !seen || $3 < 700 || $8 < 1 || stale == $6) exit 1
+                    stamp=$6
+                    stage=3
+                }
+                /^First resumed RTP / {if (stage != 3 || $4 != stamp) exit 1; stage=4}
+                /^Accepted in-flight/ {if (stage >= 3) exit 1}
+                /^Metal verified 120 / {if (stage != 4 || $7 != number) exit 1; stage=5}
+                END {if (stage != 5) exit 1}' "$fixture/log"
+        fi
         if [ "$fault" = late-picture ]; then grep -Fxq 'Accepted in-flight 00' "$fixture/log"; fi
     else
         test "$viewer_status" = 1
@@ -126,10 +142,11 @@ session() {
     fi
 }
 session "" 17
+session "" 17 hold
 session late-picture 42
 session wrong-picture 17
 session wrong-ack 17
 session stop-error 42
 session close 17
 session deny 17
-echo 'PASS 0033 live macOS window, motion, 17, 42, faults and port reuse'
+echo 'PASS 0034 live macOS desktop, decoder hold, receipt, fresh pixels, faults and port reuse'

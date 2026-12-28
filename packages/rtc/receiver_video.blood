@@ -14,6 +14,30 @@ priv struct Picture {
     fragment: Option<u8> = .None
     picture: bool = false
     idr: bool = false
+    overflow: bool = false
+}
+
+/// Current receiver storage and cumulative picture losses in this session.
+@derive(Copy)
+pub struct ReceiverVideoStats {
+    queued_packets: u64 = 0
+    queued_bytes: u64 = 0
+    queued_timestamps: u64 = 0
+    assembling: bool = false
+    ready: Option<u32> = .None
+    expired: u64 = 0
+    capacity: u64 = 0
+    replaced: u64 = 0
+    invalid: u64 = 0
+    incomplete: u64 = 0
+}
+
+priv struct WaitingPacket {
+    sequence: u16
+    timestamp: u32
+    marker: bool
+    arrived: u64
+    payload: Vec<u8>
 }
 
 // Keep the sequence and timestamp even when the assembly is discarded.
@@ -21,6 +45,10 @@ priv struct Picture {
 priv struct FrameInbox {
     sequence: Option<u16> = .None
     timestamp: Option<u32> = .None
+    waiting: Vec<WaitingPacket> = []
+    queued_bytes: u64 = 0
+    seeking_marker: bool = false
+    losses: ReceiverVideoStats = ReceiverVideoStats {}
     pending: Option<Picture> = .None
     latest: Option<ReceivedFrame> = .None
     completed: u64 = 0
@@ -30,9 +58,9 @@ priv fn expired_frame(start: u64, now: u64) -> bool {
     start == 0 || now < start || now - start >= 500
 }
 
-priv fn expire_frames(mut inbox: FrameInbox, now: u64) {
-    if inbox.pending is .Some(part) && expired_frame(part.started, now) { inbox.pending = .None }
-    if inbox.latest.is_some() && expired_frame(inbox.completed, now) { inbox.latest = .None }
+priv fn fits_picture(mut part: Picture, extra: u64) -> bool {
+    part.overflow = extra > 4194304 - part.bytes.len()
+    !part.overflow
 }
 
 // The negotiated baseline profile carries ordinary slices, IDR and
@@ -40,7 +68,7 @@ priv fn expire_frames(mut inbox: FrameInbox, now: u64) {
 priv fn begin_nal(mut part: Picture, header: u8, body: [u8]) -> bool {
     let kind = header & 31
     if (header & 128) != 0 || kind == 0 || (kind >= 2 && kind <= 4) || kind > 12 || body.is_empty() ||
-        part.bytes.len() + 5 + body.len() > 4194304 { return false }
+        !fits_picture(mut part, 5 + body.len()) { return false }
     part.bytes.push_bytes([0u8, 0, 0, 1, header])
     part.bytes.push_bytes(body)
     if kind == 1 || kind == 5 { part.picture = true }
@@ -82,39 +110,216 @@ priv fn append_packet(mut part: Picture, data: [u8]) -> bool {
         part.fragment = .Some(header)
         return begin_nal(mut part, header, data[2..])
     }
-    if part.fragment != .Some(header) || part.bytes.len() + (data.len() - 2) > 4194304 { return false }
+    if part.fragment != .Some(header) || !fits_picture(mut part, data.len() - 2) { return false }
     part.bytes.push_bytes(data[2..])
     if last { part.fragment = .None }
     true
 }
 
-priv fn assemble_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool, payload: [u8], now: u64) {
-    expire_frames(mut inbox, now)
-    if inbox.sequence is .Some(previous) {
-        let step = (sequence.to_u64() + 65536 - previous.to_u64()) % 65536
-        if step == 0 || step >= 32768 { return }
-        // Even immediately after a marker, a missing packet could be the
-        // parameter sets or first slice of the arriving picture.
-        if step != 1 {
-            inbox.sequence = .Some(sequence)
-            inbox.timestamp = .Some(timestamp)
-            inbox.pending = .None
-            return
-        }
+priv fn sequence_step(sequence: u16, previous: u16) -> u64 {
+    (sequence.to_u64() + 65536 - previous.to_u64()) % 65536
+}
+
+priv fn newer_picture(timestamp: u32, previous: u32) -> bool {
+    let step = (timestamp.to_u64() + 4294967296 - previous.to_u64()) % 4294967296
+    step > 0 && step < 2147483648
+}
+
+priv fn waiting_times(inbox: FrameInbox) -> Set<u32> {
+    let times = Set.new<u32>()
+    for packet in inbox.waiting { let _ = times.insert(packet.timestamp) }
+    times
+}
+
+priv fn nearest_packet(inbox: FrameInbox) -> u64 {
+    let previous = inbox.sequence ?? 0
+    let nearest = 0u64
+    for i in 1..inbox.waiting.len() {
+        if sequence_step(inbox.waiting[i].sequence, previous) <
+            sequence_step(inbox.waiting[nearest].sequence, previous) { nearest = i }
     }
+    nearest
+}
+
+priv enum PictureLoss { Capacity, Expired, Incomplete }
+
+priv fn count_picture_loss(mut inbox: FrameInbox, reason: PictureLoss) {
+    match reason {
+        .Capacity => { inbox.losses.capacity += 1 },
+        .Expired => { inbox.losses.expired += 1 },
+        .Incomplete => { inbox.losses.incomplete += 1 },
+    }
+}
+
+priv fn abandon_picture(mut inbox: FrameInbox, reason: PictureLoss) {
+    if inbox.pending.is_none() { return }
+    inbox.pending = .None
+    count_picture_loss(mut inbox, reason)
+}
+
+priv fn retired_picture(inbox: FrameInbox, timestamp: u32) -> bool {
+    inbox.pending.is_none() && inbox.timestamp == .Some(timestamp)
+}
+
+priv fn skip_suffix(mut inbox: FrameInbox, sequence: u16, marker: bool) {
     inbox.sequence = .Some(sequence)
-    if inbox.timestamp != .Some(timestamp) {
+    inbox.seeking_marker = !marker
+}
+
+// Advance the timestamp even when discarding. A late suffix cannot
+// restart the picture or charge the same loss to a second counter.
+priv fn retire_packet(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool, reason: PictureLoss) {
+    skip_suffix(mut inbox, sequence, marker)
+    if inbox.timestamp is .Some(last) && !newer_picture(timestamp, last) { return }
+    inbox.timestamp = .Some(timestamp)
+    count_picture_loss(mut inbox, reason)
+}
+
+// Retire the entire overfull window in sequence order. Include the
+// incoming header without storing a 64th packet or a fifth timestamp.
+priv fn overflow_window(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool) {
+    abandon_picture(mut inbox, .Capacity)
+    let incoming = true
+    while !inbox.waiting.is_empty() {
+        let previous = inbox.sequence ?? 0
+        let nearest = nearest_packet(inbox)
+        if incoming && sequence_step(sequence, previous) < sequence_step(inbox.waiting[nearest].sequence, previous) {
+            retire_packet(mut inbox, sequence, timestamp, marker, .Capacity)
+            incoming = false
+        }
+        let .Some(packet) = inbox.waiting.try_remove(nearest) else { break }
+        retire_packet(mut inbox, packet.sequence, packet.timestamp, packet.marker, .Capacity)
+    }
+    if incoming { retire_packet(mut inbox, sequence, timestamp, marker, .Capacity) }
+    inbox.queued_bytes = 0
+}
+
+priv fn expire_frames(mut inbox: FrameInbox, now: u64) {
+    if inbox.latest.is_some() && expired_frame(inbox.completed, now) {
+        inbox.latest = .None
+        inbox.losses.expired += 1
+    }
+    if inbox.pending is .Some(part) && expired_frame(part.started, now) {
+        abandon_picture(mut inbox, .Expired)
+        drain_waiting(mut inbox, now)
+    }
+    while !inbox.waiting.is_empty() {
+        // A marker may have arrived before its prefix. Age the whole
+        // timestamp before removing any of its packets in sequence order.
+        let expired = Set.new<u32>()
+        for packet in inbox.waiting {
+            if expired_frame(packet.arrived, now) { let _ = expired.insert(packet.timestamp) }
+        }
+        if expired.is_empty() { break }
+        // A lone slice could be the tail of a larger picture. Skip through
+        // the first certain marker, then salvage any consecutive pictures.
+        if inbox.timestamp is .Some(last) {
+            abandon_picture(mut inbox, if expired.contains(last) { .Expired } else { .Incomplete })
+        }
+        inbox.seeking_marker = true
+        while inbox.seeking_marker && !inbox.waiting.is_empty() {
+            let nearest = nearest_packet(inbox)
+            let .Some(packet) = inbox.waiting.try_remove(nearest) else { return }
+            inbox.queued_bytes -= packet.payload.len()
+            let reason: PictureLoss = if expired.contains(packet.timestamp) { .Expired } else { .Incomplete }
+            retire_packet(mut inbox, packet.sequence, packet.timestamp, packet.marker, reason)
+        }
+        drain_waiting(mut inbox, now)
+    }
+}
+
+priv fn ordered_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool,
+    payload: [u8], arrived: u64, now: u64) {
+    inbox.sequence = .Some(sequence)
+    // This sequence consumed a required packet. Keep the last timestamp
+    // retired so a continuation cannot publish a picture with a hole.
+    if inbox.timestamp is .Some(last) && last != timestamp && !newer_picture(timestamp, last) {
+        abandon_picture(mut inbox, .Incomplete)
+        return
+    }
+    if inbox.seeking_marker {
+        if inbox.timestamp != .Some(timestamp) { inbox.losses.incomplete += 1 }
         inbox.timestamp = .Some(timestamp)
-        inbox.pending = .Some(Picture { started: now })
+        inbox.seeking_marker = !marker
+        return
+    }
+    if inbox.timestamp != .Some(timestamp) {
+        if inbox.pending.is_some() { inbox.losses.incomplete += 1 }
+        inbox.timestamp = .Some(timestamp)
+        inbox.pending = .Some(Picture { started: arrived })
     }
     let .Some(part) = std.mem.replace(mut inbox.pending, .None) else { return }
-    if now == 0 || part.packets >= 2048 || !append_packet(mut part, payload) { return }
+    part.started = std.num.min(part.started, arrived)
+    if expired_frame(part.started, now) { inbox.losses.expired += 1; return }
+    if part.packets >= 2048 || !append_packet(mut part, payload) {
+        if part.packets >= 2048 || part.overflow { inbox.losses.capacity += 1 }
+        else { inbox.losses.invalid += 1 }
+        return
+    }
     part.packets += 1
     if !marker {
         inbox.pending = .Some(move part)
         return
     }
-    if part.fragment.is_some() || !part.picture { return }
+    if part.fragment.is_some() || !part.picture { inbox.losses.invalid += 1; return }
+    if inbox.latest.is_some() { inbox.losses.replaced += 1 }
     inbox.latest = .Some(ReceivedFrame { data: move part.bytes, timestamp_90khz: timestamp, keyframe: part.idr })
     inbox.completed = now
+}
+
+priv fn assemble_video(mut inbox: FrameInbox, sequence: u16, timestamp: u32, marker: bool, payload: [u8], now: u64) {
+    expire_frames(mut inbox, now)
+    if inbox.sequence is .Some(previous) {
+        let step = sequence_step(sequence, previous)
+        if step == 0 || step >= 32768 { return }
+        if step > 1 {
+            // A gap inside a discarded picture cannot be repaired. Only
+            // advance if no earlier queued picture still needs that gap.
+            let retired = retired_picture(inbox, timestamp)
+            for packet in inbox.waiting {
+                if packet.sequence == sequence { return }
+                if sequence_step(packet.sequence, previous) < step { retired = false }
+            }
+            if retired {
+                skip_suffix(mut inbox, sequence, marker)
+                drain_waiting(mut inbox, now)
+                return
+            }
+            let times = waiting_times(inbox)
+            let full = step > 64 || payload.len() > 262144 - inbox.queued_bytes ||
+                (times.len() == 4 && !times.contains(timestamp))
+            if full { overflow_window(mut inbox, sequence, timestamp, marker); return }
+            inbox.waiting.push(WaitingPacket { sequence, timestamp, marker, arrived: now, payload: payload.to_vec() })
+            inbox.queued_bytes += payload.len()
+            return
+        }
+    }
+    ordered_video(mut inbox, sequence, timestamp, marker, payload, now, now)
+    drain_waiting(mut inbox, now)
+}
+
+// Leave expired pictures for expire_frames, even if the next packet is a
+// fresh prefix and the older marker is farther ahead in sequence order.
+priv fn waiting_expired(inbox: FrameInbox, timestamp: u32, now: u64) -> bool {
+    for packet in inbox.waiting {
+        if packet.timestamp == timestamp && expired_frame(packet.arrived, now) { return true }
+    }
+    false
+}
+
+priv fn drain_waiting(mut inbox: FrameInbox, now: u64) {
+    while !inbox.waiting.is_empty() {
+        let next = inbox.sequence ?? 0
+        let i = nearest_packet(inbox)
+        let gap = sequence_step(inbox.waiting[i].sequence, next) != 1
+        if gap && !retired_picture(inbox, inbox.waiting[i].timestamp) { break }
+        if waiting_expired(inbox, inbox.waiting[i].timestamp, now) { break }
+        let .Some(packet) = inbox.waiting.try_remove(i) else { break }
+        inbox.queued_bytes -= packet.payload.len()
+        if gap {
+            skip_suffix(mut inbox, packet.sequence, packet.marker)
+        } else {
+            ordered_video(mut inbox, packet.sequence, packet.timestamp, packet.marker, packet.payload, packet.arrived, now)
+        }
+    }
 }

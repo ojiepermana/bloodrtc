@@ -48,9 +48,11 @@ rm "$dir/offer" "$dir/request" "$dir/answer"
 rmdir "$dir"
 ```
 
-Viewer memeriksa kedua posisi penanda pada angka 00 dari hasil render Metal sebelum mengaktifkan tombol. Gambar 00 yang tiba sesudah klik masih boleh muncul selama menunggu video pilihan. Viewer memerlukan gambar 120 × 80 dengan kedua digit yang cocok dan balasan biner untuk nomor yang sama. Video dan pesan memakai satu sesi WebRTC IPv4 loopback. Hanya SDP yang masuk ke direktori privat.
+Viewer desktop meminta hasil terbaru dari RTC saat decoder siap. Tugas jaringan tetap melakukan poll selama dekode dan presentasi berlangsung. Viewer memeriksa kedua posisi penanda pada angka 00 dari hasil render Metal sebelum mengaktifkan tombol. Gambar 00 yang tiba sesudah klik masih boleh muncul selama menunggu video pilihan. Viewer memerlukan gambar 120 × 80 dengan kedua digit yang cocok dan balasan biner untuk nomor yang sama. Video dan pesan memakai satu sesi WebRTC IPv4 loopback. Hanya SDP yang masuk ke direktori privat.
 
 Jalankan `./tests/e2e/desktop-macos.sh` untuk dua pilihan otomatis dan kasus kegagalan. Bentuk `--desktop DIREKTORI 17` mengirim klik uji melalui antrean peristiwa jendela dengan tenggat sepuluh detik. Setiap sesi membuka direktori privat baru. Skrip memeriksa program arm64, dependensi, proses aktif, isi direktori, serta pemakaian ulang kedua port UDP sesudah sesi berakhir.
+
+Untuk membandingkan pilihan 17 dengan kondisi normal, skrip mengulang sesi otomatis dengan `RTC_VIEWER_TEST=hold`. Viewer menahan pengambilan gambar selama 700 ms sejak pengiriman pilihan. Skrip memeriksa tanda terima selama jeda, penggantian gambar, waktu RTP hasil terbaru dan hasil pertama yang diambil sesudah jeda, lalu piksel pilihan di Metal. Mode ini hanya aktif dengan argumen pilihan otomatis.
 
 Jalankan `./tests/e2e/desktop-clean-macos.sh` dengan Blood 0.0.23 dan CMake arm64 native di PATH serta akses unduh dependensi. Skrip menyalin sumber ke workspace sementara, menyiapkan HOME dan BLOOD_PKG_CACHE kosong, membatasi PATH ke alat sistem selain Python serta Blood dan CMake, lalu mengambil paket terkunci dan membangun pustaka native. Skrip menjalankan `blood check`, tes tanpa cache putusan dan uji desktop yang sama.
 

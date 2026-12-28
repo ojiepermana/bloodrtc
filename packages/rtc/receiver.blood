@@ -150,7 +150,23 @@ pub fn poll_receiver(mut r: Receiver, wait_ms: u32) -> Option<Event> needs { Rtc
     event
 }
 
-/// After each poll, even without an event, take the latest complete H.264
+/// Observe the queue without taking a frame or consuming an Event.
+pub fn receiver_video_stats(mut r: Receiver) -> ReceiverVideoStats needs { Rtc } {
+    expire_frames(mut r.session.frames, Rtc.elapsed_ms())
+    video_snapshot(r.session.frames)
+}
+
+priv fn video_snapshot(inbox: FrameInbox) -> ReceiverVideoStats {
+    let stats = inbox.losses
+    stats.queued_packets = inbox.waiting.len()
+    stats.queued_bytes = inbox.queued_bytes
+    stats.queued_timestamps = waiting_times(inbox).len()
+    stats.assembling = inbox.pending.is_some()
+    if inbox.latest is .Some(frame) { stats.ready = .Some(frame.timestamp_90khz) }
+    stats
+}
+
+/// When ready to decode, take the latest complete H.264
 /// frame once. Its Annex B data belongs to the caller and survives close.
 pub fn take_receiver_frame(mut r: Receiver) -> Option<ReceivedFrame> needs { Rtc } {
     expire_frames(mut r.session.frames, Rtc.elapsed_ms())

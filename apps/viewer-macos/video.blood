@@ -3,7 +3,7 @@ namespace rtcviewer
 // One task owns the receiver. The UI can hold a drawable or wait on Metal
 // without occupying that task. Each session gets its own one-frame mailbox.
 priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
-    choice: std.sync.Atomic<u8>, receipt: std.sync.Atomic<u8>, until: u64, desktop: bool)
+    choice: std.sync.Atomic<u8>, receipt: std.sync.Atomic<u8>, demand: std.sync.Atomic<u8>, until: u64, mode: str)
     needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
     let viewer = bloodrtc.create_receiver(bloodrtc.ipv4("127.0.0.1")?)?
@@ -14,7 +14,10 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
     let sent = 0u8
     let ack = false
     let updated = false
-    let timestamp = 0u32
+    let desktop = mode == "desktop" || mode == "desktop-hold"
+    let held = 0u64
+    let stale: Option<u32> = .None
+    let replacements = 0u64
     while bloodrtc.Rtc.now() < until && !frames.is_closed() {
         if bloodrtc.poll_receiver(mut viewer, 8)? is .Some(event) {
             match event {
@@ -28,6 +31,7 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
                         std.sys.Stdio.eprintln("Rejected input receipt")
                         fail .WrongState
                     }
+                    if held != 0 && bloodrtc.Rtc.now() - held >= 700 { fail .NotReady }
                     ack = true
                     std.sys.Stdio.eprintln("Receipt verified $sent")
                     receipt.store(sent, .Release)
@@ -36,18 +40,47 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
                 _ => {}
             }
         }
+        if opened && initial && sent == 0 {
+            sent = choice.load(.Acquire)
+            if sent != 0 {
+                bloodrtc.send_receiver_binary(mut viewer, [1u8, 1, sent])?
+                if mode == "desktop-hold" {
+                    held = bloodrtc.Rtc.now()
+                    replacements = bloodrtc.receiver_video_stats(mut viewer).replaced
+                    std.sys.Stdio.eprintln("Decoder held $held")
+                }
+            }
+        }
+        // Leave the only complete desktop result in RTC until the decoder
+        // requests it. Poll and acknowledge input throughout the pause.
+        if desktop && demand.load(.Acquire) == 0 { continue }
+        if held != 0 {
+            let stats = bloodrtc.receiver_video_stats(mut viewer)
+            let elapsed = bloodrtc.Rtc.now() - held
+            if elapsed < 700 {
+                if stale.is_none() && stats.ready is .Some(stamp) {
+                    stale = .Some(stamp)
+                    std.sys.Stdio.eprintln("Held RTP $stamp")
+                }
+                continue
+            }
+            if !ack { fail .NotReady }
+            let .Some(fresh) = stats.ready else { continue }
+            if stats.replaced <= replacements || stale.is_none() || stale == .Some(fresh) { fail .InvalidFrame }
+            std.sys.Stdio.eprintln("Decoder resumed $elapsed ms latest $fresh replaced ${stats.replaced - replacements}")
+        }
         if bloodrtc.take_receiver_frame(mut viewer) is .Some(frame) {
             if desktop {
-                if !frame.keyframe || frame.timestamp_90khz <= timestamp { fail .InvalidFrame }
-                timestamp = frame.timestamp_90khz
+                if !frame.keyframe { fail .InvalidFrame }
+                if held != 0 {
+                    std.sys.Stdio.eprintln("First resumed RTP ${frame.timestamp_90khz}")
+                    held = 0
+                }
+                demand.store(0, .Release)
             } else if initial && (sent == 0 || updated) { fail .WrongState }
             updated = initial
             initial = true
-            if frames.try_send(move frame) is .Err(_) && !desktop { fail .QueueFull }
-        }
-        if opened && initial && sent == 0 {
-            sent = choice.load(.Acquire)
-            if sent != 0 { bloodrtc.send_receiver_binary(mut viewer, [1u8, 1, sent])? }
+            if frames.try_send(move frame) is .Err(_) { fail .QueueFull }
         }
         if ack && updated && !desktop {
             if bloodrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
@@ -65,15 +98,15 @@ priv fn video(dir: str, auto: u8, mode: str)
     defer std.sync.Channel.release(move frames)
     let choice = std.sync.Atomic.new(0u8)
     let receipt = std.sync.Atomic.new(0u8)
-    let desktop = mode == "desktop"
+    let demand = std.sync.Atomic.new(0u8)
     let until = bloodrtc.Rtc.now() + (if auto == 0 { 30000 } else { 10000 })
     scope {
         let network = fork {
-            let result: Option<()> = try receive(dir, frames, choice, receipt, until, desktop)
+            let result: Option<()> = try receive(dir, frames, choice, receipt, demand, until, mode)
             if result is .None { receipt.store(255, .Release) }
             result.is_some()
         }
-        let ok = display(frames, choice, receipt, until, auto, mode)
+        let ok = display(frames, choice, receipt, demand, until, auto, mode)
         frames.close()
         if !ok { std.tasks.Task.cancel(move network); fail .WrongState }
         if !std.tasks.Task.join_ok(move network) { fail .WrongState }
@@ -87,7 +120,8 @@ priv fn run_video(args: Vec<str>)
     let desktop = args[0] == "--desktop"
     if args.len() == 2 { video(args[1], 0, if desktop { "desktop" } else { "" })?; return }
     if args.len() != 3 && args.len() != 5 { fail .WrongState }
-    let mode = if desktop { "desktop" } else { std.sys.Env.var("RTC_VIEWER_TEST") ?? "" }
+    let fault = std.sys.Env.var("RTC_VIEWER_TEST") ?? ""
+    let mode = if !desktop { fault } else if fault == "hold" { "desktop-hold" } else { "desktop" }
     let steps: Vec<(str, u8)> = []
     let i = 1u64
     while i < args.len() {

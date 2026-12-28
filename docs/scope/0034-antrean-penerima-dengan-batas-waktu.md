@@ -1,4 +1,4 @@
-# 0034. Antrean penerima dengan batas waktu · planned
+# 0034. Antrean penerima dengan batas waktu · done · Beta
 
 [Indeks scope](index.md) · [Plan 07](../plan/07-receiver-native-macos.md) · Fase 12. Pemulihan video
 
@@ -14,6 +14,12 @@ Bertumpu pada [0033](0033-sesi-desktop-macos-tanpa-python.md).
 
 ## Tahapan
 
-* [ ] Rancang (spec) · `/architect Antrean penerima dengan batas waktu`
+* [x] Rancang (spec) · `/architect Antrean penerima dengan batas waktu`
+* [x] Kembangkan antrean dan uji penerimaan
+* [x] Verifikasi di macOS
+* [x] Ulas seluruh diff secara independen
+* [x] Uji akhir di macOS
+
+[Spesifikasi](../specs/0034-antrean-penerima-dengan-batas-waktu.md) · [Hasil](0034-antrean-penerima-dengan-batas-waktu/final-report.md)
 
 [Sebelumnya 0033](0033-sesi-desktop-macos-tanpa-python.md) · [Berikutnya 0035](0035-laporan-rtcp-dan-pemulihan-gambar.md)
