@@ -1,4 +1,4 @@
-# 0026. Pengukuran kinerja sesi · in-progress
+# 0026. Pengukuran kinerja sesi · done
 
 [Indeks scope](index.md) · Integrasi dan kompatibilitas · Fase 9. Kompatibilitas
 
@@ -14,11 +14,13 @@ Pengembang perlu dapat membandingkan kelancaran video, latensi pesan, kehilangan
     * [x] Ukur media, pesan dan sumber daya proses selama kondisi stabil, gangguan dan pemulihan. (AC-2, AC-3, AC-4)
     * [x] Bandingkan percobaan yang setara dan laporkan kegagalan serta data hilang dalam catatan lokal. (AC-1, AC-4, AC-5)
 * [x] Verifikasi · `/check verify Pengukuran kinerja sesi`
-* [ ] Uji · `/test Pengukuran kinerja sesi`
+* [x] Uji · `/test Pengukuran kinerja sesi`
 
 [Spesifikasi 0026](../specs/0026-pengukuran-kinerja-sesi.md)
 
 ## Batas bukti
+
+* **[Hasil macOS](0026-pengukuran-kinerja-sesi/final-report.md).** Satu sesi Chrome dan Blood pada IPv4 loopback. Linux dan Windows ditunda. [Uji akhir](0026-pengukuran-kinerja-sesi/test-report.md) mencatat hasil per pengulangan.
 
 * **Acuan C.** Dari delapan program uji, baru `test_sdp` dan `test_bwe` yang tercatat lulus secara lokal di macOS arm64. Enam lainnya ditelaah dari kode. Simulasi, peer lokal, dan browser nyata menjawab pertanyaan berbeda.
 * **Blood.** Demo perhitungan tidak membuktikan interoperabilitas. Angka kinerja dari lingkungan pengukuran asal belum bisa diterapkan pada pustaka Blood.

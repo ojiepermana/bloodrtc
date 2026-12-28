@@ -582,16 +582,16 @@
     "semantic_hash": "7b5bbc33e73a866f6ea23d4dbcb6fff4"
   },
   "docs/scope/0026-pengukuran-kinerja-sesi.md": {
-    "mtime": 1798291097.6934164,
-    "seen": 1798292167.3689952,
-    "ast_hash": "0d281c958afa410f30a97bb9f3aea8d4",
-    "semantic_hash": "0d281c958afa410f30a97bb9f3aea8d4"
+    "mtime": 1798416266.1340156,
+    "seen": 1798416358.0517828,
+    "ast_hash": "241773ed37d5ae88da6ad7ee114f755d",
+    "semantic_hash": "241773ed37d5ae88da6ad7ee114f755d"
   },
   "docs/scope/index.md": {
-    "mtime": 1798414396.3240194,
-    "seen": 1798414468.9766479,
-    "ast_hash": "bd903710020fd307dbd0f358a9f8f8e9",
-    "semantic_hash": "bd903710020fd307dbd0f358a9f8f8e9"
+    "mtime": 1798416266.1343958,
+    "seen": 1798416358.0517912,
+    "ast_hash": "8d83634fc2bf773cfddcdebd65557fec",
+    "semantic_hash": "8d83634fc2bf773cfddcdebd65557fec"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -738,16 +738,16 @@
     "semantic_hash": "5eb2adf7021d3999c5aa6a25ceffbf18"
   },
   "docs/specs/0026-pengukuran-kinerja-sesi.md": {
-    "mtime": 1798290567.6764987,
-    "seen": 1798292167.369003,
-    "ast_hash": "a80436cc1d7a359c03589fbd1c396682",
-    "semantic_hash": "a80436cc1d7a359c03589fbd1c396682"
+    "mtime": 1798416266.134224,
+    "seen": 1798416358.0517912,
+    "ast_hash": "a2a6475b040cb8ff0115a24758714f19",
+    "semantic_hash": "a2a6475b040cb8ff0115a24758714f19"
   },
   "docs/specs/index.md": {
-    "mtime": 1798414396.3241377,
-    "seen": 1798414468.9766479,
-    "ast_hash": "14157db2b71dde7dadb3a794919bb3e1",
-    "semantic_hash": "14157db2b71dde7dadb3a794919bb3e1"
+    "mtime": 1798416266.1345298,
+    "seen": 1798416358.051792,
+    "ast_hash": "a7702c9897351fb6d0169535366ab46d",
+    "semantic_hash": "a7702c9897351fb6d0169535366ab46d"
   },
   "tailrtc/CMakeLists.txt": {
     "mtime": 1798288064.36244,
@@ -1866,10 +1866,10 @@
     "semantic_hash": "7aa36b4867ccdc55db569c3c4f7d11d5"
   },
   "scripts/platform-evidence.mjs": {
-    "mtime": 1798383528.2575634,
-    "seen": 1798383786.6779242,
-    "ast_hash": "afd173dbf1c7ff94d238471bcf0f1fa9",
-    "semantic_hash": "afd173dbf1c7ff94d238471bcf0f1fa9"
+    "mtime": 1798415600.1185298,
+    "seen": 1798416358.051782,
+    "ast_hash": "76fdcdc1c095bd02d48ab1cbe2b8de94",
+    "semantic_hash": "76fdcdc1c095bd02d48ab1cbe2b8de94"
   },
   "scripts/platform-evidence.test.mjs": {
     "mtime": 1798383448.7546282,
@@ -2008,5 +2008,65 @@
     "seen": 1798414468.9766479,
     "ast_hash": "a1646e12fa2db5a596092687868f7a77",
     "semantic_hash": "a1646e12fa2db5a596092687868f7a77"
+  },
+  "measure.blood": {
+    "mtime": 1798414691.2834024,
+    "seen": 1798416358.051779,
+    "ast_hash": "3c4f2891317ae29071d015125195bef9",
+    "semantic_hash": "3c4f2891317ae29071d015125195bef9"
+  },
+  "scripts/measure-metrics.mjs": {
+    "mtime": 1798415600.11879,
+    "seen": 1798416358.05178,
+    "ast_hash": "74d9d87363b3244686c6f22e64963bb5",
+    "semantic_hash": "74d9d87363b3244686c6f22e64963bb5"
+  },
+  "scripts/measure-metrics.test.mjs": {
+    "mtime": 1798415600.0298197,
+    "seen": 1798416358.0517812,
+    "ast_hash": "3eea164f040dda026aa9e7643fd8e855",
+    "semantic_hash": "3eea164f040dda026aa9e7643fd8e855"
+  },
+  "scripts/measure.mjs": {
+    "mtime": 1798415600.118677,
+    "seen": 1798416358.051782,
+    "ast_hash": "14ef619c33d17ab2a1c864d1ccb3a1ef",
+    "semantic_hash": "14ef619c33d17ab2a1c864d1ccb3a1ef"
+  },
+  "docs/scope/0026-pengukuran-kinerja-sesi/bugs/BUG-001.md": {
+    "mtime": 1798415398.0089438,
+    "seen": 1798416358.0517828,
+    "ast_hash": "e820a647ef8509464ec6b64e52ad811d",
+    "semantic_hash": "e820a647ef8509464ec6b64e52ad811d"
+  },
+  "docs/scope/0026-pengukuran-kinerja-sesi/bugs/BUG-002.md": {
+    "mtime": 1798415625.118764,
+    "seen": 1798416358.051789,
+    "ast_hash": "260f869badd22852c501a40a7354bf1d",
+    "semantic_hash": "260f869badd22852c501a40a7354bf1d"
+  },
+  "docs/scope/0026-pengukuran-kinerja-sesi/development-report.md": {
+    "mtime": 1798415868.071342,
+    "seen": 1798416358.05179,
+    "ast_hash": "8b4fff7152f3db45ca450d81359da59d",
+    "semantic_hash": "8b4fff7152f3db45ca450d81359da59d"
+  },
+  "docs/scope/0026-pengukuran-kinerja-sesi/final-report.md": {
+    "mtime": 1798416266.108834,
+    "seen": 1798416358.05179,
+    "ast_hash": "6002f1f77442112fdb3b075dbaac92f1",
+    "semantic_hash": "6002f1f77442112fdb3b075dbaac92f1"
+  },
+  "docs/scope/0026-pengukuran-kinerja-sesi/review-report.md": {
+    "mtime": 1798415937.1326494,
+    "seen": 1798416358.05179,
+    "ast_hash": "9619863baf3148d84e66f094eb5fc044",
+    "semantic_hash": "9619863baf3148d84e66f094eb5fc044"
+  },
+  "docs/scope/0026-pengukuran-kinerja-sesi/test-report.md": {
+    "mtime": 1798416240.7527587,
+    "seen": 1798416358.0517912,
+    "ast_hash": "364988894bb95e5d67ccf4a80833adad",
+    "semantic_hash": "364988894bb95e5d67ccf4a80833adad"
   }
 }
