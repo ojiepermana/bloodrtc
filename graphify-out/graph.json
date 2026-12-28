@@ -129,6 +129,19 @@
         "source_file": "docs/plan/04-datachannel.md"
       },
       {
+        "id": "docs_plan_07_receiver_native_macos_tiga_paket_dengan_satu_arah_dependensi",
+        "label": "Tiga paket dengan satu arah dependensi",
+        "nodes": [
+          "docs_plan_07_receiver_native_macos_packages_rtc",
+          "docs_plan_07_receiver_native_macos_apps_host_macos",
+          "docs_plan_07_receiver_native_macos_apps_viewer_macos"
+        ],
+        "relation": "form",
+        "confidence": "EXTRACTED",
+        "confidence_score": 1.0,
+        "source_file": "docs/plan/07-receiver-native-macos.md"
+      },
+      {
         "id": "docs_scope_0017_pemulihan_dan_urutan_pesan_bugs_bug_001_regresi",
         "label": "Regresi BUG-001 dari perbaikan hingga verifikasi",
         "nodes": [
@@ -29641,7 +29654,7 @@
       "file_type": "concept",
       "norm_label": "0025 in progress dengan hasil macos",
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "source_url": null
     },
     {
@@ -29671,7 +29684,7 @@
       "file_type": "concept",
       "norm_label": "fase 5 audio selesai untuk 0013",
       "source_file": "docs/scope/index.md",
-      "source_location": "L43",
+      "source_location": "L45",
       "source_url": null
     },
     {
@@ -29686,7 +29699,7 @@
       "file_type": "concept",
       "norm_label": "fase 6 datachannel",
       "source_file": "docs/scope/index.md",
-      "source_location": "L68",
+      "source_location": "L83",
       "source_url": null
     },
     {
@@ -29702,7 +29715,7 @@
       "norm_label": "fitur yang ditunda",
       "rationale": "Kandidat terlambat, renegosiasi umum, kendali kanal oleh aplikasi dan jaminan kinerja numerik melampaui kemampuan publik acuan.",
       "source_file": "docs/scope/index.md",
-      "source_location": "L80",
+      "source_location": "L104",
       "source_url": null
     },
     {
@@ -30187,7 +30200,7 @@
     },
     {
       "id": "docs_scope_index_doc",
-      "label": "Indeks scope · 1 existing, 23 done, 2 in-progress",
+      "label": "Indeks scope · 1 existing, 23 done, 2 in-progress, 13 planned",
       "_origin": "semantic",
       "author": null,
       "captured_at": null,
@@ -30195,7 +30208,7 @@
       "community_name": "Indeks cakupan bloodrtc",
       "contributor": null,
       "file_type": "document",
-      "norm_label": "indeks scope · 1 existing, 23 done, 2 in-progress",
+      "norm_label": "indeks scope · 1 existing, 23 done, 2 in-progress, 13 planned",
       "source_file": "docs/scope/index.md",
       "source_location": "L1",
       "source_url": null
@@ -30542,7 +30555,7 @@
       "contributor": null,
       "file_type": "rationale",
       "norm_label": "ulasan ga",
-      "rationale": "Fitur 0005 dan 0020 mengatur identitas peer atau membatasi akses sehingga perlu ulasan independen dan dokumentasi tambahan.",
+      "rationale": "Identitas peer, batas akses dan kemandirian paket memerlukan ulasan independen dan dokumentasi tambahan.",
       "source_file": "docs/scope/index.md",
       "source_location": "L9",
       "source_url": null
@@ -40849,7 +40862,7 @@
       "file_type": "concept",
       "norm_label": "datachannel 0017 · done",
       "source_file": "docs/scope/index.md",
-      "source_location": "L47"
+      "source_location": "L49"
     },
     {
       "id": "docs_scope_index_rtx_done",
@@ -40860,7 +40873,7 @@
       "file_type": "concept",
       "norm_label": "pemulihan video 0010 selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L40"
+      "source_location": "L42"
     },
     {
       "id": "docs_specs_index_penerimaan_0017",
@@ -41623,12 +41636,12 @@
     },
     {
       "id": "docs_scope_index_apa_yang_masuk_rilis",
-      "label": "Apa yang masuk rilis",
+      "label": "Apa yang masuk rilis pertama",
       "_origin": "semantic",
       "community": 9,
       "community_name": "Indeks cakupan bloodrtc",
       "file_type": "document",
-      "norm_label": "apa yang masuk rilis",
+      "norm_label": "apa yang masuk rilis pertama",
       "source_file": "docs/scope/index.md",
       "source_location": "L11"
     },
@@ -41641,18 +41654,18 @@
       "file_type": "document",
       "norm_label": "deferred",
       "source_file": "docs/scope/index.md",
-      "source_location": "L80"
+      "source_location": "L104"
     },
     {
       "id": "docs_scope_index_di_luar_produk",
-      "label": "Di luar produk",
+      "label": "Di luar pustaka RTC",
       "_origin": "semantic",
       "community": 9,
       "community_name": "Indeks cakupan bloodrtc",
       "file_type": "document",
-      "norm_label": "di luar produk",
+      "norm_label": "di luar pustaka rtc",
       "source_file": "docs/scope/index.md",
-      "source_location": "L89"
+      "source_location": "L113"
     },
     {
       "id": "docs_scope_index_legend",
@@ -41663,7 +41676,7 @@
       "file_type": "document",
       "norm_label": "legend",
       "source_file": "docs/scope/index.md",
-      "source_location": "L95"
+      "source_location": "L119"
     },
     {
       "id": "docs_scope_index_ringkasan_per_area",
@@ -41674,7 +41687,7 @@
       "file_type": "document",
       "norm_label": "ringkasan per area",
       "source_file": "docs/scope/index.md",
-      "source_location": "L58"
+      "source_location": "L73"
     },
     {
       "id": "docs_scope_index_scope_0011",
@@ -41685,7 +41698,7 @@
       "file_type": "document",
       "norm_label": "0011 · antrean dan pengaturan laju video selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L41"
+      "source_location": "L43"
     },
     {
       "id": "docs_scope_index_scope_0012",
@@ -41696,7 +41709,7 @@
       "file_type": "document",
       "norm_label": "0012 · estimasi bandwidth selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L42"
+      "source_location": "L44"
     },
     {
       "id": "docs_scope_index_scope_0013",
@@ -41707,7 +41720,7 @@
       "file_type": "document",
       "norm_label": "0013 · pengiriman opus selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L43"
+      "source_location": "L45"
     },
     {
       "id": "docs_scope_index_scope_0014",
@@ -41718,7 +41731,7 @@
       "file_type": "document",
       "norm_label": "0014 · jam media dan jeda pemutaran selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L44"
+      "source_location": "L46"
     },
     {
       "id": "docs_scope_index_scope_0015",
@@ -41729,7 +41742,7 @@
       "file_type": "document",
       "norm_label": "0015 · pembukaan dan pemilihan kanal selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L45"
+      "source_location": "L47"
     },
     {
       "id": "docs_scope_index_scope_0016",
@@ -41740,7 +41753,7 @@
       "file_type": "document",
       "norm_label": "0016 · pesan teks dan biner selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L46"
+      "source_location": "L48"
     },
     {
       "id": "docs_scope_index_scope_0018",
@@ -41751,7 +41764,7 @@
       "file_type": "document",
       "norm_label": "0018 · jaringan · done",
       "source_file": "docs/scope/index.md",
-      "source_location": "L48"
+      "source_location": "L50"
     },
     {
       "id": "docs_scope_index_scope_0019",
@@ -41762,7 +41775,7 @@
       "file_type": "document",
       "norm_label": "0019 · jaringan · done",
       "source_file": "docs/scope/index.md",
-      "source_location": "L49"
+      "source_location": "L51"
     },
     {
       "id": "docs_scope_index_selesai_0007",
@@ -41773,7 +41786,7 @@
       "file_type": "document",
       "norm_label": "fase video · pengiriman h.264 selesai",
       "source_file": "docs/scope/index.md",
-      "source_location": "L37"
+      "source_location": "L39"
     },
     {
       "id": "docs_scope_index_uji_0011",
@@ -41784,7 +41797,7 @@
       "file_type": "document",
       "norm_label": "uji pengaturan laju video lulus",
       "source_file": "docs/scope/index.md",
-      "source_location": "L25"
+      "source_location": "L27"
     },
     {
       "id": "docs_scope_index_urutan_scope",
@@ -41998,6 +42011,7 @@
     {
       "id": "docs_plan_readme_satu_sesi_tailrtc",
       "label": "Satu sesi TailRTC",
+      "_origin": "semantic",
       "author": null,
       "captured_at": null,
       "community": 0,
@@ -42007,7 +42021,7 @@
       "norm_label": "satu sesi tailrtc",
       "rationale": "Satu utas I/O melayani audio, video dan pesan. Negosiasi menentukan bentuk paket, kapasitas dan pemulihan.",
       "source_file": "docs/plan/README.md",
-      "source_location": "L7",
+      "source_location": "L9",
       "source_url": null
     },
     {
@@ -42226,6 +42240,7 @@
     {
       "id": "docs_plan_readme_doc",
       "label": "Rencana kajian TailRTC untuk bloodrtc",
+      "_origin": "semantic",
       "author": null,
       "captured_at": null,
       "community": 13,
@@ -42989,6 +43004,808 @@
       "norm_label": "ac1, ac4: validate method, workload and seed before pairing",
       "source_file": "scripts/measure-metrics.test.mjs",
       "source_location": "L101"
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_apps_host_macos",
+      "label": "apps/host-macos",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "apps/host-macos",
+      "rationale": "Host memasok video dan menerapkan pilihan melalui API publik RTC.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L43",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_apps_viewer_macos",
+      "label": "apps/viewer-macos",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "apps/viewer-macos",
+      "rationale": "Viewer memiliki decoder, tampilan dan GPU, terpisah dari kode Host.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L44",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_batas_versi_pertama_macos",
+      "label": "Batas versi pertama macOS",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "batas versi pertama macos",
+      "rationale": "Uji awal memakai satu Mac Apple Silicon. Audio penerima, HEVC, kendali global dan platform lain ditunda.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L99",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_kemandirian_jalur_native",
+      "label": "Kemandirian jalur native",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "kemandirian jalur native",
+      "rationale": "Build, sesi dan penghitungan hasil baru tidak memerlukan aiortc atau Python.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L91",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "label": "packages/rtc",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "packages/rtc",
+      "rationale": "Paket bloodrtc menangani pengiriman dan penerimaan media terenkode tanpa impor UI.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L42",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_penerima_native_dalam_blood",
+      "label": "Penerima native dalam Blood",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "penerima native dalam blood",
+      "rationale": "Blood mengendalikan sesi dan media. Integrasi Apple tetap lokal dan CVPixelBuffer tidak masuk API RTC.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L63",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_revisi_git_terkunci_untuk_pemisahan_paket",
+      "label": "Revisi Git terkunci untuk pemisahan paket",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "revisi git terkunci untuk pemisahan paket",
+      "rationale": "Konsumen diuji di luar workspace tanpa suntingan sumber aplikasi.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L84",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_satu_pustaka_rtc",
+      "label": "Satu pustaka RTC",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "satu pustaka rtc",
+      "rationale": "Kode pengelolaan transport digunakan kembali dengan identitas tersendiri bagi tiap sesi.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L46",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_target_kelancaran_desktop_macos",
+      "label": "Target kelancaran desktop macOS",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "target kelancaran desktop macos",
+      "rationale": "Tiga pengulangan menguji indeks 181 sampai 1020, disertai kontrol keempat tanpa pengamat.",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L93",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_readme_rencana_lanjutan_receiver_native_macos",
+      "label": "Rencana lanjutan Receiver native macOS",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "rencana lanjutan receiver native macos",
+      "rationale": "Plan 07 menghubungkan kajian pengirim dengan cakupan 0027 sampai 0039.",
+      "source_file": "docs/plan/README.md",
+      "source_location": "L3",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0027_workspace_bloodrtc_dan_host_host_sebagai_konsumen_api_publik_rtc",
+      "label": "Host sebagai konsumen API publik RTC",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "host sebagai konsumen api publik rtc",
+      "rationale": "Pengirim yang sudah bekerja membuktikan batas paket dan kompatibilitas skrip pada kedua tata letak.",
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0027_workspace_bloodrtc_dan_host_konsumen_di_luar_workspace",
+      "label": "Konsumen di luar workspace",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "konsumen di luar workspace",
+      "rationale": "Penyiapan kode native, dependensi dan lisensi harus mandiri sejak awal.",
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_penerapan_jawaban_sdp_sekali",
+      "label": "Penerapan jawaban SDP sekali",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "penerapan jawaban sdp sekali",
+      "rationale": "BUNDLE, MID, ICE, DTLS, SCTP, arah dan tipe H.264 harus sesuai tawaran.",
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_transaksi_signaling_lokal",
+      "label": "Transaksi signaling lokal",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "transaksi signaling lokal",
+      "rationale": "Jawaban dari dua tawaran dengan parameter sama harus dapat dibedakan agar hanya diterapkan pada sesi asal.",
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_nominasi_ice_dan_verifikasi_identitas_peer",
+      "label": "Nominasi ICE dan verifikasi identitas peer",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "nominasi ice dan verifikasi identitas peer",
+      "rationale": "Hanya jalur yang disetujui dan terlindungi boleh beroperasi. Penutupan harus melepas port sekali.",
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_pemisahan_peran_ice_dan_dtls",
+      "label": "Pemisahan peran ICE dan DTLS",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "pemisahan peran ice dan dtls",
+      "rationale": "Pemilihan jalur tidak menetapkan klien DTLS. Media dari alamat lain atau sebelum siap tidak diterima.",
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_pembukaan_kanal_input_melalui_dcep",
+      "label": "Pembukaan kanal input melalui DCEP",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "pembukaan kanal input melalui dcep",
+      "rationale": "Konfirmasi pada aliran SCTP yang sesuai peran DTLS mendahului pengiriman pilihan bernomor.",
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_versi_pesan_pilihan_aplikasi",
+      "label": "Versi pesan pilihan aplikasi",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "versi pesan pilihan aplikasi",
+      "rationale": "RTC membawa byte sementara aplikasi menentukan format dan tindakan yang diizinkan.",
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0031_frame_h264_dari_paket_srtp_perakitan_h_264_dari_srtp",
+      "label": "Perakitan H.264 dari SRTP",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "perakitan h.264 dari srtp",
+      "rationale": "Setelah autentikasi, NAL tunggal, STAP-A dan FU-A membentuk frame utuh dengan parameter video yang tepat.",
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0031_frame_h264_dari_paket_srtp_umur_buffer_frame_penerima",
+      "label": "Umur buffer frame penerima",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "umur buffer frame penerima",
+      "rationale": "Aplikasi perlu mengetahui waktu pelepasan buffer dan tidak boleh menerima fragmen sebagai gambar parsial.",
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_dekode_videotoolbox_dan_tampilan_blood_ui",
+      "label": "Dekode VideoToolbox dan tampilan Blood UI",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "dekode videotoolbox dan tampilan blood ui",
+      "rationale": "Pengguna melihat hasil pilihan yang sama dengan balasan kanal pada koneksi yang sama.",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L5",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_kepemilikan_tekstur_metal_di_viewer",
+      "label": "Kepemilikan tekstur Metal di Viewer",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "kepemilikan tekstur metal di viewer",
+      "rationale": "Viewer mengelola decoder dan tekstur sampai GPU selesai. RTC tetap melayani jaringan ketika layar lambat.",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0033_sesi_desktop_macos_tanpa_python_capture_jendela_dengan_screencapturekit",
+      "label": "Capture jendela dengan ScreenCaptureKit",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "capture jendela dengan screencapturekit",
+      "rationale": "Hanya jendela yang dipilih dikodekan melalui VideoToolbox dan dibawa oleh WebRTC.",
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0033_sesi_desktop_macos_tanpa_python_sesi_macos_mandiri_tanpa_aiortc_dan_python",
+      "label": "Sesi macOS mandiri tanpa aiortc dan Python",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "sesi macos mandiri tanpa aiortc dan python",
+      "rationale": "Penerimaan memerlukan build bersih, perubahan visual dari input dan sambungan ulang, tanpa perantara media.",
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_pengurutan_dan_tenggat_frame",
+      "label": "Pengurutan dan tenggat frame",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "pengurutan dan tenggat frame",
+      "rationale": "Batas waktu, byte dan jumlah frame menjaga respons saat paket tertunda atau decoder lambat.",
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_uji_antrean_jenuh_dan_penutupan",
+      "label": "Uji antrean jenuh dan penutupan",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "uji antrean jenuh dan penutupan",
+      "rationale": "Kasus uji meliputi paket ganda dan penutupan saat frame masih dipinjam.",
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_pembatasan_umpan_balik_rtcp",
+      "label": "Pembatasan umpan balik RTCP",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "pembatasan umpan balik rtcp",
+      "rationale": "Satu sumber tidak boleh dipengaruhi oleh laporan dari sumber lain.",
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_receiver_report_dan_pemulihan_melalui_pli",
+      "label": "Receiver Report dan pemulihan melalui PLI",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "receiver report dan pemulihan melalui pli",
+      "rationale": "Laporan kualitas dan permintaan keyframe memulihkan gambar tanpa membentuk koneksi baru.",
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_jalur_tanpa_rtx",
+      "label": "Jalur tanpa RTX",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "jalur tanpa rtx",
+      "rationale": "Saat pemulihan tidak memungkinkan, Viewer perlu melanjutkan ke keyframe berikutnya.",
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_pemulihan_paket_sebelum_tenggat",
+      "label": "Pemulihan paket sebelum tenggat",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "pemulihan paket sebelum tenggat",
+      "rationale": "Nomor asli dan sumber RTX harus cocok agar frame dan hitungan pemulihan tidak berulang.",
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_kesetaraan_metadata_pengukuran",
+      "label": "Kesetaraan metadata pengukuran",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "kesetaraan metadata pengukuran",
+      "rationale": "Perbandingan memerlukan metode, beban dan seed yang lengkap serta cocok tanpa menyimpan data pengguna.",
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_statistik_sepanjang_jalur_penerima",
+      "label": "Statistik sepanjang jalur penerima",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "statistik sepanjang jalur penerima",
+      "rationale": "Pemisahan titik ukur membedakan frame selesai di GPU dari gambar teramati serta balasan pesan dari perubahan visual.",
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0038_validasi_desktop_native_1080p60_latensi_dan_pemakaian_sumber_daya",
+      "label": "Latensi dan pemakaian sumber daya",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "latensi dan pemakaian sumber daya",
+      "rationale": "Pisahkan sesi loopback dari LAN dan waktu GPU dari utilisasi perangkat.",
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0038_validasi_desktop_native_1080p60_target_pengamatan_1080p60",
+      "label": "Target pengamatan 1080p60",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "target pengamatan 1080p60",
+      "rationale": "Tiga sesi utama menargetkan 840 penanda per 14 detik stabil dan satu kontrol mengukur tanpa pengamat Viewer.",
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_kompatibilitas_format_antarversi",
+      "label": "Kompatibilitas format antarversi",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "kompatibilitas format antarversi",
+      "rationale": "Ketidakcocokan signaling atau pesan harus terdeteksi sebelum input dijalankan.",
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L11",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_uji_paket_mandiri_di_tiga_repositori_sementara",
+      "label": "Uji paket mandiri di tiga repositori sementara",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "uji paket mandiri di tiga repositori sementara",
+      "rationale": "Aplikasi memakai revisi RTC terkunci tanpa perubahan sumber dan tetap lulus ketika kembali ke workspace.",
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L7",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_index_receiver_native_dan_monorepo_macos",
+      "label": "Receiver native dan monorepo macOS",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "concept",
+      "norm_label": "receiver native dan monorepo macos",
+      "rationale": "Tiga belas scope masih direncanakan. Pengujian Linux dan Windows tetap ditunda.",
+      "source_file": "docs/scope/index.md",
+      "source_location": "L95",
+      "source_url": null
+    },
+    {
+      "id": "docs_plan_07_receiver_native_macos_doc",
+      "label": "7. BloodRTC Receiver native untuk macOS",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "7. bloodrtc receiver native untuk macos",
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "label": "0027. Workspace BloodRTC dan Host · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0027. workspace bloodrtc dan host · planned",
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "label": "0028. Tawaran SDP dan jawaban Receiver · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0028. tawaran sdp dan jawaban receiver · planned",
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "label": "0029. Koneksi IPv4 terlindungi untuk Receiver · planned · GA",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0029. koneksi ipv4 terlindungi untuk receiver · planned · ga",
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "label": "0030. Kanal input dibuka oleh Viewer · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0030. kanal input dibuka oleh viewer · planned",
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "label": "0031. Frame H.264 dari paket SRTP · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0031. frame h.264 dari paket srtp · planned",
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "label": "0032. Viewer macOS menampilkan video dan input · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0032. viewer macos menampilkan video dan input · planned",
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "label": "0033. Sesi desktop macOS tanpa Python · planned · GA",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0033. sesi desktop macos tanpa python · planned · ga",
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "label": "0034. Antrean penerima dengan batas waktu · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0034. antrean penerima dengan batas waktu · planned",
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "label": "0035. Laporan RTCP dan pemulihan gambar · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0035. laporan rtcp dan pemulihan gambar · planned",
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "label": "0036. Pemulihan paket NACK dan RTX · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0036. pemulihan paket nack dan rtx · planned",
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "label": "0037. Statistik dan pengukuran Receiver Blood · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0037. statistik dan pengukuran receiver blood · planned",
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "label": "0038. Validasi desktop native 1080p60 · planned",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0038. validasi desktop native 1080p60 · planned",
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L1",
+      "source_url": null
+    },
+    {
+      "id": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_doc",
+      "label": "0039. Uji pemisahan RTC, Host dan Viewer · planned · GA",
+      "_origin": "semantic",
+      "author": null,
+      "captured_at": null,
+      "community": 9,
+      "community_name": "Indeks cakupan bloodrtc",
+      "contributor": null,
+      "file_type": "document",
+      "norm_label": "0039. uji pemisahan rtc, host dan viewer · planned · ga",
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L1",
+      "source_url": null
     }
   ],
   "links": [
@@ -133583,7 +134400,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -133594,7 +134411,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "docs/scope/index.md",
-      "source_location": "L43",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -139842,7 +140659,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139853,7 +140670,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139864,7 +140681,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139875,7 +140692,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139886,7 +140703,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139897,7 +140714,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139908,7 +140725,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139919,7 +140736,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139930,7 +140747,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139941,7 +140758,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139952,7 +140769,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139963,7 +140780,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139974,7 +140791,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139985,7 +140802,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -139996,7 +140813,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140007,7 +140824,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140018,7 +140835,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140029,7 +140846,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140040,7 +140857,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140051,7 +140868,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140062,7 +140879,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140073,7 +140890,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140084,7 +140901,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140095,7 +140912,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -140106,7 +140923,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L33",
+      "source_location": "L35",
       "weight": 1.0
     },
     {
@@ -149467,7 +150284,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -149478,7 +150295,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L37",
+      "source_location": "L39",
       "weight": 1.0
     },
     {
@@ -149489,7 +150306,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L40",
+      "source_location": "L42",
       "weight": 1.0
     },
     {
@@ -149500,7 +150317,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L41",
+      "source_location": "L43",
       "weight": 1.0
     },
     {
@@ -149511,7 +150328,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L42",
+      "source_location": "L44",
       "weight": 1.0
     },
     {
@@ -149522,7 +150339,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L43",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -149533,7 +150350,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L43",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -149544,7 +150361,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L44",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -149555,7 +150372,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L45",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -149566,7 +150383,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L46",
+      "source_location": "L48",
       "weight": 1.0
     },
     {
@@ -149577,7 +150394,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L48",
+      "source_location": "L50",
       "weight": 1.0
     },
     {
@@ -149588,7 +150405,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L49",
+      "source_location": "L51",
       "weight": 1.0
     },
     {
@@ -149599,7 +150416,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L58",
+      "source_location": "L73",
       "weight": 1.0
     },
     {
@@ -149610,7 +150427,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L80",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -149621,7 +150438,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L89",
+      "source_location": "L113",
       "weight": 1.0
     },
     {
@@ -149632,7 +150449,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L95",
+      "source_location": "L119",
       "weight": 1.0
     },
     {
@@ -168497,7 +169314,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L47",
+      "source_location": "L49",
       "weight": 1.0
     },
     {
@@ -168508,7 +169325,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L47",
+      "source_location": "L49",
       "weight": 1.0
     },
     {
@@ -168530,7 +169347,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -168541,7 +169358,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L47",
+      "source_location": "L49",
       "weight": 1.0
     },
     {
@@ -168574,7 +169391,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L80",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -168596,7 +169413,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L40",
+      "source_location": "L42",
       "weight": 1.0
     },
     {
@@ -168607,7 +169424,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L41",
+      "source_location": "L43",
       "weight": 1.0
     },
     {
@@ -168618,7 +169435,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L42",
+      "source_location": "L44",
       "weight": 1.0
     },
     {
@@ -168629,7 +169446,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L42",
+      "source_location": "L44",
       "weight": 1.0
     },
     {
@@ -168640,7 +169457,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L43",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -168651,7 +169468,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L43",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -168662,7 +169479,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L44",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -168673,7 +169490,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L44",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -168684,7 +169501,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L45",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -168695,7 +169512,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L45",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -168706,7 +169523,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L46",
+      "source_location": "L48",
       "weight": 1.0
     },
     {
@@ -168717,7 +169534,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L46",
+      "source_location": "L48",
       "weight": 1.0
     },
     {
@@ -168728,7 +169545,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L48",
+      "source_location": "L50",
       "weight": 1.0
     },
     {
@@ -168739,7 +169556,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L49",
+      "source_location": "L51",
       "weight": 1.0
     },
     {
@@ -168761,7 +169578,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L37",
+      "source_location": "L39",
       "weight": 1.0
     },
     {
@@ -168772,7 +169589,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -168783,7 +169600,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L100",
+      "source_location": "L124",
       "weight": 1.0
     },
     {
@@ -168794,7 +169611,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L100",
+      "source_location": "L124",
       "weight": 1.0
     },
     {
@@ -176197,7 +177014,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -176208,7 +177025,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -176835,7 +177652,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.85,
       "source_file": "docs/scope/index.md",
-      "source_location": "L62",
+      "source_location": "L77",
       "weight": 1.0
     },
     {
@@ -178001,7 +178818,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/scope/index.md",
-      "source_location": "L25",
+      "source_location": "L27",
       "weight": 1.0
     },
     {
@@ -180901,60 +181718,66 @@
       "source": "docs_plan_readme_doc",
       "target": "tailrtc_tests_session_audio_run_m3_audio_renegotiation_and_dc_scenario",
       "relation": "cites",
+      "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/plan/README.md",
-      "source_location": "L32",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
       "source": "docs_plan_readme_doc",
       "target": "tailrtc_tests_test_session",
       "relation": "cites",
+      "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/plan/README.md",
-      "source_location": "L32",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
       "source": "docs_plan_readme_doc",
       "target": "tailrtc_tests_test_session_run_session_scenario",
       "relation": "cites",
+      "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/plan/README.md",
-      "source_location": "L32",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
       "source": "docs_plan_readme_doc",
       "target": "tailrtc_readme_doc",
       "relation": "cites",
+      "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/plan/README.md",
-      "source_location": "L5",
+      "source_location": "L7",
       "weight": 1.0
     },
     {
       "source": "docs_plan_readme_doc",
       "target": "tailrtc_src_tailrtc_internal",
       "relation": "cites",
+      "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/plan/README.md",
-      "source_location": "L9",
+      "source_location": "L11",
       "weight": 1.0
     },
     {
       "source": "docs_plan_readme_doc",
       "target": "tailrtc_src_tailrtc_transport_io_thread_main",
       "relation": "cites",
+      "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/plan/README.md",
-      "source_location": "L9",
+      "source_location": "L11",
       "weight": 1.0
     },
     {
@@ -181471,10 +182294,11 @@
       "source": "docs_plan_readme_doc",
       "target": "docs_plan_readme_satu_sesi_tailrtc",
       "relation": "references",
+      "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "docs/plan/README.md",
-      "source_location": "L7",
+      "source_location": "L9",
       "weight": 1.0
     },
     {
@@ -182281,10 +183105,11 @@
       "source": "docs_plan_readme_satu_sesi_tailrtc",
       "target": "docs_plan_02_sesi_dan_transport_dari_sesi_kosong_ke_jawaban_sdp",
       "relation": "conceptually_related_to",
+      "_origin": "semantic",
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "docs/plan/README.md",
-      "source_location": "L7",
+      "source_location": "L9",
       "weight": 1.0
     },
     {
@@ -182728,6 +183553,1447 @@
       "source_file": "scripts/measure-metrics.test.mjs",
       "source_location": "L94",
       "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_readme_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L56",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L56",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L57",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L58",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L59",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L60",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L60",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L60",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L61",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L61",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_readme_doc",
+      "target": "tailrtc_src_tailrtc_transport",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/README.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_readme_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/README.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_readme_doc",
+      "target": "tailrtc_tests_session_audio",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/README.md",
+      "source_location": "L34",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0026_pengukuran_kinerja_sesi_doc",
+      "target": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0026-pengukuran-kinerja-sesi.md",
+      "source_location": "L29",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "target": "docs_scope_0002_video_dan_input_dalam_satu_sesi_ipv4_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_transaksi_signaling_lokal",
+      "target": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_nominasi_ice_dan_verifikasi_identitas_peer",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "target": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_pembukaan_kanal_input_melalui_dcep",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_perakitan_h_264_dari_srtp",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_perakitan_h_264_dari_srtp",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_kepemilikan_tekstur_metal_di_viewer",
+      "target": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "target": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0033_sesi_desktop_macos_tanpa_python_sesi_macos_mandiri_tanpa_aiortc_dan_python",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "target": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_pengurutan_dan_tenggat_frame",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "target": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_receiver_report_dan_pemulihan_melalui_pli",
+      "target": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "target": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_pemulihan_paket_sebelum_tenggat",
+      "target": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "target": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_statistik_sepanjang_jalur_penerima",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_statistik_sepanjang_jalur_penerima",
+      "target": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "target": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L19",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0038_validasi_desktop_native_1080p60_target_pengamatan_1080p60",
+      "target": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_doc",
+      "target": "docs_scope_index_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_uji_paket_mandiri_di_tiga_repositori_sementara",
+      "target": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "relation": "cites",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_apps_host_macos",
+      "target": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L48",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_apps_viewer_macos",
+      "target": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L48",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_apps_host_macos",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L43",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_apps_viewer_macos",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L44",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_satu_pustaka_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_penerima_native_dalam_blood",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L63",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_revisi_git_terkunci_untuk_pemisahan_paket",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L84",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_kemandirian_jalur_native",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L91",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_target_kelancaran_desktop_macos",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L93",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_doc",
+      "target": "docs_plan_07_receiver_native_macos_batas_versi_pertama_macos",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L99",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_readme_doc",
+      "target": "docs_plan_readme_rencana_lanjutan_receiver_native_macos",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/README.md",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "target": "docs_scope_0027_workspace_bloodrtc_dan_host_konsumen_di_luar_workspace",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0027_workspace_bloodrtc_dan_host_doc",
+      "target": "docs_scope_0027_workspace_bloodrtc_dan_host_host_sebagai_konsumen_api_publik_rtc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_transaksi_signaling_lokal",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_doc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_penerapan_jawaban_sdp_sekali",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_pemisahan_peran_ice_dan_dtls",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_nominasi_ice_dan_verifikasi_identitas_peer",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_versi_pesan_pilihan_aplikasi",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_doc",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_pembukaan_kanal_input_melalui_dcep",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "target": "docs_scope_0031_frame_h264_dari_paket_srtp_umur_buffer_frame_penerima",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_doc",
+      "target": "docs_scope_0031_frame_h264_dari_paket_srtp_perakitan_h_264_dari_srtp",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_kepemilikan_tekstur_metal_di_viewer",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_doc",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_dekode_videotoolbox_dan_tampilan_blood_ui",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_capture_jendela_dengan_screencapturekit",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_sesi_macos_mandiri_tanpa_aiortc_dan_python",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "target": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_uji_antrean_jenuh_dan_penutupan",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_doc",
+      "target": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_pengurutan_dan_tenggat_frame",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "target": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_pembatasan_umpan_balik_rtcp",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_doc",
+      "target": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_receiver_report_dan_pemulihan_melalui_pli",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "target": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_jalur_tanpa_rtx",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_doc",
+      "target": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_pemulihan_paket_sebelum_tenggat",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "target": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_kesetaraan_metadata_pengukuran",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_doc",
+      "target": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_statistik_sepanjang_jalur_penerima",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "target": "docs_scope_0038_validasi_desktop_native_1080p60_latensi_dan_pemakaian_sumber_daya",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0038_validasi_desktop_native_1080p60_doc",
+      "target": "docs_scope_0038_validasi_desktop_native_1080p60_target_pengamatan_1080p60",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_doc",
+      "target": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_kompatibilitas_format_antarversi",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_doc",
+      "target": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_uji_paket_mandiri_di_tiga_repositori_sementara",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_index_doc",
+      "target": "docs_scope_index_receiver_native_dan_monorepo_macos",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/index.md",
+      "source_location": "L95",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_index_ulasan_ga",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_doc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/index.md",
+      "source_location": "L124",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_index_ulasan_ga",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_doc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/index.md",
+      "source_location": "L124",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_index_ulasan_ga",
+      "target": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_doc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/scope/index.md",
+      "source_location": "L124",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_apps_host_macos",
+      "target": "docs_scope_0027_workspace_bloodrtc_dan_host_host_sebagai_konsumen_api_publik_rtc",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L43",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_apps_host_macos",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_sesi_macos_mandiri_tanpa_aiortc_dan_python",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L43",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_apps_viewer_macos",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_kepemilikan_tekstur_metal_di_viewer",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L44",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_kemandirian_jalur_native",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_sesi_macos_mandiri_tanpa_aiortc_dan_python",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L91",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_kemandirian_jalur_native",
+      "target": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_statistik_sepanjang_jalur_penerima",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L91",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_transaksi_signaling_lokal",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_nominasi_ice_dan_verifikasi_identitas_peer",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_pembukaan_kanal_input_melalui_dcep",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_packages_rtc",
+      "target": "docs_scope_0031_frame_h264_dari_paket_srtp_perakitan_h_264_dari_srtp",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L42",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_revisi_git_terkunci_untuk_pemisahan_paket",
+      "target": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_uji_paket_mandiri_di_tiga_repositori_sementara",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L84",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_satu_pustaka_rtc",
+      "target": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_pengurutan_dan_tenggat_frame",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_satu_pustaka_rtc",
+      "target": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_receiver_report_dan_pemulihan_melalui_pli",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_satu_pustaka_rtc",
+      "target": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_pemulihan_paket_sebelum_tenggat",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_plan_07_receiver_native_macos_target_kelancaran_desktop_macos",
+      "target": "docs_scope_0038_validasi_desktop_native_1080p60_target_pengamatan_1080p60",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/plan/07-receiver-native-macos.md",
+      "source_location": "L93",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0027_workspace_bloodrtc_dan_host_host_sebagai_konsumen_api_publik_rtc",
+      "target": "docs_scope_0027_workspace_bloodrtc_dan_host_konsumen_di_luar_workspace",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0027-workspace-bloodrtc-dan-host.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_transaksi_signaling_lokal",
+      "target": "docs_scope_0028_tawaran_sdp_dan_jawaban_receiver_penerapan_jawaban_sdp_sekali",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_nominasi_ice_dan_verifikasi_identitas_peer",
+      "target": "docs_scope_0029_koneksi_ipv4_terlindungi_untuk_receiver_pemisahan_peran_ice_dan_dtls",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_pembukaan_kanal_input_melalui_dcep",
+      "target": "docs_scope_0030_kanal_input_dibuka_oleh_viewer_versi_pesan_pilihan_aplikasi",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0031_frame_h264_dari_paket_srtp_perakitan_h_264_dari_srtp",
+      "target": "docs_scope_0031_frame_h264_dari_paket_srtp_umur_buffer_frame_penerima",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0031-frame-h264-dari-paket-srtp.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_kepemilikan_tekstur_metal_di_viewer",
+      "target": "docs_scope_0032_viewer_macos_menampilkan_video_dan_input_dekode_videotoolbox_dan_tampilan_blood_ui",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0033_sesi_desktop_macos_tanpa_python_sesi_macos_mandiri_tanpa_aiortc_dan_python",
+      "target": "docs_scope_0033_sesi_desktop_macos_tanpa_python_capture_jendela_dengan_screencapturekit",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0033-sesi-desktop-macos-tanpa-python.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_pengurutan_dan_tenggat_frame",
+      "target": "docs_scope_0034_antrean_penerima_dengan_batas_waktu_uji_antrean_jenuh_dan_penutupan",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_receiver_report_dan_pemulihan_melalui_pli",
+      "target": "docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_pembatasan_umpan_balik_rtcp",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_pemulihan_paket_sebelum_tenggat",
+      "target": "docs_scope_0036_pemulihan_paket_nack_dan_rtx_jalur_tanpa_rtx",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_statistik_sepanjang_jalur_penerima",
+      "target": "docs_scope_0037_statistik_dan_pengukuran_receiver_blood_kesetaraan_metadata_pengukuran",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0038_validasi_desktop_native_1080p60_target_pengamatan_1080p60",
+      "target": "docs_scope_0038_validasi_desktop_native_1080p60_latensi_dan_pemakaian_sumber_daya",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0038-validasi-desktop-native-1080p60.md",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_uji_paket_mandiri_di_tiga_repositori_sementara",
+      "target": "docs_scope_0039_uji_pemisahan_rtc_host_dan_viewer_kompatibilitas_format_antarversi",
+      "relation": "conceptually_related_to",
+      "_origin": "semantic",
+      "confidence": "INFERRED",
+      "confidence_score": 0.85,
+      "source_file": "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md",
+      "source_location": "L11",
+      "weight": 1.0
     }
   ],
   "hyperedges": [
@@ -182857,6 +185123,19 @@
       "source_file": "docs/plan/04-datachannel.md"
     },
     {
+      "id": "docs_plan_07_receiver_native_macos_tiga_paket_dengan_satu_arah_dependensi",
+      "label": "Tiga paket dengan satu arah dependensi",
+      "nodes": [
+        "docs_plan_07_receiver_native_macos_packages_rtc",
+        "docs_plan_07_receiver_native_macos_apps_host_macos",
+        "docs_plan_07_receiver_native_macos_apps_viewer_macos"
+      ],
+      "relation": "form",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "source_file": "docs/plan/07-receiver-native-macos.md"
+    },
+    {
       "id": "docs_scope_0017_pemulihan_dan_urutan_pesan_bugs_bug_001_regresi",
       "label": "Regresi BUG-001 dari perbaikan hingga verifikasi",
       "nodes": [
@@ -182901,5 +185180,5 @@
       "source_file": "docs/specs/0005-identitas-peer-dan-proteksi-transport.md"
     }
   ],
-  "built_at_commit": "af85bd2999bbe310ee1dd33bf661e5ecf997e08c"
+  "built_at_commit": "09a28d5aab17b64f18546bf5dfb790f1b7a5a022"
 }

@@ -1,5 +1,7 @@
 # Rencana kajian TailRTC untuk bloodrtc
 
+**Rencana lanjutan.** [Plan 07, BloodRTC Receiver native untuk macOS](07-receiver-native-macos.md) mencakup [scope 0027 sampai 0039](../scope/index.md). Bagian di bawah merangkum kajian awal pengirim pada plan 01 sampai 06.
+
 **Tahap 1, plan.** Tujuannya memahami cara kerja mesin C, menelusuri ketergantungan antarbagian, dan menentukan urutan pendalaman yang paling berguna. Semua perilaku, kapasitas, dan angka waktu di sini merujuk pada TailRTC. Keputusan fitur, platform, API, dan implementasi Blood masih terbuka.
 
 Acuannya adalah [salinan lokal TailRTC](../../tailrtc/) dari [LewisOrton/tailremote pada commit `1ee59df1`](https://github.com/LewisOrton/tailremote/tree/1ee59df171ee3bb47fc11d02872c69a93b304280/tailrtc), sesuai [README proyek](../../README.md). Tautan baris mengacu pada salinan itu.

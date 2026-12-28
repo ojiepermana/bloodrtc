@@ -390,10 +390,10 @@
     "semantic_hash": "b9b4d729a38a5cc7bf66a091722d9278"
   },
   "docs/plan/README.md": {
-    "mtime": 1798288064.3619702,
-    "seen": 1798292167.3689861,
-    "ast_hash": "fdb733204bdc2e2af166749d844bb4ac",
-    "semantic_hash": "fdb733204bdc2e2af166749d844bb4ac"
+    "mtime": 1798420000.7926326,
+    "seen": 1798420161.0878341,
+    "ast_hash": "aa40e261f64e2ba4320c1e99260a91a7",
+    "semantic_hash": "aa40e261f64e2ba4320c1e99260a91a7"
   },
   "docs/scope/0001-demo-header-rtp-dan-jeda-pemutaran.md": {
     "mtime": 1798291097.6921346,
@@ -582,16 +582,16 @@
     "semantic_hash": "7b5bbc33e73a866f6ea23d4dbcb6fff4"
   },
   "docs/scope/0026-pengukuran-kinerja-sesi.md": {
-    "mtime": 1798416266.1340156,
-    "seen": 1798416358.0517828,
-    "ast_hash": "241773ed37d5ae88da6ad7ee114f755d",
-    "semantic_hash": "241773ed37d5ae88da6ad7ee114f755d"
+    "mtime": 1798419915.108091,
+    "seen": 1798420161.0878348,
+    "ast_hash": "eae21596e62057d036c17aefaab70c8a",
+    "semantic_hash": "eae21596e62057d036c17aefaab70c8a"
   },
   "docs/scope/index.md": {
-    "mtime": 1798416266.1343958,
-    "seen": 1798416358.0517912,
-    "ast_hash": "8d83634fc2bf773cfddcdebd65557fec",
-    "semantic_hash": "8d83634fc2bf773cfddcdebd65557fec"
+    "mtime": 1798420058.2881398,
+    "seen": 1798420161.0878441,
+    "ast_hash": "064b4ed9bcb946fa5a04a102337fb87b",
+    "semantic_hash": "064b4ed9bcb946fa5a04a102337fb87b"
   },
   "docs/specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md": {
     "mtime": 1798293562.571839,
@@ -2068,5 +2068,89 @@
     "seen": 1798416358.0517912,
     "ast_hash": "364988894bb95e5d67ccf4a80833adad",
     "semantic_hash": "364988894bb95e5d67ccf4a80833adad"
+  },
+  "docs/plan/07-receiver-native-macos.md": {
+    "mtime": 1798420058.2870944,
+    "seen": 1798420161.0878332,
+    "ast_hash": "fb8fd373946cd8c0f3f273a999b6c32d",
+    "semantic_hash": "fb8fd373946cd8c0f3f273a999b6c32d"
+  },
+  "docs/scope/0027-workspace-bloodrtc-dan-host.md": {
+    "mtime": 1798420058.2873108,
+    "seen": 1798420161.0878348,
+    "ast_hash": "b208a8b71fe0315b1afec1fb1902ba52",
+    "semantic_hash": "b208a8b71fe0315b1afec1fb1902ba52"
+  },
+  "docs/scope/0028-tawaran-sdp-dan-jawaban-receiver.md": {
+    "mtime": 1798420058.2875195,
+    "seen": 1798420161.0878358,
+    "ast_hash": "efe6233ca2fd8c208166cee78c2121bb",
+    "semantic_hash": "efe6233ca2fd8c208166cee78c2121bb"
+  },
+  "docs/scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md": {
+    "mtime": 1798419915.1072497,
+    "seen": 1798420161.0878358,
+    "ast_hash": "976b9705a1faddec5b1f7248e059ca59",
+    "semantic_hash": "976b9705a1faddec5b1f7248e059ca59"
+  },
+  "docs/scope/0030-kanal-input-dibuka-oleh-viewer.md": {
+    "mtime": 1798420058.287717,
+    "seen": 1798420161.087837,
+    "ast_hash": "1160d551a14e3302948054ae70a2569b",
+    "semantic_hash": "1160d551a14e3302948054ae70a2569b"
+  },
+  "docs/scope/0031-frame-h264-dari-paket-srtp.md": {
+    "mtime": 1798419915.1074042,
+    "seen": 1798420161.087841,
+    "ast_hash": "869defc7483ed2138afd4ee2907773b3",
+    "semantic_hash": "869defc7483ed2138afd4ee2907773b3"
+  },
+  "docs/scope/0032-viewer-macos-menampilkan-video-dan-input.md": {
+    "mtime": 1798419915.1074808,
+    "seen": 1798420161.087842,
+    "ast_hash": "b8bd5c8ae82b5230887ef6b2fee5cf80",
+    "semantic_hash": "b8bd5c8ae82b5230887ef6b2fee5cf80"
+  },
+  "docs/scope/0033-sesi-desktop-macos-tanpa-python.md": {
+    "mtime": 1798419915.1075547,
+    "seen": 1798420161.087842,
+    "ast_hash": "655483f7026d7187a3ffbaea5a2dac26",
+    "semantic_hash": "655483f7026d7187a3ffbaea5a2dac26"
+  },
+  "docs/scope/0034-antrean-penerima-dengan-batas-waktu.md": {
+    "mtime": 1798419915.10762,
+    "seen": 1798420161.087842,
+    "ast_hash": "1f26653726c4b045027aefb4718d080b",
+    "semantic_hash": "1f26653726c4b045027aefb4718d080b"
+  },
+  "docs/scope/0035-laporan-rtcp-dan-pemulihan-gambar.md": {
+    "mtime": 1798419915.1076903,
+    "seen": 1798420161.0878432,
+    "ast_hash": "5614cad65f73c3dddeebf6253a48374b",
+    "semantic_hash": "5614cad65f73c3dddeebf6253a48374b"
+  },
+  "docs/scope/0036-pemulihan-paket-nack-dan-rtx.md": {
+    "mtime": 1798419915.107756,
+    "seen": 1798420161.0878432,
+    "ast_hash": "9b2a6ca519122435f49465be70cd5d5e",
+    "semantic_hash": "9b2a6ca519122435f49465be70cd5d5e"
+  },
+  "docs/scope/0037-statistik-dan-pengukuran-receiver-blood.md": {
+    "mtime": 1798419915.1078274,
+    "seen": 1798420161.0878432,
+    "ast_hash": "75243108084af1c45a695bef30b60232",
+    "semantic_hash": "75243108084af1c45a695bef30b60232"
+  },
+  "docs/scope/0038-validasi-desktop-native-1080p60.md": {
+    "mtime": 1798419915.1078992,
+    "seen": 1798420161.0878432,
+    "ast_hash": "003cae0dd61485c842ec6ab05d5a26d8",
+    "semantic_hash": "003cae0dd61485c842ec6ab05d5a26d8"
+  },
+  "docs/scope/0039-uji-pemisahan-rtc-host-dan-viewer.md": {
+    "mtime": 1798420058.2879102,
+    "seen": 1798420161.0878441,
+    "ast_hash": "5408e8b8bec836a0e8fda4436404c1c1",
+    "semantic_hash": "5408e8b8bec836a0e8fda4436404c1c1"
   }
 }
