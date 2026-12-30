@@ -10,13 +10,80 @@ priv fn gap(mut v: ui.View<Action>, key: str, h: f32) {
     v.spacer(key, .Fixed { pt: 1.0 }, .Fixed { pt: h })
 }
 
+priv const SETTING_HEIGHT: f32 = 36.0
+priv const LABEL_WIDTH: f32 = 104.0
+priv const CONTROL_WIDTH: f32 = 252.0
+
+priv fn switch_track(mut v: ui.View<Action>, enabled: bool) {
+    let track = v.style(ui.Style.plain().with_bg(ink(if enabled { 0x34c759 } else { 0xd8d9de })).with_radius(10.0))
+    let white = v.style(ui.Style.plain().with_bg(ink(0xffffff)).with_radius(9.0))
+    v.row("track", ui.Box { w: .Fixed { pt: 42.0 }, h: .Fixed { pt: 20.0 }, pad: ui.Insets.all(2.0), style: track }, |mut v| {
+        if enabled { v.spacer("offset", .Fixed { pt: 22.0 }, .Hug) }
+        v.rect("thumb", ui.Box { w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, style: white })
+    })
+}
+
+priv fn sound_row(mut v: ui.View<Action>, p: Panel) {
+    let enabled = p.profile.sound == 1
+    let label = v.style(type_style(12.0, ui.FACE_MEDIUM, 0x222636))
+    v.stack("sound", ui.Box { h: .Fixed { pt: SETTING_HEIGHT } }, |mut v| {
+        if p.phase is .Sharing {
+            let note = v.style(type_style(12.0, ui.FACE_REGULAR, 0x606879))
+            v.row("locked", ui.Box { h: .Fill, align: .Center }, |mut v| {
+                v.label_styled("System audio", label)
+                v.spacer("spring", .Fill, .Hug)
+                v.label_styled(if p.audio_active { "On · locked for this session" } else { "Off · locked for this session" }, note)
+            })
+        } else {
+            // Keep the accessible switch target separate from its visual row.
+            let hit = v.style(ui.Style { font: ui.Font.sized(0.0, 0u8), pad: ui.Insets.zero(), bg: .Some(ui.Color.clear()) })
+            v.button_box("action", "System audio", .Fill, .Fill, hit, .Set(0, 1 - p.profile.sound))
+            v.describe_switch(enabled)
+            v.row("overlay", ui.Box { h: .Fill, align: .Center }, |mut v| {
+                v.decorative()
+                v.label_styled("System audio", label)
+                v.spacer("spring", .Fill, .Hug)
+                switch_track(mut v, enabled)
+            })
+        }
+    })
+}
+
+priv fn range_row(mut v: ui.View<Action>, name: str, field: u8, value: u8, unit: str) {
+    let label = v.style(type_style(12.0, ui.FACE_MEDIUM, 0x222636))
+    let reading = v.style(type_style(12.0, ui.FACE_SEMIBOLD, 0x435acb))
+    let spec = ui.kit.SliderSpec {
+        min: if field == 2 { 30.0 } else { 0.0 },
+        max: if field == 2 { 120.0 } else if field == 3 { 5.0 } else { 100.0 },
+        step: 1.0, width: 178.0
+    }
+    let pos = if field == 3 { bitrate_index(value) } else { value }
+    v.row(name, ui.Box { h: .Fixed { pt: SETTING_HEIGHT }, align: .Center }, |mut v| {
+        v.row("label", ui.Box { w: .Fixed { pt: LABEL_WIDTH }, align: .Center }, |mut v| {
+            v.label_styled(name, label)
+        })
+        ui.kit.slider(mut v, "slider", name, pos.to_f32(), spec, .Light, |x| {
+            Action.Set(field, if field == 3 { bitrate_at(x.to_u8()) } else { x.to_u8() })
+        })
+        v.spacer("spring", .Fill, .Hug)
+        v.label_styled("$value$unit", reading)
+    })
+}
+
 impl ui.App<Action> for Panel {
     fn on(mut p: Panel, msg: Action, mut _cmds: ui.Cmds<Action>) {
         if msg is .Toggle { p.action = msg; return }
-        if p.action != .None { return }
+        if p.action is .Toggle { return }
+        if p.phase is .Sharing && msg is .Stop { p.action = msg; return }
+        if p.phase is .Pending && msg is .Deny { p.action = msg; return }
+        // Keep the last drag position in an input batch without masking session actions.
+        if p.action != .None && !(p.action is .Set(_, _)) { return }
+        if msg is .Set(field, _) {
+            if field != 0 || p.phase != .Sharing { p.action = msg }
+            return
+        }
         if p.phase is .Ready && msg is .CopyLink(_) { p.action = msg }
-        if p.phase is .Pending && (msg is .Allow || msg is .Observe || msg is .Deny) { p.action = msg }
-        if p.phase is .Sharing && msg is .Stop { p.action = msg }
+        if p.phase is .Pending && (msg is .Allow || msg is .Observe) { p.action = msg }
     }
 
     fn draw(p: Panel, mut v: ui.View<Action>) {
@@ -31,8 +98,6 @@ impl ui.App<Action> for Panel {
         let root = v.style(ui.Style.plain().with_bg(ink(0xf3f4f8)))
         let title = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x626879))
         let remote = v.style(type_style(12.0, ui.FACE_MEDIUM, 0x222636))
-        let track = v.style(ui.Style.plain().with_bg(ink(if enabled { 0x34c759 } else { 0xd8d9de })).with_radius(10.0))
-        let white = v.style(ui.Style.plain().with_bg(ink(0xffffff)).with_radius(9.0))
         let heading = v.style(type_style(24.0, ui.FACE_BOLD, 0x222636))
         let state = v.style(type_style(13.0, ui.FACE_SEMIBOLD, color))
         let card = v.style(ui.Style.plain().with_bg(ink(0xffffff)).with_radius(18.0))
@@ -50,10 +115,7 @@ impl ui.App<Action> for Panel {
                     v.on_click(.Toggle)
                     v.describe_switch(enabled)
                     v.label_styled("Remote", remote)
-                    v.row("track", ui.Box { w: .Fixed { pt: 42.0 }, h: .Fixed { pt: 20.0 }, pad: ui.Insets.all(2.0), style: track }, |mut v| {
-                        if enabled { v.spacer("offset", .Fixed { pt: 22.0 }, .Hug) }
-                        v.rect("thumb", ui.Box { w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, style: white })
-                    })
+                    switch_track(mut v, enabled)
                 })
                 v.spacer("end", .Fixed { pt: 12.0 }, .Hug)
             })
@@ -68,7 +130,8 @@ impl ui.App<Action> for Panel {
                 v.col("session", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.all(18.0), gap: 10.0 }, |mut v| {
                     v.label_styled("Browser at ${p.peer}", local)
                     if p.phase is .Pending {
-                        v.label_styled("Share your entire main display with this device?", detail)
+                        v.label_styled(if p.profile.sound == 1 { "Share your main display and system audio?" }
+                            else { "Share your entire main display with this device?" }, detail)
                         v.label_styled("Allow control lets this device use your mouse and keyboard.", note)
                         v.row("actions", ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0 }, |mut v| {
                             v.button_box("deny", "Deny", .Fixed { pt: 72.0 }, .Fill, danger, .Deny)
@@ -76,7 +139,8 @@ impl ui.App<Action> for Panel {
                             v.button_box("allow", "Allow control", .Fill, .Fill, primary, .Allow)
                         })
                     } else {
-                        v.label_styled("Sharing your entire main display", detail)
+                        v.label_styled(if p.audio_active { "Sharing main display and system audio" }
+                            else { "Sharing your entire main display" }, detail)
                         v.label_styled(if p.control == 1 { "Mouse and keyboard control enabled" } else { "View only" }, note)
                         v.button_box("stop", "Stop sharing", .Fill, .Fixed { pt: 36.0 }, danger, .Stop)
                     }
@@ -109,6 +173,22 @@ impl ui.App<Action> for Panel {
                     }
                 })
             }
+            gap(mut v, "card-gap", 12.0)
+            v.col("profile", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fixed { pt: 228.0 }, style: card,
+                pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
+                v.label_styled("Stream Settings", local)
+                gap(mut v, "heading-gap", 6.0)
+                sound_row(mut v, p)
+                range_row(mut v, "Volume", 1, p.profile.volume, "%")
+                range_row(mut v, "Frame rate", 2, p.profile.fps, " fps")
+                range_row(mut v, "Video bitrate", 3, p.profile.mbps, " Mbps")
+                v.row("scroll", ui.Box { h: .Fixed { pt: SETTING_HEIGHT }, align: .Center }, |mut v| {
+                    v.label_styled("Scrolling", remote)
+                    v.spacer("spring", .Fill, .Hug)
+                    ui.kit.segments(mut v, "direction", ["Standard","Reverse"], p.profile.reverse.to_u64(),
+                        CONTROL_WIDTH, .Light, |i| Action.Set(4, i.to_u8()))
+                })
+            })
             v.row("footer", ui.Box { w: .Hug, h: .Fixed { pt: 48.0 }, align: .Center, gap: 6.0 }, |mut v| {
                 v.icon_styled("shield", "lock.shield", ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, note)
                 v.label_styled(if !p.error.is_empty() { p.error }

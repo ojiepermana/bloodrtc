@@ -1,0 +1,58 @@
+namespace rtchost
+
+@derive(Copy, Eq)
+priv struct Profile {
+    sound: u8 = 0
+    volume: u8 = 75
+    fps: u8 = 30
+    mbps: u8 = 5
+    reverse: u8 = 0
+}
+
+// Equal slider spacing for the six supported video bitrate presets.
+priv fn bitrate_at(index: u8) -> u8 {
+    match index { 0 => 5, 1 => 10, 2 => 20, 3 => 30, 4 => 50, 5 => 100, _ => 0 }
+}
+
+priv fn bitrate_index(mbps: u8) -> u8 {
+    for i in 0..6 {
+        if bitrate_at(i.to_u8()) == mbps { return i.to_u8() }
+    }
+    6
+}
+
+// A viewer sends one field at a time. Only local approval can include system
+// audio in the capture. The setting is fixed for the lifetime of the stream.
+priv fn edit_profile(mut p: Profile, field: u8, value: u8, local: bool) -> bool {
+    if field == 0 && local && value <= 1 { p.sound = value }
+    else if field == 1 && value <= 100 { p.volume = value }
+    else if field == 2 && value >= 30 && value <= 120 { p.fps = value }
+    else if field == 3 && bitrate_index(value) < 6 { p.mbps = value }
+    else if field == 4 && value <= 1 { p.reverse = value }
+    else { return false }
+    true
+}
+
+priv fn load_profile() -> Profile needs { PanelHost } {
+    let raw = Vec.filled<u8>(5, 255)
+    PanelHost.load_profile(mut raw)
+    // Migrate old presets to the nearest supported setting.
+    if raw[3] == 8 { raw[3] = 10 }
+    let p = Profile {}
+    for i in 0..raw.len() { let _ = edit_profile(mut p, i.to_u8(), raw[i], true) }
+    p
+}
+
+priv fn save_profile(p: Profile) needs { PanelHost } {
+    PanelHost.save_profile([p.sound, p.volume, p.fps, p.mbps, p.reverse])
+}
+
+priv fn send_profile(mut session: bloodrtc.Session, p: Profile, sound: u8)
+    needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
+    bloodrtc.send_binary(mut session, [7u8, sound, p.volume, p.fps, p.mbps, p.reverse])?
+}
+
+priv fn viewer_change(mut p: Profile, bytes: [u8], control: u8) -> bool {
+    if control != 1 || bytes.len() != 3 || bytes[0] != 8 { return false }
+    edit_profile(mut p, bytes[1], bytes[2], false)
+}

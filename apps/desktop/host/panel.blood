@@ -1,9 +1,16 @@
 namespace rtchost
 
 priv extern service PanelHost {
+    fn tray_install() -> u8 = "desktop_tray_install"
+    fn tray_status(status: u8) = "desktop_tray_status"
+    fn tray_action() -> u64 = "desktop_tray_action"
+    fn tray_copied(success: u8) = "desktop_tray_copied"
+    fn tray_remove() = "desktop_tray_remove"
     fn tail_start() -> i32 = "desktop_tail_start"
     fn tail_poll() -> i32 = "desktop_tail_poll"
     fn link(key: u64, mut dst: [u8]) -> u64 = "desktop_panel_link"
+    fn load_profile(mut bytes: [u8]) = "desktop_panel_load_profile"
+    fn save_profile(bytes: [u8]) = "desktop_panel_save_profile"
     fn enabled() -> u8 = "desktop_panel_enabled"
     fn save(enabled: u8) = "desktop_panel_save"
     fn prepare() -> u8 = "desktop_panel_prepare"
@@ -16,14 +23,17 @@ priv extern service PanelHost {
 priv enum Phase { Off, Offline, Ready, Pending, Sharing }
 
 @derive(Copy, Eq)
-priv enum Action { None, Toggle, CopyLink(u64), Allow, Observe, Deny, Stop }
+priv enum Action { None, Toggle, CopyLink(u64), Set(u8, u8), Allow, Observe, Deny, Stop }
 
 priv struct Panel {
+    profile: Profile = Profile {}
+    tray: bool = false
     phase: Phase = .Off
     action: Action = .None
     peer: str = ""
     deadline: u64 = 0
     control: u8 = 0
+    audio_active: bool = false
     error: str = ""
     copied: u64 = 0
     copied_until: u64 = 0
@@ -60,6 +70,7 @@ priv fn parse_networks(text: str) -> Vec<Network> {
 priv fn prepare_panel(mut p: Panel, message: str = "") needs { PanelHost } {
     p.copied = 0
     p.control = 0
+    p.audio_active = false
     p.peer = ""
     p.rows = ""
     p.networks = []
@@ -83,6 +94,13 @@ priv fn copy_link(window: ui.Window, key: u64) -> bool needs { PanelHost, ui.Win
 priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { bloodrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
     let action = p.action
     p.action = .None
+    let changed = false
+    if action is .Set(field, value) {
+        if edit_profile(mut p.profile, field, value, true) {
+            save_profile(p.profile)
+            changed = true
+        }
+    }
     if action is .Toggle {
         if p.phase is .Off {
             PanelHost.save(1)
@@ -98,12 +116,11 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
         }
         return true
     }
-    if p.phase is .Off || p.phase is .Offline { return false }
+    if p.phase is .Off || p.phase is .Offline { return changed }
     if PanelHost.tail_poll() < 0 {
         prepare_panel(mut p, "Network disconnected. Copy a new link.")
         return true
     }
-    let changed = false
     if p.phase is .Ready {
         let rows = panel_text(2)
         if rows != p.rows {
@@ -130,7 +147,7 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
                 p.phase = .Sharing
                 if action is .Allow && access == 1 { p.error = "Enable Accessibility for control next time." }
             }
-        } else { return false }
+        } else { return changed }
     } else if PanelHost.offer() == 1 {
         p.peer = panel_text(5)
         p.phase = .Pending
@@ -138,33 +155,83 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
         p.error = ""
     } else if action is .CopyLink(key) {
         if copy_link(window, key) {
+            PanelHost.tray_copied(1)
             p.copied = key
             p.copied_until = now + 2000
             p.error = ""
         } else {
             p.copied = 0
+            PanelHost.tray_copied(0)
             p.error = "Cannot share this address. Check port 7445."
         }
     } else { return changed }
     true
 }
 
+priv fn tray_status(phase: Phase) -> u8 {
+    match phase {
+        .Off => 0, .Ready => 1, .Pending => 2, .Sharing => 3, .Offline => 4
+    }
+}
+
+// Window close is distinct from app quit. Keep the same event path during
+// sharing so hiding or reopening the panel never replaces an active session.
+priv fn poll_panel(mut window: ui.Window, wait: u64, mut events: [ui.engine.HostEvent],
+    mut scene: ui.Scene<Action>, mut app: Panel) -> bool needs { PanelHost, ui.WindowHost } {
+    let n = window.poll_window(wait, mut events, mut scene, ui.OutlineText {})
+    // Tags 1–5 are commands. Network rows carry their stable key plus 16.
+    let command = PanelHost.tray_action()
+    let reopen = command == 1
+    if command == 4 { return false }
+    if command == 2 { app.action = .Toggle }
+    if app.action != .Toggle {
+        if command == 3 && app.phase is .Sharing { app.action = .Stop }
+        if command == 5 && app.phase is .Pending { app.action = .Deny }
+        if command > 16 && app.phase is .Ready { app.action = .CopyLink(command - 16) }
+    }
+    for i in 0..n {
+        let event = events[i]
+        if event.kind == ui.engine.EV_QUIT {
+            if !app.tray || (event.mods & ui.QUIT_APP) != 0 { return false }
+            window.set_visible(false)
+            reopen = false
+        } else if event.kind == ui.EV_REOPEN {
+            reopen = true
+        } else if !window.route_event(event, mut scene, mut app) { return false }
+    }
+    if reopen {
+        window.set_visible(true)
+        scene.invalidate()
+    }
+    true
+}
+
+priv const PANEL_HEIGHT: f32 = 568.0
+
 priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHost, bloodrtc.Rtc } {
-    let window = ui.Window.open(436.0, 336.0, "BloodRTC Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: 336.0 })
+    let window = ui.Window.open(436.0, PANEL_HEIGHT, "BloodRTC Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: PANEL_HEIGHT })
     if !window.is_open() { return false }
     defer window.close()
-    let scene = ui.Scene.open<Action>(256, 436.0, 336.0)
+    let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
     defer scene.close()
-    let app = Panel {}
+    let app = Panel { profile: load_profile(), tray: PanelHost.tray_install() == 1 }
+    defer PanelHost.tray_remove()
     defer PanelHost.stop()
     if PanelHost.enabled() == 1 { prepare_panel(mut app) }
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let next = 0u64
-    while window.poll_inputs(100, mut events, mut scene, mut app, ui.OutlineText {}) {
+    let displayed = app.phase
+    PanelHost.tray_status(tray_status(displayed))
+    while poll_panel(mut window, 100, mut events, mut scene, mut app) {
         let now = bloodrtc.Rtc.now()
         if app.action != .None || now >= next {
             if update_panel(mut app, window, now) { scene.invalidate() }
             next = now + 250
+        }
+        if displayed != app.phase {
+            displayed = app.phase
+            PanelHost.tray_status(tray_status(displayed))
+            if displayed is .Pending { window.set_visible(true) }
         }
         let kind = scene.step_host(app, mut window)
         if !(kind is .Idle) {

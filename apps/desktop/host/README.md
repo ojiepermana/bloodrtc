@@ -12,11 +12,29 @@ blood build rtchost.main -o ./rtchost
 
 Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk preferensi, direktori signaling privat dan daftar jaringan. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
 
-Tanpa argumen, Host membuka panel **Share This Mac**. Panel tetap aktif sampai ditutup, tanpa Viewer atau izin perekaman layar saat menunggu. Setelah persetujuan lokal, [sesi browser](remote.blood) berjalan di proses Host. [ScreenCaptureKit](native/remote.m) menangkap seluruh layar utama termasuk kursor. VideoToolbox mengirim H.264 hingga 1920 × 1080 dan 30 fps dengan rasio layar dipertahankan. Monitor lain tidak digabung.
+Tanpa argumen, Host membuka panel **Share This Mac**. Host dapat menunggu tanpa Viewer atau izin perekaman layar. Tombol merah atau **⌘W** menyembunyikan panel ke menu bar macOS. Host dan sesi yang sudah disetujui tetap berjalan. Klik ikon di menu bar untuk melihat status, memilih **Show Host**, mengaktifkan atau mematikan Remote, menyalin tautan per jaringan, atau keluar lewat **Quit BloodRTC Host**. Saat ada permintaan, gunakan **Review Request…** atau **Deny Request**. Saat berbagi layar, **Stop Sharing** mengakhiri sesi tanpa mematikan Remote. Klik ikon Dock untuk langsung membuka panel. Permintaan akses baru menampilkan panel untuk persetujuan. Gunakan **Remote Off** untuk memutus akses atau **⌘Q** untuk keluar dari Host. Setelah persetujuan lokal, [sesi browser](remote.blood) berjalan di proses Host. [ScreenCaptureKit](native/remote.m) menangkap seluruh layar utama termasuk kursor. VideoToolbox mengirim H.264 hingga 1920 × 1080 dan 120 fps dengan rasio layar dipertahankan. Monitor lain tidak digabung.
 
 Sakelar **Remote** di kanan atas mengatur akses melalui panel ini. Saat pertama dibuka, akses aktif. **Off** memutus sesi aktif, menghentikan penantian dan menonaktifkan salinan tautan. Host mengingat pilihan terakhir saat dibuka kembali. Aktifkan lagi untuk membuat direktori baru dan salin ulang tautan browser. Sakelar ini hanya mengatur sesi milik panel, termasuk koneksi lewat tautan yang disalin. Proses uji yang dijalankan terpisah dari panel tetap independen.
 
 Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `open ".blood/BloodRTC Host.app"`. Untuk pengujian Viewer lokal lewat terminal, lihat bagian [Jendela desktop](#jendela-desktop). Untuk membangun Host saja, gunakan perintah `blood build` di atas.
+
+## Stream Settings
+
+Kartu **Stream Settings** selalu terlihat di halaman utama Host, tepat di bawah kartu koneksi atau sesi. Host menyimpan satu [profil](settings.blood) di preferensi macOS. Saat kanal WebRTC dibuka, browser menerima profil itu. Perubahan satu opsi di Host atau di **Settings** pada browser dengan **Allow control** berlaku langsung dan menjadi bawaan untuk sesi berikutnya. Jika kedua pihak mengubah opsi yang sama, nilai terakhir yang diterima Host berlaku.
+
+| Opsi | Pilihan | Bawaan |
+| --- | --- | --- |
+| System audio | Off / On, hanya dari Host sebelum sesi | Off |
+| Volume viewer | Slider 0–100%, langkah 1% | 75% |
+| Frame rate | Slider 30–120 fps, langkah 1 fps | 30 fps |
+| Video | Target 5, 10, 20, 30, 50 atau 100 Mbps | 5 Mbps |
+| Scrolling | Standard atau Reverse | Standard |
+
+**System audio** membagikan suara aplikasi Mac melalui Opus mono 48 kHz. Mikrofon tidak digunakan. Periksa pilihan ini sebelum menyetujui koneksi. Untuk menghentikan transmisi suara, hentikan sesi dan matikan **System audio** sebelum menyambung lagi. Sakelar **Audio playback** hanya mengatur pemutaran di browser. Volume sistem Mac tidak berubah. Jika browser memblokir pemutaran, klik **Play sound**.
+
+FPS adalah batas maksimum dan bitrate adalah target. Hasil aktual mengikuti laju penyegaran layar, perubahan gambar, kinerja encoder, dan kapasitas jaringan. Di browser, lepaskan slider untuk menyimpan nilainya di Host.
+
+Dalam mode **View only**, perubahan volume bersifat lokal dan tidak tersimpan di Host. Opsi lain hanya bisa dibaca. Pengaturan ini berlaku untuk viewer browser. Viewer native untuk uji jendela tetap terpisah.
 
 ## Browser melalui Wi-Fi, Ethernet atau Tailscale
 
@@ -32,7 +50,7 @@ Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `
 
 **Tailscale.** Hubungkan kedua perangkat ke tailnet. Panel memeriksa `status --json --peers=false` melalui CLI di `/Applications/Tailscale.app` dan mencocokkan alamat dengan antarmuka utun. Jalur ini memakai `tailscale_only`. Host tidak mengubah kebijakan jaringan, Serve atau Funnel. Pastikan perangkat tujuan dapat menjangkau TCP 7445 dan UDP WebRTC pada port dinamis Host.
 
-Setelah penyiapan browser di bawah, gunakan `node tests/e2e/tailnet.mjs --lan` untuk LAN dan `node tests/e2e/tailnet.mjs` untuk Tailscale. Pastikan port 7445 kosong saat pengujian. Keduanya memakai Chromium pada satu Mac dan salinan workspace sementara. Gambar sintetis melewati encoder H.264 dan WebRTC. Pencatat event menggantikan pengiriman input sistem. Tes memeriksa token salah, pemakaian ulang token, mode kontrol dan mode lihat saja.
+Setelah penyiapan browser di bawah, gunakan `node tests/e2e/tailnet.mjs --lan` untuk LAN dan `node tests/e2e/tailnet.mjs` untuk Tailscale. Pastikan port 7445 kosong saat pengujian. Keduanya memakai Chromium pada satu Mac dan salinan workspace sementara. Gambar dan nada sintetis melewati encoder H.264 dan Opus melalui WebRTC. Tes memeriksa pembaruan profil dan pemuatan ulang di proses Host berikutnya. Pencatat event menggantikan pengiriman input sistem. Tes memeriksa token salah, pemakaian ulang token, mode kontrol dan mode lihat saja.
 
 ## Uji browser
 

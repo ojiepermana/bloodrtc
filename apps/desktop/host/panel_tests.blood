@@ -61,3 +61,62 @@ test "Only a pending request can be approved and Off always wins" {
     p.on(Action.Stop, mut cmds)
     assert p.action == .Stop
 }
+
+test "Viewer profile edits respect session permissions and preserve other fields" {
+    let p = Profile {}
+    assert p.sound == 0 && p.volume == 75 && p.fps == 30 && p.mbps == 5
+    assert !viewer_change(mut p, [8u8,0,1], 1)
+    assert !viewer_change(mut p, [8u8,1,0], 0)
+    assert !viewer_change(mut p, [8u8,2,29], 1)
+    assert !viewer_change(mut p, [8u8,2,121], 1)
+    assert !viewer_change(mut p, [8u8,3,255], 1)
+    assert !viewer_change(mut p, [8u8,4,2], 1)
+    assert !viewer_change(mut p, [8u8,1], 1)
+    assert !viewer_change(mut p, [8u8,1,25,0], 1)
+    assert !viewer_change(mut p, [8u8,1,101], 1)
+    assert p == Profile {}
+    assert edit_profile(mut p, 0, 1, true)
+    assert viewer_change(mut p, [8u8,1,37], 1)
+    assert viewer_change(mut p, [8u8,2,120], 1)
+    assert viewer_change(mut p, [8u8,3,100], 1)
+    assert viewer_change(mut p, [8u8,4,1], 1)
+    assert p == Profile { sound: 1, volume: 37, fps: 120, mbps: 100, reverse: 1 }
+}
+
+test "Main panel settings coexist with connection and session actions" {
+    let cmds = ui.Cmds.new<Action>()
+    for phase in [Phase.Off, Phase.Offline, Phase.Ready, Phase.Pending, Phase.Sharing] {
+        let p = Panel { phase }
+        p.on(Action.Set(2, 60), mut cmds)
+        assert p.action == .Set(2, 60)
+        p.on(Action.Toggle, mut cmds)
+        assert p.action == .Toggle
+    }
+    let p = Panel { phase: .Sharing }
+    p.on(Action.Set(0, 1), mut cmds)
+    assert p.action == .None
+    p.on(Action.Set(1, 42), mut cmds)
+    p.on(Action.Stop, mut cmds)
+    assert p.action == .Stop
+    let pending = Panel { phase: .Pending }
+    pending.on(Action.Set(3, 20), mut cmds)
+    pending.on(Action.Deny, mut cmds)
+    assert pending.action == .Deny
+}
+
+test "Sliders accept exact bitrate stops and the full volume and frame ranges" {
+    let p = Profile {}
+    for i in 0..121 {
+        let v = i.to_u8()
+        assert edit_profile(mut p, 1, v, true) == (v <= 100)
+        assert edit_profile(mut p, 2, v, true) == (v >= 30)
+        let allowed = v == 5 || v == 10 || v == 20 || v == 30 || v == 50 || v == 100
+        assert edit_profile(mut p, 3, v, true) == allowed
+        if allowed { assert bitrate_at(bitrate_index(v)) == v }
+    }
+    let panel = Panel {}
+    let cmds = ui.Cmds.new<Action>()
+    panel.on(Action.Set(1, 50), mut cmds)
+    panel.on(Action.Set(1, 77), mut cmds)
+    assert panel.action == .Set(1, 77)
+}

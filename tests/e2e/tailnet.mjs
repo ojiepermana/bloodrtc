@@ -34,7 +34,7 @@ try {
   execFileSync('blood',['build','rtchost.main','-o',dir+'/fixture'],{cwd:dir})
   browser = await chromium.launch({channel:'chromium'})
   const lan = process.argv.includes('--lan')
-  for (const mode of ['deny','control','observe']) {
+  for (const mode of ['deny','silent','control','observe']) {
     child = spawn('./fixture', [lan ? 'lan' : 'tail',mode], {cwd:dir, stdio:['ignore','pipe','pipe']})
     let log = ''
     child.stderr.on('data',data => { log += data })
@@ -66,8 +66,56 @@ try {
       ctx.drawImage(video,0,0,100,50)
       return ctx.getImageData(25,25,1,1).data[0] > 200 && ctx.getImageData(75,25,1,1).data[2] > 200
     }, null, {timeout:14000})
-    await page.getByText(mode === 'control' ? /Control enabled/ : 'View only').waitFor({timeout:5000})
+    await page.getByText(mode === 'control' ? /Control enabled/ : /^View only$/).waitFor({timeout:5000})
     assert.equal(await post(url.hash.slice(1)),403)
+    await page.click('#settings')
+    const readSettings = () => page.evaluate(() => [
+      ...[...document.querySelectorAll('output')].map(item => item.value),
+      document.querySelector('#scroll input:checked').value
+    ])
+    if (mode === 'silent') {
+      await page.getByText('System audio is off on this Mac.').waitFor({timeout:3000})
+      assert.ok(await page.isDisabled('#volume'))
+      assert.deepEqual(await readSettings(),['75%','30 fps','5 Mbps','0'])
+      assert.ok(await page.isDisabled('#playback'))
+      await page.click('#stop')
+      assert.equal((await done)[0],0,log)
+      await page.close()
+      console.log('PASS', lan ? 'LAN' : 'Tailscale', 'default settings with audio off')
+      continue
+    }
+    await page.getByText('System audio shared by Host').waitFor({timeout:3500})
+    await page.waitForFunction(async () => [...(await pc.getStats()).values()].some(
+      s => s.type === 'inbound-rtp' && s.kind === 'audio' && s.packetsReceived > 3 && s.totalAudioEnergy > 0
+    ), null, {timeout:5000})
+    if (mode === 'control') {
+      const synced = () => page.waitForFunction(() => !document.querySelector('#saved').textContent.includes('Saving'),null,{timeout:3000})
+      const drag = async (selector,position) => {
+        const r = await page.locator(selector).boundingBox()
+        await page.mouse.move(r.x+8,r.y+r.height/2)
+        await page.mouse.down()
+        await page.mouse.move(r.x+8+(r.width-16)*position,r.y+r.height/2,{steps:8})
+        await page.mouse.up()
+        await synced()
+      }
+      await drag('#fps',1)
+      await drag('#volume',0.37)
+      for (const [index,rate] of [5,10,20,30,50,100].entries()) {
+        await drag('#bitrate',index/5)
+        assert.equal(await page.textContent('#bitrateValue'),rate+' Mbps')
+      }
+      await page.check('#scroll input[value="1"]')
+      await synced()
+      assert.deepEqual(await readSettings(),['37%','120 fps','100 Mbps','1'])
+    } else {
+      assert.ok(await page.isDisabled('#fps'))
+      assert.deepEqual(await readSettings(),['37%','120 fps','100 Mbps','1'])
+      await page.uncheck('#playback')
+      assert.ok(await page.locator('audio').evaluate(a => a.paused))
+      await page.locator('#volume').press('Home')
+      assert.equal(await page.locator('audio').evaluate(a => a.volume),0)
+    }
+    await page.click('#done')
     await page.mouse.move(640,360)
     await page.mouse.down()
     await page.mouse.move(690,400)
@@ -85,7 +133,7 @@ try {
       for (const type of [1,6,2,22,10,11]) assert.ok(log.includes('event '+type+' key '),log)
     } else assert.doesNotMatch(log,/event [0-9]/)
     await page.close()
-    console.log('PASS', lan ? 'LAN' : 'Tailscale', 'IPv4, one-use link, H.264 and', mode)
+    console.log('PASS', lan ? 'LAN' : 'Tailscale', 'IPv4, one-use link, H.264, Opus, settings and', mode)
   }
 } finally {
   child?.kill()

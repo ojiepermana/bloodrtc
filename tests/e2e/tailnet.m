@@ -13,4 +13,13 @@
     }
     CVPixelBufferUnlockBaseAddress(pixels,0);
     fresh = YES;
+    if (sound) {
+        __weak SystemSound *target = sound;
+        [NSTimer scheduledTimerWithTimeInterval:0.02 repeats:YES block:^(NSTimer *timer) {
+            float tone[960];
+            for (int i=0; i<960; i++) tone[i] = 0.05f*sinf(2*M_PI*i/96);
+            [target appendLeft:tone right:tone count:480];
+            [target appendLeft:tone+480 right:tone+480 count:480];
+        }];
+    }
 }

@@ -13,7 +13,29 @@ strong {font-size:16px}
 [role=status] {flex:1;color:#bcc7df}
 button {font:600 14px system-ui;cursor:pointer;border:0;background:#415edc;color:white;padding:9px 15px;border-radius:9px}
 #stop {background:#71343f}
-#full {background:#333c52}
+#full,#settings {background:#333c52}
+#settings[aria-expanded=true] {background:#415edc}
+aside {position:absolute;right:12px;top:8px;z-index:1;width:min(322px,94vw);max-height:95%;overflow:auto;
+  padding:18px;background:#1b202d;border:1px solid #38445e;border-radius:14px;box-shadow:0 12px 36px #0007}
+aside strong {display:block}
+aside label {display:flex;align-items:center;justify-content:space-between;margin:14px 0 4px;gap:8px}
+output {color:#adc0ff;font-variant-numeric:tabular-nums}
+input[type=range] {display:block;width:100%;height:24px;margin:0;accent-color:#829aff;cursor:pointer}
+input:disabled {opacity:.5;cursor:default}
+#playback {appearance:none;width:38px;height:22px;border-radius:12px;background:#51596f;padding:3px;cursor:pointer;margin:0}
+#playback:checked {background:#23a864}
+#playback:before {content:"";display:block;width:16px;height:16px;border-radius:50%;background:white;transition:transform .15s}
+#playback:checked:before {transform:translateX(16px)}
+#playback:disabled {cursor:default}
+#scroll {display:flex;gap:3px;padding:3px;background:#10131b;border-radius:10px}
+#scroll label {flex:1;position:relative;margin:0;cursor:pointer}
+#scroll input {position:absolute;opacity:0;margin:0;width:100%;height:100%;cursor:inherit}
+#scroll span {width:100%;text-align:center;border-radius:7px;padding:7px 0;color:#bcc7df}
+#scroll input:checked+span {background:#415edc;color:white}
+#scroll input:focus-visible+span {outline:2px solid white}
+#scroll input:disabled+span {opacity:.65}
+aside p {font-size:13px;color:#bcc7df;line-height:1.5}
+#done {width:100%}
 main {display:grid;place-items:center;flex:1;min-height:0;position:relative}
 section {width:min(90%,410px);text-align:center;line-height:1.6;color:#bcc7df}
 h1 {color:white;font-size:24px;margin:0}
@@ -22,8 +44,30 @@ video.control:focus {cursor:none;box-shadow:inset 0 0 0 2px #5775ff}
 @media(max-width:600px){strong{display:none}header{gap:6px;padding:8px}button{padding:8px}}
 </style>
 <header><strong>BloodRTC</strong><span role="status">Remote desktop</span>
+<button id="listen" hidden>Play sound</button>
+<button id="settings" hidden aria-expanded="false" aria-controls="profile">Settings</button>
 <button id="full" hidden>Full screen</button><button id="stop" hidden>Disconnect</button></header>
+<audio id="sound"></audio>
 <main>
+<aside id="profile" hidden>
+<strong>Stream settings</strong>
+<label for="playback">Audio playback<input id="playback" type="checkbox" role="switch" checked></label>
+<p id="audioState"></p>
+<label for="volume">Volume <output id="volumeValue" for="volume"></output></label>
+<input type="range" id="volume" data-field="1" min="0" max="100" step="1">
+<label for="fps">Frame rate <output id="fpsValue" for="fps"></output></label>
+<input type="range" id="fps" data-field="2" min="30" max="120" step="1">
+<label for="bitrate">Video bitrate <output id="bitrateValue" for="bitrate"></output></label>
+<input type="range" id="bitrate" data-field="3" min="0" max="5" step="1" list="rates">
+<datalist id="rates"><option value="0"><option value="1"><option value="2"><option value="3"><option value="4"><option value="5"></datalist>
+<p id="direction">Scrolling</p>
+<div id="scroll" role="radiogroup" aria-labelledby="direction">
+<label><input type="radio" name="scroll" data-field="4" value="0"><span>Standard</span></label>
+<label><input type="radio" name="scroll" data-field="4" value="1"><span>Reverse</span></label>
+</div>
+<p id="saved" aria-live="polite"></p>
+<button id="done">Done</button>
+</aside>
 <section><h1>Connect to this Mac</h1><p>Ask the person at the Mac to approve screen sharing and optional mouse and keyboard control.</p>
 <button id="connect">Request access</button></section>
 <video autoplay playsinline muted tabindex="0" aria-label="Mac display" hidden></video>
@@ -37,6 +81,76 @@ const connect = document.querySelector('#connect')
 const stopButton = document.querySelector('#stop')
 const full = document.querySelector('#full')
 const request = new AbortController()
+const settings = document.querySelector('#settings')
+const profile = document.querySelector('#profile')
+const sound = document.querySelector('#sound')
+const listen = document.querySelector('#listen')
+const saved = document.querySelector('#saved')
+const playback = document.querySelector('#playback')
+const controls = [...profile.querySelectorAll('[data-field]')]
+const rates = [5,10,20,30,50,100]
+const valueOfControl = c => c.id === 'bitrate' ? rates[Number(c.value)] : Number(c.value)
+function showValue(control) {
+  const unit = {volume:'%',fps:' fps',bitrate:' Mbps'}[control.id]
+  const label = valueOfControl(control) + unit
+  document.getElementById(control.id+'Value').value = label
+  control.setAttribute('aria-valuetext',label)
+}
+playback.onchange = playSound
+let hasSound = false, reverse = false, localVolume
+function playSound() {
+  listen.hidden = true
+  if (!hasSound || !playback.checked || !sound.volume || ended) { sound.pause(); return }
+  if (sound.srcObject) sound.play().catch(() => { listen.hidden = ended || !hasSound || !playback.checked || !sound.volume })
+}
+listen.onclick = playSound
+function showSettings(open) {
+  profile.hidden = !open
+  settings.setAttribute('aria-expanded', String(open))
+  if (open) { release(); controls.find(c => !c.disabled)?.focus() }
+  else video.focus()
+}
+settings.onclick = () => showSettings(profile.hidden)
+document.querySelector('#done').onclick = () => showSettings(false)
+profile.onkeydown = e => { if (e.key === 'Escape') showSettings(false) }
+function receiveProfile(data) {
+  if (data.length !== 6 || mode === undefined) return
+  hasSound = data[1] === 1
+  playback.disabled = !hasSound
+  if (!hasSound) playback.checked = false
+  reverse = data[5] === 1
+  for (const control of controls) {
+    const field = Number(control.dataset.field)
+    if (field === 4) control.checked = Number(control.value) === data[5]
+    else if (!control.matches(':active')) {
+      const value = field === 1 && localVolume !== undefined ? localVolume : data[field+1]
+      control.value = field === 3 ? rates.indexOf(value) : value
+      showValue(control)
+    }
+    control.disabled = field === 1 ? !hasSound : !mode
+  }
+  sound.volume = Number(controls[0].value)/100
+  playSound()
+  document.querySelector('#audioState').textContent = hasSound ? 'System audio shared by Host' : 'System audio is off on this Mac.'
+  saved.textContent = mode ? 'Changes are saved on this Mac for future sessions.' : 'View only. Volume changes apply to this browser.'
+  settings.hidden = false
+}
+for (const control of controls) control.oninput = () => {
+  if (control.type === 'range') showValue(control)
+  if (control.id === 'volume') {
+    sound.volume = Number(control.value)/100
+    playSound()
+  }
+}
+// Preview locally while dragging, then commit the final position.
+for (const control of controls) control.onchange = () => {
+  const field = Number(control.dataset.field)
+  if (field === 1 && !mode) localVolume = control.value
+  if (mode) {
+    saved.textContent = 'Saving on Host…'
+    send([8,field,valueOfControl(control)])
+  }
+}
 let pc, input, timer, heartbeat, lastReply, mode, ended = false
 let move, animation, lastClick
 function send(bytes) {
@@ -56,13 +170,16 @@ function finish(message) {
   clearInterval(heartbeat)
   request.abort()
   pc?.close()
+  sound.pause()
+  sound.srcObject = null
+  profile.hidden = settings.hidden = listen.hidden = true
   video.srcObject = null
   video.hidden = stopButton.hidden = full.hidden = connect.hidden = true
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
   document.querySelector('section').hidden = false
   statusLine.textContent = 'Disconnected'
   document.querySelector('h1').textContent = message
-  document.querySelector('p').textContent = 'Copy a new link from BloodRTC Host to reconnect.'
+  document.querySelector('section p').textContent = 'Copy a new link from BloodRTC Host to reconnect.'
 }
 function ready() {
   if (ended || mode === undefined || !video.videoWidth) return
@@ -72,11 +189,11 @@ function ready() {
   video.play().catch(() => finish("Playback unavailable"))
   full.hidden = !document.fullscreenEnabled
   video.classList.toggle('control', mode === 1)
-  video.focus()
+  if (profile.hidden) video.focus()
   statusLine.textContent = mode ? 'Control enabled · Click the screen to type' : 'View only'
 }
 function pointer(e, count = 0) {
-  if (!mode || !video.videoWidth || !e.isPrimary || video.hidden) return
+  if (!profile.hidden || !mode || !video.videoWidth || !e.isPrimary || video.hidden) return
   const r = video.getBoundingClientRect()
   const scale = Math.min(r.width/video.videoWidth, r.height/video.videoHeight)
   const w = video.videoWidth*scale, h = video.videoHeight*scale
@@ -88,7 +205,7 @@ function pointer(e, count = 0) {
   return [1,a>>8,a,b>>8,b,e.buttons&7,count]
 }
 video.onpointermove = e => {
-  if (!mode || document.activeElement !== video) return
+  if (!profile.hidden || !mode || document.activeElement !== video) return
   if (e.buttons && !video.hasPointerCapture(e.pointerId)) return
   move = pointer(e)
   if (!animation) animation = requestAnimationFrame(() => {
@@ -113,17 +230,17 @@ video.onpointerdown = video.onpointerup = e => {
 }
 video.oncontextmenu = e => e.preventDefault()
 video.onwheel = e => {
-  if (!mode || document.activeElement !== video) return
+  if (!profile.hidden || !mode || document.activeElement !== video) return
   e.preventDefault()
   const pos = pointer({clientX:e.clientX,clientY:e.clientY,isPrimary:true,buttons:e.buttons,pointerId:-1})
   if (!pos) return
   send(pos)
-  const pixels = n => Math.round(Math.max(-2000,Math.min(2000,n*[1,16,video.clientHeight][e.deltaMode])))
+  const pixels = n => (reverse ? -1 : 1)*Math.round(Math.max(-2000,Math.min(2000,n*[1,16,video.clientHeight][e.deltaMode])))
   const x = pixels(e.deltaX), y = pixels(e.deltaY)
   send([2,x>>8,x,y>>8,y])
 }
 video.onkeydown = video.onkeyup = e => {
-  if (!mode || !e.code || e.code.length > 30) return
+  if (!profile.hidden || !mode || !e.code || e.code.length > 30) return
   e.preventDefault()
   send([3,Number(e.type === 'keydown'),...new TextEncoder().encode(e.code)])
 }
@@ -141,11 +258,12 @@ connect.onclick = async () => {
   connect.hidden = true
   stopButton.hidden = false
   document.querySelector('h1').textContent = 'Waiting for approval'
-  document.querySelector('p').textContent = 'Approve the request in BloodRTC Host within 45 seconds.'
+  document.querySelector('section p').textContent = 'Approve the request in BloodRTC Host within 45 seconds.'
   timer = setTimeout(() => finish('Request timed out'), 65000)
   try {
     pc = new RTCPeerConnection({bundlePolicy:'max-bundle',iceServers:[]})
     pc.addTransceiver('video',{direction:'recvonly'})
+    pc.addTransceiver('audio',{direction:'recvonly'})
     input = pc.createDataChannel('input')
     input.binaryType = 'arraybuffer'
     input.onopen = () => {
@@ -159,9 +277,14 @@ connect.onclick = async () => {
       const data = new Uint8Array(event.data)
       lastReply = Date.now()
       if (data[0] === 6) { mode = data[1]; ready() }
+      if (data[0] === 7) receiveProfile(data)
     }
     input.onclose = () => finish('Session ended')
-    pc.ontrack = e => { video.srcObject = new MediaStream([e.track]) }
+    pc.ontrack = e => {
+      const stream = new MediaStream([e.track])
+      if (e.track.kind === 'audio') { sound.srcObject = stream; playSound() }
+      else video.srcObject = stream
+    }
     video.onloadedmetadata = ready
     pc.onconnectionstatechange = () => {
       if (['failed','disconnected'].includes(pc.connectionState)) finish('Connection lost')
@@ -172,7 +295,7 @@ connect.onclick = async () => {
     if (!response.ok) throw Error()
     await pc.setRemoteDescription({type:'answer',sdp:await response.text()})
     document.querySelector('h1').textContent = 'Connecting…'
-    document.querySelector('p').textContent = 'Waiting for the Mac display.'
+    document.querySelector('section p').textContent = 'Waiting for the Mac display.'
   } catch { finish('Request declined or unavailable') }
 }
 </script>

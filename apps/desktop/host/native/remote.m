@@ -2,6 +2,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <VideoToolbox/VideoToolbox.h>
 #import "remote_input.h"
+#import "sound.h"
 #include <arpa/inet.h>
 
 // The UI thread takes the newest complete display frame. Only one encoded
@@ -16,8 +17,10 @@
     size_t width, height;
     CGDirectDisplayID display;
     CGRect bounds;
-    uint64_t next, last;
+    uint64_t nextNs, last;
     RemoteInput *input;
+    SystemSound *sound;
+    uint8_t fps, mbps;
 }
 @end
 
@@ -67,6 +70,10 @@ static NSData *picture(CMSampleBufferRef sample, BOOL *sync) {
 }
 - (void)stream:(SCStream *)sender didStopWithError:(NSError *)error { [self stop:nil]; }
 - (void)stream:(SCStream *)sender didOutputSampleBuffer:(CMSampleBufferRef)sample ofType:(SCStreamOutputType)type {
+    if (type == SCStreamOutputTypeAudio) {
+        @autoreleasepool { [sound capture:sample]; }
+        return;
+    }
     NSArray *attachments = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(sample,false);
     NSNumber *state = attachments.firstObject[SCStreamFrameInfoStatus];
     if (!state) return;
@@ -93,13 +100,26 @@ static NSData *picture(CMSampleBufferRef sample, BOOL *sync) {
             SCStreamConfiguration *cfg = [SCStreamConfiguration new];
             cfg.width = self->width;
             cfg.height = self->height;
-            cfg.minimumFrameInterval = CMTimeMake(1,30);
+            // Keep the source ready for live rate changes. The encoder takes
+            // only the newest frame at the selected cadence.
+            cfg.minimumFrameInterval = CMTimeMake(1,120);
+            if (self->sound) {
+                cfg.capturesAudio = YES;
+                cfg.excludesCurrentProcessAudio = YES;
+                cfg.sampleRate = 48000;
+                cfg.channelCount = 2;
+            }
             cfg.showsCursor = YES;
             cfg.queueDepth = 5;
             cfg.pixelFormat = kCVPixelFormatType_32BGRA;
             self->stream = [[SCStream alloc] initWithFilter:filter configuration:cfg delegate:self];
             if (![self->stream addStreamOutput:self type:SCStreamOutputTypeScreen
                 sampleHandlerQueue:dispatch_queue_create("rtc.display",DISPATCH_QUEUE_SERIAL) error:NULL]) {
+                self->stopped = YES;
+                return;
+            }
+            if (self->sound && ![self->stream addStreamOutput:self type:SCStreamOutputTypeAudio
+                sampleHandlerQueue:dispatch_queue_create("rtc.sound",DISPATCH_QUEUE_SERIAL) error:NULL]) {
                 self->stopped = YES;
                 return;
             }
@@ -136,10 +156,16 @@ int32_t desktop_remote_access(uint8_t control) {
     return control && (CGPreflightPostEventAccess() || CGRequestPostEventAccess()) ? 2 : 1;
 }
 
-void *desktop_remote_open(uint8_t control) {
+void *desktop_remote_open(uint8_t control, uint8_t audio) {
     @autoreleasepool {
         if (!CGPreflightScreenCaptureAccess() || (control && !CGPreflightPostEventAccess())) return NULL;
         DisplaySession *d = [DisplaySession new];
+        if (audio) {
+            d->sound = [SystemSound new];
+            if (!d->sound) return NULL;
+        }
+        d->fps = 30;
+        d->mbps = 5;
         d->display = CGMainDisplayID();
         d->bounds = CGDisplayBounds(d->display);
         if (CGRectIsEmpty(d->bounds)) return NULL;
@@ -173,10 +199,35 @@ void *desktop_remote_open(uint8_t control) {
     }
 }
 
+uint8_t desktop_remote_video(void *ptr, uint8_t fps, uint8_t mbps) {
+    @autoreleasepool {
+        DisplaySession *d = (__bridge DisplaySession *)ptr;
+        if (fps < 30 || fps > 120 || !mbps || mbps > 100) return 0;
+        if (fps != d->fps) {
+            if (VTSessionSetProperty(d->encoder,kVTCompressionPropertyKey_ExpectedFrameRate,
+                (__bridge CFNumberRef)@(fps))) return 0;
+            d->nextNs = 0;
+        }
+        if (mbps != d->mbps && VTSessionSetProperty(d->encoder,kVTCompressionPropertyKey_AverageBitRate,
+            (__bridge CFNumberRef)@(mbps * 1000000))) return 0;
+        d->mbps = mbps;
+        d->fps = fps;
+        return 1;
+    }
+}
+
+int32_t desktop_remote_audio(void *ptr, uint8_t *bytes, size_t capacity) {
+    @autoreleasepool {
+        DisplaySession *d = (__bridge DisplaySession *)ptr;
+        return [d->sound read:bytes capacity:capacity];
+    }
+}
+
 int32_t desktop_remote_read(void *ptr, uint8_t *dst, size_t capacity, uint8_t refresh) {
     @autoreleasepool {
         DisplaySession *d = (__bridge DisplaySession *)ptr;
-        uint64_t now = clock_gettime_nsec_np(CLOCK_MONOTONIC)/1000000;
+        uint64_t nowNs = clock_gettime_nsec_np(CLOCK_MONOTONIC);
+        uint64_t now = nowNs/1000000;
         CVPixelBufferRef buffer = NULL;
         BOOL idr = NO;
         @synchronized(d) {
@@ -190,12 +241,16 @@ int32_t desktop_remote_read(void *ptr, uint8_t *dst, size_t capacity, uint8_t re
                 d->packet = nil;
                 return n+1;
             }
-            if (d->busy || !d->pixels || now < d->next || (!d->fresh && !d->force && now-d->last<1000)) return 0;
+            if (d->busy || !d->pixels || nowNs < d->nextNs || (!d->fresh && !d->force && now-d->last<1000)) return 0;
             buffer = CVPixelBufferRetain(d->pixels);
             d->busy = YES;
             idr = d->force || now-d->last>=1000;
             d->fresh = d->force = NO;
-            d->next = now+32;
+            // Carry sub-millisecond timing across polls without accumulating
+            // a burst of overdue frames after a static screen.
+            uint64_t period = 1000000000ull/d->fps;
+            if (nowNs-d->nextNs >= period) d->nextNs = nowNs;
+            d->nextNs += period;
             d->last = now;
         }
         [d encode:buffer time:now keyframe:idr];
@@ -220,6 +275,7 @@ void desktop_remote_close(void *ptr) {
         [d->input releaseAll];
         [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:d];
         [NSDistributedNotificationCenter.defaultCenter removeObserver:d];
+        if (d->sound) [d->stream removeStreamOutput:d type:SCStreamOutputTypeAudio error:NULL];
         [d->stream removeStreamOutput:d type:SCStreamOutputTypeScreen error:NULL];
         [d->stream stopCaptureWithCompletionHandler:^(NSError *error) {}];
         d->stream = nil;

@@ -63,3 +63,20 @@ uint8_t desktop_panel_offer(void) {
         return folder && [NSFileManager.defaultManager fileExistsAtPath:[folder URLByAppendingPathComponent:@"offer"].path];
     }
 }
+
+// One versioned profile for this Mac. Blood validates every field on load.
+static NSString *const StreamProfileKey = @"BloodRTCStreamProfileV1";
+
+void desktop_panel_load_profile(uint8_t *bytes, size_t count) {
+    @autoreleasepool {
+        NSData *saved = [NSUserDefaults.standardUserDefaults dataForKey:StreamProfileKey];
+        if (saved.length == count) [saved getBytes:bytes length:count];
+    }
+}
+
+void desktop_panel_save_profile(const uint8_t *bytes, size_t count) {
+    @autoreleasepool {
+        [NSUserDefaults.standardUserDefaults setObject:[NSData dataWithBytes:bytes length:count]
+            forKey:StreamProfileKey];
+    }
+}
