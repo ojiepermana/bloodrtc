@@ -98,12 +98,10 @@ build_app() (
     grep -Fx '      caps: [.Stdio]' "$build/$app.lock"
     grep -Fx '      allow_ffi: true' "$build/$app.lock"
     if [ "$layout" = nested ]; then grep -Fx '      path: "packages/rtc"' "$build/$app.lock"; fi
-    if [ "$app" = viewer ]; then
-        sed -n '/name: "ui"/,/^    }/p' package.lock >"$build/ui.lock"
-        cmp "$build/ui.expected" "$build/ui.lock"
-        grep -Fx '      allow_ffi: true' "$build/ui.lock"
-        grep -Fx '      allow_callbacks: ["blood_ui_live_relayout_cb"]' "$build/ui.lock"
-    fi
+    sed -n '/name: "ui"/,/^    }/p' package.lock >"$build/ui.lock"
+    cmp "$build/ui.expected" "$build/ui.lock"
+    grep -Fx '      allow_ffi: true' "$build/ui.lock"
+    grep -Fx '      allow_callbacks: ["blood_ui_live_relayout_cb"]' "$build/ui.lock"
     cp package.lock "$build/$app.before"
     isolated blood check
     isolated blood test --frozen

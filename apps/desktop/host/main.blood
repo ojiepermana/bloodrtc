@@ -88,11 +88,11 @@ priv fn run(input: Offer) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc, Desktop, Bench } {
+    provide { std.sys.Host, bloodrtc.Rtc, Desktop, Bench, PanelHost, ui.WindowHost } {
         try {
             let args = std.os.args()
             if args.is_empty() {
-                if Desktop.panel() != 0 { fail bloodrtc.RtcError.NotReady }
+                if !show_panel() { fail bloodrtc.RtcError.NotReady }
             } else if args.len() == 1 && args[0] == "--browser" {
                 let input = std.json.decode<Offer>(line()?)?
                 run(input)?

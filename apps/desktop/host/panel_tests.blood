@@ -1,0 +1,26 @@
+namespace rtchost
+
+test "Host ignores Viewer commands unless ready and prioritizes Remote" {
+    let p = Panel { name: "Host", monitor: ui.ImageId.none() }
+    let cmds = ui.Cmds.new<Action>()
+    for phase in [Phase.Off, Phase.Offline, Phase.Opening, Phase.Sharing] {
+        p.phase = phase
+        p.on(Action.OpenViewer, mut cmds)
+        p.on(Action.CopyCommand, mut cmds)
+        assert p.action == .None
+    }
+    p.phase = .Ready
+    p.on(Action.CopyCommand, mut cmds)
+    assert p.action == .CopyCommand
+    p.on(Action.Toggle, mut cmds)
+    p.on(Action.OpenViewer, mut cmds)
+    assert p.action == .Toggle
+}
+
+test "Host monitor is a 2x RGBA image with a dark frame and sunset" {
+    let pixels = monitor_pixels()
+    assert pixels.len() == 360 * 264 * 4
+    assert pixels[0] == 255
+    assert pixels[(8 * 360 + 180) * 4] == 0x20
+    assert pixels[(106 * 360 + 245) * 4 + 1] == 0xe6
+}

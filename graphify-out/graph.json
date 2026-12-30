@@ -13278,7 +13278,7 @@
       "norm_label": "desktop.close_window()",
       "signature": "fn close_window(host: u64)",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L8"
+      "source_location": "L7"
     },
     {
       "id": "apps_desktop_host_desktop_blood_desktop_open",
@@ -13292,7 +13292,7 @@
       "norm_label": "desktop.open()",
       "signature": "fn open(denied: u8, measure: u8) -> u64",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L5"
+      "source_location": "L4"
     },
     {
       "id": "apps_desktop_host_desktop_blood_desktop_read",
@@ -13306,7 +13306,7 @@
       "norm_label": "desktop.read()",
       "signature": "fn read(host: u64, mut bytes: [u8], mut sample: [u64]) -> i32",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L6"
+      "source_location": "L5"
     },
     {
       "id": "apps_desktop_host_desktop_blood_desktop_release",
@@ -13320,7 +13320,7 @@
       "norm_label": "desktop.release()",
       "signature": "fn release(host: u64, stop_error: u8, mut captures: u64) -> i32",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L9"
+      "source_location": "L8"
     },
     {
       "id": "apps_desktop_host_desktop_blood_desktop_select",
@@ -13334,7 +13334,7 @@
       "norm_label": "desktop.select()",
       "signature": "fn select(host: u64, number: u8)",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L7"
+      "source_location": "L6"
     },
     {
       "id": "apps_desktop_host_desktop_blood_send_capture",
@@ -13348,7 +13348,7 @@
       "norm_label": "send_capture()",
       "signature": "priv fn send_capture(mut session: bloodrtc.Session, host: u64, until: u64, fault: str, mut trace: HostTrace) -> u8",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L81"
+      "source_location": "L80"
     },
     {
       "id": "apps_desktop_host_desktop_blood_snapshot",
@@ -13362,7 +13362,7 @@
       "norm_label": "snapshot()",
       "signature": "priv fn snapshot(session: bloodrtc.Session, mut trace: HostTrace) needs { bloodrtc.Rtc }",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L35"
+      "source_location": "L34"
     },
     {
       "id": "apps_desktop_host_desktop_blood_stream_window",
@@ -13376,7 +13376,7 @@
       "norm_label": "stream_window()",
       "signature": "priv fn stream_window(mut session: bloodrtc.Session, until: u64, fault: str)",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L47"
+      "source_location": "L46"
     },
     {
       "id": "apps_desktop_host_input_blood_apply_input",
@@ -26047,7 +26047,7 @@
       "kind": "struct",
       "norm_label": "hosttrace",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L18"
+      "source_location": "L17"
     },
     {
       "id": "apps_desktop_host_desktop_blood_submission",
@@ -26059,7 +26059,7 @@
       "kind": "struct",
       "norm_label": "submission",
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L13"
+      "source_location": "L12"
     },
     {
       "id": "apps_desktop_host_input_blood",
@@ -53423,207 +53423,6 @@
       "_origin": "semantic"
     },
     {
-      "id": "apps_desktop_host_desktop_blood_desktop_panel",
-      "label": "Desktop.panel()",
-      "norm_label": "desktop.panel()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L4",
-      "file_type": "code",
-      "_origin": "blood_source",
-      "kind": "fn",
-      "signature": "fn panel() -> i32",
-      "_callable": true
-    },
-    {
-      "id": "apps_desktop_host_native_panel_macpreview",
-      "label": "MacPreview",
-      "norm_label": "macpreview",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L10",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_hostpanel",
-      "label": "HostPanel",
-      "norm_label": "hostpanel",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L64",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_desktop_panel",
-      "label": "desktop_panel",
-      "norm_label": "desktop_panel",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L274",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_ink",
-      "label": "ink",
-      "norm_label": "ink",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L5",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_label",
-      "label": "label",
-      "norm_label": "label",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L45",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_surface",
-      "label": "surface",
-      "norm_label": "surface",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L56",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_shellquote",
-      "label": "shellQuote",
-      "norm_label": "shellquote",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L222",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_drawrect",
-      "label": "drawRect()",
-      "norm_label": "drawrect()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L14",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_show",
-      "label": "show()",
-      "norm_label": "show()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L75",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_clearfolder",
-      "label": "clearFolder()",
-      "norm_label": "clearfolder()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L152",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_prepare",
-      "label": "prepare()",
-      "norm_label": "prepare()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L191",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_launch",
-      "label": "launch()",
-      "norm_label": "launch()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L204",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_openviewer",
-      "label": "openViewer()",
-      "norm_label": "openviewer()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L211",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_copyviewer",
-      "label": "copyViewer()",
-      "norm_label": "copyviewer()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L226",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_poll",
-      "label": "poll()",
-      "norm_label": "poll()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L236",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_windowwillclose",
-      "label": "windowWillClose()",
-      "norm_label": "windowwillclose()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L265",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_shutdown",
-      "label": "shutdown()",
-      "norm_label": "shutdown()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L269",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
       "id": "scripts_build_host_macos",
       "label": "build-host-macos.sh",
       "norm_label": "build-host-macos.sh",
@@ -53652,52 +53451,8 @@
       "community": 39,
       "community_name": "Pengujian peramban IPv4",
       "source_file": "apps/desktop/host/README.md",
-      "source_location": "L21",
+      "source_location": "L23",
       "file_type": "document",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_toggleremote",
-      "label": "toggleRemote()",
-      "norm_label": "toggleremote()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L157",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_applyremotestate",
-      "label": "applyRemoteState()",
-      "norm_label": "applyremotestate()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L177",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_stopremote",
-      "label": "stopRemote()",
-      "norm_label": "stopremote()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L162",
-      "file_type": "code",
-      "_origin": "semantic"
-    },
-    {
-      "id": "apps_desktop_host_native_panel_setactionsenabled",
-      "label": "setActionsEnabled()",
-      "norm_label": "setactionsenabled()",
-      "community": 39,
-      "community_name": "Pengujian peramban IPv4",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L172",
-      "file_type": "code",
       "_origin": "semantic"
     },
     {
@@ -53710,6 +53465,471 @@
       "source_location": "L2",
       "file_type": "code",
       "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood",
+      "label": "panel.blood",
+      "norm_label": "panel.blood",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L1",
+      "file_type": "code",
+      "_origin": "blood_source"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_panelhost",
+      "label": "PanelHost",
+      "norm_label": "panelhost",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L3",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv extern service PanelHost"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_enabled",
+      "label": "PanelHost.enabled",
+      "norm_label": "panelhost.enabled",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L4",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn enabled() -> u8"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_save",
+      "label": "PanelHost.save",
+      "norm_label": "panelhost.save",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L5",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn save(enabled: u8)"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_prepare",
+      "label": "PanelHost.prepare",
+      "norm_label": "panelhost.prepare",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L6",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn prepare() -> u8"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_stop",
+      "label": "PanelHost.stop",
+      "norm_label": "panelhost.stop",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L7",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn stop()"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_text",
+      "label": "PanelHost.text",
+      "norm_label": "panelhost.text",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L8",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn text(command: u8, mut dst: [u8]) -> u64"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_launch",
+      "label": "PanelHost.launch",
+      "norm_label": "panelhost.launch",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L9",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn launch(viewer: u8) -> u8"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_offer",
+      "label": "PanelHost.offer",
+      "norm_label": "panelhost.offer",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L10",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn offer() -> u8"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_result",
+      "label": "PanelHost.result",
+      "norm_label": "panelhost.result",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L11",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn result(viewer: u8) -> i32"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_phase",
+      "label": "Phase",
+      "norm_label": "phase",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L15",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv enum Phase { Off, Offline, Ready, Opening, Sharing }"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_action",
+      "label": "Action",
+      "norm_label": "action",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L18",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv enum Action { None, Toggle, OpenViewer, CopyCommand }"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_panel",
+      "label": "Panel",
+      "norm_label": "panel",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L20",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv struct Panel"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_panel_text",
+      "label": "panel_text",
+      "norm_label": "panel_text",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L29",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn panel_text(command: u8) -> str needs { PanelHost }"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_prepare_panel",
+      "label": "prepare_panel",
+      "norm_label": "prepare_panel",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L36",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn prepare_panel(mut p: Panel, message: str) needs { PanelHost }"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_update_panel",
+      "label": "update_panel",
+      "norm_label": "update_panel",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L47",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn update_panel(mut p: Panel, window: ui.Window) -> bool needs { PanelHost, ui.WindowHost }"
+    },
+    {
+      "id": "apps_desktop_host_panel_blood_show_panel",
+      "label": "show_panel",
+      "norm_label": "show_panel",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L89",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn show_panel() -> bool needs { PanelHost, ui.WindowHost, bloodrtc.Rtc }"
+    },
+    {
+      "id": "apps_desktop_host_panel_view_blood",
+      "label": "panel_view.blood",
+      "norm_label": "panel_view.blood",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L1",
+      "file_type": "code",
+      "_origin": "blood_source"
+    },
+    {
+      "id": "apps_desktop_host_panel_view_blood_ink",
+      "label": "ink",
+      "norm_label": "ink",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L3",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn ink(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }"
+    },
+    {
+      "id": "apps_desktop_host_panel_view_blood_type_style",
+      "label": "type_style",
+      "norm_label": "type_style",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L5",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn type_style(size: f32, face: u8, rgb: u32) -> ui.Style"
+    },
+    {
+      "id": "apps_desktop_host_panel_view_blood_gap",
+      "label": "gap",
+      "norm_label": "gap",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L9",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn gap(mut v: ui.View<Action>, key: str, h: f32)"
+    },
+    {
+      "id": "apps_desktop_host_panel_view_blood_on",
+      "label": "on",
+      "norm_label": "on",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L14",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn on(mut p: Panel, msg: Action, mut _cmds: ui.Cmds<Action>)"
+    },
+    {
+      "id": "apps_desktop_host_panel_view_blood_draw",
+      "label": "draw",
+      "norm_label": "draw",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L18",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "fn draw(p: Panel, mut v: ui.View<Action>)"
+    },
+    {
+      "id": "apps_desktop_host_monitor_blood",
+      "label": "monitor.blood",
+      "norm_label": "monitor.blood",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L1",
+      "file_type": "code",
+      "_origin": "blood_source"
+    },
+    {
+      "id": "apps_desktop_host_monitor_blood_inside_round",
+      "label": "inside_round",
+      "norm_label": "inside_round",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L4",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn inside_round(x: f32, y: f32, w: f32, h: f32, r: f32) -> bool"
+    },
+    {
+      "id": "apps_desktop_host_monitor_blood_ridge",
+      "label": "ridge",
+      "norm_label": "ridge",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L11",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn ridge(x: f32, heights: [u8]) -> f32"
+    },
+    {
+      "id": "apps_desktop_host_monitor_blood_sky",
+      "label": "sky",
+      "norm_label": "sky",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L17",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn sky(y: f32) -> u32"
+    },
+    {
+      "id": "apps_desktop_host_monitor_blood_monitor_pixels",
+      "label": "monitor_pixels",
+      "norm_label": "monitor_pixels",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L33",
+      "file_type": "code",
+      "_origin": "blood_source",
+      "signature": "priv fn monitor_pixels() -> Vec<u8>"
+    },
+    {
+      "id": "apps_desktop_host_panel_tests_blood",
+      "label": "panel_tests.blood",
+      "norm_label": "panel_tests.blood",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/panel_tests.blood",
+      "source_location": "L1",
+      "file_type": "code",
+      "_origin": "blood_source"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_enabled",
+      "label": "desktop_panel_enabled()",
+      "norm_label": "desktop_panel_enabled()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L34",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_save",
+      "label": "desktop_panel_save()",
+      "norm_label": "desktop_panel_save()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L38",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_prepare",
+      "label": "desktop_panel_prepare()",
+      "norm_label": "desktop_panel_prepare()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L52",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_stop",
+      "label": "desktop_panel_stop()",
+      "norm_label": "desktop_panel_stop()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L42",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_text",
+      "label": "desktop_panel_text()",
+      "norm_label": "desktop_panel_text()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L16",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_launch",
+      "label": "desktop_panel_launch()",
+      "norm_label": "desktop_panel_launch()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L64",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_offer",
+      "label": "desktop_panel_offer()",
+      "norm_label": "desktop_panel_offer()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L77",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_desktop_panel_result",
+      "label": "desktop_panel_result()",
+      "norm_label": "desktop_panel_result()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L85",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_viewerurl",
+      "label": "viewerURL()",
+      "norm_label": "viewerurl()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L8",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_native_panel_shellquote",
+      "label": "shellQuote()",
+      "norm_label": "shellquote()",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L12",
+      "file_type": "code",
+      "_origin": "semantic"
+    },
+    {
+      "id": "apps_desktop_host_package_ui",
+      "label": "Blood UI",
+      "norm_label": "blood ui",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "source_file": "apps/desktop/host/package.blood",
+      "source_location": "L6",
+      "file_type": "code",
+      "_origin": "blood_source"
     }
   ],
   "links": [
@@ -140156,7 +140376,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L8",
+      "source_location": "L7",
       "weight": 1.0
     },
     {
@@ -140167,7 +140387,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L5",
+      "source_location": "L4",
       "weight": 1.0
     },
     {
@@ -140178,7 +140398,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L6",
+      "source_location": "L5",
       "weight": 1.0
     },
     {
@@ -140189,7 +140409,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L9",
+      "source_location": "L8",
       "weight": 1.0
     },
     {
@@ -140200,7 +140420,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L7",
+      "source_location": "L6",
       "weight": 1.0
     },
     {
@@ -140453,7 +140673,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L109",
+      "source_location": "L108",
       "weight": 1.0
     },
     {
@@ -140464,7 +140684,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L111",
+      "source_location": "L110",
       "weight": 1.0
     },
     {
@@ -140475,7 +140695,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L116",
+      "source_location": "L115",
       "weight": 1.0
     },
     {
@@ -140486,7 +140706,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L120",
+      "source_location": "L119",
       "weight": 1.0
     },
     {
@@ -140497,7 +140717,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L130",
+      "source_location": "L129",
       "weight": 1.0
     },
     {
@@ -140508,7 +140728,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L137",
+      "source_location": "L136",
       "weight": 1.0
     },
     {
@@ -140519,7 +140739,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L91",
+      "source_location": "L90",
       "weight": 1.0
     },
     {
@@ -140530,7 +140750,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L93",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -140541,7 +140761,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L95",
+      "source_location": "L94",
       "weight": 1.0
     },
     {
@@ -140552,7 +140772,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L98",
+      "source_location": "L97",
       "weight": 1.0
     },
     {
@@ -140563,7 +140783,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L100",
+      "source_location": "L99",
       "weight": 1.0
     },
     {
@@ -140574,7 +140794,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L37",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -140585,7 +140805,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L58",
+      "source_location": "L57",
       "weight": 1.0
     },
     {
@@ -140596,7 +140816,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L62",
+      "source_location": "L61",
       "weight": 1.0
     },
     {
@@ -140607,7 +140827,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L63",
+      "source_location": "L62",
       "weight": 1.0
     },
     {
@@ -140618,7 +140838,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L64",
+      "source_location": "L63",
       "weight": 1.0
     },
     {
@@ -153983,7 +154203,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "tests/e2e/split-macos.sh",
-      "source_location": "L108",
+      "source_location": "L106",
       "weight": 1.0
     },
     {
@@ -154049,7 +154269,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/README.md",
-      "source_location": "L34",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -167733,7 +167953,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/package.blood",
-      "source_location": "L8",
+      "source_location": "L11",
       "weight": 1.0
     },
     {
@@ -180317,7 +180537,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L13",
+      "source_location": "L12",
       "weight": 1.0
     },
     {
@@ -180328,7 +180548,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L18",
+      "source_location": "L17",
       "weight": 1.0
     },
     {
@@ -180350,7 +180570,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L35",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
@@ -180361,7 +180581,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L5",
+      "source_location": "L4",
       "weight": 1.0
     },
     {
@@ -180372,7 +180592,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L47",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -180383,7 +180603,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L6",
+      "source_location": "L5",
       "weight": 1.0
     },
     {
@@ -180394,7 +180614,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L7",
+      "source_location": "L6",
       "weight": 1.0
     },
     {
@@ -180405,7 +180625,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L8",
+      "source_location": "L7",
       "weight": 1.0
     },
     {
@@ -180416,7 +180636,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L9",
+      "source_location": "L8",
       "weight": 1.0
     },
     {
@@ -180427,7 +180647,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L81",
+      "source_location": "L80",
       "weight": 1.0
     },
     {
@@ -180438,7 +180658,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L5",
+      "source_location": "L4",
       "weight": 1.0
     },
     {
@@ -180449,7 +180669,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L6",
+      "source_location": "L5",
       "weight": 1.0
     },
     {
@@ -180460,7 +180680,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L7",
+      "source_location": "L6",
       "weight": 1.0
     },
     {
@@ -180471,7 +180691,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L8",
+      "source_location": "L7",
       "weight": 1.0
     },
     {
@@ -180482,7 +180702,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L9",
+      "source_location": "L8",
       "weight": 1.0
     },
     {
@@ -186180,7 +186400,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/package.blood",
-      "source_location": "L8",
+      "source_location": "L11",
       "weight": 1.0
     },
     {
@@ -186565,7 +186785,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L24",
+      "source_location": "L23",
       "weight": 1.0
     },
     {
@@ -186576,7 +186796,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L24",
+      "source_location": "L23",
       "weight": 1.0
     },
     {
@@ -186587,7 +186807,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L132",
+      "source_location": "L131",
       "weight": 1.0
     },
     {
@@ -186598,7 +186818,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L137",
+      "source_location": "L136",
       "weight": 1.0
     },
     {
@@ -186609,7 +186829,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L141",
+      "source_location": "L140",
       "weight": 1.0
     },
     {
@@ -186620,7 +186840,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L141",
+      "source_location": "L140",
       "weight": 1.0
     },
     {
@@ -186631,7 +186851,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L81",
+      "source_location": "L80",
       "weight": 1.0
     },
     {
@@ -186642,7 +186862,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L81",
+      "source_location": "L80",
       "weight": 1.0
     },
     {
@@ -186653,7 +186873,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L82",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -186664,7 +186884,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L82",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -186675,7 +186895,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L82",
+      "source_location": "L81",
       "weight": 1.0
     },
     {
@@ -186686,7 +186906,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L83",
+      "source_location": "L82",
       "weight": 1.0
     },
     {
@@ -186697,7 +186917,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L83",
+      "source_location": "L82",
       "weight": 1.0
     },
     {
@@ -186708,7 +186928,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L35",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
@@ -186719,7 +186939,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L35",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
@@ -186730,7 +186950,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L35",
+      "source_location": "L34",
       "weight": 1.0
     },
     {
@@ -186741,7 +186961,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L47",
+      "source_location": "L46",
       "weight": 1.0
     },
     {
@@ -186752,7 +186972,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L48",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -186763,7 +186983,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L48",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -186774,7 +186994,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L48",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -186785,7 +187005,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L56",
+      "source_location": "L55",
       "weight": 1.0
     },
     {
@@ -186796,7 +187016,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L73",
+      "source_location": "L72",
       "weight": 1.0
     },
     {
@@ -186807,7 +187027,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L13",
+      "source_location": "L12",
       "weight": 1.0
     },
     {
@@ -229767,33 +229987,11 @@
       "weight": 1.0
     },
     {
-      "source": "apps_desktop_host_desktop_blood_desktop",
-      "target": "apps_desktop_host_desktop_blood_desktop_panel",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L4",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "host_main_decl",
-      "target": "apps_desktop_host_desktop_blood_desktop_panel",
-      "relation": "calls",
-      "source_file": "apps/desktop/host/main.blood",
-      "source_location": "L95",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
       "source": "host_package",
       "target": "apps_desktop_host_native_panel",
       "relation": "compiles",
       "source_file": "apps/desktop/host/package.blood",
-      "source_location": "L8",
+      "source_location": "L11",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -229805,358 +230003,6 @@
       "relation": "launches",
       "source_file": "scripts/browser-ipv4.mjs",
       "source_location": "L567",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel",
-      "target": "apps_desktop_host_native_panel_macpreview",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L10",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel",
-      "target": "apps_desktop_host_native_panel_hostpanel",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L64",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel",
-      "target": "apps_desktop_host_native_panel_desktop_panel",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L274",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel",
-      "target": "apps_desktop_host_native_panel_ink",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L5",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel",
-      "target": "apps_desktop_host_native_panel_label",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L45",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel",
-      "target": "apps_desktop_host_native_panel_surface",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L56",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel",
-      "target": "apps_desktop_host_native_panel_shellquote",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L222",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_macpreview",
-      "target": "apps_desktop_host_native_panel_drawrect",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L14",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_show",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L75",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_clearfolder",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L152",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_prepare",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L191",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_launch",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L204",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_openviewer",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L211",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_copyviewer",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L226",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_poll",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L236",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_windowwillclose",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L265",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_shutdown",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L269",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_desktop_blood_desktop_panel",
-      "target": "apps_desktop_host_native_panel_desktop_panel",
-      "relation": "binds",
-      "source_file": "apps/desktop/host/desktop.blood",
-      "source_location": "L4",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_desktop_panel",
-      "target": "apps_desktop_host_native_panel_show",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L288",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_show",
-      "target": "apps_desktop_host_native_panel_macpreview",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L110",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_show",
-      "target": "apps_desktop_host_native_panel_openviewer",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L116",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_show",
-      "target": "apps_desktop_host_native_panel_copyviewer",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L125",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_copyviewer",
-      "target": "apps_desktop_host_native_panel_shellquote",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L229",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_openviewer",
-      "target": "apps_desktop_host_native_panel_launch",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L213",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_poll",
-      "target": "apps_desktop_host_native_panel_launch",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L248",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_prepare",
-      "target": "apps_desktop_host_native_panel_clearfolder",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L192",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_desktop_panel",
-      "target": "apps_desktop_host_native_panel_shutdown",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L286",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_show",
-      "target": "apps_desktop_host_native_panel_surface",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L101",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_show",
-      "target": "apps_desktop_host_native_panel_label",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L102",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_drawrect",
-      "target": "apps_desktop_host_native_panel_ink",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L15",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_launch",
-      "target": "apps_desktop_viewer_main_blood_main",
-      "relation": "launches",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L213",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_launch",
-      "target": "host_main_decl",
-      "relation": "launches",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L248",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -230189,7 +230035,7 @@
       "target": "apps_desktop_host_native_panel",
       "relation": "documents",
       "source_file": "apps/desktop/host/README.md",
-      "source_location": "L13",
+      "source_location": "L15",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -230200,7 +230046,7 @@
       "target": "scripts_build_host_macos",
       "relation": "documents",
       "source_file": "apps/desktop/host/README.md",
-      "source_location": "L19",
+      "source_location": "L21",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -230211,183 +230057,7 @@
       "target": "scripts_browser_ipv4_scenario",
       "relation": "documents",
       "source_file": "apps/desktop/host/README.md",
-      "source_location": "L25",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_toggleremote",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L157",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_applyremotestate",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L177",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_stopremote",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L162",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_hostpanel",
-      "target": "apps_desktop_host_native_panel_setactionsenabled",
-      "relation": "contains",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L172",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_show",
-      "target": "apps_desktop_host_native_panel_toggleremote",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L94",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_show",
-      "target": "apps_desktop_host_native_panel_applyremotestate",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L146",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_toggleremote",
-      "target": "apps_desktop_host_native_panel_applyremotestate",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L159",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_applyremotestate",
-      "target": "apps_desktop_host_native_panel_prepare",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L179",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_applyremotestate",
-      "target": "apps_desktop_host_native_panel_poll",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L180",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_applyremotestate",
-      "target": "apps_desktop_host_native_panel_stopremote",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L183",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_stopremote",
-      "target": "apps_desktop_host_native_panel_clearfolder",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L169",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_shutdown",
-      "target": "apps_desktop_host_native_panel_stopremote",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L270",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_prepare",
-      "target": "apps_desktop_host_native_panel_setactionsenabled",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L200",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_applyremotestate",
-      "target": "apps_desktop_host_native_panel_setactionsenabled",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L188",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_poll",
-      "target": "apps_desktop_host_native_panel_setactionsenabled",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L257",
-      "_origin": "semantic",
-      "confidence": "EXTRACTED",
-      "confidence_score": 1.0,
-      "weight": 1.0
-    },
-    {
-      "source": "apps_desktop_host_native_panel_openviewer",
-      "target": "apps_desktop_host_native_panel_setactionsenabled",
-      "relation": "uses",
-      "source_file": "apps/desktop/host/native/panel.m",
-      "source_location": "L218",
+      "source_location": "L27",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -230416,10 +230086,153 @@
       "weight": 1.0
     },
     {
-      "source": "tests_e2e_host_panel",
-      "target": "apps_desktop_host_native_panel_toggleremote",
-      "relation": "tests",
-      "source_file": "tests/e2e/host-panel.m",
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_panelhost",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L3",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_enabled",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L4",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_save",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L5",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_prepare",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L6",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_stop",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L7",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_text",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L8",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_launch",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L9",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_offer",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L10",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_result",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L11",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_phase",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L15",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_action",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L18",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_panel",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L20",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_panel_text",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L29",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_prepare_panel",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
       "source_location": "L36",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
@@ -230427,11 +230240,671 @@
       "weight": 1.0
     },
     {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_update_panel",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L47",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood",
+      "target": "apps_desktop_host_panel_blood_show_panel",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L89",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood",
+      "target": "apps_desktop_host_panel_view_blood_ink",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L3",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood",
+      "target": "apps_desktop_host_panel_view_blood_type_style",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L5",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood",
+      "target": "apps_desktop_host_panel_view_blood_gap",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L9",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood",
+      "target": "apps_desktop_host_panel_view_blood_on",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L14",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood",
+      "target": "apps_desktop_host_panel_view_blood_draw",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L18",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_monitor_blood",
+      "target": "apps_desktop_host_monitor_blood_inside_round",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L4",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_monitor_blood",
+      "target": "apps_desktop_host_monitor_blood_ridge",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L11",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_monitor_blood",
+      "target": "apps_desktop_host_monitor_blood_sky",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L17",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_monitor_blood",
+      "target": "apps_desktop_host_monitor_blood_monitor_pixels",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L33",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_enabled",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L34",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_enabled",
+      "target": "apps_desktop_host_native_panel_desktop_panel_enabled",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L4",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
       "source": "tests_e2e_host_panel",
-      "target": "apps_desktop_host_native_panel_poll",
+      "target": "apps_desktop_host_native_panel_desktop_panel_enabled",
       "relation": "tests",
       "source_file": "tests/e2e/host-panel.m",
-      "source_location": "L32",
+      "source_location": "L13",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_save",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L38",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_save",
+      "target": "apps_desktop_host_native_panel_desktop_panel_save",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L5",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_host_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_save",
+      "relation": "tests",
+      "source_file": "tests/e2e/host-panel.m",
+      "source_location": "L27",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_prepare",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L52",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_prepare",
+      "target": "apps_desktop_host_native_panel_desktop_panel_prepare",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L6",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_host_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_prepare",
+      "relation": "tests",
+      "source_file": "tests/e2e/host-panel.m",
+      "source_location": "L13",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_stop",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L42",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_stop",
+      "target": "apps_desktop_host_native_panel_desktop_panel_stop",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L7",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_host_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_stop",
+      "relation": "tests",
+      "source_file": "tests/e2e/host-panel.m",
+      "source_location": "L28",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_text",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L16",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_text",
+      "target": "apps_desktop_host_native_panel_desktop_panel_text",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L8",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_host_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_text",
+      "relation": "tests",
+      "source_file": "tests/e2e/host-panel.m",
+      "source_location": "L16",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_launch",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L64",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_launch",
+      "target": "apps_desktop_host_native_panel_desktop_panel_launch",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L9",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_host_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_launch",
+      "relation": "tests",
+      "source_file": "tests/e2e/host-panel.m",
+      "source_location": "L24",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_offer",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L77",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_offer",
+      "target": "apps_desktop_host_native_panel_desktop_panel_offer",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L10",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_host_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_offer",
+      "relation": "tests",
+      "source_file": "tests/e2e/host-panel.m",
+      "source_location": "L20",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_desktop_panel_result",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L85",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_result",
+      "target": "apps_desktop_host_native_panel_desktop_panel_result",
+      "relation": "binds",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L11",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_viewerurl",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L8",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel",
+      "target": "apps_desktop_host_native_panel_shellquote",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L12",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_panel_text",
+      "target": "apps_desktop_host_panel_blood_text",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L31",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_prepare_panel",
+      "target": "apps_desktop_host_panel_blood_prepare",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L38",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_update_panel",
+      "target": "apps_desktop_host_panel_blood_save",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L52",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_update_panel",
+      "target": "apps_desktop_host_panel_blood_prepare_panel",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L53",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_update_panel",
+      "target": "apps_desktop_host_panel_blood_stop",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L56",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_update_panel",
+      "target": "apps_desktop_host_panel_blood_result",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L65",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_update_panel",
+      "target": "apps_desktop_host_panel_blood_offer",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L69",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_update_panel",
+      "target": "apps_desktop_host_panel_blood_launch",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L70",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_update_panel",
+      "target": "apps_desktop_host_panel_blood_panel_text",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L83",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_show_panel",
+      "target": "apps_desktop_host_monitor_blood_monitor_pixels",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L95",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_show_panel",
+      "target": "apps_desktop_host_panel_blood_panel_text",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L98",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_show_panel",
+      "target": "apps_desktop_host_panel_blood_stop",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L99",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_show_panel",
+      "target": "apps_desktop_host_panel_blood_enabled",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L100",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_show_panel",
+      "target": "apps_desktop_host_panel_blood_prepare_panel",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L100",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_show_panel",
+      "target": "apps_desktop_host_panel_blood_update_panel",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel.blood",
+      "source_location": "L106",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood_type_style",
+      "target": "apps_desktop_host_panel_view_blood_ink",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L6",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood_draw",
+      "target": "apps_desktop_host_panel_view_blood_ink",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L27",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood_draw",
+      "target": "apps_desktop_host_panel_view_blood_type_style",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L28",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_view_blood_draw",
+      "target": "apps_desktop_host_panel_view_blood_gap",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L65",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_monitor_blood_monitor_pixels",
+      "target": "apps_desktop_host_monitor_blood_ridge",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L39",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_monitor_blood_monitor_pixels",
+      "target": "apps_desktop_host_monitor_blood_inside_round",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L47",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_monitor_blood_monitor_pixels",
+      "target": "apps_desktop_host_monitor_blood_sky",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/monitor.blood",
+      "source_location": "L53",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_tests_blood",
+      "target": "apps_desktop_host_panel_view_blood_on",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel_tests.blood",
+      "source_location": "L8",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_tests_blood",
+      "target": "apps_desktop_host_monitor_blood_monitor_pixels",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/panel_tests.blood",
+      "source_location": "L21",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "host_main_decl",
+      "target": "apps_desktop_host_panel_blood_show_panel",
+      "relation": "calls",
+      "source_file": "apps/desktop/host/main.blood",
+      "source_location": "L95",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -230439,10 +230912,87 @@
     },
     {
       "source": "apps_desktop_host_readme_panel_mandiri",
-      "target": "apps_desktop_host_native_panel_toggleremote",
+      "target": "apps_desktop_host_panel_view_blood",
       "relation": "documents",
       "source_file": "apps/desktop/host/README.md",
-      "source_location": "L15",
+      "source_location": "L13",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "host_package",
+      "target": "apps_desktop_host_package_ui",
+      "relation": "depends_on",
+      "source_file": "apps/desktop/host/package.blood",
+      "source_location": "L6",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "tests_e2e_split_macos_build_app",
+      "target": "apps_desktop_host_package_ui",
+      "relation": "checks",
+      "source_file": "tests/e2e/split-macos.sh",
+      "source_location": "L102",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_panel",
+      "target": "apps_desktop_host_package_ui",
+      "relation": "implements",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L13",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_panel",
+      "target": "apps_desktop_host_panel_view_blood_on",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L14",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_panel_blood_panel",
+      "target": "apps_desktop_host_panel_view_blood_draw",
+      "relation": "contains",
+      "source_file": "apps/desktop/host/panel_view.blood",
+      "source_location": "L18",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel_desktop_panel_launch",
+      "target": "host_main_decl",
+      "relation": "launches",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L68",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1.0,
+      "weight": 1.0
+    },
+    {
+      "source": "apps_desktop_host_native_panel_desktop_panel_launch",
+      "target": "apps_desktop_viewer_main_blood_main",
+      "relation": "launches",
+      "source_file": "apps/desktop/host/native/panel.m",
+      "source_location": "L68",
       "_origin": "semantic",
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -230703,5 +231253,5 @@
       "source_file": "docs/specs/0035-laporan-rtcp-dan-pemulihan-gambar.md"
     }
   ],
-  "built_at_commit": "4d1280e94685317384ba433dbf88e60b21a1e890"
+  "built_at_commit": "bc1f9a3f46828aa4cdd6467a5750b89d54c08738"
 }

@@ -10,6 +10,8 @@ blood build rtchost.main -o ./rtchost
 
 ## Panel mandiri
 
+Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood), [ilustrasi](monitor.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk nama perangkat, preferensi, direktori signaling privat dan proses anak. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
+
 Tanpa argumen, Host membuka panel **Share This Mac**. Panel tetap aktif sampai ditutup, tanpa Viewer atau izin perekaman layar saat menunggu. Status **Ready** berarti Host menunggu tawaran lokal dalam direktori privat. Tidak ada layanan LAN, akses browser atau tangkapan layar penuh.
 
 Sakelar **Remote** di kanan atas mengatur akses melalui panel ini. Saat pertama dibuka, akses aktif. **Off** memutus sesi aktif, menghentikan penantian dan menonaktifkan kedua tombol. Host mengingat pilihan terakhir saat dibuka kembali. Aktifkan lagi untuk membuat direktori baru dan salin ulang perintah Viewer. Sakelar ini hanya mengatur sesi milik panel, termasuk koneksi lewat perintah yang disalin. Proses uji yang dijalankan terpisah dengan `--desktop` tetap independen.

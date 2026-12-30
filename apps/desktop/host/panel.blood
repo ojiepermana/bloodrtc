@@ -1,0 +1,115 @@
+namespace rtchost
+
+priv extern service PanelHost {
+    fn enabled() -> u8 = "desktop_panel_enabled"
+    fn save(enabled: u8) = "desktop_panel_save"
+    fn prepare() -> u8 = "desktop_panel_prepare"
+    fn stop() = "desktop_panel_stop"
+    fn text(command: u8, mut dst: [u8]) -> u64 = "desktop_panel_text"
+    fn launch(viewer: u8) -> u8 = "desktop_panel_launch"
+    fn offer() -> u8 = "desktop_panel_offer"
+    fn result(viewer: u8) -> i32 = "desktop_panel_result"
+}
+
+@derive(Copy, Eq)
+priv enum Phase { Off, Offline, Ready, Opening, Sharing }
+
+@derive(Copy, Eq)
+priv enum Action { None, Toggle, OpenViewer, CopyCommand }
+
+priv struct Panel {
+    name: str
+    monitor: ui.ImageId
+    phase: Phase = .Off
+    action: Action = .None
+    detail: str = "Turn on Remote to allow Viewer connections."
+    copied: bool = false
+}
+
+priv fn panel_text(command: u8) -> str needs { PanelHost } {
+    let buf = Vec.filled<u8>(8192, 0)
+    let n = PanelHost.text(command, mut buf)
+    if (try std.text.from_utf8_slice(buf[0..n])) is .Ok(value) { return value }
+    ""
+}
+
+priv fn prepare_panel(mut p: Panel, message: str) needs { PanelHost } {
+    p.copied = false
+    if PanelHost.prepare() == 1 {
+        p.phase = .Ready
+        p.detail = message.clone()
+    } else {
+        p.phase = .Offline
+        p.detail = "Could not create a private session folder"
+    }
+}
+
+priv fn update_panel(mut p: Panel, window: ui.Window) -> bool needs { PanelHost, ui.WindowHost } {
+    let action = p.action
+    p.action = .None
+    if action is .Toggle {
+        if p.phase is .Off {
+            PanelHost.save(1)
+            prepare_panel(mut p, "Waiting for a Viewer on this Mac")
+        } else {
+            PanelHost.save(0)
+            PanelHost.stop()
+            p.phase = .Off
+            p.copied = false
+            p.detail = "Turn on Remote to allow Viewer connections."
+        }
+        return true
+    }
+    if p.phase is .Off || p.phase is .Offline { return false }
+    if p.phase is .Sharing {
+        let result = PanelHost.result(0)
+        if result == 0 { return false }
+        prepare_panel(mut p, if result == 1 { "Session complete. Ready for another Viewer." }
+            else { "Session ended. Check screen recording access." })
+    } else if PanelHost.offer() == 1 {
+        if PanelHost.launch(0) == 1 {
+            p.phase = .Sharing
+            p.detail = "Choose 17 or 42 in the Viewer"
+        } else { prepare_panel(mut p, "Could not start the desktop session.") }
+    } else if p.phase is .Opening {
+        if PanelHost.result(1) == 0 { return false }
+        prepare_panel(mut p, "Viewer closed before connecting.")
+    } else if action is .OpenViewer {
+        if PanelHost.launch(1) == 1 {
+            p.phase = .Opening
+            p.detail = "Opening Viewer…"
+        } else { p.detail = "Install rtcviewer beside the Host to open it here." }
+    } else if action is .CopyCommand {
+        let command = panel_text(1)
+        p.copied = !command.is_empty() && window.clipboard_write(command)
+    } else { return false }
+    true
+}
+
+priv fn show_panel() -> bool needs { PanelHost, ui.WindowHost, bloodrtc.Rtc } {
+    let window = ui.Window.open(436.0, 522.0, "BloodRTC Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: 522.0 })
+    if !window.is_open() { return false }
+    defer window.close()
+    let scene = ui.Scene.open<Action>(96, 436.0, 522.0)
+    defer scene.close()
+    let image = window.upload_image(monitor_pixels(), 360, 264)
+    if image.is_none() { return false }
+    defer window.release_image(image)
+    let app = Panel { name: panel_text(0), monitor: image }
+    defer PanelHost.stop()
+    if PanelHost.enabled() == 1 { prepare_panel(mut app, "Waiting for a Viewer on this Mac") }
+    let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let next = 0u64
+    while window.poll_inputs(100, mut events, mut scene, mut app, ui.OutlineText {}) {
+        let now = bloodrtc.Rtc.now()
+        if app.action != .None || now >= next {
+            if update_panel(mut app, window) { scene.invalidate() }
+            next = now + 250
+        }
+        let kind = scene.step_host(app, mut window)
+        if !(kind is .Idle) {
+            let _ = window.present(mut scene, kind, false)
+        }
+    }
+    true
+}

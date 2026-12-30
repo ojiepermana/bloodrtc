@@ -1,0 +1,94 @@
+namespace rtchost
+
+priv fn ink(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
+
+priv fn type_style(size: f32, face: u8, rgb: u32) -> ui.Style {
+    ui.Style.plain().with_font(ui.Font.aligned(size, face, .Center)).with_color(ink(rgb))
+}
+
+priv fn gap(mut v: ui.View<Action>, key: str, h: f32) {
+    v.spacer(key, .Fixed { pt: 1.0 }, .Fixed { pt: h })
+}
+
+impl ui.App<Action> for Panel {
+    fn on(mut p: Panel, msg: Action, mut _cmds: ui.Cmds<Action>) {
+        if msg is .Toggle || (p.phase is .Ready && p.action is .None) { p.action = msg }
+    }
+
+    fn draw(p: Panel, mut v: ui.View<Action>) {
+        let enabled = p.phase != .Off
+        let ready = p.phase is .Ready
+        let status = match p.phase {
+            .Off => "●  Off", .Offline => "●  Offline", .Sharing => "●  In session", _ => "●  Ready"
+        }
+        let color = match p.phase {
+            .Off => 0x606879u32, .Offline => 0xb04040, .Sharing => 0x435fe5, _ => 0x138358
+        }
+        let root = v.style(ui.Style.plain().with_bg(ink(0xf3f4f8)))
+        let title = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x626879))
+        let remote = v.style(type_style(12.0, ui.FACE_MEDIUM, 0x222636))
+        let track = v.style(ui.Style.plain().with_bg(ink(if enabled { 0x34c759 } else { 0xd8d9de })).with_radius(10.0))
+        let white = v.style(ui.Style.plain().with_bg(ink(0xffffff)).with_radius(9.0))
+        let heading = v.style(type_style(24.0, ui.FACE_BOLD, 0x222636))
+        let state = v.style(type_style(13.0, ui.FACE_SEMIBOLD, color))
+        let card = v.style(ui.Style.plain().with_bg(ink(0xffffff)).with_radius(18.0))
+        let name = v.style(type_style(20.0, ui.FACE_SEMIBOLD, 0x222636))
+        let detail = v.style(type_style(13.0, ui.FACE_REGULAR, 0x606879))
+        let open = v.style(type_style(15.0, ui.FACE_SEMIBOLD, if ready { 0xffffff } else { 0x81889b })
+            .with_bg(ink(if ready { 0x435fe5 } else { 0xa4b2f2 })).with_radius(10.0))
+        let command = v.style(type_style(13.0, ui.FACE_MEDIUM, if ready { 0x435acb } else { 0x8191df }))
+        let local = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x222636))
+        let note = v.style(type_style(12.0, ui.FACE_REGULAR, 0x606879))
+        let ip = v.style(type_style(13.0, ui.FACE_MONO, 0x222636))
+        v.col("host", ui.Box { h: .Fill, align: .Center, style: root }, |mut v| {
+            v.row("bar", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }, |mut v| {
+                v.spacer("traffic", .Fixed { pt: 82.0 }, .Hug)
+                v.label_styled("BloodRTC Host", title)
+                v.spacer("spring", .Fill, .Hug)
+                v.row("remote", ui.Box { w: .Hug, gap: 8.0, align: .Center }, |mut v| {
+                    v.on_click(.Toggle)
+                    v.describe_switch(enabled)
+                    v.label_styled("Remote", remote)
+                    v.row("track", ui.Box { w: .Fixed { pt: 42.0 }, h: .Fixed { pt: 20.0 }, pad: ui.Insets.all(2.0), style: track }, |mut v| {
+                        if enabled { v.spacer("offset", .Fixed { pt: 22.0 }, .Hug) }
+                        v.rect("thumb", ui.Box { w: .Fixed { pt: 16.0 }, h: .Fixed { pt: 16.0 }, style: white })
+                    })
+                })
+                v.spacer("end", .Fixed { pt: 12.0 }, .Hug)
+            })
+            v.row("header", ui.Box { w: .Fixed { pt: 386.0 }, h: .Fixed { pt: 71.0 }, align: .Center }, |mut v| {
+                v.label_styled("Share This Mac", heading)
+                v.spacer("space", .Fill, .Hug)
+                v.label_styled(status, state)
+            })
+            v.col("card", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fixed { pt: 337.0 }, align: .Center, style: card }, |mut v| {
+                gap(mut v, "top", 22.0)
+                v.image("preview", ui.Size { w: 180.0, h: 132.0 }, p.monitor)
+                gap(mut v, "below", 14.0)
+                v.text_box("name", p.name, .Fixed { pt: 356.0 }, .Fixed { pt: 28.0 }, name)
+                gap(mut v, "sub", 5.0)
+                v.text_box("detail", p.detail, .Fill, .Fixed { pt: 23.0 }, detail)
+                gap(mut v, "actions", 7.0)
+                if ready {
+                    v.button_box("open", "Open Viewer", .Fixed { pt: 340.0 }, .Fixed { pt: 41.0 }, open, .OpenViewer)
+                } else {
+                    v.text_box("disabled", "Open Viewer", .Fixed { pt: 340.0 }, .Fixed { pt: 41.0 }, open)
+                }
+                gap(mut v, "between", 15.0)
+                v.row("copy", ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, gap: 6.0 }, |mut v| {
+                    if ready { v.on_click(.CopyCommand) }
+                    v.icon_styled("pages", "doc.on.doc", ui.Size { w: 15.0, h: 16.0 }, ui.IconSpec {}, command)
+                    v.label_styled(if p.copied { "Copied ✓" } else { "Copy Viewer Command" }, command)
+                })
+            })
+            v.row("footer", ui.Box { w: .Fixed { pt: 378.0 }, h: .Fixed { pt: 80.0 }, align: .Center, gap: 11.0 }, |mut v| {
+                v.icon_styled("shield", "lock.shield", ui.Size { w: 26.0, h: 26.0 }, ui.IconSpec {}, note)
+                v.col("info", ui.Box { w: .Fill, gap: 4.0 }, |mut v| {
+                    v.label_styled("Local only", local)
+                    v.label_styled("Only the test window is shared.", note)
+                })
+                v.label_styled("127.0.0.1", ip)
+            })
+        })
+    }
+}

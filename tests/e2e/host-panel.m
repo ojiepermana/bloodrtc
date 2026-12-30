@@ -1,60 +1,41 @@
-// Run as a separate executable so preferences never touch the installed Host.
+// Compile as a separate executable so the real Host's preferences stay intact.
 #import "../../apps/desktop/host/native/panel.m"
 #include <assert.h>
 #include <unistd.h>
 
-static void toggle(HostPanel *panel, NSControlStateValue state) {
-    NSSwitch *control = panel.remoteSwitch;
-    control.state = state;
-    assert([control sendAction:control.action to:control.target]);
-}
-
 int main(int argc, char **argv) {
-    // Stand in for the two child processes without requiring screen capture.
     if (argc == 3 && !strcmp(argv[1], "--desktop")) {
         sleep(10);
         return 1;
     }
     @autoreleasepool {
-        [NSApplication sharedApplication];
         [NSUserDefaults.standardUserDefaults removeObjectForKey:RemoteDisabledKey];
-        HostPanel *panel = [HostPanel new];
-        [panel show];
-        assert(panel.folder && panel.timer.valid && panel.open.enabled);
-        NSURL *first = panel.folder;
-        NSTimer *oldTimer = panel.timer;
-        panel.viewerURL = NSBundle.mainBundle.executableURL;
-        [panel.open performClick:nil];
-        NSTask *viewer = panel.viewer;
-        assert(viewer.running);
+        assert(desktop_panel_enabled() && desktop_panel_prepare());
+        NSURL *first = folder;
+        uint8_t buf[8192];
+        assert(desktop_panel_text(0, buf, sizeof buf));
+        size_t n = desktop_panel_text(1, buf, sizeof buf);
+        NSString *command = [[NSString alloc] initWithBytes:buf length:n encoding:NSUTF8StringEncoding];
+        assert([command containsString:shellQuote(first.path)]);
+        assert(!desktop_panel_offer());
         NSURL *offer = [first URLByAppendingPathComponent:@"offer"];
         assert([[NSData data] writeToURL:offer atomically:YES]);
-        [panel poll:oldTimer];
-        NSTask *session = panel.session;
-        assert(session.running);
-
-        toggle(panel, NSControlStateValueOff);
-        [session waitUntilExit];
-        [viewer waitUntilExit];
-        assert(session.terminationReason == NSTaskTerminationReasonUncaughtSignal);
-        assert(viewer.terminationReason == NSTaskTerminationReasonUncaughtSignal);
-        assert(!panel.folder && !oldTimer.valid && !panel.open.enabled && !panel.commandButton.enabled);
-        assert(![NSFileManager.defaultManager fileExistsAtPath:first.path]);
+        assert(desktop_panel_offer());
+        assert(desktop_panel_launch(0));
+        NSTask *child = session;
+        assert(child.running && !desktop_panel_launch(0));
+        desktop_panel_save(0);
+        desktop_panel_stop();
+        [child waitUntilExit];
+        assert(child.terminationReason == NSTaskTerminationReasonUncaughtSignal);
+        assert(!folder && !desktop_panel_enabled() && !desktop_panel_prepare());
+        assert(!desktop_panel_launch(0) && !desktop_panel_launch(1));
+        assert(!desktop_panel_text(1, buf, sizeof buf));
         assert(![[NSData data] writeToURL:offer atomically:YES]);
-        [panel openViewer:nil];
-        [panel poll:oldTimer];
-        assert(!panel.session && !panel.viewer);
-        [panel shutdown:nil];
-        [panel.window orderOut:nil];
-
-        HostPanel *next = [HostPanel new];
-        [next show];
-        assert(next.remoteSwitch.state == NSControlStateValueOff && !next.folder);
-        toggle(next, NSControlStateValueOn);
-        assert(next.timer.valid && next.open.enabled && next.commandButton.enabled);
-        assert(next.folder && ![first isEqual:next.folder]);
-        [next shutdown:nil];
+        desktop_panel_save(1);
+        assert(desktop_panel_prepare() && ![first isEqual:folder]);
+        desktop_panel_stop();
         [NSUserDefaults.standardUserDefaults removeObjectForKey:RemoteDisabledKey];
-        puts("PASS Remote stops both processes, blocks stale offers and restores access");
+        puts("PASS Remote stops the session, blocks stale offers and restores access");
     }
 }
