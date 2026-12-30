@@ -59,10 +59,13 @@ static void surface(NSView *view, unsigned color, CGFloat radius) {
     view.layer.cornerRadius = radius;
 }
 
+static NSString *const RemoteDisabledKey = @"BloodRTCHostRemoteDisabled";
+
 @interface HostPanel : NSObject <NSWindowDelegate>
 @property NSWindow *window;
 @property NSTextField *status, *detail;
 @property NSButton *open, *commandButton;
+@property NSSwitch *remoteSwitch;
 @property NSTimer *timer;
 @property NSURL *folder, *viewerURL;
 @property NSTask *session, *viewer;
@@ -79,6 +82,21 @@ static void surface(NSView *view, unsigned color, CGFloat radius) {
     self.window.titlebarAppearsTransparent = YES;
     self.window.backgroundColor = ink(0xf3f4f8);
     self.window.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    NSTitlebarAccessoryViewController *accessory = [NSTitlebarAccessoryViewController new];
+    accessory.layoutAttribute = NSLayoutAttributeRight;
+    accessory.view = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 112, 28)];
+    label(accessory.view, @"Remote", NSMakeRect(0, 5, 58, 18), 12, NSFontWeightMedium);
+    self.remoteSwitch = [[NSSwitch alloc] initWithFrame:NSMakeRect(61, 3, 38, 22)];
+    self.remoteSwitch.controlSize = NSControlSizeSmall;
+    self.remoteSwitch.accessibilityLabel = @"Remote access";
+    self.remoteSwitch.toolTip = @"Allow Viewer connections on this Mac";
+    self.remoteSwitch.target = self;
+    self.remoteSwitch.action = @selector(toggleRemote:);
+    self.remoteSwitch.state = [NSUserDefaults.standardUserDefaults boolForKey:RemoteDisabledKey]
+        ? NSControlStateValueOff : NSControlStateValueOn;
+    [accessory.view addSubview:self.remoteSwitch];
+    [self.window addTitlebarAccessoryViewController:accessory];
+
     NSView *root = self.window.contentView;
     surface(root, 0xf3f4f8, 0);
     NSTextField *heading = label(root, @"Share This Mac", NSMakeRect(24, 433, 270, 32), 24, NSFontWeightBold);
@@ -125,8 +143,7 @@ static void surface(NSView *view, unsigned color, CGFloat radius) {
     ip.alignment = NSTextAlignmentRight;
 
     self.viewerURL = [NSBundle.mainBundle.executableURL.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"rtcviewer"];
-    [self prepare];
-    self.timer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
+    [self applyRemoteState];
     [self.window center];
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
@@ -135,6 +152,40 @@ static void surface(NSView *view, unsigned color, CGFloat radius) {
 - (void)clearFolder {
     if (self.folder) [NSFileManager.defaultManager removeItemAtURL:self.folder error:nil];
     self.folder = nil;
+}
+
+- (void)toggleRemote:(NSSwitch *)sender {
+    [NSUserDefaults.standardUserDefaults setBool:sender.state == NSControlStateValueOff forKey:RemoteDisabledKey];
+    [self applyRemoteState];
+}
+
+- (void)stopRemote {
+    [self.timer invalidate];
+    self.timer = nil;
+    if (self.session.running) [self.session terminate];
+    if (self.viewer.running) [self.viewer terminate];
+    self.session = nil;
+    self.viewer = nil;
+    [self clearFolder];
+}
+
+- (void)setActionsEnabled:(BOOL)enabled {
+    self.open.enabled = self.commandButton.enabled = enabled;
+    self.open.alphaValue = enabled ? 1 : 0.5;
+}
+
+- (void)applyRemoteState {
+    if (self.remoteSwitch.state == NSControlStateValueOn) {
+        [self prepare];
+        self.timer = [NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(poll:) userInfo:nil repeats:YES];
+        return;
+    }
+    [self stopRemote];
+    self.status.stringValue = @"●  Off";
+    self.status.textColor = ink(0x606879);
+    self.detail.stringValue = @"Turn on Remote to allow Viewer connections.";
+    self.commandButton.title = @"Copy Viewer Command";
+    [self setActionsEnabled:NO];
 }
 
 - (void)prepare {
@@ -146,8 +197,7 @@ static void surface(NSView *view, unsigned color, CGFloat radius) {
     self.status.stringValue = ready ? @"●  Ready" : @"●  Offline";
     self.status.textColor = ink(ready ? 0x138358 : 0xb04040);
     self.detail.stringValue = ready ? @"Waiting for a Viewer on this Mac" : @"Could not create a private session folder";
-    self.open.enabled = self.commandButton.enabled = ready;
-    self.open.alphaValue = ready ? 1 : 0.5;
+    [self setActionsEnabled:ready];
     self.commandButton.title = @"Copy Viewer Command";
 }
 
@@ -165,8 +215,7 @@ static void surface(NSView *view, unsigned color, CGFloat radius) {
         self.detail.stringValue = @"Install rtcviewer beside the Host to open it here.";
         return;
     }
-    self.open.enabled = self.commandButton.enabled = NO;
-    self.open.alphaValue = 0.5;
+    [self setActionsEnabled:NO];
     self.detail.stringValue = @"Opening Viewer…";
 }
 
@@ -175,6 +224,7 @@ static NSString *shellQuote(NSString *path) {
 }
 
 - (void)copyViewer:(id)sender {
+    if (!self.commandButton.enabled || !self.folder) return;
     NSString *binary = [NSFileManager.defaultManager isExecutableFileAtPath:self.viewerURL.path]
         ? shellQuote(self.viewerURL.path) : @"rtcviewer";
     NSString *command = [NSString stringWithFormat:@"%@ --desktop %@", binary, shellQuote(self.folder.path)];
@@ -184,7 +234,7 @@ static NSString *shellQuote(NSString *path) {
 }
 
 - (void)poll:(NSTimer *)timer {
-    if (!self.folder) return;
+    if (timer != self.timer || !self.folder) return;
     if (self.session) {
         if (self.session.running) return;
         BOOL ok = self.session.terminationStatus == 0;
@@ -204,7 +254,7 @@ static NSString *shellQuote(NSString *path) {
         self.status.stringValue = @"●  In session";
         self.status.textColor = ink(0x435fe5);
         self.detail.stringValue = @"Choose 17 or 42 in the Viewer";
-        self.open.enabled = self.commandButton.enabled = NO;
+        [self setActionsEnabled:NO];
     } else if (self.viewer && !self.viewer.running) {
         self.viewer = nil;
         [self prepare];
@@ -217,10 +267,7 @@ static NSString *shellQuote(NSString *path) {
 }
 
 - (void)shutdown:(NSNotification *)note {
-    [self.timer invalidate];
-    if (self.session.running) [self.session terminate];
-    if (self.viewer.running) [self.viewer terminate];
-    [self clearFolder];
+    [self stopRemote];
 }
 @end
 

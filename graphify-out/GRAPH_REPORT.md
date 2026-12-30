@@ -1,16 +1,16 @@
 # Graph Report - rtc  (2026-12-30)
 
 ## Corpus Check
-- 490 files · ~360,395 words
+- 491 files · ~359,593 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 4321 nodes · 15877 edges · 49 communities (47 shown, 2 thin omitted)
-- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 1351 edges (avg confidence: 0.87)
-- Incremental update covers seven Host panel and integration files. Blood signatures checked with blood map --sig. Existing communities retained.
+- 4326 nodes · 15896 edges · 49 communities (47 shown, 2 thin omitted)
+- Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 1351 edges (avg confidence: 0.87)
+- Incremental update covers five Remote switch and test files. Blood signatures checked with blood map --sig. Existing communities retained.
 
 ## Graph Freshness
-- Built from commit: `f13ea062`
+- Built from commit: `4d1280e9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -127,7 +127,7 @@ Nodes (6): tailrtc_config_s, max_bitrate_bps, min_bitrate_bps, mtu, tailscale_on
 
 ### Community 39 - "Pengujian peramban IPv4"
 Cohesion: 0.01
-Nodes (377): TrialLog, decode(), output(), viewer_height(), viewer_pixels(), viewer_ready(), viewer_release(), viewer_submit() (+369 more)
+Nodes (381): TrialLog, decode(), output(), viewer_height(), viewer_pixels(), viewer_ready(), viewer_release(), viewer_submit() (+373 more)
 
 ### Community 0 - "Sesi dan uji konektivitas"
 Cohesion: 0.05

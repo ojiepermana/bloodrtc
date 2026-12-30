@@ -2364,10 +2364,10 @@
     "semantic_hash": "a5dce147c18999291f3196bc0e72e6d8"
   },
   "tests/e2e/desktop-macos.sh": {
-    "mtime": 1798452722.5752141,
-    "seen": 1798454724.662681,
-    "ast_hash": "174db79fd4a726041c610a4dab55fb7e",
-    "semantic_hash": "174db79fd4a726041c610a4dab55fb7e"
+    "mtime": 1798616035.798823,
+    "seen": 1798616071.901183,
+    "ast_hash": "91481279bcee49323369a999fb1fb661",
+    "semantic_hash": "91481279bcee49323369a999fb1fb661"
   },
   "docs/scope/0033-sesi-desktop-macos-tanpa-python/development-report.md": {
     "mtime": 1798436991.946858,
@@ -2670,10 +2670,10 @@
     "semantic_hash": "6f261828ba246e25822e57e9fc625f43"
   },
   "apps/desktop/host/README.md": {
-    "mtime": 1798615833.89305,
-    "seen": 1798615871.738143,
-    "ast_hash": "9df4d863cbbd2aa8b9ebd3449207ee01",
-    "semantic_hash": "9df4d863cbbd2aa8b9ebd3449207ee01"
+    "mtime": 1798616009.960047,
+    "seen": 1798616071.875906,
+    "ast_hash": "e4163a27791d1fa7df58de20d516708a",
+    "semantic_hash": "e4163a27791d1fa7df58de20d516708a"
   },
   "apps/desktop/host/bench.blood": {
     "mtime": 1798449053.8273237,
@@ -2904,10 +2904,10 @@
     "semantic_hash": "4a2142773726dff63e10f1c661430fb6"
   },
   "tests/e2e/desktop-clean-macos.sh": {
-    "mtime": 1798615442.4801219,
-    "seen": 1798615488.102326,
-    "ast_hash": "ac305e90c1322878d1f00df5698acc4e",
-    "semantic_hash": "ac305e90c1322878d1f00df5698acc4e"
+    "mtime": 1798616035.7989967,
+    "seen": 1798616071.914402,
+    "ast_hash": "6379bd862cf9ab659ce879e315a60cde",
+    "semantic_hash": "6379bd862cf9ab659ce879e315a60cde"
   },
   "tests/e2e/measure/README.md": {
     "mtime": 1798615442.4803212,
@@ -2928,15 +2928,21 @@
     "semantic_hash": "4a800e204221882d170f62f8336fb2e0"
   },
   "apps/desktop/host/native/panel.m": {
-    "mtime": 1798615798.2755625,
-    "seen": 1798615871.738293,
-    "ast_hash": "5ee20dfdf70741aec7c02747b78aa593",
-    "semantic_hash": "5ee20dfdf70741aec7c02747b78aa593"
+    "mtime": 1798616025.4164288,
+    "seen": 1798616071.888421,
+    "ast_hash": "e86e9e6b27086019a0866227ea30224e",
+    "semantic_hash": "e86e9e6b27086019a0866227ea30224e"
   },
   "scripts/build-host-macos.sh": {
     "mtime": 1798615833.8626547,
     "seen": 1798615871.738326,
     "ast_hash": "18781853448380f2bc08349dc7e97708",
     "semantic_hash": "18781853448380f2bc08349dc7e97708"
+  },
+  "tests/e2e/host-panel.m": {
+    "mtime": 1798616025.419076,
+    "seen": 1798616071.862615,
+    "ast_hash": "f8e8a5d3e811736fced7204e8cff8160",
+    "semantic_hash": "f8e8a5d3e811736fced7204e8cff8160"
   }
 }
