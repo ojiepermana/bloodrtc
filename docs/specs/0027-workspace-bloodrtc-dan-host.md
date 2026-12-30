@@ -4,7 +4,7 @@ Beta · [Scope](../scope/0027-workspace-bloodrtc-dan-host.md) · [Plan 07](../pl
 
 ## Keputusan
 
-Pisahkan paket sebelum menambahkan receiver. Pertahankan nama, versi 0.1.0, semua program publik dan perilaku pengirim. Workspace memuat hanya `packages/rtc` dan `apps/host-macos`. Host bergantung langsung pada API publik Blood RTC. Pustaka memiliki FFI, sumber C, izin simbol, dependensi lokal, pemberitahuan lisensi dan tes unit. Host memiliki loop sesi dan aturan pesan. Viewer, tangkapan layar dan perubahan protokol berada di luar tahap ini.
+Pisahkan paket sebelum menambahkan receiver. Pertahankan nama, versi 0.1.0, semua program publik dan perilaku pengirim. Workspace memuat hanya `packages/rtc` dan `apps/desktop/host`. Host bergantung langsung pada API publik Blood RTC. Pustaka memiliki FFI, sumber C, izin simbol, dependensi lokal, pemberitahuan lisensi dan tes unit. Host memiliki loop sesi dan aturan pesan. Viewer, tangkapan layar dan perubahan protokol berada di luar tahap ini.
 
 ## Urutan dan penerimaan macOS
 

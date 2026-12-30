@@ -14,7 +14,7 @@
 
 ## Workspace macOS
 
-[Host](apps/host-macos/README.md) menggunakan API publik [bloodrtc](packages/rtc/README.md). Jalankan perintah dari akar workspace. Untuk menguji paket tanpa anggota lain lalu menjalankan konsumen eksternal, gunakan `./scripts/package-test.sh` setelah penyiapan native. Untuk membandingkan dua revisi, `node scripts/measure.mjs REV_A REV_B` memilih paket pada setiap revisi dan memakai driver saat ini. Lihat [syarat pengukuran](docs/scope/0026-pengukuran-kinerja-sesi/development-report.md).
+[Host](apps/desktop/host/README.md) menggunakan API publik [bloodrtc](packages/rtc/README.md). Jalankan perintah dari akar workspace. Untuk menguji paket tanpa anggota lain lalu menjalankan konsumen eksternal, gunakan `./scripts/package-test.sh` setelah penyiapan native. Untuk membandingkan dua revisi, `node scripts/measure.mjs REV_A REV_B` memilih paket pada setiap revisi dan memakai driver saat ini. Lihat [syarat pengukuran](docs/scope/0026-pengukuran-kinerja-sesi/development-report.md).
 
 ## Menjalankan sesi IPv4
 
@@ -29,11 +29,11 @@ blood test
 ./scripts/video-test.sh
 ```
 
-[Viewer](apps/viewer-macos/README.md) membuka kanal `input` lewat [Receiver IPv4](packages/rtc/README.md#koneksi-receiver-ipv4) setelah `Connected`. Uji `input-macos.sh` menjalankan Host dan Viewer sebagai dua proses Blood tanpa Python. Hanya SDP melewati direktori privat sementara. Viewer memeriksa gambar H.264 awal sebelum mengirim pilihan. Dalam dua sesi loopback terpisah, Host menerapkan pilihan 17 dan 42. Viewer mencocokkan balasan dan byte H.264 gambar lanjutan biru lalu hijau melalui `take_receiver_frame`. Uji ini memeriksa data terenkode tanpa dekode.
+[Viewer](apps/desktop/viewer/README.md) membuka kanal `input` lewat [Receiver IPv4](packages/rtc/README.md#koneksi-receiver-ipv4) setelah `Connected`. Uji `input-macos.sh` menjalankan Host dan Viewer sebagai dua proses Blood tanpa Python. Hanya SDP melewati direktori privat sementara. Viewer memeriksa gambar H.264 awal sebelum mengirim pilihan. Dalam dua sesi loopback terpisah, Host menerapkan pilihan 17 dan 42. Viewer mencocokkan balasan dan byte H.264 gambar lanjutan biru lalu hijau melalui `take_receiver_frame`. Uji ini memeriksa data terenkode tanpa dekode.
 
 Jalankan `./tests/e2e/viewer-macos.sh` untuk menguji [pemulihan gambar](docs/specs/0035-laporan-rtcp-dan-pemulihan-gambar.md). Dalam skenario pemulihan, Host menunggu permintaan keyframe dari Viewer sebelum mengirim gambar pilihan. Gunakan Host dan Viewer dari revisi yang sama karena pasangan Blood sekarang menyepakati `nack pli` untuk H.264.
 
-Untuk [menguji pemisahan tiga paket](docs/specs/0039-uji-pemisahan-rtc-host-dan-viewer.md), jalankan `./tests/e2e/split-macos.sh` pada macOS arm64 dalam sesi grafis dengan izin perekaman layar, akses unduhan, Blood 0.0.23 dan alat native di atas. Uji ini menyiapkan dependensi dari awal lalu membangun kedua aplikasi terhadap revisi Git lokal yang sama. Uji diulang dengan RTC di akar repo dan di subdirektori. Semua repo uji bersifat sementara. [Petunjuk RTC](packages/rtc/README.md#revisi-git-mandiri-pada-macos-arm64), [Host](apps/host-macos/README.md#build-mandiri-pada-macos-arm64) dan [Viewer](apps/viewer-macos/README.md#build-mandiri-pada-macos-arm64) menjelaskan cara mengulangnya sendiri.
+Untuk [menguji pemisahan tiga paket](docs/specs/0039-uji-pemisahan-rtc-host-dan-viewer.md), jalankan `./tests/e2e/split-macos.sh` pada macOS arm64 dalam sesi grafis dengan izin perekaman layar, akses unduhan, Blood 0.0.23 dan alat native di atas. Uji ini menyiapkan dependensi dari awal lalu membangun kedua aplikasi terhadap revisi Git lokal yang sama. Uji diulang dengan RTC di akar repo dan di subdirektori. Semua repo uji bersifat sementara. [Petunjuk RTC](packages/rtc/README.md#revisi-git-mandiri-pada-macos-arm64), [Host](apps/desktop/host/README.md#build-mandiri-pada-macos-arm64) dan [Viewer](apps/desktop/viewer/README.md#build-mandiri-pada-macos-arm64) menjelaskan cara mengulangnya sendiri.
 
 Untuk mencoba [sesi desktop macOS](docs/specs/0033-sesi-desktop-macos-tanpa-python.md), jalankan `./tests/e2e/desktop-macos.sh` dari sesi grafis. ScreenCaptureKit menangkap satu jendela uji milik Host. VideoToolbox mengodekan gambar bergerak menjadi H.264. Viewer membaca penanda gerak lalu mencocokkan angka pada gambar dengan balasan kanal `input`. Perintah `./tests/e2e/desktop-clean-macos.sh` membangun ulang dependensi native dan kedua aplikasi di direktori sementara. Gunakan CMake native di PATH.
 

@@ -1,6 +1,6 @@
 # Uji desktop 1080p60 di satu Mac
 
-Gunakan sesi grafis lokal macOS arm64 pada 60 Hz, dengan ruang untuk konten 1920 × 1080 piksel. Siapkan kedua aplikasi sesuai [petunjuk Viewer](../../../apps/viewer-macos/README.md). Pertahankan skala dan beban mesin selama pengukuran. Dari akar repo jalankan
+Gunakan sesi grafis lokal macOS arm64 pada 60 Hz, dengan ruang untuk konten 1920 × 1080 piksel. Siapkan kedua aplikasi sesuai [petunjuk Viewer](../../../apps/desktop/viewer/README.md). Pertahankan skala dan beban mesin selama pengukuran. Dari akar repo jalankan
 
 ```sh
 (cd tests/e2e/bench && blood check && BLOOD_NO_VERDICT_CACHE=1 blood test)

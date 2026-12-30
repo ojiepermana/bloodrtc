@@ -16,15 +16,15 @@ Viewer membaca digit dari hasil render Metal dan mencocokkannya dengan balasan R
 
 ## Major
 
-### 🟠 Kegagalan dekode membatalkan balasan yang masih ditunggu, `apps/viewer-macos/video.blood:71`
+### 🟠 Kegagalan dekode membatalkan balasan yang masih ditunggu, `apps/desktop/viewer/video.blood:71`
 
-**Masalah** Setelah pilihan terkirim, kegagalan penyerahan gambar atau dekode langsung mengakhiri `display` di `apps/viewer-macos/display.blood:106` atau baris 121. Pemanggil menutup antrean dan membatalkan tugas jaringan. Jika gambar rusak tiba dahulu, tugas penerima berhenti sebelum memproses balasan yang tertunda. Mode `invalid` di `apps/host-macos/input.blood:78` mengantrekan konfirmasi lebih dahulu. Uji di `tests/e2e/viewer-macos.sh:78` hanya mewajibkan pesan kegagalan dekode.
+**Masalah** Setelah pilihan terkirim, kegagalan penyerahan gambar atau dekode langsung mengakhiri `display` di `apps/desktop/viewer/display.blood:106` atau baris 121. Pemanggil menutup antrean dan membatalkan tugas jaringan. Jika gambar rusak tiba dahulu, tugas penerima berhenti sebelum memproses balasan yang tertunda. Mode `invalid` di `apps/desktop/host/input.blood:78` mengantrekan konfirmasi lebih dahulu. Uji di `tests/e2e/viewer-macos.sh:78` hanya mewajibkan pesan kegagalan dekode.
 
 **Dampak** AC-4 mengharuskan layanan jaringan tetap berjalan ketika dekode gagal. Dalam urutan ini Host sudah menerapkan pilihan, tetapi Viewer kehilangan konfirmasi meskipun kanal masih berfungsi.
 
 **Saran** Catat kegagalan media setelah pilihan terkirim dan terus layani jaringan hingga konfirmasi diperiksa, jaringan gagal, pengguna menutup jendela atau tenggat tercapai. Pertahankan kegagalan akhir Viewer. Tambahkan kasus gambar rusak disusul konfirmasi tertunda. Periksa urutan pesan kegagalan dekode lalu verifikasi konfirmasi, keluaran sukses kosong dan kode keluar 1.
 
-### 🟠 Jalur penolakan sebelum masuk VideoToolbox belum diuji, `apps/viewer-macos/picture.blood:23`
+### 🟠 Jalur penolakan sebelum masuk VideoToolbox belum diuji, `apps/desktop/viewer/picture.blood:23`
 
 **Masalah** Kasus `invalid` menyertakan SPS, PPS dan IDR dengan urutan dan awalan yang lolos `submit`. Kegagalannya baru terjadi di decoder. Tes unit 0032 hanya memeriksa piksel. Belum ada uji untuk batas 65.536 byte, penanda keyframe, urutan atau kelengkapan ketiga NAL serta penolakan NAL tambahan.
 
@@ -34,7 +34,7 @@ Viewer membaca digit dari hasil render Metal dan mencocokkannya dengan balasan R
 
 ## Minor
 
-### 🟡 Pengujian tutup tidak memastikan decoder masih aktif, `apps/viewer-macos/display.blood:107`
+### 🟡 Pengujian tutup tidak memastikan decoder masih aktif, `apps/desktop/viewer/display.blood:107`
 
 **Masalah** `hold` menunda konsumsi hasil di UI. Log penutupan hanya memeriksa `job != 0`. Pekerja VideoToolbox mungkin sudah selesai dan melepaskan referensinya sebelum jendela ditutup.
 
@@ -65,7 +65,7 @@ Kedua temuan Major sudah diperbaiki dan teruji. Viewer tetap melayani konfirmasi
 
 ### Minor
 
-#### 🟡 Urutan pelepasan saat tutup belum dipastikan, `apps/viewer-macos/display.blood:108`
+#### 🟡 Urutan pelepasan saat tutup belum dipastikan, `apps/desktop/viewer/display.blood:108`
 
 **Masalah** Batas uji penutupan pada ulasan pertama masih berlaku. Opsi `close` menahan konsumsi hasil di UI, sedangkan pekerja dapat selesai lebih dahulu.
 

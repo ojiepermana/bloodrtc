@@ -27,8 +27,8 @@ export_package() (
 )
 export_package packages/rtc rtc
 cp -R packages/rtc/.gitignore packages/rtc/scripts "$build/rtc/"
-export_package apps/host-macos host
-export_package apps/viewer-macos viewer
+export_package apps/desktop/host host
+export_package apps/desktop/viewer viewer
 sed -n '/name: "ui"/,/^    }/p' package.lock >"$build/ui.expected"
 
 # Every package starts with its own empty home, package cache and Blood store.

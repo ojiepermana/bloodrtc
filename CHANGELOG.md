@@ -16,9 +16,9 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 
 - [Receiver](packages/rtc/README.md) menunggu hingga 500 ms untuk melengkapi gambar H.264 ketika paket datang tidak berurutan. Aplikasi dapat memeriksa jumlah gambar yang dibuang karena kedaluwarsa, kapasitas penuh atau penggantian oleh gambar baru.
 
-- Di macOS, mode `--desktop` mengirim video H.264 dari satu jendela uji Host. Saat Anda memilih 17 atau 42 di [Viewer](apps/viewer-macos/README.md), angka di jendela Host berubah dan terlihat kembali melalui video. Kedua aplikasi berjalan tanpa Python.
+- Di macOS, mode `--desktop` mengirim video H.264 dari satu jendela uji Host. Saat Anda memilih 17 atau 42 di [Viewer](apps/desktop/viewer/README.md), angka di jendela Host berubah dan terlihat kembali melalui video. Kedua aplikasi berjalan tanpa Python.
 
-- Receiver menyediakan frame H.264 Annex B milik aplikasi melalui `take_receiver_frame` setelah setiap poll. [Contoh macOS](apps/viewer-macos/README.md) memeriksa gambar awal dan gambar lanjutan sesuai pilihan Viewer dalam satu sesi IPv4.
+- Receiver menyediakan frame H.264 Annex B milik aplikasi melalui `take_receiver_frame` setelah setiap poll. [Contoh macOS](apps/desktop/viewer/README.md) memeriksa gambar awal dan gambar lanjutan sesuai pilihan Viewer dalam satu sesi IPv4.
 
 - Viewer macOS meminta kanal `input` melalui `open_receiver_input`, lalu mengirim pesan biner dengan `send_receiver_binary`. [Uji dua aplikasi](tests/e2e/input-macos.sh) memeriksa pilihan dan konfirmasi Host lewat kanal itu.
 

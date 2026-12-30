@@ -1,6 +1,6 @@
 # Hasil 0027 pada macOS
 
-**AC-1 sampai AC-4 lulus.** [Host macOS](../../../apps/host-macos/README.md) memakai API publik [bloodrtc 0.1.0](../../../packages/rtc/README.md). Chromium menerima dua gambar H.264, merah lalu biru, dan satu balasan pada kanal input. Host menolak kanal control. Port bebas sebelum proses keluar dalam kedua kasus.
+**AC-1 sampai AC-4 lulus.** [Host macOS](../../../apps/desktop/host/README.md) memakai API publik [bloodrtc 0.1.0](../../../packages/rtc/README.md). Chromium menerima dua gambar H.264, merah lalu biru, dan satu balasan pada kanal input. Host menolak kanal control. Port bebas sebelum proses keluar dalam kedua kasus.
 
 [Verifikasi pengembangan](development-report.md) mencakup penyiapan native dari cache kosong, uji Host pada ekspor bersih dan perbandingan pengirim sebelum dan sesudah migrasi. Keempat program pengirim dan Host berhasil dibangun. Skrip sesi dan video baru juga lulus 15 dan 25 skenario pada arsip lama. [Uji akhir](test-report.md) mengulang pengujian pada pohon yang [disetujui reviewer](review-report.md), termasuk 139 tes di masing-masing lingkungan, 38 skenario Chromium pengirim dan build pengukuran kedua tata letak.
 

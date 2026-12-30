@@ -22,7 +22,7 @@ mkdir "$build/src"
 cp package.lock workspace.blood "$build/src/"
 mkdir -p "$build/src/tools"
 cp -R tools/probes "$build/src/tools/"
-for package in packages/rtc apps/host-macos apps/viewer-macos; do
+for package in packages/rtc apps/desktop/host apps/desktop/viewer; do
     mkdir -p "$build/src/$package"
     cp "$package/"*.blood "$build/src/$package/"
     cp -R "$package/native" "$build/src/$package/"

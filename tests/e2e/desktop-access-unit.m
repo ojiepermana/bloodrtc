@@ -1,5 +1,5 @@
 // Use the Host's private converter without exporting a test ABI.
-#import "../../apps/host-macos/native/desktop.m"
+#import "../../apps/desktop/host/native/desktop.m"
 #include <assert.h>
 
 // Baseline parameter sets from the Host reference picture.

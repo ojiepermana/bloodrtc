@@ -16,7 +16,7 @@ Receiver menyerahkan satu gambar H.264 lengkap setelah pemeriksaan jalur, perset
 | --- | --- |
 | Major · Izin habis sebelum pengambilan | `packages/rtc/receiver_video_tests.blood:219` menyiapkan hasil segar dan rakitan aktif. Setelah izin habis dalam fase Connected, pengambilan mengosongkan keduanya. Poll melaporkan ConsentExpired sekali lalu Closed. |
 | Major · Batas lanjutan FU-A | `packages/rtc/receiver_video_tests.blood:174` menghitung 1.023 muatan × 4.096 byte, lima byte awalan dan header, lalu 4.091 byte penutup. Tes memeriksa byte terakhir tepat pada 4 MiB, penolakan satu byte lebih beserta ekor gambar dan pemulihan pada waktu RTP berikutnya. |
-| Minor · Acuan salah pada Viewer | `apps/viewer-macos/main_tests.blood:19` menerima gambar untuk 42 lalu menolaknya untuk 17. Tiga pengujian berikutnya masing-masing mengubah waktu, penanda keyframe dan byte terakhir. |
+| Minor · Acuan salah pada Viewer | `apps/desktop/viewer/main_tests.blood:19` menerima gambar untuk 42 lalu menolaknya untuk 17. Tiga pengujian berikutnya masing-masing mengubah waktu, penanda keyframe dan byte terakhir. |
 | Minor · Angka uji adapter | [BUG-001](bugs/BUG-001.md) memisahkan pengujian arsip dan workspace awal dari hasil sesudah tes pembersihan buffer masuk filter receiver. |
 
 ## Kekuatan
@@ -62,9 +62,9 @@ Receiver merakit H.264 setelah pemeriksaan transport dan menyerahkan hasil sekal
 
 ## Minor
 
-### 🟡 Viewer hanya menerima acuan yang benar selama uji, `apps/viewer-macos/main.blood:23`
+### 🟡 Viewer hanya menerima acuan yang benar selama uji, `apps/desktop/viewer/main.blood:23`
 
-**Masalah** Dua sesi di `tests/e2e/input-macos.sh:24` selalu memasangkan nomor dengan gambar yang cocok. Tes aplikasi di `apps/viewer-macos/main_tests.blood:3` hanya menguji nomor dan konfirmasi.
+**Masalah** Dua sesi di `tests/e2e/input-macos.sh:24` selalu memasangkan nomor dengan gambar yang cocok. Tes aplikasi di `apps/desktop/viewer/main_tests.blood:3` hanya menguji nomor dan konfirmasi.
 
 **Dampak** Jika pembandingan byte pada Viewer terhapus, dua sesi masih dapat melaporkan hasil cocok meskipun aplikasi hanya memeriksa metadata.
 

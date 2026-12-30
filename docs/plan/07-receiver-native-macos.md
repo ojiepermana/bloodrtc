@@ -19,14 +19,15 @@ packages/
     scripts/
     README.md
 apps/
-  host-macos/
-    package.blood
-    native/
-    README.md
-  viewer-macos/
-    package.blood
-    native/
-    README.md
+  desktop/
+    host/
+      package.blood
+      native/
+      README.md
+    viewer/
+      package.blood
+      native/
+      README.md
 tests/
   e2e/
 docs/
@@ -40,8 +41,8 @@ Sumber Blood dan pengujian unit tinggal di paket pemiliknya. Struktur ini hanya 
 | Paket | Tanggung jawab | Batas |
 |---|---|---|
 | `packages/rtc` | Pengirim dan penerima, SDP, ICE, DTLS, SRTP, SCTP, RTP, RTCP, antrean dan statistik | Mengekspos API Blood untuk media terenkode dan pesan. Tidak mengimpor aplikasi, UI atau framework tangkapan layar. |
-| `apps/host-macos` | Memilih sumber yang diizinkan, menangkap jendela, mengodekan video, menanggapi permintaan keyframe dan menerapkan pilihan uji | Hanya memakai API publik RTC. Tidak membaca keadaan internal Viewer. |
-| `apps/viewer-macos` | Membuka sesi penerima, mendekode frame, menampilkan tekstur dan mengirim pilihan | Memiliki decoder serta sumber daya GPU. Tidak mengimpor kode Host. |
+| `apps/desktop/host` | Memilih sumber yang diizinkan, menangkap jendela, mengodekan video, menanggapi permintaan keyframe dan menerapkan pilihan uji | Hanya memakai API publik RTC. Tidak membaca keadaan internal Viewer. |
+| `apps/desktop/viewer` | Membuka sesi penerima, mendekode frame, menampilkan tekstur dan mengirim pilihan | Memiliki decoder serta sumber daya GPU. Tidak mengimpor kode Host. |
 
 **Satu pustaka RTC cukup untuk tahap ini.** Pengirim dan penerima memakai kembali kode pengelolaan identitas, soket dan transport. Setiap sesi memiliki identitas dan keadaan sendiri. Pisahkan logika peran di dalam paket agar tipe privat transport tetap tersembunyi. Tambahkan paket bersama hanya jika dua konsumen memerlukan kontrak yang bisa diuji dan diberi versi sendiri.
 

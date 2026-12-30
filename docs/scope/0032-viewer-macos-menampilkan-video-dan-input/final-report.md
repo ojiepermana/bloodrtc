@@ -1,6 +1,6 @@
 # Hasil 0032 di macOS arm64
 
-**Lulus AC-1 sampai AC-5.** [Viewer](../../../apps/viewer-macos/README.md) memakai Blood UI, VideoToolbox dan Metal. Setelah pengguna memilih 17 atau 42, Host mengirim gambar yang memuat digit pilihan. Viewer memeriksa bentuk angka dari piksel video dan mencocokkan balasan kanal dalam satu sesi IPv4. Setiap sesi dimulai dengan 00 pada 96 × 64 dan berganti ke 120 × 80.
+**Lulus AC-1 sampai AC-5.** [Viewer](../../../apps/desktop/viewer/README.md) memakai Blood UI, VideoToolbox dan Metal. Setelah pengguna memilih 17 atau 42, Host mengirim gambar yang memuat digit pilihan. Viewer memeriksa bentuk angka dari piksel video dan mencocokkan balasan kanal dalam satu sesi IPv4. Setiap sesi dimulai dengan 00 pada 96 × 64 dan berganti ke 120 × 80.
 
 Astra memimpin. Sol mengimplementasikan kedua aplikasi dan tes. [Verifikasi](development-report.md) mencatat perbaikan [diagnostik tenggat](bugs/BUG-001.md) dan satu kegagalan sementara tes FIR yang tidak terulang dalam sepuluh percobaan terpisah. Setelah [ulasan pertama](review-report.md), Sol mempertahankan polling saat media gagal dan menambah tes validasi Annex B. Reviewer Astra baru menyetujui seluruh diff dengan catatan. Ringkasan indeks sudah diselaraskan.
 

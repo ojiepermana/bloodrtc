@@ -1,6 +1,6 @@
 # Hasil 0033 pada macOS arm64
 
-**Lulus AC-1 sampai AC-5.** [Host](../../../apps/host-macos/README.md#jendela-desktop) menangkap satu jendela uji miliknya. [Viewer](../../../apps/viewer-macos/README.md#jendela-desktop) memeriksa penanda bergerak, mengirim pilihan melalui kanal input lalu mencocokkan 17 atau 42 pada video dengan tanda terima. Kedua aplikasi memakai WebRTC IPv4 lokal dan hanya bertukar SDP melalui berkas privat.
+**Lulus AC-1 sampai AC-5.** [Host](../../../apps/desktop/host/README.md#jendela-desktop) menangkap satu jendela uji miliknya. [Viewer](../../../apps/desktop/viewer/README.md#jendela-desktop) memeriksa penanda bergerak, mengirim pilihan melalui kanal input lalu mencocokkan 17 atau 42 pada video dengan tanda terima. Kedua aplikasi memakai WebRTC IPv4 lokal dan hanya bertukar SDP melalui berkas privat.
 
 Astra memimpin dan memeriksa desain bersama subagen Astra. Sol mengimplementasikan kedua aplikasi dan pengujian. [Verifikasi](development-report.md) mencatat satu kegagalan bind saat Chromium juga berjalan. [Ulasan independen](review-report.md) meminta perbaikan pelaporan kesalahan penghentian dan tes konversi H.264. Setelah Sol memperbaiki keduanya, reviewer Astra baru menyetujui seluruh diff dengan satu catatan. Panduan aplikasi kini menyebut kebutuhan API macOS 14.4.
 

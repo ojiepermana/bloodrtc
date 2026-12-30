@@ -1,4 +1,4 @@
-# Graph Report - rtc  (2026-12-28)
+# Graph Report - rtc  (2026-12-30)
 
 ## Corpus Check
 - 488 files · ~359,177 words
@@ -100,14 +100,14 @@
 - **Transport satu sesi** — docs_plan_02_sesi_dan_transport_dari_sesi_kosong_ke_jawaban_sdp, docs_plan_02_sesi_dan_transport_pemilihan_peer, docs_plan_02_sesi_dan_transport_kapan_transport_siap, docs_plan_02_sesi_dan_transport_satu_putaran_utas_i_o, docs_plan_02_sesi_dan_transport_perubahan_pada_sesi_berjalan [EXTRACTED 1.00]
 - **Putaran umpan balik video** — docs_plan_03_media_dan_umpan_balik_dari_frame_ke_soket, docs_plan_03_media_dan_umpan_balik_kapasitas_dan_tekanan_antrean, docs_plan_03_media_dan_umpan_balik_umpan_balik_dari_penerima, docs_plan_03_media_dan_umpan_balik_dari_twcc_ke_target_bitrate, docs_plan_03_media_dan_umpan_balik_membaca_penghitung [EXTRACTED 1.00]
 - **Pertukaran DataChannel** — docs_plan_04_datachannel_empat_peristiwa_sebelum_bertukar_pesan, docs_plan_04_datachannel_mengapa_label_kanal_berpengaruh, docs_plan_04_datachannel_satu_pesan_keluar, docs_plan_04_datachannel_saat_pengiriman_tertahan, docs_plan_04_datachannel_satu_pesan_masuk_ketika_urutan_berubah [EXTRACTED 1.00]
-- **Tiga paket dengan satu arah dependensi** — docs_plan_07_receiver_native_macos_packages_rtc, docs_plan_07_receiver_native_macos_apps_host_macos, docs_plan_07_receiver_native_macos_apps_viewer_macos [EXTRACTED 1.00]
+- **Tiga paket dengan satu arah dependensi** — docs_plan_07_receiver_native_macos_packages_rtc, docs_plan_07_receiver_native_macos_apps_desktop_host, docs_plan_07_receiver_native_macos_apps_desktop_viewer [EXTRACTED 1.00]
 - **Regresi BUG-001 dari perbaikan hingga verifikasi** — docs_scope_0017_pemulihan_dan_urutan_pesan_bugs_bug_001_ssn_sebelum_rakitan, docs_scope_0017_pemulihan_dan_urutan_pesan_development_report_regresi_abandon, docs_scope_0017_pemulihan_dan_urutan_pesan_review_report_regresi_abandon, docs_scope_0017_pemulihan_dan_urutan_pesan_test_report_abandon [EXTRACTED 1.00]
 - **Tiga profil relay dengan beban dan fase yang sama** — docs_scope_0026_pengukuran_kinerja_sesi_development_report_h_264_idr_720p_25_fps_opus_dan_ping_biner, docs_scope_0026_pengukuran_kinerja_sesi_development_report_pemanasan_satu_detik_dan_tiga_fase_dua_detik, docs_scope_0026_pengukuran_kinerja_sesi_development_report_relay_kehilangan_3_persen_seed_26_dan_40_ms_per_arah, docs_scope_0026_pengukuran_kinerja_sesi_development_report_relay_kapasitas_20_4_dan_15_mbit_per_detik, docs_scope_0026_pengukuran_kinerja_sesi_development_report_pasangan_uuid_dan_ringkasan_metrik_lokal, docs_scope_0026_pengukuran_kinerja_sesi_development_report_relay_dasar [EXTRACTED 1.00]
 - **Prasyarat Connected pada jalur ICE yang sama** — docs_specs_0005_identitas_peer_dan_proteksi_transport_batas_aktivasi, docs_specs_0005_identitas_peer_dan_proteksi_transport_fingerprint_sha_256, docs_specs_0005_identitas_peer_dan_proteksi_transport_srtp_aes128_cm_sha1_80, readme_persetujuan_ice [EXTRACTED 1.00]
-- **Jendela Host, video H.264, render Metal dan konfirmasi input** — docs_specs_0033_sesi_desktop_macos_tanpa_python_desktop, apps_host_macos_readme_screencapturekit, apps_host_macos_readme_videotoolbox, apps_viewer_macos_readme_metal, apps_viewer_macos_readme_input_v1 [EXTRACTED 1.00]
-- **Konsumsi revisi RTC bersama pada macOS arm64** — apps_host_macos_readme_host_mandiri_pada_macos_arm64, apps_viewer_macos_readme_viewer_mandiri_pada_macos_arm64, packages_rtc_readme_revisi_git_mandiri_pada_macos_arm64, docs_specs_0039_uji_pemisahan_rtc_host_dan_viewer_sha_rtc_bersama_per_tata_letak_git [EXTRACTED 1.00]
+- **Jendela Host, video H.264, render Metal dan konfirmasi input** — docs_specs_0033_sesi_desktop_macos_tanpa_python_desktop, apps_desktop_host_readme_screencapturekit, apps_desktop_host_readme_videotoolbox, apps_desktop_viewer_readme_metal, apps_desktop_viewer_readme_input_v1 [EXTRACTED 1.00]
+- **Konsumsi revisi RTC bersama pada macOS arm64** — apps_desktop_host_readme_host_mandiri_pada_macos_arm64, apps_desktop_viewer_readme_viewer_mandiri_pada_macos_arm64, packages_rtc_readme_revisi_git_mandiri_pada_macos_arm64, docs_specs_0039_uji_pemisahan_rtc_host_dan_viewer_sha_rtc_bersama_per_tata_letak_git [EXTRACTED 1.00]
 - **Pemulihan fragmen H.264 melalui NACK dan RTX** — rtc36_docs_specs_0036_pemulihan_paket_nack_dan_rtx_fid, rtc36_docs_specs_0036_pemulihan_paket_nack_dan_rtx_nack, rtc36_docs_specs_0036_pemulihan_paket_nack_dan_rtx_queue [EXTRACTED 1.00]
-- **Waktu pilihan dan perubahan jendela pada satu Mac** — tests_e2e_measure_readme_clock_monotonic, tests_e2e_measure_readme_input_rtt_ns, tests_e2e_measure_readme_input_to_window_ns, apps_viewer_macos_readme_screencapturekit_viewer [EXTRACTED 1.00]
+- **Waktu pilihan dan perubahan jendela pada satu Mac** — tests_e2e_measure_readme_clock_monotonic, tests_e2e_measure_readme_input_rtt_ns, tests_e2e_measure_readme_input_to_window_ns, apps_desktop_viewer_readme_screencapturekit_viewer [EXTRACTED 1.00]
 - **Pemulihan H.264 dalam satu sesi macOS** — docs_specs_0035_laporan_rtcp_dan_pemulihan_gambar_sdp_h264_pt_96_nack_pli, docs_specs_0035_laporan_rtcp_dan_pemulihan_gambar_pli_setelah_kehilangan_gambar_definitif, docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_review_report_r1_requestkeyframe_khusus_pengirim, docs_scope_0035_laporan_rtcp_dan_pemulihan_gambar_test_report_metal_pilihan_42_sesudah_satu_pli_dan_idr_96000 [INFERRED 0.95]
 
 ## Communities (49 total, 2 thin omitted)
@@ -150,7 +150,7 @@ Nodes (44): allow_self_signed(), dtls_bio_create(), dtls_bio_ctrl(), dtls_bio_de
 
 ### Community 9 - "Indeks cakupan bloodrtc"
 Cohesion: 0.01
-Nodes (510): apps/host-macos, apps/viewer-macos, Batas versi pertama macOS, Kemandirian jalur native, packages/rtc, Penerima native dalam Blood, Revisi Git terkunci untuk pemisahan paket, Satu pustaka RTC (+502 more)
+Nodes (510): apps/desktop/host, apps/desktop/viewer, Batas versi pertama macOS, Kemandirian jalur native, packages/rtc, Penerima native dalam Blood, Revisi Git terkunci untuk pemisahan paket, Satu pustaka RTC (+502 more)
 
 ### Community 10 - "Operasi kurva P256"
 Cohesion: 0.11

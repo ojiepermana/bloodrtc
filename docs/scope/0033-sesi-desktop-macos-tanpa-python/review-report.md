@@ -14,15 +14,15 @@ Enam sesi macOS membuktikan gerakan sebelum klik, perubahan digit sesuai pilihan
 
 ## Temuan besar
 
-### 🟠 Kegagalan menghentikan tangkapan dapat dilaporkan sebagai keberhasilan, `apps/host-macos/native/desktop.m:247`
+### 🟠 Kegagalan menghentikan tangkapan dapat dilaporkan sebagai keberhasilan, `apps/desktop/host/native/desktop.m:247`
 
 **Masalah** Callback `stopCaptureWithCompletionHandler` selalu memberi sinyal tanpa membaca `NSError`. Header `SCStream.h` pada SDK setempat menyebutkan bahwa parameter itu melaporkan kegagalan penghentian. Jika callback membawa galat sebelum batas satu detik dan `removeStreamOutput` berhasil, `desktop_release` tetap mengembalikan 1. Clang dengan `-Wall -Wextra` juga menandai parameter yang diabaikan ini.
 
-**Dampak** Host mencetak `Capture released` di `apps/host-macos/desktop.blood:21` dan bisa keluar sukses sesudah pilihan normal. Uji di `tests/e2e/desktop-macos.sh:84` menerima hasil tersebut. Bind ulang sesudah proses berakhir hanya memeriksa port. Bukti AC-3 dan AC-4 belum membedakan keberhasilan penghentian dari kegagalan yang dilaporkan sistem.
+**Dampak** Host mencetak `Capture released` di `apps/desktop/host/desktop.blood:21` dan bisa keluar sukses sesudah pilihan normal. Uji di `tests/e2e/desktop-macos.sh:84` menerima hasil tersebut. Bind ulang sesudah proses berakhir hanya memeriksa port. Bukti AC-3 dan AC-4 belum membedakan keberhasilan penghentian dari kegagalan yang dilaporkan sistem.
 
 **Saran dan tindak lanjut** Simpan hasil callback dengan aman sampai penantian selesai. Terus lepaskan keluaran, encoder dan jendela pada semua jalur. Bedakan aliran yang sudah berhenti dari kegagalan penghentian yang tak terduga. Tambahkan simulasi galat saat penghentian sesi aktif dan periksa kode keluar Host, ketiadaan pesan sukses serta bind ulang. Pertahankan kasus jendela ditutup dan penolakan izin.
 
-### 🟠 Cabang penolakan pada konversi H.264 belum diuji, `apps/host-macos/native/desktop.m:33`
+### 🟠 Cabang penolakan pada konversi H.264 belum diuji, `apps/desktop/host/native/desktop.m:33`
 
 **Masalah** Fungsi baru `accessUnit` membaca panjang NAL dari AVCC, menyisipkan SPS dan PPS, memilih satu IDR dan membatasi ukuran hasil. Enam sesi memakai keluaran encoder biasa. Kasus `wrong-picture` mengubah digit di jendela sehingga data terenkode tetap sah. Tes `reference_offsets` di Viewer baru berjalan pada Annex B setelah konversi.
 
@@ -52,14 +52,14 @@ Kedua sesi sukses memverifikasi 17 dan 42 pada 120 × 80. Viewer menolak gambar 
 
 ### Disposisi temuan sebelumnya
 
-1. **Penghentian tangkapan, selesai.** Di `apps/host-macos/native/desktop.m:240`, Host membedakan aliran yang telah berhenti dari kegagalan enkode. Host membaca hasil callback hanya setelah menerima sinyal. Galat atau tenggat satu detik membuat hasil pelepasan gagal. Pembersihan keluaran, encoder dan jendela tetap berjalan. Pada uji `stop-error`, Viewer mengonfirmasi dan merender 42. Host keluar 1 dengan `Capture release failed`, tanpa `Capture released` maupun `Host applied`. Kedua port 65291 dan 51230 bisa dipakai kembali.
+1. **Penghentian tangkapan, selesai.** Di `apps/desktop/host/native/desktop.m:240`, Host membedakan aliran yang telah berhenti dari kegagalan enkode. Host membaca hasil callback hanya setelah menerima sinyal. Galat atau tenggat satu detik membuat hasil pelepasan gagal. Pembersihan keluaran, encoder dan jendela tetap berjalan. Pada uji `stop-error`, Viewer mengonfirmasi dan merender 42. Host keluar 1 dengan `Capture release failed`, tanpa `Capture released` maupun `Host applied`. Kedua port 65291 dan 51230 bisa dipakai kembali.
 2. **Konversi H.264, selesai.** Di `tests/e2e/desktop-access-unit.m:23`, sampel CoreMedia memanggil fungsi produksi `accessUnit`. Tes mencocokkan byte SPS, PPS dan IDR, penyaringan SEI serta hasil tepat 65.536 byte. Tes menolak 65.537 byte, panjang nol atau melebihi sisa, header terpotong serta IDR hilang atau ganda. Skrip desktop menjalankan tes ini dan skrip build bersih menyertakannya.
 
 ### Temuan kecil
 
-#### 🟡 Versi minimum API tangkapan belum disebutkan, `apps/host-macos/README.md:32` dan `apps/viewer-macos/README.md:35`
+#### 🟡 Versi minimum API tangkapan belum disebutkan, `apps/desktop/host/README.md:32` dan `apps/desktop/viewer/README.md:35`
 
-**Masalah** Kedua panduan menyebut macOS arm64. Di `apps/host-macos/native/desktop.m:195`, pencarian jendela memakai API yang menurut `SCShareableContent.h:159` di SDK setempat tersedia mulai macOS 14.4. Clang memberi peringatan untuk target 14.3. Pemeriksaan sintaks dengan `-Werror -Wunguarded-availability` lulus untuk target 14.4.
+**Masalah** Kedua panduan menyebut macOS arm64. Di `apps/desktop/host/native/desktop.m:195`, pencarian jendela memakai API yang menurut `SCShareableContent.h:159` di SDK setempat tersedia mulai macOS 14.4. Clang memberi peringatan untuk target 14.3. Pemeriksaan sintaks dengan `-Werror -Wunguarded-availability` lulus untuk target 14.4.
 
 **Dampak** Pembaca dengan Mac arm64 versi lama dapat mencoba mode yang memerlukan API lebih baru.
 

@@ -8,8 +8,8 @@
 The change adds an opt-in level 4.2 receiver and a macOS benchmark for the native desktop path, with separate GPU and window observations and per-session reporting. The recorded local runs cover the intended end-to-end path; the new message validators still need negative tests before the complete scope can be approved. Final tests and incremental Graphify remain leader-owned gates.
 
 ## Major
-### 🟠 Benchmark message validation lacks negative tests, `apps/viewer-macos/bench.blood:26`
-**Problem**: The new ACK validator and the corresponding Host request validator at `apps/host-macos/bench.blood:23` have multiple rejection branches, but no tests exercise malformed lengths, message type, ID, choice, ordering, or duplicate acknowledgements. The benchmark analysis tests construct already-decoded traces and the recorded real sessions exercise valid messages only.
+### 🟠 Benchmark message validation lacks negative tests, `apps/desktop/viewer/bench.blood:26`
+**Problem**: The new ACK validator and the corresponding Host request validator at `apps/desktop/host/bench.blood:23` have multiple rejection branches, but no tests exercise malformed lengths, message type, ID, choice, ordering, or duplicate acknowledgements. The benchmark analysis tests construct already-decoded traces and the recorded real sessions exercise valid messages only.
 **Why it matters**: These checks establish that reported RTT and visual response belong to the expected input. A regression in a rejection branch could accept unrelated responses or terminate otherwise valid measurement without being caught by the configured test suite.
 **Suggested fix**: Add focused tests for valid messages and the rejection cases on both validators, including duplicates and out-of-order IDs, then rerun the appropriate Blood checks and tests.
 

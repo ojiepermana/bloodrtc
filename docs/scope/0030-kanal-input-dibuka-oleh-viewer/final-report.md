@@ -6,4 +6,4 @@ Astra memimpin dan menyusun spesifikasi dengan pemeriksaan arsitektur Astra dan 
 
 [Tester Sol](test-report.md) menguji tree yang sama, `fc7aeb427fe8e442e9e4ceb6c4d0dd8c861e1c1e` di atas `aea741e`. Lulus 159 tes workspace, 156 tes paket dan klien eksternal, 19 tes sesi, 11 kelompok SCTP, dua skenario Host dan 38 skenario Chromium pengirim. Perubahan penutup hanya laporan, status, indeks dan graf.
 
-Pengiriman memakai satu commit untuk tugas input pada main tanpa PR. Untuk kembali ke 0029, balikkan commit 0030 dan jalankan kembali regresi pengirim. [Contoh Viewer](../../../apps/viewer-macos/README.md) mengubah pilihan lokal pada satu Mac. Signaling memerlukan direktori baru yang privat dan tepercaya. Uji LAN hanya untuk pengirim lama. Perakitan H.264 menunggu 0031.
+Pengiriman memakai satu commit untuk tugas input pada main tanpa PR. Untuk kembali ke 0029, balikkan commit 0030 dan jalankan kembali regresi pengirim. [Contoh Viewer](../../../apps/desktop/viewer/README.md) mengubah pilihan lokal pada satu Mac. Signaling memerlukan direktori baru yang privat dan tepercaya. Uji LAN hanya untuk pengirim lama. Perakitan H.264 menunggu 0031.

@@ -44,7 +44,7 @@ Satu permintaan eksplisit menjaga jalur 0029 dan membuat tiap pesan dapat dikait
 ## Build plan
 
 1. Tambahkan status dan API Receiver serta uji aliran, antrean dan penutupan (AC-1 sampai AC-3).
-2. Daftarkan apps/viewer-macos di workspace.blood, perluas Host dengan API publik bloodrtc saja seperti Viewer, uji kontrak aplikasi dan jalankan keduanya dari tests/e2e dua kali dengan tenggat (AC-3 dan AC-4).
+2. Daftarkan apps/desktop/viewer di workspace.blood, perluas Host dengan API publik bloodrtc saja seperti Viewer, uji kontrak aplikasi dan jalankan keduanya dari tests/e2e dua kali dengan tenggat (AC-3 dan AC-4).
 3. Jalankan blood check, blood test, receiver-test, session-test, package-test serta browser-ipv4 untuk Host dan pengirim (AC-5).
 
 ## Consequences

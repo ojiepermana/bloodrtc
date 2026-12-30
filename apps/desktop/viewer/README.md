@@ -4,7 +4,7 @@ Viewer Blood mengirim satu pilihan melalui kanal `input` yang andal dan beruruta
 
 Viewer menunggu kanal terbuka dan gambar awal yang cocok sebelum mengirim pilihan. Setelah setiap poll, Viewer mengambil frame H.264 lewat `take_receiver_frame` dan memeriksa byte Annex B, waktu RTP serta penanda keyframe. Acuan awal berisi SPS, PPS dan IDR merah. Gambar P biru mengikuti pilihan ganjil dan P hijau mengikuti pilihan genap. Konfirmasi dan gambar P boleh tiba dalam urutan mana pun. Viewer melaporkan sukses setelah keduanya cocok. Pemeriksaan berlangsung pada data terenkode tanpa dekode atau tampilan.
 
-Dari akar workspace, sediakan Blood 0.0.23 dan [dependensi native](../../packages/rtc/README.md). Skrip membangun dua program dan mencocokkan pilihan 17 lalu 42 dalam dua sesi.
+Dari akar workspace, sediakan Blood 0.0.23 dan [dependensi native](../../../packages/rtc/README.md). Skrip membangun dua program dan mencocokkan pilihan 17 lalu 42 dalam dua sesi.
 
 ```sh
 ./scripts/prepare-rtc.sh
@@ -28,7 +28,7 @@ rm "$dir/offer" "$dir/request" "$dir/answer"
 rmdir "$dir"
 ```
 
-[AGPL-3.0](LICENSE). Viewer memakai API bloodrtc 0.1.0 dan [penyedia native RTC](../../packages/rtc/README.md#lisensi).
+[AGPL-3.0](LICENSE). Viewer memakai API bloodrtc 0.1.0 dan [penyedia native RTC](../../../packages/rtc/README.md#lisensi).
 
 ## Jendela desktop
 
@@ -80,7 +80,7 @@ Jalankan `./tests/e2e/viewer-macos.sh` untuk pengujian otomatis. Bentuk `--video
 
 ## Pengukuran desktop
 
-Anda bisa menjalankan [satu sesi loopback terukur](../../tests/e2e/measure/README.md) di Mac arm64. Viewer otomatis menunggu pola awal pada jendela miliknya sendiri melalui ScreenCaptureKit, memeriksa konfirmasi dan memeriksa perubahan piksel. Alat Blood menghitung RTT dan waktu perubahan jendela secara terpisah. Mode biasa hanya menjalankan pemeriksaan Metal yang sudah ada.
+Anda bisa menjalankan [satu sesi loopback terukur](../../../tests/e2e/measure/README.md) di Mac arm64. Viewer otomatis menunggu pola awal pada jendela miliknya sendiri melalui ScreenCaptureKit, memeriksa konfirmasi dan memeriksa perubahan piksel. Alat Blood menghitung RTT dan waktu perubahan jendela secara terpisah. Mode biasa hanya menjalankan pemeriksaan Metal yang sudah ada.
 
 ## Build mandiri pada macOS arm64
 

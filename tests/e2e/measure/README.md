@@ -1,6 +1,6 @@
 # Mengukur satu sesi desktop di satu Mac
 
-Gunakan Mac arm64 dengan sesi grafis lokal dan persiapan yang tercantum di [Viewer](../../../apps/viewer-macos/README.md). Dari akar workspace Anda bisa menjalankan
+Gunakan Mac arm64 dengan sesi grafis lokal dan persiapan yang tercantum di [Viewer](../../../apps/desktop/viewer/README.md). Dari akar workspace Anda bisa menjalankan
 
 ```sh
 ./tests/e2e/measure-macos.sh > /tmp/normal.json
