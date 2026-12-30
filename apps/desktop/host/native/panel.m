@@ -1,4 +1,4 @@
-#import <Foundation/Foundation.h>
+#import "tailnet.h"
 
 // One local host per process. The Blood UI event loop owns these resources.
 static NSString *const RemoteDisabledKey = @"BloodRTCHostRemoteDisabled";
@@ -16,7 +16,8 @@ static NSString *shellQuote(NSString *path) {
 size_t desktop_panel_text(uint8_t command, uint8_t *dst, size_t capacity) {
     @autoreleasepool {
         NSString *value;
-        if (command) {
+        if (command == 2) value = networkRows();
+        else if (command) {
             if (!folder) return 0;
             NSString *path = viewerURL().path;
             NSString *binary = [NSFileManager.defaultManager isExecutableFileAtPath:path] ? shellQuote(path) : @"rtcviewer";
@@ -25,6 +26,15 @@ size_t desktop_panel_text(uint8_t command, uint8_t *dst, size_t capacity) {
             value = NSHost.currentHost.localizedName ?: NSProcessInfo.processInfo.hostName;
         }
         NSData *data = [value dataUsingEncoding:NSUTF8StringEncoding];
+        if (data.length > capacity) return 0;
+        [data getBytes:dst length:data.length];
+        return data.length;
+    }
+}
+
+size_t desktop_panel_link(uint64_t key, uint8_t *dst, size_t capacity) {
+    @autoreleasepool {
+        NSData *data = [networkLink(key) dataUsingEncoding:NSUTF8StringEncoding];
         if (data.length > capacity) return 0;
         [data getBytes:dst length:data.length];
         return data.length;
@@ -41,6 +51,7 @@ void desktop_panel_save(uint8_t enabled) {
 
 void desktop_panel_stop(void) {
     @autoreleasepool {
+        tail_stop();
         if (session.running) [session terminate];
         if (viewer.running) [viewer terminate];
         session = viewer = nil;
@@ -61,14 +72,18 @@ uint8_t desktop_panel_prepare(void) {
     }
 }
 
+int32_t desktop_tail_start(void) { return tail_begin(folder); }
+
 uint8_t desktop_panel_launch(uint8_t isViewer) {
     @autoreleasepool {
         if (!folder || session || (isViewer && viewer) || !desktop_panel_enabled()) return 0;
         NSTask *task = [NSTask new];
         task.executableURL = isViewer ? viewerURL() : NSBundle.mainBundle.executableURL;
-        task.arguments = @[@"--desktop", folder.path];
+        NSString *ip = tail_address();
+        if (ip && isViewer) return 0;
+        task.arguments = ip ? @[browserUsesTailnet() ? @"--tailscale" : @"--lan", folder.path, ip] : @[@"--desktop", folder.path];
         if (![task launchAndReturnError:nil]) return 0;
-        if (isViewer) viewer = task;
+        if (isViewer) { tail_stop(); viewer = task; }
         else session = task;
         return 1;
     }

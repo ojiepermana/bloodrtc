@@ -1,6 +1,9 @@
 namespace rtchost
 
 priv extern service PanelHost {
+    fn tail_start() -> i32 = "desktop_tail_start"
+    fn tail_poll() -> i32 = "desktop_tail_poll"
+    fn link(key: u64, mut dst: [u8]) -> u64 = "desktop_panel_link"
     fn enabled() -> u8 = "desktop_panel_enabled"
     fn save(enabled: u8) = "desktop_panel_save"
     fn prepare() -> u8 = "desktop_panel_prepare"
@@ -12,18 +15,19 @@ priv extern service PanelHost {
 }
 
 @derive(Copy, Eq)
-priv enum Phase { Off, Offline, Ready, Opening, Sharing }
+priv enum Phase { Off, Offline, Ready, Sharing }
 
 @derive(Copy, Eq)
-priv enum Action { None, Toggle, OpenViewer, CopyCommand }
+priv enum Action { None, Toggle, CopyLink(u64) }
 
 priv struct Panel {
-    name: str
-    monitor: ui.ImageId
     phase: Phase = .Off
     action: Action = .None
-    detail: str = "Turn on Remote to allow Viewer connections."
-    copied: bool = false
+    error: str = ""
+    copied: u64 = 0
+    copied_until: u64 = 0
+    rows: str = ""
+    networks: Vec<Network> = []
 }
 
 priv fn panel_text(command: u8) -> str needs { PanelHost } {
@@ -33,77 +37,120 @@ priv fn panel_text(command: u8) -> str needs { PanelHost } {
     ""
 }
 
-priv fn prepare_panel(mut p: Panel, message: str) needs { PanelHost } {
-    p.copied = false
-    if PanelHost.prepare() == 1 {
+priv struct Network {
+    key: u64
+    label: str
+    ip: str
+}
+
+priv fn parse_networks(text: str) -> Vec<Network> {
+    let networks = Vec.new<Network>()
+    for line in text.lines() {
+        let fields = line.split("|")
+        if fields.len() != 3 { continue }
+        let key: Option<u64> = try std.num.parse_u64(fields[0])
+        let .Some(id) = key else { continue }
+        if id == 0 { continue }
+        networks.push(Network { key: id, label: fields[1].clone(), ip: fields[2].clone() })
+    }
+    networks
+}
+
+priv fn prepare_panel(mut p: Panel, message: str = "") needs { PanelHost } {
+    p.copied = 0
+    p.rows = ""
+    p.networks = []
+    if PanelHost.prepare() == 1 && PanelHost.tail_start() == 0 {
         p.phase = .Ready
-        p.detail = message.clone()
+        p.error = message.clone()
     } else {
         p.phase = .Offline
-        p.detail = "Could not create a private session folder"
+        p.error = "Could not create a private session folder"
     }
 }
 
-priv fn update_panel(mut p: Panel, window: ui.Window) -> bool needs { PanelHost, ui.WindowHost } {
+priv fn copy_link(window: ui.Window, key: u64) -> bool needs { PanelHost, ui.WindowHost } {
+    let buf = Vec.filled<u8>(512, 0)
+    let n = PanelHost.link(key, mut buf)
+    if n == 0 { return false }
+    let .Ok(url) = try std.text.from_utf8_slice(buf[0..n]) else { return false }
+    window.clipboard_write(url)
+}
+
+priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { PanelHost, ui.WindowHost } {
     let action = p.action
     p.action = .None
     if action is .Toggle {
         if p.phase is .Off {
             PanelHost.save(1)
-            prepare_panel(mut p, "Waiting for a Viewer on this Mac")
+            prepare_panel(mut p)
         } else {
             PanelHost.save(0)
             PanelHost.stop()
             p.phase = .Off
-            p.copied = false
-            p.detail = "Turn on Remote to allow Viewer connections."
+            p.rows = ""
+            p.networks = []
+            p.copied = 0
+            p.error = ""
         }
         return true
     }
     if p.phase is .Off || p.phase is .Offline { return false }
+    if PanelHost.tail_poll() < 0 {
+        prepare_panel(mut p, "Network disconnected. Copy a new link.")
+        return true
+    }
+    let changed = false
+    if p.phase is .Ready {
+        let rows = panel_text(2)
+        if rows != p.rows {
+            p.networks = parse_networks(rows)
+            p.rows = rows
+            changed = true
+        }
+        if p.copied != 0 && now >= p.copied_until {
+            p.copied = 0
+            changed = true
+        }
+    }
     if p.phase is .Sharing {
         let result = PanelHost.result(0)
         if result == 0 { return false }
-        prepare_panel(mut p, if result == 1 { "Session complete. Ready for another Viewer." }
+        prepare_panel(mut p, if result == 1 { "" }
             else { "Session ended. Check screen recording access." })
     } else if PanelHost.offer() == 1 {
         if PanelHost.launch(0) == 1 {
             p.phase = .Sharing
-            p.detail = "Choose 17 or 42 in the Viewer"
+            p.error = ""
         } else { prepare_panel(mut p, "Could not start the desktop session.") }
-    } else if p.phase is .Opening {
-        if PanelHost.result(1) == 0 { return false }
-        prepare_panel(mut p, "Viewer closed before connecting.")
-    } else if action is .OpenViewer {
-        if PanelHost.launch(1) == 1 {
-            p.phase = .Opening
-            p.detail = "Opening Viewer…"
-        } else { p.detail = "Install rtcviewer beside the Host to open it here." }
-    } else if action is .CopyCommand {
-        let command = panel_text(1)
-        p.copied = !command.is_empty() && window.clipboard_write(command)
-    } else { return false }
+    } else if action is .CopyLink(key) {
+        if copy_link(window, key) {
+            p.copied = key
+            p.copied_until = now + 2000
+            p.error = ""
+        } else {
+            p.copied = 0
+            p.error = "Cannot share this address. Check port 7445."
+        }
+    } else { return changed }
     true
 }
 
 priv fn show_panel() -> bool needs { PanelHost, ui.WindowHost, bloodrtc.Rtc } {
-    let window = ui.Window.open(436.0, 522.0, "BloodRTC Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: 522.0 })
+    let window = ui.Window.open(436.0, 336.0, "BloodRTC Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: 336.0 })
     if !window.is_open() { return false }
     defer window.close()
-    let scene = ui.Scene.open<Action>(96, 436.0, 522.0)
+    let scene = ui.Scene.open<Action>(256, 436.0, 336.0)
     defer scene.close()
-    let image = window.upload_image(monitor_pixels(), 360, 264)
-    if image.is_none() { return false }
-    defer window.release_image(image)
-    let app = Panel { name: panel_text(0), monitor: image }
+    let app = Panel {}
     defer PanelHost.stop()
-    if PanelHost.enabled() == 1 { prepare_panel(mut app, "Waiting for a Viewer on this Mac") }
+    if PanelHost.enabled() == 1 { prepare_panel(mut app) }
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let next = 0u64
     while window.poll_inputs(100, mut events, mut scene, mut app, ui.OutlineText {}) {
         let now = bloodrtc.Rtc.now()
         if app.action != .None || now >= next {
-            if update_panel(mut app, window) { scene.invalidate() }
+            if update_panel(mut app, window, now) { scene.invalidate() }
             next = now + 250
         }
         let kind = scene.step_host(app, mut window)

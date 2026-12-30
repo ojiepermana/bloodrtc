@@ -21,7 +21,7 @@ if [ "$#" = 2 ]; then
     cp "$2" "$fixture/viewer"
 else
     test "$#" = 0
-    cc -Wall -Werror -fobjc-arc tests/e2e/host-panel.m -framework AppKit -o "$fixture/host-panel"
+    cc -Wall -Werror -fobjc-arc tests/e2e/host-panel.m apps/desktop/host/native/tailnet.m -framework SystemConfiguration -framework AppKit -o "$fixture/host-panel"
     "$fixture/host-panel"
     cc -Wall -Werror -fobjc-arc tests/e2e/desktop-access-unit.m -o "$fixture/access-unit" \
         -framework AppKit -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo -framework VideoToolbox

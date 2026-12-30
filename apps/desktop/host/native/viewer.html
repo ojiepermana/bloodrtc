@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:,">
+<title>BloodRTC · Browser</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;display:grid;place-items:center;min-height:100svh;background:#f3f4f8;color:#222636;font:16px system-ui,sans-serif}
+main {width:min(94vw,520px);padding:24px}
+header,section {display:flex;align-items:center;justify-content:space-between;gap:12px}
+header {margin-bottom:18px;font-size:21px}
+small {color:#52607c;font-size:14px}
+article {background:white;padding:20px;border-radius:20px}
+video {background:#18223d;display:block;width:100%;aspect-ratio:3/2;border-radius:12px}
+p {text-align:center;color:#53607c}
+button {font:600 17px system-ui;cursor:pointer;flex:1;border:0;background:#435fe5;color:white;padding:12px;border-radius:10px}
+button:disabled {opacity:.45;cursor:default}
+</style>
+<main>
+<header><strong>BloodRTC Host</strong><small>Browser</small></header>
+<article>
+<video autoplay playsinline muted></video>
+<p role="status">Connect to the shared test window.</p>
+<section><button id="connect">Connect</button><button hidden>17</button><button hidden>42</button></section>
+</article>
+</main>
+<script>
+const token = location.hash.slice(1)
+history.replaceState(null, '', '/')
+const statusLine = document.querySelector('p')
+const video = document.querySelector('video')
+const [connect, ...choices] = document.querySelectorAll('button')
+let pc, timer, choice = 0
+function finish(message) {
+  clearTimeout(timer)
+  statusLine.textContent = message
+  for (const button of choices) button.disabled = true
+  pc?.close()
+}
+if (!token) {
+  connect.disabled = true
+  statusLine.textContent = 'Copy a new link from the Host.'
+}
+connect.onclick = async () => {
+  connect.disabled = true
+  statusLine.textContent = 'Connecting…'
+  timer = setTimeout(() => finish('Connection timed out. Copy a new link.'), 15000)
+  try {
+    pc = new RTCPeerConnection({bundlePolicy:'max-bundle', iceServers:[]})
+    pc.addTransceiver('video', {direction:'recvonly'})
+    const input = pc.createDataChannel('input')
+    input.binaryType = 'arraybuffer'
+    function ready() {
+      if (input.readyState !== 'open' || video.readyState < 2 || connect.hidden) return
+      clearTimeout(timer)
+      connect.hidden = true
+      statusLine.textContent = 'Choose a number to show on the Host.'
+      timer = setTimeout(() => finish('Session ended. Copy a new link.'), 30000)
+      for (const button of choices) {
+        button.hidden = false
+        button.onclick = () => {
+          if (choice || input.readyState !== 'open') return
+          choice = Number(button.textContent)
+          for (const b of choices) b.disabled = true
+          input.send(new Uint8Array([1,1,choice]))
+          statusLine.textContent = 'Waiting for the Host…'
+        }
+      }
+    }
+    input.onopen = ready
+    video.onplaying = ready
+    pc.ontrack = e => { video.srcObject = new MediaStream([e.track]) }
+    let confirmed = false
+    input.onmessage = event => {
+      const b = new Uint8Array(event.data)
+      if (choice && b.length === 3 && b[0] === 1 && b[1] === 2 && b[2] === choice) {
+        confirmed = true
+        clearTimeout(timer)
+        statusLine.textContent = 'Host confirmed ' + choice
+        timer = setTimeout(() => pc.close(), 2000)
+      }
+    }
+    pc.onconnectionstatechange = () => {
+      if (!confirmed && ['failed','disconnected'].includes(pc.connectionState)) finish('Disconnected. Copy a new link.')
+    }
+    await pc.setLocalDescription(await pc.createOffer())
+    const response = await fetch('/offer', {method:'POST', headers:{Authorization:'Bearer ' + token,
+      'Content-Type':'application/sdp'}, body:pc.localDescription.sdp})
+    if (!response.ok) throw Error()
+    await pc.setRemoteDescription({type:'answer',sdp:await response.text()})
+  } catch { finish('Could not connect. Check Remote and copy a new link.') }
+}
+</script>
+</html>

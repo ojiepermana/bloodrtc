@@ -1,6 +1,6 @@
 # Host macOS
 
-Program Blood untuk satu sesi IPv4 loopback. Dari akar workspace, sediakan Blood 0.0.23 dan [alat native RTC](../../../packages/rtc/README.md). Untuk uji browser siapkan juga Node, npm dan uv.
+Program Blood untuk satu sesi IPv4 lokal atau Tailscale. Dari akar workspace, sediakan Blood 0.0.23 dan [alat native RTC](../../../packages/rtc/README.md). Untuk uji browser siapkan juga Node, npm dan uv.
 
 ```sh
 ./scripts/prepare-rtc.sh
@@ -10,15 +10,26 @@ blood build rtchost.main -o ./rtchost
 
 ## Panel mandiri
 
-Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood), [ilustrasi](monitor.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk nama perangkat, preferensi, direktori signaling privat dan proses anak. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
+Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk preferensi, direktori signaling privat dan proses anak. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
 
-Tanpa argumen, Host membuka panel **Share This Mac**. Panel tetap aktif sampai ditutup, tanpa Viewer atau izin perekaman layar saat menunggu. Status **Ready** berarti Host menunggu tawaran lokal dalam direktori privat. Tidak ada layanan LAN, akses browser atau tangkapan layar penuh.
+Tanpa argumen, Host membuka panel **Share This Mac**. Panel tetap aktif sampai ditutup, tanpa Viewer atau izin perekaman layar saat menunggu. Host menunggu tawaran lokal dalam direktori privat. Tautan browser hanya membagikan jendela uji.
 
-Sakelar **Remote** di kanan atas mengatur akses melalui panel ini. Saat pertama dibuka, akses aktif. **Off** memutus sesi aktif, menghentikan penantian dan menonaktifkan kedua tombol. Host mengingat pilihan terakhir saat dibuka kembali. Aktifkan lagi untuk membuat direktori baru dan salin ulang perintah Viewer. Sakelar ini hanya mengatur sesi milik panel, termasuk koneksi lewat perintah yang disalin. Proses uji yang dijalankan terpisah dengan `--desktop` tetap independen.
+Sakelar **Remote** di kanan atas mengatur akses melalui panel ini. Saat pertama dibuka, akses aktif. **Off** memutus sesi aktif, menghentikan penantian dan menonaktifkan salinan tautan. Host mengingat pilihan terakhir saat dibuka kembali. Aktifkan lagi untuk membuat direktori baru dan salin ulang tautan browser. Sakelar ini hanya mengatur sesi milik panel, termasuk koneksi lewat tautan yang disalin. Proses uji yang dijalankan terpisah dari panel tetap independen.
 
-Untuk mencoba koneksi, jalankan `blood build rtcviewer.main -o ./rtcviewer` di terminal lain. Letakkan `rtcviewer` di sebelah `rtchost`. Klik **Open Viewer** atau gunakan **Copy Viewer Command** untuk menjalankan perintah di Terminal pada Mac yang sama. Pilih 17 atau 42 dalam 30 detik sejak sesi dimulai. Hanya jendela uji yang ditangkap. Setelah sesi berakhir, Host menghapus direktori sesi dan menyiapkan direktori baru. Salin ulang perintah untuk sesi berikutnya.
+Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `open ".blood/BloodRTC Host.app"`. Untuk pengujian Viewer lokal lewat terminal, lihat bagian [Jendela desktop](#jendela-desktop). Untuk membangun Host saja, gunakan perintah `blood build` di atas.
 
-Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `open ".blood/BloodRTC Host.app"`. Build lokal ini menyertakan Viewer untuk tombol **Open Viewer**. Viewer hanya dijalankan saat diminta. Untuk membangun Host saja, gunakan perintah `blood build` di atas.
+## Browser melalui Wi-Fi, Ethernet atau Tailscale
+
+1. Aktifkan **Remote**. Daftar **Browser links** menampilkan alamat IPv4 privat Wi-Fi dan Ethernet yang aktif, lalu Tailscale bila tersedia. Gulir daftar bila perlu.
+2. Klik ikon salin di kanan alamat tujuan. Tanda centang muncul pada baris yang disalin. Host membuka TCP 7445 hanya pada alamat yang dipilih. Salin beberapa baris untuk menyediakan beberapa pilihan koneksi. Setiap alamat memiliki token sendiri.
+3. Kirim URL lengkap hanya ke orang tepercaya. Buka di Chromium pada perangkat tujuan, klik **Connect**, tunggu video, lalu pilih **17** atau **42** dalam 30 detik. Tawaran pertama yang diterima memakai sesi tersebut dan membatalkan semua tautan lainnya. **Remote Off** menutup akses dan memutus sesi aktif.
+4. Salin ulang setelah sesi berakhir atau alamat berubah. Bila penyalinan gagal, periksa apakah aplikasi lain memakai TCP 7445 pada alamat itu.
+
+**Jaringan lokal.** Gunakan hanya pada jaringan tepercaya. Halaman dan pertukaran SDP memakai HTTP tanpa TLS. Host menerima permintaan dari subnet yang sama pada alamat privat 10.0.0.0/8, 172.16.0.0/12 atau 192.168.0.0/16. Antarmuka virtual dan loopback tidak ditampilkan.
+
+**Tailscale.** Hubungkan kedua perangkat ke tailnet. Panel memeriksa `status --json --peers=false` melalui CLI di `/Applications/Tailscale.app` dan mencocokkan alamat dengan antarmuka utun. Jalur ini memakai `tailscale_only`. Host tidak mengubah kebijakan jaringan, Serve atau Funnel. Pastikan perangkat tujuan dapat menjangkau TCP 7445 dan UDP WebRTC pada port dinamis Host.
+
+Setelah penyiapan browser di bawah, gunakan `node tests/e2e/tailnet.mjs --lan` untuk LAN dan `node tests/e2e/tailnet.mjs` untuk Tailscale. Pastikan port 7445 kosong saat pengujian. Keduanya menguji penolakan token salah, video H.264, penolakan pemakaian ulang token dan balasan 42 pada satu Mac.
 
 ## Uji browser
 

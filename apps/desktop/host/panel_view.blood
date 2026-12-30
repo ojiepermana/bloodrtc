@@ -12,7 +12,9 @@ priv fn gap(mut v: ui.View<Action>, key: str, h: f32) {
 
 impl ui.App<Action> for Panel {
     fn on(mut p: Panel, msg: Action, mut _cmds: ui.Cmds<Action>) {
-        if msg is .Toggle || (p.phase is .Ready && p.action is .None) { p.action = msg }
+        if msg is .Toggle { p.action = msg; return }
+        if p.action != .None { return }
+        if p.phase is .Ready { p.action = msg }
     }
 
     fn draw(p: Panel, mut v: ui.View<Action>) {
@@ -32,10 +34,7 @@ impl ui.App<Action> for Panel {
         let heading = v.style(type_style(24.0, ui.FACE_BOLD, 0x222636))
         let state = v.style(type_style(13.0, ui.FACE_SEMIBOLD, color))
         let card = v.style(ui.Style.plain().with_bg(ink(0xffffff)).with_radius(18.0))
-        let name = v.style(type_style(20.0, ui.FACE_SEMIBOLD, 0x222636))
         let detail = v.style(type_style(13.0, ui.FACE_REGULAR, 0x606879))
-        let open = v.style(type_style(15.0, ui.FACE_SEMIBOLD, if ready { 0xffffff } else { 0x81889b })
-            .with_bg(ink(if ready { 0x435fe5 } else { 0xa4b2f2 })).with_radius(10.0))
         let command = v.style(type_style(13.0, ui.FACE_MEDIUM, if ready { 0x435acb } else { 0x8191df }))
         let local = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x222636))
         let note = v.style(type_style(12.0, ui.FACE_REGULAR, 0x606879))
@@ -61,33 +60,35 @@ impl ui.App<Action> for Panel {
                 v.spacer("space", .Fill, .Hug)
                 v.label_styled(status, state)
             })
-            v.col("card", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fixed { pt: 337.0 }, align: .Center, style: card }, |mut v| {
-                gap(mut v, "top", 22.0)
-                v.image("preview", ui.Size { w: 180.0, h: 132.0 }, p.monitor)
-                gap(mut v, "below", 14.0)
-                v.text_box("name", p.name, .Fixed { pt: 356.0 }, .Fixed { pt: 28.0 }, name)
-                gap(mut v, "sub", 5.0)
-                v.text_box("detail", p.detail, .Fill, .Fixed { pt: 23.0 }, detail)
-                gap(mut v, "actions", 7.0)
-                if ready {
-                    v.button_box("open", "Open Viewer", .Fixed { pt: 340.0 }, .Fixed { pt: 41.0 }, open, .OpenViewer)
+            v.col("networks", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
+                v.label_styled("Browser links", local)
+                gap(mut v, "heading-gap", 6.0)
+                if p.networks.is_empty() {
+                    v.label_styled(if enabled { "No active network interfaces" } else { "Remote is off" }, detail)
                 } else {
-                    v.text_box("disabled", "Open Viewer", .Fixed { pt: 340.0 }, .Fixed { pt: 41.0 }, open)
+                    v.scroll("interfaces", ui.Box { h: .Fill }, |mut v| {
+                        for network in p.networks {
+                            let key = network.key
+                            let icon = if network.label == "Wi-Fi" { "wifi" }
+                                else if network.label == "Tailscale" { "network" } else { "cable.connector" }
+                            v.row("$key", ui.Box { h: .Fixed { pt: 44.0 }, gap: 10.0, align: .Center }, |mut v| {
+                                v.icon_styled("type", icon, ui.Size { w: 20.0, h: 20.0 }, ui.IconSpec {}, note)
+                                v.label_styled(network.label, local)
+                                v.spacer("spring", .Fill, .Hug)
+                                v.label_styled("${network.ip}:7445", ip)
+                                v.row("copy", ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 36.0 }, align: .Center, justify: .Center }, |mut v| {
+                                    if ready { v.on_click(.CopyLink(key)) }
+                                    v.icon_styled("glyph", if p.copied == key && ready { "checkmark" } else { "doc.on.doc" },
+                                        ui.Size { w: 18.0, h: 19.0 }, ui.IconSpec {}, command)
+                                })
+                            })
+                        }
+                    })
                 }
-                gap(mut v, "between", 15.0)
-                v.row("copy", ui.Box { w: .Hug, h: .Fixed { pt: 32.0 }, align: .Center, gap: 6.0 }, |mut v| {
-                    if ready { v.on_click(.CopyCommand) }
-                    v.icon_styled("pages", "doc.on.doc", ui.Size { w: 15.0, h: 16.0 }, ui.IconSpec {}, command)
-                    v.label_styled(if p.copied { "Copied ✓" } else { "Copy Viewer Command" }, command)
-                })
             })
-            v.row("footer", ui.Box { w: .Fixed { pt: 378.0 }, h: .Fixed { pt: 80.0 }, align: .Center, gap: 11.0 }, |mut v| {
-                v.icon_styled("shield", "lock.shield", ui.Size { w: 26.0, h: 26.0 }, ui.IconSpec {}, note)
-                v.col("info", ui.Box { w: .Fill, gap: 4.0 }, |mut v| {
-                    v.label_styled("Local only", local)
-                    v.label_styled("Only the test window is shared.", note)
-                })
-                v.label_styled("127.0.0.1", ip)
+            v.row("footer", ui.Box { w: .Hug, h: .Fixed { pt: 48.0 }, align: .Center, gap: 6.0 }, |mut v| {
+                v.icon_styled("shield", "lock.shield", ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, note)
+                v.label_styled(if p.error.is_empty() { "Only the test window is shared." } else { p.error }, note)
             })
         })
     }

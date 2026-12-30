@@ -1,26 +1,39 @@
 namespace rtchost
 
-test "Host ignores Viewer commands unless ready and prioritizes Remote" {
-    let p = Panel { name: "Host", monitor: ui.ImageId.none() }
+test "Host ignores link requests unless ready and prioritizes Remote" {
+    let p = Panel {}
     let cmds = ui.Cmds.new<Action>()
-    for phase in [Phase.Off, Phase.Offline, Phase.Opening, Phase.Sharing] {
+    for phase in [Phase.Off, Phase.Offline, Phase.Sharing] {
         p.phase = phase
-        p.on(Action.OpenViewer, mut cmds)
-        p.on(Action.CopyCommand, mut cmds)
+        p.on(Action.CopyLink(1), mut cmds)
         assert p.action == .None
     }
     p.phase = .Ready
-    p.on(Action.CopyCommand, mut cmds)
-    assert p.action == .CopyCommand
+    p.on(Action.CopyLink(1), mut cmds)
+    assert p.action == .CopyLink(1)
     p.on(Action.Toggle, mut cmds)
-    p.on(Action.OpenViewer, mut cmds)
+    p.on(Action.CopyLink(2), mut cmds)
     assert p.action == .Toggle
 }
 
-test "Host monitor is a 2x RGBA image with a dark frame and sunset" {
-    let pixels = monitor_pixels()
-    assert pixels.len() == 360 * 264 * 4
-    assert pixels[0] == 255
-    assert pixels[(8 * 360 + 180) * 4] == 0x20
-    assert pixels[(106 * 360 + 245) * 4 + 1] == 0xe6
+test "Tailscale mode only accepts the IPv4 tailnet range" {
+    assert tail_address("100.64.0.1")
+    assert tail_address("100.127.255.255")
+    for address in ["127.0.0.1", "100.63.255.255", "100.128.0.1", "192.168.0.2", "100.64.0", "100.64.1.256"] {
+        assert !tail_address(address)
+    }
+}
+
+test "Each network row delivers its own copy action" {
+    let p = Panel { phase: .Ready }
+    let cmds = ui.Cmds.new<Action>()
+    let networks = parse_networks("7|Wi-Fi|192.168.1.3\n9|Ethernet|10.0.0.2\n12|Tailscale|100.64.0.5")
+    assert networks.len() == 3
+    for row in networks {
+        p.on(Action.CopyLink(row.key), mut cmds)
+        assert p.action == .CopyLink(row.key)
+        p.action = .None
+    }
+    assert lan_address("192.168.0.2") && lan_address("172.31.0.1") && lan_address("10.1.2.3")
+    assert !lan_address("172.32.0.1") && !lan_address("100.64.1.1") && !lan_address("127.0.0.1")
 }
