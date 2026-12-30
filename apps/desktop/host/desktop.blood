@@ -1,6 +1,7 @@
 namespace rtchost
 
 priv extern service Desktop {
+    fn panel() -> i32 = "desktop_panel"
     fn open(denied: u8, measure: u8) -> u64 = "desktop_open"
     fn read(host: u64, mut bytes: [u8], mut sample: [u64]) -> i32 = "desktop_read"
     fn select(host: u64, number: u8) = "desktop_select"

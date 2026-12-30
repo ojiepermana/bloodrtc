@@ -798,10 +798,10 @@
     "semantic_hash": "894af978f3aa154dc11edc87b34947e1"
   },
   "scripts/browser-ipv4.mjs": {
-    "mtime": 1798426194.2837658,
-    "seen": 1798426628.749463,
-    "ast_hash": "a5d46d265425d969dee4d42a843807c8",
-    "semantic_hash": "a5d46d265425d969dee4d42a843807c8"
+    "mtime": 1798615727.4512022,
+    "seen": 1798615871.7515252,
+    "ast_hash": "ded30f0b6295b20357e201a050416673",
+    "semantic_hash": "ded30f0b6295b20357e201a050416673"
   },
   "scripts/prepare-rtc.sh": {
     "mtime": 1798425720.3254025,
@@ -2670,10 +2670,10 @@
     "semantic_hash": "6f261828ba246e25822e57e9fc625f43"
   },
   "apps/desktop/host/README.md": {
-    "mtime": 1798615442.4817598,
-    "seen": 1798615487.927202,
-    "ast_hash": "1854139d02d1d86782afa66cbc9a402c",
-    "semantic_hash": "1854139d02d1d86782afa66cbc9a402c"
+    "mtime": 1798615833.89305,
+    "seen": 1798615871.738143,
+    "ast_hash": "9df4d863cbbd2aa8b9ebd3449207ee01",
+    "semantic_hash": "9df4d863cbbd2aa8b9ebd3449207ee01"
   },
   "apps/desktop/host/bench.blood": {
     "mtime": 1798449053.8273237,
@@ -2682,10 +2682,10 @@
     "semantic_hash": "918c93cafa40c39186ad1c71fd96a5ad"
   },
   "apps/desktop/host/desktop.blood": {
-    "mtime": 1798452722.5748508,
-    "seen": 1798615487.943588,
-    "ast_hash": "ce420659b8fd1c74e0b242cfbfc418f3",
-    "semantic_hash": "ce420659b8fd1c74e0b242cfbfc418f3"
+    "mtime": 1798615727.4505765,
+    "seen": 1798615871.7139359,
+    "ast_hash": "eb2cac5248a2f998c845eee320be1f06",
+    "semantic_hash": "eb2cac5248a2f998c845eee320be1f06"
   },
   "apps/desktop/host/input.blood": {
     "mtime": 1798452722.5750995,
@@ -2700,10 +2700,10 @@
     "semantic_hash": "c9b9441fba6a7559368a6a3cb1140ac7"
   },
   "apps/desktop/host/main.blood": {
-    "mtime": 1798448935.7451699,
-    "seen": 1798615487.968127,
-    "ast_hash": "ce0e893b1d59be09c40aa41373f7378b",
-    "semantic_hash": "ce0e893b1d59be09c40aa41373f7378b"
+    "mtime": 1798615727.450788,
+    "seen": 1798615871.702176,
+    "ast_hash": "98165057aa4998eace53f8767ec714fa",
+    "semantic_hash": "98165057aa4998eace53f8767ec714fa"
   },
   "apps/desktop/host/native/bench.m": {
     "mtime": 1798451506.7126527,
@@ -2718,10 +2718,10 @@
     "semantic_hash": "ed43667ebe6d72bdeb16710844ea78b0"
   },
   "apps/desktop/host/package.blood": {
-    "mtime": 1798449850.859319,
-    "seen": 1798615487.994258,
-    "ast_hash": "4b7900d5c9ba3b974d372d722cbea156",
-    "semantic_hash": "4b7900d5c9ba3b974d372d722cbea156"
+    "mtime": 1798615727.450241,
+    "seen": 1798615871.725877,
+    "ast_hash": "804b9d5f88aa6e766572ce78abc1c1f4",
+    "semantic_hash": "804b9d5f88aa6e766572ce78abc1c1f4"
   },
   "apps/desktop/host/reference.blood": {
     "mtime": 1798441064.5113833,
@@ -2926,5 +2926,17 @@
     "seen": 1798615488.1023948,
     "ast_hash": "4a800e204221882d170f62f8336fb2e0",
     "semantic_hash": "4a800e204221882d170f62f8336fb2e0"
+  },
+  "apps/desktop/host/native/panel.m": {
+    "mtime": 1798615798.2755625,
+    "seen": 1798615871.738293,
+    "ast_hash": "5ee20dfdf70741aec7c02747b78aa593",
+    "semantic_hash": "5ee20dfdf70741aec7c02747b78aa593"
+  },
+  "scripts/build-host-macos.sh": {
+    "mtime": 1798615833.8626547,
+    "seen": 1798615871.738326,
+    "ast_hash": "18781853448380f2bc08349dc7e97708",
+    "semantic_hash": "18781853448380f2bc08349dc7e97708"
   }
 }

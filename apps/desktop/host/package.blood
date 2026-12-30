@@ -5,7 +5,7 @@ Package {
     ffi: Ffi {
         symbols: ["desktop_*"]
         macos: Link {
-            c_sources: ["native/bench.m", "native/desktop.m"]
+            c_sources: ["native/bench.m", "native/desktop.m", "native/panel.m"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["Metal", "QuartzCore", "AppKit", "ScreenCaptureKit", "CoreMedia", "CoreVideo", "VideoToolbox"]
         }

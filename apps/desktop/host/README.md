@@ -5,11 +5,25 @@ Program Blood untuk satu sesi IPv4 loopback. Dari akar workspace, sediakan Blood
 ```sh
 ./scripts/prepare-rtc.sh
 blood build rtchost.main -o ./rtchost
+./rtchost
+```
+
+## Panel mandiri
+
+Tanpa argumen, Host membuka panel **Share This Mac**. Panel tetap aktif sampai ditutup, tanpa Viewer atau izin perekaman layar saat menunggu. Status **Ready** berarti Host menunggu tawaran lokal dalam direktori privat. Tidak ada layanan LAN, akses browser atau tangkapan layar penuh.
+
+Untuk mencoba koneksi, jalankan `blood build rtcviewer.main -o ./rtcviewer` di terminal lain. Letakkan `rtcviewer` di sebelah `rtchost`. Klik **Open Viewer** atau gunakan **Copy Viewer Command** untuk menjalankan perintah di Terminal pada Mac yang sama. Pilih 17 atau 42 dalam 30 detik sejak sesi dimulai. Hanya jendela uji yang ditangkap. Setelah sesi berakhir, Host menghapus direktori sesi dan menyiapkan direktori baru. Salin ulang perintah untuk sesi berikutnya.
+
+Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `open ".blood/BloodRTC Host.app"`. Build lokal ini menyertakan Viewer untuk tombol **Open Viewer**. Viewer hanya dijalankan saat diminta. Untuk membangun Host saja, gunakan perintah `blood build` di atas.
+
+## Uji browser
+
+```sh
 ./scripts/prepare-rtc.sh --browser
 node scripts/browser-ipv4.mjs --host
 ```
 
-Driver uji mengirim satu baris JSON berisi alamat, tawaran SDP dan dua gambar acuan melalui pipa. Host menjawab SDP melalui pipa yang sama. Chromium menerima H.264 merah dan biru lewat WebRTC dan menguji format pesan v1 dengan mengirim `ping:17` pada kanal `input` dan menunggu `pong:17`. Driver menguji port setelah penutupan dan mengirim konfirmasi sebelum Host keluar. Tidak ada tangkapan desktop atau aksi input sistem.
+Driver uji menjalankan Host dengan `--browser` dan mengirim satu baris JSON berisi alamat, tawaran SDP dan dua gambar acuan melalui pipa. Host menjawab SDP melalui pipa yang sama. Chromium menerima H.264 merah dan biru lewat WebRTC dan menguji format pesan v1 dengan mengirim `ping:17` pada kanal `input` dan menunggu `pong:17`. Driver menguji port setelah penutupan dan mengirim konfirmasi sebelum Host keluar. Tidak ada tangkapan desktop atau aksi input sistem.
 
 [AGPL-3.0](LICENSE). Host memakai API bloodrtc 0.1.0 dan [penyedia native RTC](../../../packages/rtc/README.md#lisensi).
 

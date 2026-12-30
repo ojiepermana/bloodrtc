@@ -92,6 +92,8 @@ pub fn main() -> u8 {
         try {
             let args = std.os.args()
             if args.is_empty() {
+                if Desktop.panel() != 0 { fail bloodrtc.RtcError.NotReady }
+            } else if args.len() == 1 && args[0] == "--browser" {
                 let input = std.json.decode<Offer>(line()?)?
                 run(input)?
             } else if args.len() == 2 && args[0] == "--bench" {

@@ -564,7 +564,7 @@ async function scenario(browser, network, address, mode, inspect = false, altern
       sdp = sdp.replace(/(a=fingerprint:sha-256 )([A-F\d]{2})/gi,
         (_, prefix, octet) => prefix + (octet === '00' ? '01' : '00'))
     }
-    child = batch?.child ?? spawn(exe, [], {stdio: ['pipe', 'pipe', 'inherit']})
+    child = batch?.child ?? spawn(exe, host ? ['--browser'] : [], {stdio: ['pipe', 'pipe', 'inherit']})
     const done = batch?.done ?? once(child, 'exit')
     const timeout = setTimeout(() => child.kill(), consentLoss ? 44000 : 18000)
     child.once('exit', () => clearTimeout(timeout))
