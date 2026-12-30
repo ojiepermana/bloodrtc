@@ -1,0 +1,59 @@
+namespace rtchost
+
+// Compiled only with synthetic pixels and a recording event sink.
+priv fn exercise(lan: bool, mode: str) needs { Desktop, std.sys.Fs, std.sys.Stdio, PanelHost, ui.WindowHost, bloodrtc.Rtc }
+    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let window = ui.Window.open(436.0, 336.0, "RTC synthetic display", .Light, .Standard { min_w_pt: 436.0, min_h_pt: 336.0 })
+    defer window.close()
+    let scene = ui.Scene.open<Action>(256, 436.0, 336.0)
+    defer scene.close()
+    let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let app = Panel {}
+    defer PanelHost.stop()
+    prepare_panel(mut app)
+    let sent = false
+    let end = bloodrtc.Rtc.now() + 15000
+    while window.poll_inputs(20, mut events, mut scene, mut app, ui.OutlineText {}) {
+        if bloodrtc.Rtc.now() >= end { fail .NotReady }
+        if update_panel(mut app, window, bloodrtc.Rtc.now()) { scene.invalidate() }
+        let kind = scene.step_host(app, mut window)
+        if !(kind is .Idle) { let _ = window.present(mut scene, kind, false) }
+        if !sent {
+            for row in app.networks {
+                if (row.label == "Tailscale") == lan { continue }
+                let buf = Vec.filled<u8>(512, 0)
+                let n = PanelHost.link(row.key, mut buf)
+                if n == 0 { continue }
+                let url = std.text.from_utf8_slice(buf[0..n])?
+                std.sys.Stdio.write_out("$url\n")?
+                sent = true
+                break
+            }
+        }
+        if app.phase is .Pending {
+            if app.peer.is_empty() { fail .WrongState }
+            if mode == "deny" {
+                app.action = .Deny
+                let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
+                if app.phase != .Ready || PanelHost.offer() != 0 { fail .WrongState }
+                return
+            }
+            app.action = if mode == "observe" { .Observe } else { .Allow }
+        }
+        if app.phase is .Sharing {
+            if !run_remote(mut app, mut window, mut scene, mut events)? { fail .WrongState }
+            return
+        }
+    }
+    fail .WrongState
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, bloodrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
+        try {
+            let args = std.os.args()
+            exercise(args[0] == "lan", args[1])?
+            0
+        } catch { _ => { 1 } }
+    }
+}

@@ -32,6 +32,8 @@ static const unsigned char page[] = {
 
 static NSArray<ShareRoute *> *routes;
 static ShareRoute *selected;
+static NSString *requester;
+NSString *browserPeer(void) { return requester; }
 static NSTask *probe;
 static NSPipe *output;
 static double deadline, refreshAt, probeAt;
@@ -43,6 +45,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 @interface TailRequest : NSObject
 @property ShareRoute *route;
 @property int fd;
+@property NSString *peer;
 @property double expires;
 @property NSMutableData *input;
 @property NSData *reply;
@@ -61,13 +64,13 @@ void tail_stop(void) {
     clients = nil;
     routes = nil;
     selected = nil;
+    requester = nil;
     directory = nil;
     tailIPString = nil;
     refreshAt = probeAt = 0;
 }
 
 NSString *tail_address(void) { return selected.ip; }
-BOOL browserUsesTailnet(void) { return selected.tail; }
 
 static BOOL tailIP(struct in_addr ip) {
     return (ntohl(ip.s_addr) & 0xffc00000u) == 0x64400000u;
@@ -271,9 +274,10 @@ static BOOL parse(TailRequest *c) {
     NSData *offer = [c.input subdataWithRange:NSMakeRange(offset,n)];
     if (![offer writeToURL:[directory URLByAppendingPathComponent:@"offer"] options:NSDataWritingAtomic error:nil]) return NO;
     selected = c.route;
+    requester = c.peer;
     c.waiting = YES;
     c.input = nil;
-    c.expires = now() + 10;
+    c.expires = now() + 75;
     return YES;
 }
 
@@ -281,7 +285,12 @@ static BOOL step(TailRequest *c) {
     if (now() >= c.expires) return NO;
     if (c.waiting) {
         NSData *answer = [NSData dataWithContentsOfURL:[directory URLByAppendingPathComponent:@"answer"]];
-        if (!answer) return YES;
+        if (!answer) {
+            // Closing the requesting tab cancels the pending approval.
+            uint8_t byte;
+            ssize_t n = recv(c.fd, &byte, 1, MSG_PEEK);
+            return n < 0 && (errno == EAGAIN || errno == EINTR);
+        }
         respond(c, @"200 OK", @"application/sdp", answer);
     }
     if (!c.reply) {
@@ -310,6 +319,7 @@ static void acceptRequest(ShareRoute *route) {
     if (!allowed || !configure(fd)) { close(fd); return; }
     TailRequest *c = [TailRequest new];
     c.route = route;
+    c.peer = [NSString stringWithUTF8String:inet_ntoa(peer.sin_addr)];
     c.fd = fd;
     c.input = [NSMutableData data];
     c.expires = now()+5;
@@ -324,7 +334,10 @@ int32_t desktop_tail_poll(void) {
         if (selected && ![routes containsObject:selected]) return -1;
         for (ShareRoute *route in routes) acceptRequest(route);
         for (NSInteger i=(NSInteger)clients.count-1; i>=0; i--) {
-            if (!step(clients[i])) [clients removeObjectAtIndex:i];
+            if (!step(clients[i])) {
+                if (clients[i].waiting) return -1;
+                [clients removeObjectAtIndex:i];
+            }
         }
         return 1;
     }

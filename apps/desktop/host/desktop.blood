@@ -1,6 +1,11 @@
 namespace rtchost
 
 priv extern service Desktop {
+    fn access(control: u8) -> i32 = "desktop_remote_access"
+    fn remote_open(control: u8) -> u64 = "desktop_remote_open"
+    fn remote_read(host: u64, mut bytes: [u8], refresh: u8) -> i32 = "desktop_remote_read"
+    fn remote_event(host: u64, bytes: [u8]) -> u8 = "desktop_remote_event"
+    fn remote_close(host: u64) = "desktop_remote_close"
     fn open(denied: u8, measure: u8) -> u64 = "desktop_open"
     fn read(host: u64, mut bytes: [u8], mut sample: [u64]) -> i32 = "desktop_read"
     fn select(host: u64, number: u8) = "desktop_select"

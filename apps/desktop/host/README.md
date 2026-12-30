@@ -10,9 +10,9 @@ blood build rtchost.main -o ./rtchost
 
 ## Panel mandiri
 
-Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk preferensi, direktori signaling privat dan proses anak. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
+Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk preferensi, direktori signaling privat dan daftar jaringan. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
 
-Tanpa argumen, Host membuka panel **Share This Mac**. Panel tetap aktif sampai ditutup, tanpa Viewer atau izin perekaman layar saat menunggu. Host menunggu tawaran lokal dalam direktori privat. Tautan browser hanya membagikan jendela uji.
+Tanpa argumen, Host membuka panel **Share This Mac**. Panel tetap aktif sampai ditutup, tanpa Viewer atau izin perekaman layar saat menunggu. Setelah persetujuan lokal, [sesi browser](remote.blood) berjalan di proses Host. [ScreenCaptureKit](native/remote.m) menangkap seluruh layar utama termasuk kursor. VideoToolbox mengirim H.264 hingga 1920 × 1080 dan 30 fps dengan rasio layar dipertahankan. Monitor lain tidak digabung.
 
 Sakelar **Remote** di kanan atas mengatur akses melalui panel ini. Saat pertama dibuka, akses aktif. **Off** memutus sesi aktif, menghentikan penantian dan menonaktifkan salinan tautan. Host mengingat pilihan terakhir saat dibuka kembali. Aktifkan lagi untuk membuat direktori baru dan salin ulang tautan browser. Sakelar ini hanya mengatur sesi milik panel, termasuk koneksi lewat tautan yang disalin. Proses uji yang dijalankan terpisah dari panel tetap independen.
 
@@ -22,14 +22,17 @@ Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `
 
 1. Aktifkan **Remote**. Daftar **Browser links** menampilkan alamat IPv4 privat Wi-Fi dan Ethernet yang aktif, lalu Tailscale bila tersedia. Gulir daftar bila perlu.
 2. Klik ikon salin di kanan alamat tujuan. Tanda centang muncul pada baris yang disalin. Host membuka TCP 7445 hanya pada alamat yang dipilih. Salin beberapa baris untuk menyediakan beberapa pilihan koneksi. Setiap alamat memiliki token sendiri.
-3. Kirim URL lengkap hanya ke orang tepercaya. Buka di Chromium pada perangkat tujuan, klik **Connect**, tunggu video, lalu pilih **17** atau **42** dalam 30 detik. Tawaran pertama yang diterima memakai sesi tersebut dan membatalkan semua tautan lainnya. **Remote Off** menutup akses dan memutus sesi aktif.
-4. Salin ulang setelah sesi berakhir atau alamat berubah. Bila penyalinan gagal, periksa apakah aplikasi lain memakai TCP 7445 pada alamat itu.
+3. Buka URL lengkap di Chrome atau Chromium pada perangkat tepercaya. Klik **Request access**. Permintaan pertama membatalkan semua tautan untuk sesi itu.
+4. Periksa IP peminta di Mac dalam 45 detik. Pilih **Allow control** untuk berbagi layar, mouse dan keyboard, **View only** untuk layar saja atau **Deny** untuk menolak.
+5. Saat diminta macOS, buka **System Settings → Privacy & Security**. Aktifkan **Screen & System Audio Recording** untuk BloodRTC Host dan **Accessibility** bila ingin memberi kontrol. Tanpa izin perekaman, sesi dibatalkan. Tanpa izin kontrol, sesi hanya menampilkan layar. Bila macOS meminta, buka ulang Host dan salin tautan baru.
+6. Klik video untuk mengetik. Browser mendukung klik kiri, kanan, tengah, klik ganda, seret, gulir dan **Full screen**. [Pemetaan tombol](native/remote_input.m) mengikuti posisi fisik dan tata letak keyboard Mac. Browser atau OS dapat menahan pintasan tertentu. Tombol dilepas ketika fokus hilang.
+7. Pilih **Stop sharing** di Host atau **Disconnect** di browser untuk mengakhiri sesi. **Remote Off** juga menutup akses. Saat layar dikunci atau koneksi hilang, sesi berakhir. Salin ulang tautan untuk sesi berikutnya.
 
 **Jaringan lokal.** Gunakan hanya pada jaringan tepercaya. Halaman dan pertukaran SDP memakai HTTP tanpa TLS. Host menerima permintaan dari subnet yang sama pada alamat privat 10.0.0.0/8, 172.16.0.0/12 atau 192.168.0.0/16. Antarmuka virtual dan loopback tidak ditampilkan.
 
 **Tailscale.** Hubungkan kedua perangkat ke tailnet. Panel memeriksa `status --json --peers=false` melalui CLI di `/Applications/Tailscale.app` dan mencocokkan alamat dengan antarmuka utun. Jalur ini memakai `tailscale_only`. Host tidak mengubah kebijakan jaringan, Serve atau Funnel. Pastikan perangkat tujuan dapat menjangkau TCP 7445 dan UDP WebRTC pada port dinamis Host.
 
-Setelah penyiapan browser di bawah, gunakan `node tests/e2e/tailnet.mjs --lan` untuk LAN dan `node tests/e2e/tailnet.mjs` untuk Tailscale. Pastikan port 7445 kosong saat pengujian. Keduanya menguji penolakan token salah, video H.264, penolakan pemakaian ulang token dan balasan 42 pada satu Mac.
+Setelah penyiapan browser di bawah, gunakan `node tests/e2e/tailnet.mjs --lan` untuk LAN dan `node tests/e2e/tailnet.mjs` untuk Tailscale. Pastikan port 7445 kosong saat pengujian. Keduanya memakai Chromium pada satu Mac dan salinan workspace sementara. Gambar sintetis melewati encoder H.264 dan WebRTC. Pencatat event menggantikan pengiriman input sistem. Tes memeriksa token salah, pemakaian ulang token, mode kontrol dan mode lihat saja.
 
 ## Uji browser
 

@@ -1,0 +1,77 @@
+namespace rtchost
+
+// One locally approved browser owns both video and the ordered input channel.
+// Keep the session on the panel thread so Off and window close revoke it directly.
+priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Action>, mut events: [ui.engine.HostEvent]) -> bool
+    needs { bloodrtc.Rtc, std.sys.Fs, PanelHost, Desktop, ui.WindowHost }
+    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+    let dir = panel_text(3)
+    let address = panel_text(4)
+    if dir.is_empty() || (!tail_address(address) && !lan_address(address)) { fail .NoAddress }
+    let offer = std.sys.Fs.read_text("$dir/offer")?
+    let session = bloodrtc.create(bloodrtc.Config {
+        tailscale_only: tail_address(address), min_bps: 5000000, max_bps: 10000000
+    }, .None)?
+    defer bloodrtc.release(move session)
+    let answer = bloodrtc.answer(mut session, offer, [bloodrtc.ipv4(address)?])?
+    if !answer.negotiated.video.enabled || !answer.negotiated.has_application { fail .InvalidOffer }
+    std.sys.write_text("$dir/answer.tmp", answer.sdp)?
+    std.sys.Fs.rename("$dir/answer.tmp", "$dir/answer")?
+
+    let host = Desktop.remote_open(app.control)
+    if host == 0 { fail .NotReady }
+    defer Desktop.remote_close(host)
+    let frame = Vec.filled<u8>(2097152, 0)
+    let opened = false
+    let refresh = true
+    let next = 0u64
+    let deadline = bloodrtc.Rtc.now() + 15000
+    let video_deadline = deadline
+    while window.poll_inputs(0, mut events, mut scene, mut app, ui.OutlineText {}) {
+        if app.action is .Stop || app.action is .Toggle { return true }
+        let now = bloodrtc.Rtc.now()
+        if now >= deadline || now >= video_deadline { fail .NotReady }
+        if now >= next {
+            if PanelHost.tail_poll() < 0 { fail .NoAddress }
+            next = now + 100
+        }
+        let kind = scene.step_host(app, mut window)
+        if !(kind is .Idle) { let _ = window.present(mut scene, kind, false) }
+        if bloodrtc.poll(mut session, 4)? is .Some(e) {
+            match e {
+                .ChannelOpened(label) => {
+                    if opened || label != "input" { fail .WrongState }
+                    opened = true
+                    deadline = now + 12000
+                    video_deadline = deadline
+                    bloodrtc.send_binary(mut session, [6u8, app.control])?
+                },
+                .Message(bytes) => {
+                    if !opened || bytes.is_empty() { fail .WrongState }
+                    if bytes.len() == 1 && bytes[0] == 5 { return true }
+                    if bytes.len() == 1 && bytes[0] == 0 {
+                        deadline = now + 12000
+                        bloodrtc.send_binary(mut session, [0u8])?
+                    } else if app.control == 1 && Desktop.remote_event(host, bytes) == 0 { fail .WrongState }
+                },
+                .RequestKeyframe => { refresh = true },
+                .Disconnected(_) => { return true },
+                _ => {}
+            }
+        }
+        if !opened { continue }
+        let n = Desktop.remote_read(host, mut frame, if refresh { 1 } else { 0 })
+        refresh = false
+        if n < 0 { fail .NotReady }
+        if n <= 1 { continue }
+        match try bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
+            data: frame[1..n.to_u64()], keyframe: frame[0] == 1,
+            timestamp_90khz: ((now * 90) % 4294967296).to_u32()
+        }) {
+            .Ok(_) => { video_deadline = now + 10000 },
+            .Err(.QueueFull) => { refresh = true },
+            .Err(reason) => { fail reason }
+        }
+    }
+    false
+}

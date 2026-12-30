@@ -9,20 +9,21 @@ priv extern service PanelHost {
     fn prepare() -> u8 = "desktop_panel_prepare"
     fn stop() = "desktop_panel_stop"
     fn text(command: u8, mut dst: [u8]) -> u64 = "desktop_panel_text"
-    fn launch(viewer: u8) -> u8 = "desktop_panel_launch"
     fn offer() -> u8 = "desktop_panel_offer"
-    fn result(viewer: u8) -> i32 = "desktop_panel_result"
 }
 
 @derive(Copy, Eq)
-priv enum Phase { Off, Offline, Ready, Sharing }
+priv enum Phase { Off, Offline, Ready, Pending, Sharing }
 
 @derive(Copy, Eq)
-priv enum Action { None, Toggle, CopyLink(u64) }
+priv enum Action { None, Toggle, CopyLink(u64), Allow, Observe, Deny, Stop }
 
 priv struct Panel {
     phase: Phase = .Off
     action: Action = .None
+    peer: str = ""
+    deadline: u64 = 0
+    control: u8 = 0
     error: str = ""
     copied: u64 = 0
     copied_until: u64 = 0
@@ -58,6 +59,8 @@ priv fn parse_networks(text: str) -> Vec<Network> {
 
 priv fn prepare_panel(mut p: Panel, message: str = "") needs { PanelHost } {
     p.copied = 0
+    p.control = 0
+    p.peer = ""
     p.rows = ""
     p.networks = []
     if PanelHost.prepare() == 1 && PanelHost.tail_start() == 0 {
@@ -77,7 +80,7 @@ priv fn copy_link(window: ui.Window, key: u64) -> bool needs { PanelHost, ui.Win
     window.clipboard_write(url)
 }
 
-priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { PanelHost, ui.WindowHost } {
+priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { bloodrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
     let action = p.action
     p.action = .None
     if action is .Toggle {
@@ -113,16 +116,26 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
             changed = true
         }
     }
-    if p.phase is .Sharing {
-        let result = PanelHost.result(0)
-        if result == 0 { return false }
-        prepare_panel(mut p, if result == 1 { "" }
-            else { "Session ended. Check screen recording access." })
+    if p.phase is .Pending {
+        if now >= p.deadline || action is .Deny {
+            prepare_panel(mut p)
+        } else if action is .Allow || action is .Observe {
+            let access = Desktop.access(if action is .Allow { 1 } else { 0 })
+            if access == 0 {
+                prepare_panel(mut p, "Allow Screen Recording in Settings, then reopen Host.")
+            } else if bloodrtc.Rtc.now() >= p.deadline {
+                prepare_panel(mut p, "Request expired. Copy a new link.")
+            } else {
+                p.control = if access == 2 { 1 } else { 0 }
+                p.phase = .Sharing
+                if action is .Allow && access == 1 { p.error = "Enable Accessibility for control next time." }
+            }
+        } else { return false }
     } else if PanelHost.offer() == 1 {
-        if PanelHost.launch(0) == 1 {
-            p.phase = .Sharing
-            p.error = ""
-        } else { prepare_panel(mut p, "Could not start the desktop session.") }
+        p.peer = panel_text(5)
+        p.phase = .Pending
+        p.deadline = now + 45000
+        p.error = ""
     } else if action is .CopyLink(key) {
         if copy_link(window, key) {
             p.copied = key
@@ -136,7 +149,7 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
     true
 }
 
-priv fn show_panel() -> bool needs { PanelHost, ui.WindowHost, bloodrtc.Rtc } {
+priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHost, bloodrtc.Rtc } {
     let window = ui.Window.open(436.0, 336.0, "BloodRTC Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: 336.0 })
     if !window.is_open() { return false }
     defer window.close()
@@ -156,6 +169,21 @@ priv fn show_panel() -> bool needs { PanelHost, ui.WindowHost, bloodrtc.Rtc } {
         let kind = scene.step_host(app, mut window)
         if !(kind is .Idle) {
             let _ = window.present(mut scene, kind, false)
+        }
+        if app.phase is .Sharing {
+            let result: Option<bool> = try run_remote(mut app, mut window, mut scene, mut events)
+            match result {
+                .Some(keep) => {
+                    if !keep { return true }
+                    if app.action is .Toggle {
+                        let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
+                    } else { prepare_panel(mut app) }
+                },
+                .None => { prepare_panel(mut app, "Connection failed. Check permissions and reconnect.") }
+            }
+            app.action = .None
+            scene.invalidate()
+            next = 0
         }
     }
     true

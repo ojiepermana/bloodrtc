@@ -46,18 +46,17 @@ priv fn send_sample(mut session: bloodrtc.Session, number: u8)
     let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame { data, timestamp_90khz: 93000 })?
 }
 
-priv fn input_session(dir: str, mode: str, fault: str, address: str = "127.0.0.1") needs { Bench, Desktop, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.sys.Env }
+priv fn input_session(dir: str, mode: str, fault: str) needs { Bench, Desktop, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.sys.Env }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
     let video = mode == "video"
-    let tail = mode == "tailscale"
-    let desktop = mode == "desktop" || mode == "lan" || tail
+    let desktop = mode == "desktop"
     let until = bloodrtc.Rtc.now() + (if mode == "input" { 10000 } else { 30000 })
     while !std.sys.Fs.exists("$dir/offer")? {
         if bloodrtc.Rtc.now() >= until { fail .NotReady }
         std.time.sleep(std.time.millis(5))
     }
     // A 40 byte payload budget exercises STAP-A, single NAL and FU-A.
-    let config = if mode == "bench" { bloodrtc.Config { min_bps: 24000000 } } else if desktop { bloodrtc.Config { tailscale_only: tail } } else { bloodrtc.Config { mtu: 60 } }
+    let config = if mode == "bench" { bloodrtc.Config { min_bps: 24000000 } } else if desktop { bloodrtc.Config {} } else { bloodrtc.Config { mtu: 60 } }
     let session = bloodrtc.create(config, .None)?
     defer bloodrtc.release(move session)
     let offer = std.sys.Fs.read_text("$dir/offer")?
@@ -65,8 +64,7 @@ priv fn input_session(dir: str, mode: str, fault: str, address: str = "127.0.0.1
         std.sys.Stdio.eprintln("Incompatible signaling: expected desktop SDP v1")
         fail .IncompatibleOffer
     }
-    let ip = bloodrtc.ipv4(address)?
-    if (tail && !tail_address(address)) || (mode == "lan" && !lan_address(address)) { fail .NoAddress }
+    let ip = bloodrtc.ipv4("127.0.0.1")?
     let tx = match try bloodrtc.answer_receiver(mut session, offer, ip) {
         .Ok(exchange) => exchange,
         .Err(reason) => {

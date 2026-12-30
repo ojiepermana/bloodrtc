@@ -14,17 +14,19 @@ impl ui.App<Action> for Panel {
     fn on(mut p: Panel, msg: Action, mut _cmds: ui.Cmds<Action>) {
         if msg is .Toggle { p.action = msg; return }
         if p.action != .None { return }
-        if p.phase is .Ready { p.action = msg }
+        if p.phase is .Ready && msg is .CopyLink(_) { p.action = msg }
+        if p.phase is .Pending && (msg is .Allow || msg is .Observe || msg is .Deny) { p.action = msg }
+        if p.phase is .Sharing && msg is .Stop { p.action = msg }
     }
 
     fn draw(p: Panel, mut v: ui.View<Action>) {
         let enabled = p.phase != .Off
         let ready = p.phase is .Ready
         let status = match p.phase {
-            .Off => "●  Off", .Offline => "●  Offline", .Sharing => "●  In session", _ => "●  Ready"
+            .Pending => "●  Request", .Off => "●  Off", .Offline => "●  Offline", .Sharing => "●  In session", _ => "●  Ready"
         }
         let color = match p.phase {
-            .Off => 0x606879u32, .Offline => 0xb04040, .Sharing => 0x435fe5, _ => 0x138358
+            .Pending => 0xa45c00, .Off => 0x606879u32, .Offline => 0xb04040, .Sharing => 0x435fe5, _ => 0x138358
         }
         let root = v.style(ui.Style.plain().with_bg(ink(0xf3f4f8)))
         let title = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x626879))
@@ -60,35 +62,59 @@ impl ui.App<Action> for Panel {
                 v.spacer("space", .Fill, .Hug)
                 v.label_styled(status, state)
             })
-            v.col("networks", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
-                v.label_styled("Browser links", local)
-                gap(mut v, "heading-gap", 6.0)
-                if p.networks.is_empty() {
-                    v.label_styled(if enabled { "No active network interfaces" } else { "Remote is off" }, detail)
-                } else {
-                    v.scroll("interfaces", ui.Box { h: .Fill }, |mut v| {
-                        for network in p.networks {
-                            let key = network.key
-                            let icon = if network.label == "Wi-Fi" { "wifi" }
-                                else if network.label == "Tailscale" { "network" } else { "cable.connector" }
-                            v.row("$key", ui.Box { h: .Fixed { pt: 44.0 }, gap: 10.0, align: .Center }, |mut v| {
-                                v.icon_styled("type", icon, ui.Size { w: 20.0, h: 20.0 }, ui.IconSpec {}, note)
-                                v.label_styled(network.label, local)
-                                v.spacer("spring", .Fill, .Hug)
-                                v.label_styled("${network.ip}:7445", ip)
-                                v.row("copy", ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 36.0 }, align: .Center, justify: .Center }, |mut v| {
-                                    if ready { v.on_click(.CopyLink(key)) }
-                                    v.icon_styled("glyph", if p.copied == key && ready { "checkmark" } else { "doc.on.doc" },
-                                        ui.Size { w: 18.0, h: 19.0 }, ui.IconSpec {}, command)
+            if p.phase is .Pending || p.phase is .Sharing {
+                let primary = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0xffffff).with_bg(ink(0x435fe5)).with_radius(9.0))
+                let danger = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0xb04040).with_bg(ink(0xffeded)).with_radius(9.0))
+                v.col("session", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.all(18.0), gap: 10.0 }, |mut v| {
+                    v.label_styled("Browser at ${p.peer}", local)
+                    if p.phase is .Pending {
+                        v.label_styled("Share your entire main display with this device?", detail)
+                        v.label_styled("Allow control lets this device use your mouse and keyboard.", note)
+                        v.row("actions", ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0 }, |mut v| {
+                            v.button_box("deny", "Deny", .Fixed { pt: 72.0 }, .Fill, danger, .Deny)
+                            v.button_box("observe", "View only", .Fixed { pt: 106.0 }, .Fill, local, .Observe)
+                            v.button_box("allow", "Allow control", .Fill, .Fill, primary, .Allow)
+                        })
+                    } else {
+                        v.label_styled("Sharing your entire main display", detail)
+                        v.label_styled(if p.control == 1 { "Mouse and keyboard control enabled" } else { "View only" }, note)
+                        v.button_box("stop", "Stop sharing", .Fill, .Fixed { pt: 36.0 }, danger, .Stop)
+                    }
+                })
+            } else {
+                v.col("networks", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
+                    v.label_styled("Browser links", local)
+                    gap(mut v, "heading-gap", 6.0)
+                    if p.networks.is_empty() {
+                        v.label_styled(if enabled { "No active network interfaces" } else { "Remote is off" }, detail)
+                    } else {
+                        v.scroll("interfaces", ui.Box { h: .Fill }, |mut v| {
+                            for network in p.networks {
+                                let key = network.key
+                                let icon = if network.label == "Wi-Fi" { "wifi" }
+                                    else if network.label == "Tailscale" { "network" } else { "cable.connector" }
+                                v.row("$key", ui.Box { h: .Fixed { pt: 44.0 }, gap: 10.0, align: .Center }, |mut v| {
+                                    v.icon_styled("type", icon, ui.Size { w: 20.0, h: 20.0 }, ui.IconSpec {}, note)
+                                    v.label_styled(network.label, local)
+                                    v.spacer("spring", .Fill, .Hug)
+                                    v.label_styled("${network.ip}:7445", ip)
+                                    v.row("copy", ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 36.0 }, align: .Center, justify: .Center }, |mut v| {
+                                        if ready { v.on_click(.CopyLink(key)) }
+                                        v.icon_styled("glyph", if p.copied == key && ready { "checkmark" } else { "doc.on.doc" },
+                                            ui.Size { w: 18.0, h: 19.0 }, ui.IconSpec {}, command)
+                                    })
                                 })
-                            })
-                        }
-                    })
-                }
-            })
+                            }
+                        })
+                    }
+                })
+            }
             v.row("footer", ui.Box { w: .Hug, h: .Fixed { pt: 48.0 }, align: .Center, gap: 6.0 }, |mut v| {
                 v.icon_styled("shield", "lock.shield", ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, note)
-                v.label_styled(if p.error.is_empty() { "Only the test window is shared." } else { p.error }, note)
+                v.label_styled(if !p.error.is_empty() { p.error }
+                    else if p.phase is .Pending { "Only approve a device you trust. Expires in 45 seconds." }
+                    else if p.phase is .Sharing { "Turn Remote off at any time to disconnect." }
+                    else { "Each connection requires approval on this Mac." }, note)
             })
         })
     }

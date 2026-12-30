@@ -2,7 +2,7 @@ import {execFileSync, spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {createInterface} from 'node:readline'
 import {createRequire} from 'node:module'
-import {mkdtempSync, rmSync} from 'node:fs'
+import {mkdtempSync, rmSync, cpSync, readFileSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
@@ -13,30 +13,80 @@ const {chromium} = createRequire(import.meta.url)(resolve(tools, 'node_modules/p
 const dir = mkdtempSync(resolve(tmpdir(), 'rtc-tail-'))
 let browser, child
 try {
-  execFileSync('blood', ['build','rtchost.main','-o',dir+'/rtchost'])
-  execFileSync('cc', ['-Wall','-Werror','-fobjc-arc','tests/e2e/tailnet.m','apps/desktop/host/native/tailnet.m',
-    '-framework','SystemConfiguration','-framework','Foundation','-o',dir+'/fixture'])
+  for (const name of ['workspace.blood','package.lock','apps','tools','packages/rtc']) {
+    cpSync(name,resolve(dir,name),{recursive:true,filter:path => !path.endsWith('.rtc-deps/src')})
+  }
+  const host = dir+'/apps/desktop/host/'
+  const patch = (name,pattern,value) => {
+    const path = host+'native/'+name
+    const source = readFileSync(path,'utf8')
+    assert.match(source,pattern)
+    writeFileSync(path,source.replace(pattern,value))
+  }
+  patch('remote_input.m',/CGEventPost\(kCGHIDEventTap,event\);/,
+    'fprintf(stderr,"event %u key %lld\\n",CGEventGetType(event),CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode));')
+  patch('remote.m',/- \(void\)start \{[^]*?(?=- \(void\)encode:)/,readFileSync('tests/e2e/tailnet.m','utf8'))
+  patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess[^]*?\n}/,'    return control ? 2 : 1;\n}')
+  patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess.*return NULL;/,'')
+  assert.doesNotMatch(readFileSync(host+'native/remote.m','utf8'),/SCShareableContent|CGRequest/)
+  assert.doesNotMatch(readFileSync(host+'native/remote_input.m','utf8'),/CGEventPost/)
+  cpSync('tests/e2e/tailnet-driver.blood',host+'main.blood')
+  execFileSync('blood',['build','rtchost.main','-o',dir+'/fixture'],{cwd:dir})
   browser = await chromium.launch({channel:'chromium'})
   const lan = process.argv.includes('--lan')
-  child = spawn('./fixture', [], {cwd:dir, env: {...process.env, RTC_TEST_LAN:lan ? '1' : undefined}, stdio:['ignore','pipe','inherit']})
-  const done = once(child, 'exit')
-  const {value:link} = await createInterface({input:child.stdout})[Symbol.asyncIterator]().next()
-  assert.ok(link, 'No link. Check the network interface and port 7445.')
-  const url = new URL(link)
-  const page = await browser.newPage()
-  await page.goto(url.origin)
-  const post = key => page.evaluate(async key => (await fetch('/offer', {method:'POST',
-    headers:{Authorization:'Bearer '+key,'Content-Type':'application/sdp'},body:'v=0\r\n'})).status, key)
-  assert.equal(await post('invalid'),403)
-  await page.goto('about:blank')
-  await page.goto(link).catch(() => { throw Error('Could not load the one-use Tailscale link') })
-  await page.click('#connect')
-  await page.waitForFunction(() => document.querySelector('video').videoWidth === 120, null, {timeout:14000})
-  assert.equal(await post(url.hash.slice(1)),403)
-  await page.getByText('42',{exact:true}).click()
-  await page.getByText('Host confirmed 42').waitFor({timeout:5000})
-  assert.equal((await done)[0],0)
-  console.log('PASS', lan ? 'LAN' : 'Tailscale', 'IPv4, one-use link, H.264 and input 42')
+  for (const mode of ['deny','control','observe']) {
+    child = spawn('./fixture', [lan ? 'lan' : 'tail',mode], {cwd:dir, stdio:['ignore','pipe','pipe']})
+    let log = ''
+    child.stderr.on('data',data => { log += data })
+    const done = once(child, 'exit')
+    const {value:link} = await createInterface({input:child.stdout})[Symbol.asyncIterator]().next()
+    assert.ok(link, 'No link. Check the network interface and port 7445.')
+    const url = new URL(link)
+    const page = await browser.newPage()
+    await page.goto(url.origin)
+    const post = key => page.evaluate(async key => (await fetch('/offer', {method:'POST',
+      headers:{Authorization:'Bearer '+key,'Content-Type':'application/sdp'},body:'v=0\r\n'})).status, key)
+    assert.equal(await post('invalid'),403)
+    await page.goto('about:blank')
+    await page.goto(link).catch(() => { throw Error('Could not load the one-use Tailscale link') })
+    await page.click('#connect')
+    if (mode === 'deny') {
+      await page.getByText('Request declined or unavailable').waitFor({timeout:6000})
+      assert.equal((await done)[0],0,log)
+      assert.doesNotMatch(log,/event [0-9]/)
+      await page.close()
+      console.log('PASS', lan ? 'LAN' : 'Tailscale', 'denied session')
+      continue
+    }
+    await page.waitForFunction(() => {
+      const video = document.querySelector('video')
+      if (video.videoWidth < 600 || video.paused || video.readyState < 2) return false
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')
+      ctx.drawImage(video,0,0,100,50)
+      return ctx.getImageData(25,25,1,1).data[0] > 200 && ctx.getImageData(75,25,1,1).data[2] > 200
+    }, null, {timeout:14000})
+    await page.getByText(mode === 'control' ? /Control enabled/ : 'View only').waitFor({timeout:5000})
+    assert.equal(await post(url.hash.slice(1)),403)
+    await page.mouse.move(640,360)
+    await page.mouse.down()
+    await page.mouse.move(690,400)
+    await page.waitForTimeout(100)
+    await page.mouse.up()
+    await page.mouse.wheel(0,20)
+    await page.keyboard.press('KeyA')
+    await page.keyboard.down('KeyB')
+    await page.locator('video').blur()
+    await page.waitForTimeout(2300)
+    await page.click('#stop')
+    assert.equal((await done)[0],0,log)
+    if (mode === 'control') {
+      assert.match(log,/event 10 key 11[\s\S]*event 11 key 11/)
+      for (const type of [1,6,2,22,10,11]) assert.ok(log.includes('event '+type+' key '),log)
+    } else assert.doesNotMatch(log,/event [0-9]/)
+    await page.close()
+    console.log('PASS', lan ? 'LAN' : 'Tailscale', 'IPv4, one-use link, H.264 and', mode)
+  }
 } finally {
   child?.kill()
   await browser?.close()
