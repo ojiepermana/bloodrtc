@@ -1,0 +1,36 @@
+namespace gatewayweb
+
+test "gateway dashboard validates form data and sends typed actions" {
+    let app = Dashboard { hosts: Map.new<str, str>() }
+    let cmds = ui.Cmds.new<Action>()
+    app.on(Action.Add, mut cmds)
+    assert app.pending.is_empty() && !app.error.is_empty()
+    app.on(Action.Name(" Mac Studio "), mut cmds)
+    app.on(Action.Address("invalid"), mut cmds)
+    app.on(Action.Add, mut cmds)
+    assert app.pending.is_empty() && !app.error.is_empty()
+    app.on(Action.Address("192.168.1.20"), mut cmds)
+    app.on(Action.Add, mut cmds)
+    let request = std.json.decode<Request>(app.pending)?
+    assert request.path == "/add" && request.name == "Mac Studio" && request.ip == "192.168.1.20"
+    app.on(Action.Watch("192.168.1.20"), mut cmds)
+    assert std.json.decode<Request>(app.pending)?.path == "/watch"
+    app.on(Action.Remove("192.168.1.20"), mut cmds)
+    assert std.json.decode<Request>(app.pending)?.path == "/remove"
+}
+
+test "gateway dashboard opens the ui.web surface with desktop and narrow layouts" {
+    for width in [385.0f32, 780.0f32] {
+        let handle = open_surface(width, 720.0, 1)
+        defer close_surface(handle)
+        assert gateway_hosts(handle, "{\"192.168.1.20\":\"Mac Studio\"}") == 1
+        let header = Vec.filled<u32>(ui.web.HEADER_WORDS, 0)
+        assert step_surface(handle, 1, 0, 0, 0, 0, mut header) != 0
+        assert header[0] == ui.web.ABI_VERSION
+        let names = Vec.filled<u8>(2048, 0)
+        let count = read_surface_names(handle, mut names).to_u64()
+        assert count > 0 && count <= names.len()
+        assert std.bytes.find(names, 0, count, "Lihat layar") < count
+        assert std.bytes.find(names, 0, count, "Daftarkan") < count
+    }
+}

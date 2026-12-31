@@ -1,0 +1,13 @@
+Package {
+    name: "gateway"
+    entry: "gateway.main"
+    ffi: Ffi {
+        symbols: ["gateway_*"]
+        linux: Link {
+            c_sources: ["native/tls.c", "native/certificate.c", "native/assets.c", "native/install.c"]
+            include_dirs: ["native"]
+            lib_dirs: ["native"]
+            libs: ["ssl", "crypto"]
+        }
+    }
+}

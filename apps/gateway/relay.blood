@@ -1,0 +1,103 @@
+namespace gateway
+
+priv struct Route {
+    id: str
+    host: std.sys.SocketAddr
+    browser: std.sys.Ipv4Addr
+    username: str
+    client_port: u16 = 0
+    last: u64
+}
+
+priv fn ufrag(sdp: str) -> str {
+    for line in sdp.lines() {
+        if line.starts_with("a=ice-ufrag:") { return line[12..].trim().clone() }
+    }
+    ""
+}
+
+priv fn clean_offer(sdp: str) -> str {
+    let body = ""
+    for line in sdp.lines() {
+        let item = line.trim()
+        if item.starts_with("a=candidate:") || item == "a=end-of-candidates" || item.is_empty() { continue }
+        body.push("$item\r\n")
+    }
+    body
+}
+
+priv fn rewrite(answer: str, ip: str, advertised: str, port: u16) -> Option<(str, u16)> {
+    let remote = 0u64
+    let candidate = ""
+    for line in answer.lines() {
+        if !line.starts_with("a=candidate:") { continue }
+        let fields = line.trim().split(" ")
+        if remote != 0 || fields.len() != 8 || fields[1] != "1" || fields[2] != "udp" ||
+            fields[4] != ip || fields[6] != "typ" || fields[7] != "host" { return .None }
+        remote = std.num.parse_u64(fields[5]) ?? 0
+        if remote < 1024 || remote > 65535 { return .None }
+        candidate = line.trim().clone()
+    }
+    if remote == 0 || ufrag(answer).is_empty() { return .None }
+    let result = answer.replace(candidate, "a=candidate:1 1 udp 2122260223 $advertised $port typ host")
+        .replace("c=IN IP4 $ip\r\n", "c=IN IP4 $advertised\r\n")
+        .replace(" $remote UDP/", " $port UDP/")
+    .Some((result, remote.to_u16()))
+}
+
+// Pin the browser's UDP mapping only on this session's ICE binding request.
+// The two WebRTC endpoints authenticate ICE and terminate DTLS and SRTP.
+priv fn binding(data: [u8], username: str) -> bool {
+    if data.len() < 20 || data[0] != 0 || data[1] != 1 ||
+        data[4] != 0x21 || data[5] != 0x12 || data[6] != 0xa4 || data[7] != 0x42 { return false }
+    let at = 20u64
+    while at + 4 <= data.len() {
+        let n = data[at+2].to_u64() * 256 + data[at+3].to_u64()
+        if at + 4 + n > data.len() { return false }
+        if data[at] == 0 && data[at+1] == 6 {
+            return n == username.len() && std.bytes.find(data, at+4, at+4+n, username) == at+4
+        }
+        at = at + 4 + (n+3)/4*4
+    }
+    false
+}
+
+priv fn forward(mut route: Route, peer: std.sys.SocketAddr, data: [u8], now: u64) -> Option<std.sys.SocketAddr> {
+    if peer == route.host {
+        if route.client_port == 0 { return .None }
+        return .Some(.V4 { ip: route.browser, port: route.client_port })
+    }
+    let .V4 { ip, port } = peer else { return .None }
+    if ip != route.browser { return .None }
+    if route.client_port == 0 && binding(data, route.username) { route.client_port = port }
+    if port == 0 || port != route.client_port { return .None }
+    route.last = now
+    .Some(route.host)
+}
+
+priv fn inactive() -> Route {
+    Route { id: "", host: .V4 {ip: std.sys.Ipv4Addr.UNSPECIFIED, port: 0},
+        browser: std.sys.Ipv4Addr.UNSPECIFIED, username: "", last: 0 }
+}
+
+priv fn relay(socket: std.os.Fd, session: std.sync.Mutex<Route>)
+    needs { std.sys.Net, Poll, std.tasks.Tasks } {
+    let packet = std.bytes.Bytes.with_capacity(65536)
+    while !std.tasks.scope_cancelled() {
+        let ready = Poll.ready(socket.borrow().raw_fd(), 250)
+        let now = std.perf.now_ns()
+        session.with { mut r =>
+            if !r.id.is_empty() && now >= r.last && now - r.last >= 30000000000 { r = inactive() }
+        }
+        if ready <= 0 { continue }
+        packet.clear()
+        let .Ok(info) = try std.sys.Net.recv_from(socket, mut packet, 65535) else { continue }
+        let target = session.with { mut r =>
+            if r.id.is_empty() { Option<std.sys.SocketAddr>.None }
+            else { forward(mut r, info.addr, packet.view_of(), now) }
+        }
+        if target is .Some(dest) {
+            let _ = try std.sys.Net.send_to(socket, dest, packet.view_of())
+        }
+    }
+}

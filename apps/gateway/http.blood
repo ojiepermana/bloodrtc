@@ -1,0 +1,95 @@
+namespace gateway
+
+priv extern service Tls {
+    fn init(names: [u8], mut fingerprint: [u8]) -> i32 = "gateway_init"
+    fn mask(ip: u32) -> u32 = "gateway_mask"
+    fn accept(fd: i32) -> u32 = "gateway_accept"
+    fn read(mut bytes: [u8]) -> i32 = "gateway_read"
+    fn write(bytes: [u8]) = "gateway_write"
+    fn close() = "gateway_close"
+    fn disconnected() -> i32 = "gateway_disconnected"
+    fn equal(a: [u8], b: [u8]) -> i32 = "gateway_equal"
+}
+
+priv shareable extern service Poll {
+    fn ready(fd: i32, ms: i32) -> i32 = "gateway_ready"
+}
+
+priv struct Message {
+    first: str
+    headers: Map<str, str>
+    body: str
+}
+
+// One bounded HTTP/1.1 message per socket, with an explicit length for SDP.
+priv fn parse_message(text: str) -> Option<Message> {
+    let .Ok(end) = try std.text.find(text, "\r\n\r\n") else { return .None }
+    if end > 16384 { return .None }
+    let lines = text[0..end].clone().split("\r\n")
+    let headers = Map.new<str, str>()
+    for i in 1..lines.len() {
+        let line = lines[i]
+        let .Ok(colon) = try std.text.find(line, ":") else { return .None }
+        let key = std.text.ascii_lower_str(line[0..colon].clone())
+        if headers.contains(key) || key == "transfer-encoding" { return .None }
+        headers.insert(key, line[colon+1..].trim().clone())
+    }
+    let n = std.num.parse_u64(headers.get("content-length") ?? "0") ?? 65537
+    if n > 65536 || text.len() != end + 4 + n { return .None }
+    .Some(Message { first: lines[0].clone(), headers, body: text[end+4..].clone() })
+}
+
+priv fn receive() -> Option<Message> needs { Tls } {
+    let bytes = std.bytes.Bytes.new()
+    let chunk = Vec.filled<u8>(8192, 0)
+    let start = std.perf.now_ns()
+    while bytes.len() < 81924 && std.perf.now_ns() - start < 10000000000 {
+        let n = Tls.read(mut chunk)
+        if n <= 0 { break }
+        bytes.push_bytes(chunk[0..n.to_u64()])
+        if (try bytes.to_str()) is .Ok(text) {
+            if parse_message(text) is .Some(msg) { return .Some(msg) }
+        }
+    }
+    .None
+}
+
+priv fn response(status: str, body: str, kind: str) -> std.bytes.Bytes {
+    binary_response(status, body, "$kind; charset=utf-8", false)
+}
+
+priv fn binary_response(status: str, body: [u8], kind: str, dashboard: bool) -> std.bytes.Bytes {
+    let head = "HTTP/1.1 $status\r\nContent-Length: ${body.len()}\r\nContent-Type: $kind\r\n"
+    if status.starts_with("401") { head.push("WWW-Authenticate: Basic realm=\"BloodRTC Gateway\"\r\n") }
+    if status.starts_with("303") { head.push("Location: /\r\n") }
+    head.push("Cache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n")
+    let scripts = if dashboard { "'self' 'wasm-unsafe-eval'" } else { "'unsafe-inline'" }
+    head.push("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src $scripts; connect-src 'self'; img-src data:; media-src blob:; frame-ancestors 'none'; form-action 'self'; base-uri 'none'\r\n\r\n")
+    let bytes = std.bytes.Bytes.with_capacity(head.len() + body.len())
+    bytes.push_str(head)
+    bytes.push_bytes(body)
+    bytes
+}
+
+priv fn ask_host(ip: std.sys.Ipv4Addr, offer: str) -> str
+    needs { std.sys.Net, Poll, Tls } fails { std.sys.IoError } {
+    let fd = std.sys.Net.connect(.V4 { ip, port: 7445 }, .Some(std.os.Timespec { sec: 4, nsec: 0 }))?
+    defer std.sys.Net.close_quiet(move fd)
+    let host = "${ip.text()}:7445"
+    let request = "POST /viewer HTTP/1.1\r\nHost: $host\r\nOrigin: http://$host\r\nX-BloodRTC-Viewer: 1\r\nContent-Type: application/sdp\r\nContent-Length: ${offer.len()}\r\nConnection: close\r\n\r\n$offer"
+    std.sys.Net.send(fd, request)?
+    let bytes = std.bytes.Bytes.new()
+    let start = std.perf.now_ns()
+    while bytes.len() < 81924 && std.perf.now_ns() - start < 55000000000 {
+        if Tls.disconnected() != 0 { break }
+        if Poll.ready(fd.borrow().raw_fd(), 250) == 0 { continue }
+        if std.sys.Net.recv_upto(fd, mut bytes, 8192)? == 0 { break }
+        if (try bytes.to_str()) is .Ok(text) {
+            if parse_message(text) is .Some(msg) {
+                if msg.first == "HTTP/1.1 200 OK" { return msg.body }
+                break
+            }
+        }
+    }
+    ""
+}

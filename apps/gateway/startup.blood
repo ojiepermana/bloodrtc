@@ -1,0 +1,42 @@
+namespace gateway
+
+priv fn lan_address() -> str needs { std.sys.Env, std.sys.Net, Tls } fails { std.sys.IoError } {
+    if std.sys.Env.var("LAN_IP") is .Some(ip) { return ip }
+    for ip in std.sys.Net.local_addrs()? {
+        if private_ip(ip) && Tls.mask(ip.bits()) != 0 { return ip.text() }
+    }
+    ""
+}
+
+// Only DNS characters may reach OpenSSL's comma-separated SAN syntax.
+priv fn certificate_names(lan: str, public_ip: str, origin: str) -> str {
+    let names = "IP:$lan"
+    if !public_ip.is_empty() && public_ip != lan { names.push(",IP:$public_ip") }
+    if origin.len() <= 8 || !origin.starts_with("https://") { return names }
+    let host = origin[8..].clone().split(":")[0]
+    if host.is_empty() || host.len() > 253 || host == lan || host == public_ip { return names }
+    for i in 0..host.len() {
+        let c = host.byte(i)
+        if !std.text.is_ascii_alnum(c) && c != 45 && c != 46 {
+            return names
+        }
+    }
+    if (try std.sys.Ipv4Addr.parse(host)).is_ok() { names.push(",IP:$host") }
+    else { names.push(",DNS:$host") }
+    names
+}
+
+priv fn local_password() -> str needs { std.sys.Fs, std.sys.Random }
+    fails { std.sys.IoError, std.Malformed, std.os.Errno } {
+    let path = "gateway-password"
+    if std.sys.Fs.exists(path)? {
+        let stored = std.sys.Fs.read_text(path)?
+        return stored.trim().clone()
+    }
+    let password = std.enc.hex_str(std.sys.Random.bytes(24)?)
+    // TLS initialization sets umask 0077 before this exclusive create.
+    let fd = std.sys.Fs.open(path, .CreateNew)?
+    defer std.sys.Fs.close_quiet(move fd)
+    std.sys.Fs.write_all(fd, "$password\n")?
+    password
+}

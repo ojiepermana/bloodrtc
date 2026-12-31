@@ -1,0 +1,4 @@
+hosts.json
+hosts.json.tmp
+*.pem
+.env

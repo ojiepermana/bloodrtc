@@ -12,6 +12,10 @@
 
 **Proteksi transport.** [Scope 0005](docs/scope/0005-identitas-peer-dan-proteksi-transport.md) mengikat sertifikat peer pada sidik SHA-256 dari SDP. Video dan Opus memakai SRTP, laporan kontrol memakai SRTCP, dan DataChannel membawa pesan SCTP melalui DTLS 1.2.
 
+## Gateway Linux
+
+Bangun [Gateway](apps/gateway/README.md) beserta dashboard WebAssembly di Linux. Untuk server Intel/AMD, jalankan `./apps/gateway/build.sh --target linux-x86_64` dan salin hanya `dist/linux-x86_64/gateway`. Untuk ARM64, gunakan `--target linux-arm64`. Kedua biner memakai musl dan OpenSSL statis sehingga tidak bergantung pada glibc di server. Jalankan `./gateway install` untuk memasang dan mengaktifkan service systemd saat boot, atau `./gateway` untuk mode manual dari direktori yang dapat ditulis. Pada startup pertama, gateway memilih IP LAN serta membuat sertifikat TLS, kunci privat dan kata sandi. Dashboard dan viewer disajikan langsung dari biner. Untuk akses dari luar, teruskan satu nomor port TCP dan UDP ke gateway Linux.
+
 ## Workspace macOS
 
 [Host](apps/desktop/host/README.md) menggunakan API publik [bloodrtc](packages/rtc/README.md). Jalankan perintah dari akar workspace. Untuk menguji paket tanpa anggota lain lalu menjalankan konsumen eksternal, gunakan `./scripts/package-test.sh` setelah penyiapan native. Untuk membandingkan dua revisi, `node scripts/measure.mjs REV_A REV_B` memilih paket pada setiap revisi dan memakai driver saat ini. Lihat [syarat pengukuran](docs/scope/0026-pengukuran-kinerja-sesi/development-report.md).

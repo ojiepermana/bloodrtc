@@ -1,0 +1,105 @@
+namespace gateway
+
+priv fn sample() -> Config {
+    Config { lan: "192.168.1.7", mask: 0xffffff80, port: 8443, public_ip: "203.0.113.1",
+        origin: "https://gateway.test:8443", auth: "Basic test", file: "hosts.json" }
+}
+
+test "gateway only registers devices on its private LAN" {
+    let cfg = sample()
+    assert local(cfg, "192.168.1.8")
+    for ip in ["192.168.1.0", "192.168.1.7", "192.168.1.127", "192.168.1.128",
+        "100.64.0.1", "localhost", "127.0.0.1", "::1", "192.168.1.8:80"] {
+        assert !local(cfg, ip)
+    }
+    assert allowed(cfg, "https://gateway.test:8443")
+    assert !allowed(cfg, "https://other.test:8443")
+}
+
+test "gateway persists the original JSON map for the dashboard" {
+    let name = field("ip=192.168.1.8&name=Mac+%3Cstudio%3E", "name")
+    assert name == "Mac <studio>"
+    let hosts = Map.new<str, str>()
+    hosts.insert("192.168.1.8", name.clone())
+    provide { std.sys.MemFs } {
+        save(sample(), hosts)?
+        let loaded = load_hosts(sample())?
+        assert loaded.get("192.168.1.8")? == "Mac <studio>"
+        assert std.json.decode<Map<str, str>>(std.json.encode(loaded))?.get("192.168.1.8")? == name
+    }
+    assert screen("window.webkit?.messageHandlers?.bloodOffer", "192.168.1.8", "abc").contains("'X-Host':'192.168.1.8'")
+}
+
+test "gateway reads HTTP framing and rejects ambiguous lengths" {
+    let header = "POST /offer HTTP/1.1\r\nContent-Length: 5\r\n"
+    assert parse_message("$header\r\nv=0\r\n").is_some()
+    assert parse_message("$header\r\nv=0").is_none()
+    assert parse_message("${header}content-length: 5\r\n\r\nv=0\r\n").is_none()
+    assert parse_message("${header}Transfer-Encoding: chunked\r\n\r\nv=0\r\n").is_none()
+}
+
+test "gateway advertises only its own UDP endpoint" {
+    let body = "v=0\r\na=ice-ufrag:host\r\nm=video 5050 UDP/TLS/RTP/SAVPF 96\r\nc=IN IP4 192.168.1.8\r\n"
+    let sdp = "${body}a=candidate:1 1 udp 99 192.168.1.8 5050 typ host\r\n"
+    assert ufrag(sdp) == "host"
+    assert clean_offer(sdp) == body
+    assert rewrite(sdp, "192.168.1.9", "203.0.113.1", 8443).is_none()
+    let .Some((answer, port)) = rewrite(sdp, "192.168.1.8", "203.0.113.1", 8443) else { assert false; return }
+    assert port == 5050
+    assert answer.contains("203.0.113.1 8443 typ host")
+    assert answer.contains("m=video 8443 UDP/")
+    assert !answer.contains("192.168.1.8")
+}
+
+test "gateway pins the browser UDP endpoint after its ICE request" {
+    let route = inactive()
+    route.browser = std.sys.Ipv4Addr.parse("192.168.1.8")?
+    route.host = .V4 { ip: std.sys.Ipv4Addr.parse("192.168.1.9")?, port: 5050 }
+    route.username = "host:browser"
+    let peer = std.sys.SocketAddr.v4(route.browser, 5678)
+    let packet = std.bytes.Bytes.new()
+    packet.push_u16_be(1)
+    packet.push_u16_be(16)
+    packet.push_u32_be(0x2112a442)
+    packet.push_str("123456789012")
+    packet.push_u16_be(6)
+    packet.push_u16_be(12)
+    packet.push_str("host:browser")
+    assert forward(mut route, peer, "bad", 1).is_none()
+    let host = route.host
+    assert forward(mut route, peer, packet.view_of(), 2) == .Some(host)
+    assert forward(mut route, host, "video", 3) == .Some(peer)
+    let other = std.sys.SocketAddr.v4(route.browser, 5679)
+    assert forward(mut route, other, "bad", 4).is_none()
+}
+
+test "gateway serves only named assets and preserves Wasm binary bytes" {
+    let .Some((file, kind)) = asset("GET /surface.wasm HTTP/1.1") else { assert false; return }
+    assert file == "surface.wasm" && kind == "application/wasm"
+    assert asset("GET /../hosts.json HTTP/1.1").is_none()
+    assert asset("GET /key.pem HTTP/1.1").is_none()
+    assert asset("GET /viewer.html HTTP/1.1").is_none()
+    assert asset("GET /assets.inc HTTP/1.1").is_none()
+    let data = [0u8, 97u8, 115u8, 109u8, 255u8]
+    let reply = binary_response("200 OK", data, kind, false)
+    assert std.bytes.find(reply.view_of(), 0, reply.len(), data) == reply.len() - 5
+}
+
+test "gateway certificate names include only the selected LAN and configured endpoints" {
+    let cfg = sample()
+    assert certificate_names(cfg.lan, "", "") == "IP:192.168.1.7"
+    assert certificate_names(cfg.lan, cfg.public_ip, cfg.origin) == "IP:192.168.1.7,IP:203.0.113.1,DNS:gateway.test"
+    assert certificate_names(cfg.lan, "", "https://192.168.1.7:8443") == "IP:192.168.1.7"
+    assert certificate_names(cfg.lan, "", "https://host,other:8443") == "IP:192.168.1.7"
+    assert certificate_names(cfg.lan, "", "https://") == "IP:192.168.1.7"
+}
+
+test "gateway generates a private local password once and respects an existing value" {
+    provide { std.sys.MemFs, std.sys.Random.Fixed } {
+        let first = local_password()?
+        assert first.len() == 48 && std.enc.is_lower_hex(first)
+        assert std.sys.Fs.read_text("gateway-password")? == "$first\n"
+        std.sys.write_text("gateway-password", "existing-password-for-testing\n")?
+        assert local_password()? == "existing-password-for-testing"
+    }
+}

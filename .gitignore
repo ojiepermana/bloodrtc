@@ -19,3 +19,13 @@
 !/graphify-out/manifest.json
 
 /rtchost
+/gateway
+/gateway-hosts.json
+/gateway-hosts.json.tmp
+
+/dist/linux-x86_64/gateway
+/dist/linux-arm64/gateway
+
+gateway-cert.pem
+gateway-key.pem
+gateway-password
