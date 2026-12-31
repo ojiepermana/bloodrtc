@@ -1,11 +1,11 @@
 # Graph Report - rtc  (2026-12-31)
 
 ## Corpus Check
-- 537 files · ~385,505 words
+- 542 files · ~390,875 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 4700 nodes · 16741 edges · 50 communities (48 shown, 2 thin omitted)
+- 4767 nodes · 16992 edges · 50 communities (48 shown, 2 thin omitted)
 - Extraction: 92% EXTRACTED · 8% INFERRED · 0% AMBIGUOUS · INFERRED: 1361 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
@@ -251,11 +251,11 @@ Cohesion: 0.01
 Nodes (510): apps/desktop/host, apps/desktop/viewer, Batas versi pertama macOS, Kemandirian jalur native, packages/rtc, Penerima native dalam Blood, Revisi Git terkunci untuk pemisahan paket, Satu pustaka RTC (+502 more)
 
 ### Community 50 - "Gateway Linux"
-Cohesion: 0.04
-Nodes (116): Dashboard Wasm, Gateway Linux dan port forwarding, Gateway Linux, Route, ufrag, clean_offer, rewrite, binding (+108 more)
+Cohesion: 0.03
+Nodes (180): Gateway Linux dan port forwarding, Gateway Linux, Blood MIT, /gateway, ui.web v0.0.23, gateway_asset(), /gateway-hosts.json, /gateway-hosts.json.tmp (+172 more)
 
 ## Knowledge Gaps
-- **725 isolated node(s):** `audio_bytes_sent`, `audio_enabled`, `audio_packets_sent`, `audio_stereo`, `available_outgoing_bitrate_bps` (+720 more)
+- **728 isolated node(s):** `audio_bytes_sent`, `audio_enabled`, `audio_packets_sent`, `audio_stereo`, `available_outgoing_bitrate_bps` (+723 more)
   These have ≤1 connection - possible missing edges or undocumented components.
 - **2 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -263,7 +263,7 @@ Nodes (116): Dashboard Wasm, Gateway Linux dan port forwarding, Gateway Linux, R
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `bloodrtc` connect `Prototipe Blood dan pengujian` to `Pemaketan video RTP`, `Indeks cakupan bloodrtc`, `Operasi kurva P256`, `Spesifikasi transport lintas platform`, `Spesifikasi media dan kinerja`, `Negosiasi dan interoperabilitas browser`, `Cakupan jaringan dan identitas`, `Peta modul TailRTC`, `Build dan lisensi`, `Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)`, `Transport native`, `Siklus hidup sesi Blood`, `Pengujian sesi Blood`, `Pengujian peramban IPv4`, `SCTP native`, `Pengiriman video Blood`, `Negosiasi SDP Blood`, `Persiapan dependensi RTC`, `Jawaban SDP untuk beberapa bagian media`, `Pemilihan peer dan persetujuan ICE`, `Identitas dan proteksi transport`?**
-  _High betweenness centrality (0.230) - this node is a cross-community bridge._
+  _High betweenness centrality (0.226) - this node is a cross-community bridge._
 - **Why does `Spesifikasi bloodrtc` connect `Indeks cakupan bloodrtc` to `Sesi dan uji konektivitas`, `SCTP dan DataChannel`, `Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)`, `Transport dan antrean media`, `Siklus hidup sesi Blood`, `Pengujian peramban IPv4`, `Operasi kurva P256`, `Negosiasi SDP Blood`, `Spesifikasi transport lintas platform`, `Jawaban SDP untuk beberapa bagian media`, `Spesifikasi media dan kinerja`, `Negosiasi dan interoperabilitas browser`, `Prototipe Blood dan pengujian`, `Pemilihan peer dan persetujuan ICE`, `Identitas dan proteksi transport`, `Cakupan jaringan dan identitas`, `Peta modul TailRTC`, `Bukti pengujian lokal`?**
   _High betweenness centrality (0.151) - this node is a cross-community bridge._
 - **Why does `Rtc` connect `Pemeriksaan ICE Blood` to `Spec 0002. Video dan input dalam satu sesi IPv4 (Accepted)`, `Transport native`, `Siklus hidup sesi Blood`, `Pengujian sesi Blood`, `Pengujian peramban IPv4`, `SCTP native`, `Pengiriman video Blood`, `Negosiasi SDP Blood`, `Persiapan dependensi RTC`, `Identitas dan proteksi transport`?**
@@ -273,6 +273,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **Are the 8 inferred relationships involving `bloodrtc` (e.g. with `desktop.blood` and `display.blood`) actually correct?**
   _`bloodrtc` has 8 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `audio_bytes_sent`, `audio_enabled`, `audio_packets_sent` to the rest of the system?**
-  _725 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _728 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Statistik sesi TailRTC` be split into smaller, more focused modules?**
   _Cohesion score 0.06060606060606061 - nodes in this community are weakly interconnected._

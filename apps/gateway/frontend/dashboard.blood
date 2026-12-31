@@ -49,64 +49,20 @@ impl ui.App<Action> for Dashboard {
     }
 
     fn draw(app: Dashboard, mut v: ui.View<Action>) {
-        let compact = v.width() < 560.0
-        let bg = v.style(ui.Style.plain().with_bg(color(0x10131b)))
-        let card = v.style(ui.Style.plain().with_bg(color(0x1c2231)).with_radius(15.0))
-        let title = v.style(type_style(30.0, ui.FACE_SEMIBOLD, 0xf4f6ff))
-        let heading = v.style(type_style(17.0, ui.FACE_SEMIBOLD, 0xf4f6ff))
-        let brand = v.style(type_style(14.0, ui.FACE_SEMIBOLD, 0xa7bcff))
-        let note = v.style(type_style(14.0, ui.FACE_REGULAR, 0xb6c2d9))
-        let primary = v.style(button_style(0x415edc, 0x526ff0))
-        let secondary = v.style(button_style(0x323c53, 0x48536d))
-        let input = v.style(type_style(15.0, ui.FACE_REGULAR, 0xffffff).with_bg(color(0x10131b)).with_radius(8.0))
-        let spec = ui.FieldSpec { h: .Fixed { pt: 40.0 }, style: input }
-        let inset = if compact { 14.0f32 } else { 24.0f32 }
-        v.scroll("page", ui.Box { h: .Fill, style: bg }, |mut v| {
-            v.col("dashboard", ui.Box { gap: 16.0, pad: ui.Insets.all(inset) }, |mut v| {
-                v.row("bar", ui.Box { align: .Center, h: .Fixed { pt: 36.0 } }, |mut v| {
-                    v.label_styled("BloodRTC  /  Gateway", brand)
-                    v.spacer("space", .Fill, .Hug)
-                    v.label_styled("LAN · IPv4", note)
-                })
-                v.label_styled("Host lokal", title)
-                if app.hosts.len() == 0 {
-                    v.label_styled("Daftarkan host untuk melihat layarnya.", note)
-                } else {
-                    v.label_styled("Setujui akses di Host dalam 45 detik.", note)
-                }
-                for ip in app.hosts.keys_view() {
-                    let name = app.hosts.get(ip) ?? ""
-                    v.col(ip, ui.Box { gap: 12.0, style: card, pad: ui.Insets.all(16.0) }, |mut v| {
-                        v.row("details", ui.Box { gap: 12.0, align: .Center }, |mut v| {
-                            v.col("label", ui.Box { w: .Fill, gap: 5.0 }, |mut v| {
-                                v.label_styled(name, heading)
-                                v.label_styled(ip, note)
-                            })
-                            if !compact { actions(mut v, ip, primary, secondary) }
-                        })
-                        if compact {
-                            v.row("actions", ui.Box { gap: 10.0 }, |mut v| { actions(mut v, ip, primary, secondary) })
-                        }
-                    })
-                }
-                v.col("form", ui.Box { style: card, pad: ui.Insets.all(18.0), gap: 12.0 }, |mut v| {
-                    v.label_styled("Tambah host", heading)
-                    v.label_styled("Nama host", note)
-                    v.field("name", "Nama host", app.name, spec, |move value| Action.Name(move value))
-                    v.label_styled("IPv4 lokal", note)
-                    v.field("ip", "IPv4 lokal", app.address, spec, |move value| Action.Address(move value))
-                    if !app.error.is_empty() {
-                        let warning = v.style(type_style(14.0, ui.FACE_MEDIUM, 0xffb1af))
-                        v.label_styled(app.error, warning)
-                    }
-                    v.button_box("add", "Daftarkan", .Fill, .Fixed { pt: 42.0 }, primary, .Add)
-                })
-            })
+        let note = v.style(type_style(14.0, ui.FACE_MEDIUM, 0x263952))
+        let primary = v.style(button_style(0x1268df, 0x105cc3))
+        let input = v.style(type_style(15.0, ui.FACE_REGULAR, 0x172536).with_bg(color(0xeff4fa)).with_radius(8.0))
+        let spec = ui.FieldSpec { h: .Fixed { pt: 42.0 }, style: input }
+        v.col("form", ui.Box { gap: 10.0, w: .Fill }, |mut v| {
+            v.label_styled("Nama host  ", note)
+            v.field("name", "Nama host", app.name, spec, |move value| Action.Name(move value))
+            v.label_styled("IPv4 lokal  ", note)
+            v.field("ip", "IPv4 lokal", app.address, spec, |move value| Action.Address(move value))
+            v.button_box("add", "Daftarkan", .Fill, .Fixed { pt: 42.0 }, primary, .Add)
+            if !app.error.is_empty() {
+                let warning = v.style(type_style(13.0, ui.FACE_MEDIUM, 0xb83535))
+                v.label_styled(app.error, warning)
+            }
         })
     }
-}
-
-priv fn actions(mut v: ui.View<Action>, ip: str, primary: ui.StyleId, secondary: ui.StyleId) {
-    v.button_box("watch", "Lihat layar", .Fixed { pt: 120.0 }, .Fixed { pt: 38.0 }, primary, .Watch(ip.clone()))
-    v.button_box("remove", "Hapus", .Fixed { pt: 82.0 }, .Fixed { pt: 38.0 }, secondary, .Remove(ip.clone()))
 }

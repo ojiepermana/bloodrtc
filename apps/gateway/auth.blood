@@ -1,0 +1,101 @@
+namespace gateway
+
+priv struct Ticket { token: str, expires: u64 }
+
+priv struct Login {
+    primary: str
+    sessions: Map<str, Ticket>
+    retry: u64 = 0
+}
+
+priv enum Identity { SignedIn(str, u64), Reply(std.bytes.Bytes) }
+
+priv fn revoke(mut login: Login, email: str, session: std.sync.Mutex<Vec<Route>>) {
+    let _ = login.sessions.remove(email)
+    session.with { mut routes => disconnect_user(mut routes, email) }
+}
+
+priv fn cookie(header: str) -> str {
+    for part in header.split(";") {
+        let item = part.trim().clone()
+        if item.starts_with("__Host-rtc=") { return item[11..].clone() }
+    }
+    ""
+}
+
+priv fn login_page(error: bool, admin: bool) -> std.bytes.Bytes needs { Assets } fails { std.Malformed } {
+    let page = std.text.from_utf8(embedded("login.html")?)?
+    let label = if admin { "Email" } else { "Email atau nama pengguna" }
+    let message = if error { "Login gagal. Periksa akun dan kata sandi, lalu coba lagi." } else { "" }
+    response("200 OK", page.replace("ACCOUNT_LABEL", label).replace("LOGIN_ERROR", message), "text/html")
+}
+
+priv fn credentials(cfg: Config, primary: str, users: Map<str, Account>, email: str, password: str) -> bool needs { Tls } {
+    if email != primary {
+        if (try users.get(email)) is .Ok(user) {
+            let record = std.enc.hex_decode_vec(user.secret) ?? []
+            return Tls.check_secret(password, record) == 1
+        }
+        // Unknown accounts follow the same expensive password check.
+        let dummy = Vec.filled<u8>(48, 0)
+        let _ = Tls.check_secret(password, dummy)
+        return false
+    }
+    if cfg.auth.is_empty() { return Tls.login(email, password) == 1 }
+    Tls.equal(cfg.auth, "Basic ${std.enc.base64_str("gateway:$password", .Standard)}") == 1
+}
+
+priv fn authenticate(cfg: Config, msg: Message, origin: str, mut login: Login, users: Map<str, Account>,
+    session: std.sync.Mutex<Vec<Route>>) -> Identity
+    needs { Tls, Assets, std.sys.Random } fails { std.Malformed, std.sys.IoError, std.os.Errno } {
+    let now = std.perf.now_ns()
+    let admin = cfg.auth.is_empty()
+    let post = (msg.headers.get("origin") ?? "") == origin
+    if msg.first == "POST /login HTTP/1.1" {
+        if !post { return .Reply(denied()) }
+        if now < login.retry { return .Reply(login_page(true, admin)?) }
+        let email = std.text.ascii_lower_str(field(msg.body, "email"))
+        if !credentials(cfg, login.primary, users, email, raw_field(msg.body, "password")) {
+            login.retry = now + 1000000000
+            return .Reply(login_page(true, admin)?)
+        }
+        let token = std.enc.hex_str(std.sys.Random.bytes(32)?)
+        revoke(mut login, email, session)
+        login.sessions.insert(email, Ticket { token: token.clone(), expires: now + 28800000000000 })
+        return .Reply(redirect(token, 28800))
+    }
+    let supplied = cookie(msg.headers.get("cookie") ?? "")
+    if supplied.len() == 64 {
+        let owner = ""
+        let expires = 0u64
+        for email in login.sessions.keys_view() {
+            let .Ok(ticket) = try login.sessions.get(email) else { continue }
+            if now < ticket.expires && Tls.equal(ticket.token, supplied) == 1 {
+                owner = email.clone()
+                expires = ticket.expires
+                break
+            }
+        }
+        if !owner.is_empty() {
+            if msg.first == "POST /logout HTTP/1.1" {
+                if !post { return .Reply(denied()) }
+                revoke(mut login, owner, session)
+                return .Reply(redirect("", 0))
+            }
+            return .SignedIn(owner, expires)
+        }
+    }
+    let authorization = msg.headers.get("authorization") ?? ""
+    if !admin && Tls.equal(cfg.auth, authorization) == 1 { return .SignedIn(login.primary.clone(), std.u64.MAX) }
+    if msg.first == "GET / HTTP/1.1" || msg.first == "GET /login HTTP/1.1" {
+        return .Reply(login_page(false, admin)?)
+    }
+    .Reply(response("401 Unauthorized", "", "text/plain"))
+}
+
+priv fn redirect(token: str, seconds: u32) -> std.bytes.Bytes {
+    let bytes = std.bytes.Bytes.new()
+    bytes.push_str("HTTP/1.1 303 See Other\r\nLocation: /\r\nCache-Control: no-store\r\nConnection: close\r\nContent-Length: 0\r\n")
+    bytes.push_str("Set-Cookie: __Host-rtc=$token; Path=/; Max-Age=$seconds; Secure; HttpOnly; SameSite=Strict\r\n\r\n")
+    bytes
+}

@@ -23,12 +23,14 @@ priv fn local(cfg: Config, text: str) -> bool {
         ip.bits() != network && (ip.bits() | cfg.mask) != 0xffffffff
 }
 
-priv fn field(body: str, key: str) -> str {
+priv fn field(body: str, key: str) -> str { raw_field(body, key).trim().clone() }
+
+priv fn raw_field(body: str, key: str) -> str {
     for part in body.split("&") {
         if part.starts_with("$key=") {
             let value = ""
             if (try std.enc.push_percent_decode_form(mut value, part[key.len()+1..])).is_ok() {
-                return value.trim().clone()
+                return value
             }
         }
     }
@@ -96,14 +98,28 @@ priv fn allowed(cfg: Config, origin: str) -> bool {
         (!cfg.public_ip.is_empty() && origin == "https://${cfg.public_ip}:${cfg.port}")
 }
 
-priv fn dispatch(cfg: Config, msg: Message, browser: std.sys.Ipv4Addr, session: std.sync.Mutex<Route>)
+priv fn dispatch(cfg: Config, mut login: Login, mut approval: Option<Offer>, msg: Message, browser: std.sys.Ipv4Addr, session: std.sync.Mutex<Vec<Route>>)
     -> std.bytes.Bytes needs { Assets, Tls, Poll, std.sys.Net, std.sys.Random, std.sys.Fs }
     fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno } {
     let origin = "https://${msg.headers.get("host") ?? ""}"
     if !allowed(cfg, origin) { return denied() }
-    let supplied = msg.headers.get("authorization") ?? ""
-    if Tls.equal(cfg.auth, supplied) != 1 {
-        return response("401 Unauthorized", "", "text/plain")
+    let users = load_users()?
+    let (email, expires) = match authenticate(cfg, msg, origin, mut login, users, session)? {
+        .Reply(reply) => { return reply }
+        .SignedIn(owner, until) => (owner.clone(), until)
+    }
+    let access = if email == login.primary { all_hosts() } else {
+        let .Ok(user) = try users.get(email) else { return denied() }
+        user.access.clone()
+    }
+    let admin = access.role == "admin"
+    if msg.first == "GET /profile.json HTTP/1.1" {
+        let profile = Profile { email: email.clone(), role: access.role.clone() }
+        return response("200 OK", std.json.encode(profile), "application/json")
+    }
+    if msg.first == "GET /users.json HTTP/1.1" {
+        if !admin { return denied() }
+        return response("200 OK", user_list(login.primary, users), "application/json")
     }
     if asset(msg.first) is .Some((file, kind)) {
         let data = embedded(file)?
@@ -111,35 +127,44 @@ priv fn dispatch(cfg: Config, msg: Message, browser: std.sys.Ipv4Addr, session: 
     }
     let hosts = load_hosts(cfg)?
     if msg.first == "GET /hosts.json HTTP/1.1" {
-        return response("200 OK", std.json.encode(hosts), "application/json")
+        return response("200 OK", std.json.encode(visible_hosts(hosts, access)), "application/json")
     }
     if (msg.headers.get("origin") ?? "") != origin { return denied() }
+    if msg.first == "POST /users HTTP/1.1" {
+        if !admin { return denied() }
+        return manage_users(msg.body, email, mut login, mut users, hosts, session)?
+    }
     let id = msg.headers.get("x-session") ?? ""
     if msg.first == "POST /stop HTTP/1.1" {
-        session.with { mut r => if r.id == id { r = inactive() } }
+        session.with { mut routes => stop_route(mut routes, id, email, admin) }
         return response("204 No Content", "", "text/plain")
     }
     let offer = msg.first == "POST /offer HTTP/1.1"
     let ip = if offer { msg.headers.get("x-host") ?? "" } else { field(msg.body, "ip") }
+    if !permits(access, ip) { return denied() }
     if !local(cfg, ip) { return invalid() }
     let target = std.sys.Ipv4Addr.parse(ip)?
     if msg.first == "POST /add HTTP/1.1" || msg.first == "POST /remove HTTP/1.1" {
+        if !admin { return denied() }
         if msg.first == "POST /add HTTP/1.1" {
             let name = field(msg.body, "name")
             if name.is_empty() || name.len() > 240 { return invalid() }
             hosts.insert(ip, name)
         } else {
+            forget_host(users, ip)?
             let _ = hosts.remove(ip)
-            session.with { mut r =>
-                if r.host.ip() == std.sys.IpAddr.V4(target) { r = inactive() }
+            session.with { mut routes =>
+                for i in 0..routes.len() {
+                    if routes[i].host.ip() == std.sys.IpAddr.V4(target) { routes[i] = inactive() }
+                }
             }
         }
         save(cfg, hosts)?
         return response("303 See Other", "", "text/plain")
     }
     if !hosts.contains(ip) { return response("404 Not Found", "", "text/plain") }
-    let busy = session.with { mut r => !r.id.is_empty() }
-    if busy { return response("409 Conflict", "Gateway sedang dipakai.", "text/plain") }
+    let occupied = session.with { mut routes => busy(routes, target, id) }
+    if occupied { return response("409 Conflict", "Host sedang dipakai.", "text/plain") }
     if msg.first == "POST /watch HTTP/1.1" {
         let viewer = std.text.from_utf8(embedded("viewer.html")?)?
         return response("200 OK", screen(viewer, ip, std.enc.hex_str(std.sys.Random.bytes(16)?)), "text/html")
@@ -150,26 +175,30 @@ priv fn dispatch(cfg: Config, msg: Message, browser: std.sys.Ipv4Addr, session: 
     let body = clean_offer(msg.body)
     let remote = ufrag(body)
     if remote.is_empty() || body.len() > 65536 { return invalid() }
-    let answer = ask_host(target, body) ?? ""
-    let .Some((sdp, port)) = rewrite(answer, ip, advertised, cfg.port) else { return unavailable() }
-    session.with { mut r =>
-        r = Route { id: id.clone(), host: .V4 { ip: target, port }, browser,
-            username: "${ufrag(answer)}:$remote", last: std.perf.now_ns() }
-    }
-    response("200 OK", sdp, "application/sdp")
+    approval = .Some(Offer { owner: email.clone(), expires, id: id.clone(), target, browser,
+        advertised, remote, body })
+    std.bytes.Bytes.new()
 }
 
-priv fn serve(cfg: Config, listener: std.os.Fd, session: std.sync.Mutex<Route>)
+priv fn serve(cfg: Config, listener: std.os.Fd, session: std.sync.Mutex<Vec<Route>>)
     needs { Assets, Tls, Poll, std.sys.Net, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
+    let buffer = Vec.filled<u8>(255, 0)
+    let count = Tls.primary(mut buffer).to_u64()
+    let primary = if cfg.auth.is_empty() {
+        std.text.ascii_lower_str(std.text.from_utf8_slice(buffer[0..count]) ?? "")
+    } else { "gateway" }
+    let login = Login { primary, sessions: Map.new<str, Ticket>() }
+    let pending = Vec.new_linear<Pending>()
+    defer {
+        Vec.drain_with(move pending) { move item => close_pending(move item) }
+    }
     while true {
+        if !pending.is_empty() {
+            progress(mut pending, session, cfg.port)
+            if Poll.ready(listener.borrow().raw_fd(), 25) == 0 { continue }
+        }
         let fd = std.sys.Net.accept(listener)?
-        defer std.sys.Net.close_quiet(move fd)
-        let peer = Tls.accept(fd.borrow().raw_fd())
-        if peer == 0 { continue }
-        defer Tls.close()
-        let .Some(msg) = receive() else { continue }
-        let text = dispatch(cfg, msg, std.sys.Ipv4Addr.from_bits(peer), session) ?? response("500 Internal Server Error", "Periksa berkas gateway.", "text/plain")
-        Tls.write(text)
+        handle_request(cfg, mut login, mut pending, session, move fd)
     }
 }
 
@@ -189,9 +218,14 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno
             fail std.Malformed { at: 0 }
         }
         let args = std.os.args()
-        if args.len() > 0 {
+        let service = args.len() == 1 && args[0] == "serve"
+        if args.len() == 1 && args[0] == "init-admin" {
+            if Tls.create_admin() != 1 { fail std.Malformed { at: 0 } }
+            return
+        }
+        if args.len() > 0 && !service {
             if args.len() != 1 || args[0] != "install" {
-                std.sys.Stdio.eprintln("Penggunaan: ./gateway [install]")
+                std.sys.Stdio.eprintln("Penggunaan: ./gateway [install|init-admin]")
                 fail std.Malformed { at: 0 }
             }
             if Systemd.install() != 0 { fail std.Malformed { at: 0 } }
@@ -219,19 +253,27 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno
             fail std.Malformed { at: 0 }
         }
         let configured = std.sys.Env.var("PASSWORD")
-        let password = match configured {
-            .Some(value) => value.clone()
-            .None => local_password()?
-        }
-        if password.len() < 24 {
-            std.sys.Stdio.eprintln("Kata sandi gateway harus berisi minimal 24 karakter.")
+        let admin = Tls.load_admin()
+        if admin < 0 || (service && admin != 1) {
+            std.sys.Stdio.eprintln("Akun admin tidak tersedia atau rusak. Periksa gateway-admin.")
             fail std.Malformed { at: 0 }
         }
-        for ch in password.chars() {
-            if ch < 33 || ch > 126 { fail std.Malformed { at: 0 } }
+        let auth = if admin == 1 { "" } else {
+            let password = match configured {
+                .Some(value) => value.clone()
+                .None => local_password()?
+            }
+            if password.len() < 24 {
+                std.sys.Stdio.eprintln("Kata sandi gateway harus berisi minimal 24 karakter.")
+                fail std.Malformed { at: 0 }
+            }
+            for ch in password.chars() {
+                if ch < 33 || ch > 126 { fail std.Malformed { at: 0 } }
+            }
+            "Basic ${std.enc.base64_str("gateway:$password", .Standard)}"
         }
         let cfg = Config { lan, mask, port: port.to_u16(), public_ip,
-            origin, auth: "Basic ${std.enc.base64_str("gateway:$password", .Standard)}",
+            origin, auth,
             file: std.sys.Env.var("HOSTS_FILE") ?? "gateway-hosts.json" }
         let _ = load_hosts(cfg)?
         let addr = std.sys.SocketAddr.v4(ip, cfg.port)
@@ -240,9 +282,9 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno
         let udp = std.sys.Net.socket(.V4, .Datagram)?
         defer std.sys.Net.close_quiet(move udp)
         std.sys.Net.bind(udp, addr)?
-        let session = std.sync.Mutex.new(inactive())
+        let session = std.sync.Mutex.new(Vec.new<Route>())
         defer { let _ = std.sync.Mutex.into_inner(move session) }
-        if configured.is_none() {
+        if admin == 0 && configured.is_none() {
             std.sys.Stdio.write_out("Login: gateway. Baca kata sandi dengan cat gateway-password.\n")?
         }
         std.sys.Stdio.write_out("SHA-256 TLS: ${std.enc.hex_str(fingerprint)}\n")?

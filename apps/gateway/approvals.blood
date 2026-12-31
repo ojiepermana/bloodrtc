@@ -1,0 +1,109 @@
+namespace gateway
+
+priv struct Offer {
+    owner: str
+    expires: u64
+    id: str
+    target: std.sys.Ipv4Addr
+    browser: std.sys.Ipv4Addr
+    advertised: str
+    remote: str
+    body: str
+}
+
+// The control loop owns these sockets until approval, cancellation or timeout.
+// It never holds the relay lock while reading a host or writing TLS.
+priv linear struct Pending {
+    browser: std.os.Fd
+    client: u64
+    host: std.os.Fd
+    offer: Offer
+    bytes: std.bytes.Bytes
+}
+
+priv fn close_pending(move item: Pending) needs { Tls, std.sys.Net } {
+    let Pending { browser, client, host, .. } = move item
+    Tls.close(client)
+    std.sys.Net.close_quiet(move browser)
+    std.sys.Net.close_quiet(move host)
+}
+
+priv fn handle_request(cfg: Config, mut login: Login, mut pending: Vec<Pending>,
+    session: std.sync.Mutex<Vec<Route>>, move fd: std.os.Fd)
+    needs { Assets, Tls, Poll, std.sys.Net, std.sys.Random, std.sys.Fs } {
+    let peer = Tls.peer(fd.borrow().raw_fd())
+    let client = Tls.accept(fd.borrow().raw_fd())
+    if client != 0 && peer != 0 {
+        if receive(client) is .Some(msg) {
+            let approval = Option<Offer>.None
+            let text = dispatch(cfg, mut login, mut approval, msg, std.sys.Ipv4Addr.from_bits(peer), session)
+                ?? response("500 Internal Server Error", "Periksa berkas gateway.", "text/plain")
+            if move approval is .Some(offer) {
+                if (try ask_host(offer.target, offer.body)) is .Ok(host) {
+                    session.with { mut routes =>
+                        reserve(mut routes, Route { owner: offer.owner.clone(), expires: offer.expires,
+                            id: offer.id.clone(), host: .V4 { ip: offer.target, port: 0 },
+                            browser: offer.browser, username: "", last: std.perf.now_ns() })
+                    }
+                    pending.push_linear(Pending { browser: move fd, client, host: move host,
+                        offer: move offer, bytes: std.bytes.Bytes.new() })
+                    return
+                }
+                Tls.write(client, unavailable())
+            } else { Tls.write(client, text) }
+        }
+    }
+    Tls.close(client)
+    std.sys.Net.close_quiet(move fd)
+}
+
+priv fn poll_answer(mut item: Pending, session: std.sync.Mutex<Vec<Route>>, port: u16) -> bool
+    needs { Tls, Poll, std.sys.Net } {
+    if Tls.disconnected(item.client) != 0 { return true }
+    let id = item.offer.id
+    let active = session.with { mut routes =>
+        let found = false
+        for r in routes { if r.id == id { found = true; break } }
+        found
+    }
+    if !active {
+        Tls.write(item.client, unavailable())
+        return true
+    }
+    if Poll.ready(item.host.borrow().raw_fd(), 0) == 0 { return false }
+    let n = std.sys.Net.recv_upto(item.host, mut item.bytes, 8192) ?? 0
+    if n > 0 && item.bytes.len() <= 81924 {
+        let .Ok(raw) = try item.bytes.to_str() else { return false }
+        let .Some(msg) = parse_message(raw) else { return false }
+        if msg.first == "HTTP/1.1 200 OK" {
+            let ip = item.offer.target
+            if rewrite(msg.body, ip.text(), item.offer.advertised, port) is .Some((sdp, remote_port)) {
+                let username = "${ufrag(msg.body)}:${item.offer.remote}"
+                let accepted = session.with { mut routes =>
+                    activate(mut routes, id, std.sys.SocketAddr.v4(ip, remote_port), username, std.perf.now_ns())
+                }
+                if accepted {
+                    Tls.write(item.client, response("200 OK", sdp, "application/sdp"))
+                    return true
+                }
+            }
+        }
+    }
+    Tls.write(item.client, unavailable())
+    true
+}
+
+priv fn progress(mut pending: Vec<Pending>, session: std.sync.Mutex<Vec<Route>>, port: u16)
+    needs { Tls, Poll, std.sys.Net } {
+    let previous = std.mem.replace(mut pending, Vec.new_linear<Pending>())
+    Vec.drain_with(move previous) { move item =>
+        if poll_answer(mut item, session, port) {
+            session.with { mut routes =>
+                for i in 0..routes.len() {
+                    if routes[i].id == item.offer.id && routes[i].username.is_empty() { routes[i] = inactive() }
+                }
+            }
+            close_pending(move item)
+        } else { pending.push_linear(move item) }
+    }
+}

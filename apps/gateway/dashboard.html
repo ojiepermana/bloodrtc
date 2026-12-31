@@ -5,17 +5,148 @@
 <link rel="icon" href="data:,">
 <title>Gateway · BloodRTC</title>
 <style>
-  * { box-sizing: border-box }
-  body { margin: 0; background: #10131b; color: #f4f6ff; font: 15px system-ui }
-  #surface { max-width: 780px; margin: auto; height: 100dvh; touch-action: none }
-  #error { margin: 0 auto; max-width: 740px; padding: 16px; color: #ffb1af }
+  * { box-sizing:border-box }
+  body { margin:0; color:#172536; font:14px system-ui; display:grid; grid-template-columns:310px minmax(0,1fr); height:100dvh }
+  svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:round }
+  button { border:0; background:none; color:inherit; font:inherit; cursor:pointer; border-radius:8px }
+  button:hover { background:#e1e9f4 }
+  aside { background:#f1f5fa; border-right:1px solid #dce4ef; display:flex; flex-direction:column; min-height:0; padding:0 14px }
+  header,.brand,.host,.open,.add,footer,.exit,.hint { display:flex; align-items:center; gap:10px }
+  .brand,header { min-height:68px; padding:0 10px }
+  .brand { font-size:18px; font-weight:680; letter-spacing:-.6px }
+  .brand svg { background:#1268df; padding:6px; color:white; border-radius:9px; width:32px; height:32px }
+  .add { padding:12px; font-weight:600; background:#daeaff; color:#105cbd; text-align:left }
+  h2 { font-size:12px; color:#56687f; font-weight:600; margin:25px 12px 9px; display:flex; align-items:center; justify-content:space-between }
+  #count { background:#e1e8f2; padding:2px 7px; border-radius:8px }
+  nav { overflow:auto; flex:1 }
+  .host { gap:0; padding-right:4px; margin:3px 0; border-radius:10px }
+  .host:hover { background:#e4edf8 }
+  .open { text-align:left; padding:12px; min-width:0; flex:1 }
+  .open svg { color:#3475ce; width:22px; height:22px }
+  .open span { min-width:0; overflow-wrap:anywhere; font-weight:570; white-space:pre-wrap }
+  .open small { display:block; font-size:12px; font-weight:400; color:#56687f; margin-top:4px }
+  .remove { color:#65768b; padding:7px; display:flex }
+  .remove:hover { color:#aa2424; background:#ffe8e8 }
+  .remove svg { width:16px; height:16px }
+  aside form { padding:12px 0; border-top:1px solid #dce4ef }
+  .exit { width:100%; padding:10px 12px; color:#425469 }
+  article { display:grid; grid-template-rows:auto 1fr auto; overflow:auto }
+  header,footer { justify-content:space-between; padding:0 28px }
+  header { border-bottom:1px solid #e7ecf2; font-weight:620; font-size:16px }
+  header span { color:#56687f; font-weight:450; font-size:13px }
+  section { width:min(460px,90%); margin:auto; padding:30px 0 }
+  section>svg { width:48px; height:48px; color:#1268df; stroke-width:1.5 }
+  h1 { margin:12px 0 8px; font-size:27px; letter-spacing:-.8px }
+  p { margin:0 0 22px; line-height:1.55; color:#506279; font-size:15px }
+  #surface { height:238px; touch-action:none }
+  #error { color:#b83535 }
+  .hint,footer { color:#5e7085; font-size:12px }
+  .hint svg { width:16px; height:16px }
+  footer { border-top:1px solid #e7ecf2; background:#f9fbfd; min-height:36px }
+  [hidden],body:not(.admin) :is(.add,.remove,#people),body:not(.staff) #assigned { display:none }
+  body:not(.admin) #register { position:absolute; visibility:hidden; pointer-events:none; left:-200vw }
+  #people { display:flex; align-items:center; gap:10px; padding:12px; margin-top:4px; font-weight:550 }
+  #people svg { color:#3475ce }
+  #profile { font-size:13px; color:#506279; padding:10px 12px; overflow-wrap:anywhere }
+  dialog { border:none; border-radius:16px; color:inherit; width:min(800px,96vw); padding:0; box-shadow:0 20px 80px #19345640 }
+  dialog::backdrop { background:#15294455 }
+  dialog header { padding:0 22px; min-height:58px }
+  dialog header button { font-size:22px; color:#52647c; padding:4px 10px }
+  .columns { display:grid; grid-template-columns: minmax(0, 36%) minmax(0, 1fr) }
+  .directory { padding:16px; background:#f4f7fb; border-right:1px solid #dce4ef }
+  .directory button { text-align:left; width:100%; padding:12px; overflow-wrap:anywhere; font-weight:550 }
+  .directory button[aria-current=true] { background:#daeaff; color:#105cbd }
+  .directory small { display:block; margin-top:5px; font-weight:400; color:#52647c }
+  #accounts { margin-top:12px; max-height:420px; overflow:auto }
+  #userForm { padding:24px; display:grid; gap:14px }
+  #userForm h3 { margin:0; font-size:19px }
+  #userForm label { display:grid; gap:6px; font-weight:530 }
+  #userForm :is(input:not([type=checkbox]),select) { width:100%; min-width:0; font:inherit; color:inherit; border:1px solid #cdd9e7; border-radius:8px; padding:10px; background:white }
+  #userForm :is(input:read-only:not([type=checkbox]),select:disabled) { background:#f1f5fa }
+  #userForm small { color:#536780; line-height:1.5 }
+  #grants { display:grid; gap:9px; max-height:160px; overflow:auto; padding:0 2px }
+  #grants label { display:flex; gap:8px; align-items:center; overflow-wrap:anywhere; font-weight:450 }
+  #grants input { width:16px; height:16px; flex:none; accent-color:#1268df }
+  #userForm .buttons { display:flex; justify-content:space-between; gap:10px }
+  #userForm button { padding:11px 16px; font-weight:550 }
+  #saveUser { margin-left:auto; background:#1268df; color:white }
+  #saveUser:hover { background:#105cc3 }
+  #deleteUser,#notice.error { color:#b12f39 }
+  #notice { color:#16683a; font-size:13px }
+  #notice:empty { display:none }
+  @media(max-width:720px) {
+    .columns { grid-template-columns:minmax(0,1fr) }
+    #accounts { max-height:130px }
+    body { display:block }
+    nav { max-height:32vh }
+    header { display:none }
+    aside form { position:absolute; top:4px; right:8px; border:none }
+    .exit { font-size:0; gap:0 }
+  }
 </style>
-<noscript>Aktifkan JavaScript dan WebAssembly untuk membuka Gateway.</noscript>
-<p id="error" role="alert" hidden></p>
-<main id="surface" aria-label="BloodRTC Gateway" data-capture-scroll="true">
-  <canvas id="back" aria-hidden="true"></canvas>
-  <canvas id="labels" aria-hidden="true"></canvas>
-  <div id="access"></div>
-</main>
+<svg style="display:none"><defs>
+  <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></symbol>
+</defs></svg>
+<aside>
+  <div class="brand"><svg><use href="#monitor"/></svg>BloodRTC Gateway</div>
+  <button class="add"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8m-4-4v8"/></svg>Tambah host</button>
+  <button id="people"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-5h2a6 6 0 0 1 6 5v2M16 4a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5"/></svg>Pengguna</button>
+  <h2>Host terdaftar <span id="count">0</span></h2>
+  <nav aria-label="Host terdaftar"></nav>
+  <template id="row">
+    <div class="host">
+      <button class="open"><svg><use href="#monitor"/></svg><span></span></button>
+      <button class="remove"><svg viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
+    </div>
+  </template>
+  <div id="profile"></div>
+  <form method="post" action="/logout"><button class="exit" aria-label="Keluar"><svg viewBox="0 0 24 24"><path d="M10 3H4v18h6m-1-9h12m-5-5 5 5-5 5"/></svg>Keluar</button></form>
+</aside>
+<article>
+  <header>Koneksi <span>Jaringan lokal</span></header>
+  <section id="assigned">
+    <svg><use href="#monitor"/></svg>
+    <h1>Host saya</h1>
+    <p>Pilih host di sidebar, lalu minta persetujuan akses di Mac dalam 45 detik.</p>
+    <button id="refresh" style="color:#105cbd;padding:10px 0">Muat ulang daftar host</button>
+  </section>
+  <section id="register">
+    <svg><use href="#monitor"/></svg>
+    <h1>Tambah host</h1>
+    <p>Aktifkan Remote di BloodRTC Host, lalu masukkan nama dan alamat IPv4 perangkat di jaringan lokal.</p>
+    <noscript>Aktifkan JavaScript dan WebAssembly untuk membuka Gateway.</noscript>
+    <p id="error" role="alert" hidden></p>
+    <main id="surface" aria-label="BloodRTC Gateway" data-capture-scroll="true">
+      <canvas id="back" aria-hidden="true"></canvas>
+      <canvas id="labels" aria-hidden="true"></canvas>
+      <div id="access"></div>
+    </main>
+    <div class="hint"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>Pilih host di sidebar, lalu setujui akses di Mac dalam 45 detik.</div>
+  </section>
+  <footer><span>BloodRTC Gateway</span><span>LAN · IPv4</span></footer>
+</article>
+<dialog id="users" aria-labelledby="userTitle">
+  <header id="userTitle">Pengguna dan hak akses<button id="closeUsers" aria-label="Tutup">×</button></header>
+  <div class="columns">
+    <div class="directory">
+      <button id="newUser">＋ Tambah pengguna</button>
+      <div id="accounts"></div>
+    </div>
+    <form id="userForm" method="post">
+      <h3>Tambah pengguna</h3>
+      <label>Email<input type="email" name="email" required maxlength="254" autocomplete="off"></label>
+      <label id="passLabel">Kata sandi<input type="password" name="password" autocomplete="new-password" minlength="15" required>
+        <small>Minimal 15 karakter. Maksimal 255 byte.</small></label>
+      <label>Peran<select name="role"><option value="staff">Staff</option><option value="admin">Admin</option></select></label>
+      <small id="accessHint"></small>
+      <div id="grants"></div>
+      <div id="notice" role="status"></div>
+      <div class="buttons">
+        <button type="button" id="deleteUser">Hapus pengguna</button>
+        <button id="saveUser">Daftarkan pengguna</button>
+      </div>
+    </form>
+  </div>
+</dialog>
 <script type="module" src="/host.js"></script>
 </html>

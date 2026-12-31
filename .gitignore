@@ -29,3 +29,6 @@
 gateway-cert.pem
 gateway-key.pem
 gateway-password
+gateway-admin
+gateway-users.json
+gateway-users.json.tmp

@@ -30,7 +30,10 @@ test "gateway dashboard opens the ui.web surface with desktop and narrow layouts
         let names = Vec.filled<u8>(2048, 0)
         let count = read_surface_names(handle, mut names).to_u64()
         assert count > 0 && count <= names.len()
-        assert std.bytes.find(names, 0, count, "Lihat layar") < count
         assert std.bytes.find(names, 0, count, "Daftarkan") < count
+        assert gateway_select(handle, "192.168.1.21", 0) == 0
+        assert gateway_select(handle, "192.168.1.20", 0) == 1
+        let size = gateway_request(handle, mut names)
+        assert std.bytes.find(names, 0, size.to_u64(), "/watch") < size.to_u64()
     }
 }

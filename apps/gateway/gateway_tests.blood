@@ -103,3 +103,103 @@ test "gateway generates a private local password once and respects an existing v
         assert local_password()? == "existing-password-for-testing"
     }
 }
+
+test "gateway session cookie matches only the host cookie and preserves password spaces" {
+    assert cookie("other=abc; __Host-rtc=1234; more=5") == "1234"
+    assert cookie("prefix__Host-rtc=1234").is_empty()
+    assert raw_field("password=+a%2Bb+&email=admin", "password") == " a+b "
+}
+
+test "gateway staff can see only their assigned registered hosts" {
+    let hosts = Map.new<str, str>()
+    hosts.insert("192.168.1.8", "Studio")
+    hosts.insert("192.168.1.9", "Kantor")
+    let .Some(staff) = assignments("staff", "192.168.1.8", hosts) else { assert false; return }
+    assert permits(staff, "192.168.1.8") && !permits(staff, "192.168.1.9")
+    let visible = visible_hosts(hosts, staff)
+    assert visible.len() == 1 && visible.get("192.168.1.8")? == "Studio"
+    let .Some(empty) = assignments("staff", "", hosts) else { assert false; return }
+    assert visible_hosts(hosts, empty).len() == 0
+    assert visible_hosts(hosts, all_hosts()).len() == 2
+    assert assignments("staff", "192.168.1.99", hosts).is_none()
+    assert assignments("other", "192.168.1.8", hosts).is_none()
+}
+
+test "gateway user list excludes password verifiers and deleted hosts lose grants" {
+    let users = Map.new<str, Account>()
+    users.insert("staff@example.test", Account { secret: "never-public",
+        access: Access { role: "staff", hosts: ["192.168.1.8", "192.168.1.9"] } })
+    let directory = user_list("owner@example.test", users)
+    assert !directory.contains("never-public") && !directory.contains("secret")
+    provide { std.sys.MemFs } {
+        save_users(users)?
+        forget_host(load_users()?, "192.168.1.8")?
+        let remaining = load_users()?
+        let user = remaining.get("staff@example.test")?
+        assert user.secret == "never-public"
+        assert !permits(user.access, "192.168.1.8") && permits(user.access, "192.168.1.9")
+    }
+}
+
+priv fn ice_request(username: str) -> std.bytes.Bytes {
+    let packet = std.bytes.Bytes.new()
+    packet.push_u16_be(1)
+    packet.push_u16_be((4 + username.len()).to_u16())
+    packet.push_u32_be(0x2112a442)
+    packet.push_str("123456789012")
+    packet.push_u16_be(6)
+    packet.push_u16_be(username.len().to_u16())
+    packet.push_str(username)
+    packet
+}
+
+test "gateway separates simultaneous hosts for browsers sharing an IP" {
+    let nat = std.sys.Ipv4Addr.parse("192.168.1.50")?
+    let ip_a = std.sys.Ipv4Addr.parse("192.168.1.10")?
+    let ip_b = std.sys.Ipv4Addr.parse("192.168.1.11")?
+    let a = std.sys.SocketAddr.v4(ip_a, 5000)
+    let b = std.sys.SocketAddr.v4(ip_b, 5000)
+    let ca = std.sys.SocketAddr.v4(nat, 8001)
+    let cb = std.sys.SocketAddr.v4(nat, 8002)
+    let routes = Vec.new<Route>()
+    reserve(mut routes, Route { owner: "alice", id: "1", host: a, browser: nat, username: "", last: 0 })
+    assert busy(routes, ip_a, "2") && busy(routes, ip_b, "1") && !busy(routes, ip_b, "2")
+    reserve(mut routes, Route { owner: "bob", id: "2", host: b, browser: nat, username: "", last: 0 })
+    assert activate(mut routes, "2", b, "bbbb:browser", 1)
+    let check_b = ice_request("bbbb:browser")
+    assert route_packet(mut routes, cb, check_b, 2) == .Some(b)
+    assert route_packet(mut routes, b, "video", 3) == .Some(cb)
+    assert !activate(mut routes, "1", a, "bbbb:browser", 4)
+    assert activate(mut routes, "1", a, "aaaa:browser", 5)
+    let check_a = ice_request("aaaa:browser")
+    assert route_packet(mut routes, cb, check_a, 6).is_none()
+    assert route_packet(mut routes, ca, check_a, 7) == .Some(a)
+    assert route_packet(mut routes, a, "video", 8) == .Some(ca)
+    assert route_packet(mut routes, cb, "input", 9) == .Some(b)
+    stop_route(mut routes, "2", "alice", false)
+    assert busy(routes, ip_b, "")
+    stop_route(mut routes, "1", "alice", false)
+    assert route_packet(mut routes, a, "closed", 10).is_none()
+    assert route_packet(mut routes, b, "video", 11) == .Some(cb)
+    disconnect_user(mut routes, "bob")
+    assert !busy(routes, ip_b, "")
+}
+
+test "gateway expires idle, pending and logged out sessions independently" {
+    let browser = std.sys.Ipv4Addr.parse("192.168.1.50")?
+    let a = std.sys.Ipv4Addr.parse("192.168.1.10")?
+    let b = std.sys.Ipv4Addr.parse("192.168.1.11")?
+    let routes = Vec.new<Route>()
+    reserve(mut routes, Route { id: "1", host: .V4 {ip:a, port:5000}, browser, username: "a:b", last: 0 })
+    reserve(mut routes, Route { id: "2", host: .V4 {ip:b, port:0}, browser, username: "", last: 0 })
+    expire(mut routes, 30000000000)
+    assert !busy(routes, a, "") && busy(routes, b, "")
+    reserve(mut routes, Route { id: "3", host: .V4 {ip:a, port:5001}, browser,
+        username: "c:d", last: 30000000000, expires: 56000000000 })
+    assert routes.len() == 2
+    expire(mut routes, 55000000000)
+    assert busy(routes, a, "") && !busy(routes, b, "")
+    assert !activate(mut routes, "2", std.sys.SocketAddr.v4(b, 5002), "e:f", 55000000001)
+    expire(mut routes, 56000000000)
+    assert !busy(routes, a, "")
+}

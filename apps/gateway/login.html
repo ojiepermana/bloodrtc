@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Masuk · BloodRTC Gateway</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#f1f5fa;color:#172536;font:15px system-ui}
+form{width:min(410px,94vw);padding:36px;background:white;border:1px solid #dde4ee;border-radius:18px;box-shadow:0 12px 44px #264a7510}
+h1{margin:14px 0 4px;font-size:25px;letter-spacing:-.7px}
+small{color:#576a80}
+label{display:block;margin:22px 0 7px;font-size:14px;font-weight:550}
+input,button{font:inherit;width:100%;padding:11px 13px;border-radius:9px;border:1px solid #cad4e2}
+button{cursor:pointer;background:#1268df;color:white;border:none;font-weight:600;margin-top:24px}
+button:hover{background:#105cc3}
+p{color:#b83535;font-size:14px;margin-bottom:0}
+p:empty{display:none}
+</style>
+<form method="post" action="/login">
+<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#1268df" stroke-width="1.7" stroke-linecap="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>
+<h1>BloodRTC Gateway</h1>
+<small>Masuk untuk mengakses host lokal.</small>
+<label for="email">ACCOUNT_LABEL</label>
+<input id="email" name="email" autocomplete="username" autocapitalize="none" required maxlength="254">
+<label for="password">Kata sandi</label>
+<input id="password" type="password" name="password" autocomplete="current-password" required>
+<p role="alert">LOGIN_ERROR</p>
+<button>Masuk</button>
+</form>
+</html>

@@ -28,7 +28,8 @@ fi
 tmpbin=$(mktemp /usr/local/bin/.gateway.XXXXXX)
 tmpunit=
 stage=
-trap 'rm -f "$tmpbin" "$tmpunit"; if [ -n "$stage" ]; then rm -rf "$stage"; fi' EXIT
+setup=
+trap 'rm -f "$tmpbin" "$tmpunit"; if [ -n "$stage" ]; then rm -rf "$stage"; fi; if [ -n "$setup" ]; then rm -rf "$setup"; fi' EXIT
 tmpunit=$(mktemp /etc/systemd/system/.gateway.XXXXXX)
 install -m 755 "$1" "$tmpbin"
 cat > "$tmpunit" <<'UNIT'
@@ -43,7 +44,7 @@ Type=exec
 User=rtc-gateway
 WorkingDirectory=/var/lib/rtc-gateway
 EnvironmentFile=-/etc/rtc-gateway.env
-ExecStart=/usr/local/bin/gateway
+ExecStart=/usr/local/bin/gateway serve
 Restart=on-failure
 RestartSec=10s
 UMask=0077
@@ -58,20 +59,33 @@ WantedBy=multi-user.target
 UNIT
 chmod 644 "$tmpunit"
 
+create_admin() {
+    setup=$(mktemp -d /var/lib/.gateway-setup.XXXXXX)
+    (cd "$setup" && "$tmpbin" init-admin)
+}
+
 # Import only on first installation. Never overwrite service state on upgrades.
 if [ ! -e "$unit" ]; then
     stage=$(mktemp -d /var/lib/.rtc-gateway.XXXXXX)
-    for file in gateway-cert.pem gateway-key.pem gateway-password gateway-hosts.json; do
+    for file in gateway-cert.pem gateway-key.pem gateway-admin gateway-users.json gateway-hosts.json; do
         [ ! -L "$file" ] || die "Symlink ditolak: $file"
         if [ -e "$file" ]; then
             [ -f "$file" ] || die "Berkas tidak valid: $file"
             install -m 600 "$file" "$stage/$file"
         fi
     done
+    if [ ! -f "$stage/gateway-admin" ]; then
+        create_admin
+        mv "$setup/gateway-admin" "$stage/"
+    fi
     useradd --system --no-create-home --home-dir "$data" --shell /usr/sbin/nologin "$user"
     chown -R "$user" "$stage"
     mv -T "$stage" "$data"
     stage=
+elif [ ! -f "$data/gateway-admin" ]; then
+    create_admin
+    chown "$user" "$setup/gateway-admin"
+    mv -nT "$setup/gateway-admin" "$data/gateway-admin"
 fi
 mv -Tf "$tmpbin" "$bin"
 mv -Tf "$tmpunit" "$unit"
@@ -81,4 +95,3 @@ systemctl restart gateway.service
 systemctl is-active --quiet gateway.service
 echo 'gateway.service aktif dan diaktifkan saat boot.'
 echo 'Log: journalctl -u gateway.service -n 30'
-echo 'Kata sandi bawaan: sudo cat /var/lib/rtc-gateway/gateway-password'

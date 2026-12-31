@@ -1,13 +1,21 @@
 namespace gateway
 
 priv extern service Tls {
+    fn create_admin() -> i32 = "gateway_create_admin"
+    fn load_admin() -> i32 = "gateway_load_admin"
+    fn login(email: [u8], password: [u8]) -> i32 = "gateway_login"
+    fn primary(mut out: [u8]) -> u32 = "gateway_primary"
+    fn email(value: [u8]) -> i32 = "gateway_email"
+    fn make_secret(password: [u8], mut out: [u8]) -> i32 = "gateway_make_secret"
+    fn check_secret(password: [u8], record: [u8]) -> i32 = "gateway_check_secret"
     fn init(names: [u8], mut fingerprint: [u8]) -> i32 = "gateway_init"
     fn mask(ip: u32) -> u32 = "gateway_mask"
-    fn accept(fd: i32) -> u32 = "gateway_accept"
-    fn read(mut bytes: [u8]) -> i32 = "gateway_read"
-    fn write(bytes: [u8]) = "gateway_write"
-    fn close() = "gateway_close"
-    fn disconnected() -> i32 = "gateway_disconnected"
+    fn peer(fd: i32) -> u32 = "gateway_peer"
+    fn accept(fd: i32) -> u64 = "gateway_accept"
+    fn read(client: u64, mut bytes: [u8]) -> i32 = "gateway_read"
+    fn write(client: u64, bytes: [u8]) = "gateway_write"
+    fn close(client: u64) = "gateway_close"
+    fn disconnected(client: u64) -> i32 = "gateway_disconnected"
     fn equal(a: [u8], b: [u8]) -> i32 = "gateway_equal"
 }
 
@@ -39,12 +47,12 @@ priv fn parse_message(text: str) -> Option<Message> {
     .Some(Message { first: lines[0].clone(), headers, body: text[end+4..].clone() })
 }
 
-priv fn receive() -> Option<Message> needs { Tls } {
+priv fn receive(client: u64) -> Option<Message> needs { Tls } {
     let bytes = std.bytes.Bytes.new()
     let chunk = Vec.filled<u8>(8192, 0)
     let start = std.perf.now_ns()
     while bytes.len() < 81924 && std.perf.now_ns() - start < 10000000000 {
-        let n = Tls.read(mut chunk)
+        let n = Tls.read(client, mut chunk)
         if n <= 0 { break }
         bytes.push_bytes(chunk[0..n.to_u64()])
         if (try bytes.to_str()) is .Ok(text) {
@@ -60,7 +68,6 @@ priv fn response(status: str, body: str, kind: str) -> std.bytes.Bytes {
 
 priv fn binary_response(status: str, body: [u8], kind: str, dashboard: bool) -> std.bytes.Bytes {
     let head = "HTTP/1.1 $status\r\nContent-Length: ${body.len()}\r\nContent-Type: $kind\r\n"
-    if status.starts_with("401") { head.push("WWW-Authenticate: Basic realm=\"BloodRTC Gateway\"\r\n") }
     if status.starts_with("303") { head.push("Location: /\r\n") }
     head.push("Cache-Control: no-store\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n")
     let scripts = if dashboard { "'self' 'wasm-unsafe-eval'" } else { "'unsafe-inline'" }
@@ -71,25 +78,12 @@ priv fn binary_response(status: str, body: [u8], kind: str, dashboard: bool) -> 
     bytes
 }
 
-priv fn ask_host(ip: std.sys.Ipv4Addr, offer: str) -> str
-    needs { std.sys.Net, Poll, Tls } fails { std.sys.IoError } {
+priv fn ask_host(ip: std.sys.Ipv4Addr, offer: str) -> std.os.Fd
+    needs { std.sys.Net } fails { std.sys.IoError } {
     let fd = std.sys.Net.connect(.V4 { ip, port: 7445 }, .Some(std.os.Timespec { sec: 4, nsec: 0 }))?
-    defer std.sys.Net.close_quiet(move fd)
+    errdefer std.sys.Net.close_quiet(move fd)
     let host = "${ip.text()}:7445"
     let request = "POST /viewer HTTP/1.1\r\nHost: $host\r\nOrigin: http://$host\r\nX-BloodRTC-Viewer: 1\r\nContent-Type: application/sdp\r\nContent-Length: ${offer.len()}\r\nConnection: close\r\n\r\n$offer"
     std.sys.Net.send(fd, request)?
-    let bytes = std.bytes.Bytes.new()
-    let start = std.perf.now_ns()
-    while bytes.len() < 81924 && std.perf.now_ns() - start < 55000000000 {
-        if Tls.disconnected() != 0 { break }
-        if Poll.ready(fd.borrow().raw_fd(), 250) == 0 { continue }
-        if std.sys.Net.recv_upto(fd, mut bytes, 8192)? == 0 { break }
-        if (try bytes.to_str()) is .Ok(text) {
-            if parse_message(text) is .Some(msg) {
-                if msg.first == "HTTP/1.1 200 OK" { return msg.body }
-                break
-            }
-        }
-    }
-    ""
+    move fd
 }

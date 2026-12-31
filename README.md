@@ -14,7 +14,7 @@
 
 ## Gateway Linux
 
-Bangun [Gateway](apps/gateway/README.md) beserta dashboard WebAssembly di Linux. Untuk server Intel/AMD, jalankan `./apps/gateway/build.sh --target linux-x86_64` dan salin hanya `dist/linux-x86_64/gateway`. Untuk ARM64, gunakan `--target linux-arm64`. Kedua biner memakai musl dan OpenSSL statis sehingga tidak bergantung pada glibc di server. Jalankan `./gateway install` untuk memasang dan mengaktifkan service systemd saat boot, atau `./gateway` untuk mode manual dari direktori yang dapat ditulis. Pada startup pertama, gateway memilih IP LAN serta membuat sertifikat TLS, kunci privat dan kata sandi. Dashboard dan viewer disajikan langsung dari biner. Untuk akses dari luar, teruskan satu nomor port TCP dan UDP ke gateway Linux.
+Bangun [Gateway](apps/gateway/README.md) beserta dashboard WebAssembly di Linux. Untuk server Intel/AMD, jalankan `./apps/gateway/build.sh --target linux-x86_64` dan salin hanya `dist/linux-x86_64/gateway`. Untuk ARM64, gunakan `--target linux-arm64`. Kedua biner memakai musl dan OpenSSL statis sehingga tidak bergantung pada glibc di server. Jalankan `./gateway install` untuk memasang dan mengaktifkan service systemd saat boot, atau `./gateway` untuk mode manual dari direktori yang dapat ditulis. Installer meminta email dan kata sandi admin pertama. Saat mulai, gateway memilih IP LAN serta membuat sertifikat TLS dan kunci privat jika belum tersedia. Dashboard dan viewer disajikan langsung dari biner. Untuk akses dari luar, teruskan satu nomor port TCP dan UDP ke gateway Linux.
 
 ## Workspace macOS
 

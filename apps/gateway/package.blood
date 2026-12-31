@@ -4,7 +4,7 @@ Package {
     ffi: Ffi {
         symbols: ["gateway_*"]
         linux: Link {
-            c_sources: ["native/tls.c", "native/certificate.c", "native/assets.c", "native/install.c"]
+            c_sources: ["native/tls.c", "native/certificate.c", "native/assets.c", "native/install.c", "native/admin.c"]
             include_dirs: ["native"]
             lib_dirs: ["native"]
             libs: ["ssl", "crypto"]

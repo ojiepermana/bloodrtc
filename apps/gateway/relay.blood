@@ -1,6 +1,8 @@
 namespace gateway
 
 priv struct Route {
+    owner: str = ""
+    expires: u64 = std.u64.MAX
     id: str
     host: std.sys.SocketAddr
     browser: std.sys.Ipv4Addr
@@ -69,7 +71,12 @@ priv fn forward(mut route: Route, peer: std.sys.SocketAddr, data: [u8], now: u64
     }
     let .V4 { ip, port } = peer else { return .None }
     if ip != route.browser { return .None }
-    if route.client_port == 0 && binding(data, route.username) { route.client_port = port }
+    if route.client_port == 0 {
+        if !binding(data, route.username) { return .None }
+        route.client_port = port
+    } else if data.len() >= 2 && data[0] == 0 && data[1] == 1 && !binding(data, route.username) {
+        return .None
+    }
     if port == 0 || port != route.client_port { return .None }
     route.last = now
     .Some(route.host)
@@ -80,21 +87,101 @@ priv fn inactive() -> Route {
         browser: std.sys.Ipv4Addr.UNSPECIFIED, username: "", last: 0 }
 }
 
-priv fn relay(socket: std.os.Fd, session: std.sync.Mutex<Route>)
+priv fn disconnect_user(mut routes: Vec<Route>, email: str) {
+    for i in 0..routes.len() {
+        if routes[i].owner == email { routes[i] = inactive() }
+    }
+}
+
+priv fn stop_route(mut routes: Vec<Route>, id: str, owner: str, admin: bool) {
+    for i in 0..routes.len() {
+        if routes[i].id == id && (admin || routes[i].owner == owner) {
+            routes[i] = inactive()
+            return
+        }
+    }
+}
+
+priv fn busy(routes: Vec<Route>, target: std.sys.Ipv4Addr, id: str) -> bool {
+    for r in routes {
+        if !r.id.is_empty() && (r.host.ip() == std.sys.IpAddr.V4(target) || r.id == id) { return true }
+    }
+    false
+}
+
+// A reservation has no ICE username until the host accepts. Reuse vacant
+// slots so the table grows only with peak simultaneous screen count.
+priv fn reserve(mut routes: Vec<Route>, move route: Route) {
+    for i in 0..routes.len() {
+        if routes[i].id.is_empty() {
+            routes[i] = move route
+            return
+        }
+    }
+    routes.push(move route)
+}
+
+priv fn activate(mut routes: Vec<Route>, id: str, host: std.sys.SocketAddr, username: str, now: u64) -> bool {
+    for i in 0..routes.len() {
+        if routes[i].id != id || id.is_empty() { continue }
+        if now >= routes[i].expires || !routes[i].username.is_empty() || routes[i].host.ip() != host.ip() { return false }
+        for other in routes {
+            if other.id.is_empty() { continue }
+            if other.browser == routes[i].browser && other.username == username { return false }
+            if other.client_port != 0 && host == std.sys.SocketAddr.v4(other.browser, other.client_port) { return false }
+        }
+        routes[i].host = host
+        routes[i].username = username.clone()
+        routes[i].last = now
+        return true
+    }
+    false
+}
+
+priv fn expire(mut routes: Vec<Route>, now: u64) {
+    for i in 0..routes.len() {
+        if routes[i].id.is_empty() { continue }
+        let timeout = if routes[i].username.is_empty() { 55000000000u64 } else { 30000000000u64 }
+        if now >= routes[i].expires || (now >= routes[i].last && now - routes[i].last >= timeout) {
+            routes[i] = inactive()
+        }
+    }
+}
+
+// Established endpoints win. An unbound client must identify exactly one
+// route by ICE username, including when multiple clients share a NAT IP.
+priv fn route_packet(mut routes: Vec<Route>, peer: std.sys.SocketAddr, data: [u8], now: u64) -> Option<std.sys.SocketAddr> {
+    let .V4 { ip, port } = peer else { return .None }
+    if port == 0 { return .None }
+    for i in 0..routes.len() {
+        if routes[i].username.is_empty() { continue }
+        if peer == routes[i].host || (ip == routes[i].browser && port == routes[i].client_port) {
+            return forward(mut routes[i], peer, data, now)
+        }
+    }
+    for i in 0..routes.len() {
+        if routes[i].username.is_empty() || routes[i].client_port != 0 { continue }
+        if forward(mut routes[i], peer, data, now) is .Some(dest) { return .Some(dest) }
+    }
+    .None
+}
+
+priv fn relay(socket: std.os.Fd, session: std.sync.Mutex<Vec<Route>>)
     needs { std.sys.Net, Poll, std.tasks.Tasks } {
     let packet = std.bytes.Bytes.with_capacity(65536)
+    let next_expiry = 0u64
     while !std.tasks.scope_cancelled() {
         let ready = Poll.ready(socket.borrow().raw_fd(), 250)
         let now = std.perf.now_ns()
-        session.with { mut r =>
-            if !r.id.is_empty() && now >= r.last && now - r.last >= 30000000000 { r = inactive() }
+        if now >= next_expiry {
+            session.with { mut routes => expire(mut routes, now) }
+            next_expiry = now + 250000000
         }
         if ready <= 0 { continue }
         packet.clear()
         let .Ok(info) = try std.sys.Net.recv_from(socket, mut packet, 65535) else { continue }
-        let target = session.with { mut r =>
-            if r.id.is_empty() { Option<std.sys.SocketAddr>.None }
-            else { forward(mut r, info.addr, packet.view_of(), now) }
+        let target = session.with { mut routes =>
+            route_packet(mut routes, info.addr, packet.view_of(), now)
         }
         if target is .Some(dest) {
             let _ = try std.sys.Net.send_to(socket, dest, packet.view_of())

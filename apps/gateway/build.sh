@@ -47,7 +47,7 @@ web=$(package_dir ui.web)/js
 ui=$(package_dir ui)
 test -f "$web/window.js" || { echo "Jalankan blood pkg fetch terlebih dahulu." >&2; exit 1; }
 blood build gatewayweb --target wasm32-unknown-unknown --emit cdylib -o "$out/surface.wasm"
-install -m 644 apps/gateway/dashboard.html apps/gateway/frontend/bridge.js apps/desktop/host/native/viewer.html "$out/"
+install -m 644 apps/gateway/dashboard.html apps/gateway/login.html apps/gateway/frontend/bridge.js apps/desktop/host/native/viewer.html "$out/"
 notice() {
     echo '/*'
     cat apps/gateway/frontend/BLOOD-LICENSE.txt
@@ -74,7 +74,7 @@ grep -q 'flushGateway()' "$out/window.js"
 # tree. Only these public assets and the private viewer template are embedded.
 cp apps/gateway/*.blood "$pkg/"
 cp apps/gateway/native/*.c apps/gateway/native/install.sh "$pkg/native/"
-set -- dashboard.html viewer.html surface.wasm ui.wgsl abi.js bridge.js editor.js host.js render.js trap.js window.js
+set -- dashboard.html login.html viewer.html surface.wasm ui.wgsl abi.js bridge.js editor.js host.js render.js trap.js window.js
 {
     echo '#pragma clang diagnostic ignored "-Wc23-extensions"'
     for file do

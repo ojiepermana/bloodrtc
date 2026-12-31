@@ -756,10 +756,10 @@
     "semantic_hash": "09c6e11955434c3674262bb57d04e1cb"
   },
   ".gitignore": {
-    "mtime": 1798674677.1438189,
-    "seen": 1798674863.76041,
-    "ast_hash": "12ffc19ff3e743972d4c2ec59ec286e2",
-    "semantic_hash": "12ffc19ff3e743972d4c2ec59ec286e2"
+    "mtime": 1798681531.2097902,
+    "seen": 1798681727.040852,
+    "ast_hash": "dda707ada5431eaf7a87e374db343093",
+    "semantic_hash": "dda707ada5431eaf7a87e374db343093"
   },
   "docs/scope/0002-video-dan-input-dalam-satu-sesi-ipv4/bugs/BUG-001.md": {
     "mtime": 1798293255.9805775,
@@ -2664,10 +2664,10 @@
     "semantic_hash": "45ea87f9609b5d5faf6a3c5cb90fe156"
   },
   "README.md": {
-    "mtime": 1798679044.6218777,
-    "seen": 1798679064.9909172,
-    "ast_hash": "b65c72a595af99d5ed5d4d34ac38941b",
-    "semantic_hash": "b65c72a595af99d5ed5d4d34ac38941b"
+    "mtime": 1798681332.3464923,
+    "seen": 1798681386.473022,
+    "ast_hash": "89203821177fd3cb408b8b6353ed8c2f",
+    "semantic_hash": "89203821177fd3cb408b8b6353ed8c2f"
   },
   "apps/desktop/host/README.md": {
     "mtime": 1798671478.2438476,
@@ -3096,58 +3096,58 @@
     "semantic_hash": "2068c46b815cc097446d67e2466f6de6"
   },
   "apps/gateway/dashboard.html": {
-    "mtime": 1798673346.832152,
-    "seen": 1798673551.963084,
-    "ast_hash": "abe650a82c626f164dbff1edd971c734",
-    "semantic_hash": "abe650a82c626f164dbff1edd971c734"
+    "mtime": 1798681606.5517888,
+    "seen": 1798681727.040853,
+    "ast_hash": "9e2f749269dfee3d533aef96f0d9ee64",
+    "semantic_hash": "9e2f749269dfee3d533aef96f0d9ee64"
   },
   "apps/gateway/README.md": {
-    "mtime": 1798679044.6216722,
-    "seen": 1798679064.990918,
-    "ast_hash": "218a618e2b375afd821de6b8b84ffbc9",
-    "semantic_hash": "218a618e2b375afd821de6b8b84ffbc9"
+    "mtime": 1798681922.239786,
+    "seen": 1798681964.020189,
+    "ast_hash": "480a0d28603bac811a980115dbe8bcec",
+    "semantic_hash": "480a0d28603bac811a980115dbe8bcec"
   },
   "apps/gateway/native/tls.c": {
-    "mtime": 1798674658.8896308,
-    "seen": 1798674863.760412,
-    "ast_hash": "3326f6fa35b6ef4fe10fed518d100e41",
-    "semantic_hash": "3326f6fa35b6ef4fe10fed518d100e41"
+    "mtime": 1798681837.068312,
+    "seen": 1798681964.020191,
+    "ast_hash": "1b3f4697aa37d420adb55ff1e1fa2c6e",
+    "semantic_hash": "1b3f4697aa37d420adb55ff1e1fa2c6e"
   },
   "apps/gateway/gateway.blood": {
-    "mtime": 1798678915.0039532,
-    "seen": 1798679064.9909189,
-    "ast_hash": "cba737d230addb5356f185238ac9c6ce",
-    "semantic_hash": "cba737d230addb5356f185238ac9c6ce"
+    "mtime": 1798681837.0686028,
+    "seen": 1798681964.02019,
+    "ast_hash": "de0576ba91a5a955d392d2439f20b972",
+    "semantic_hash": "de0576ba91a5a955d392d2439f20b972"
   },
   "apps/gateway/gateway_tests.blood": {
-    "mtime": 1798674746.202614,
-    "seen": 1798674863.760413,
-    "ast_hash": "db9bf71308cf446f394cbb6e0f333c4d",
-    "semantic_hash": "db9bf71308cf446f394cbb6e0f333c4d"
+    "mtime": 1798681922.2438512,
+    "seen": 1798681964.02019,
+    "ast_hash": "f4e3d806e979bb070d3073362124757b",
+    "semantic_hash": "f4e3d806e979bb070d3073362124757b"
   },
   "apps/gateway/http.blood": {
-    "mtime": 1798674658.8897386,
-    "seen": 1798674863.760414,
-    "ast_hash": "1e4e14ecb05d02d6360660e61ee7c69d",
-    "semantic_hash": "1e4e14ecb05d02d6360660e61ee7c69d"
+    "mtime": 1798681837.0684772,
+    "seen": 1798681964.020191,
+    "ast_hash": "85d3bb3da286113c8b4e4f60c66e0c2f",
+    "semantic_hash": "85d3bb3da286113c8b4e4f60c66e0c2f"
   },
   "apps/gateway/package.blood": {
-    "mtime": 1798678914.973412,
-    "seen": 1798679064.9909198,
-    "ast_hash": "8cf491f57e2c51e6b00e1dc180445b8b",
-    "semantic_hash": "8cf491f57e2c51e6b00e1dc180445b8b"
+    "mtime": 1798681143.8039248,
+    "seen": 1798681386.473026,
+    "ast_hash": "42ea74c75c7e47b8e114d03fa5bb1ac4",
+    "semantic_hash": "42ea74c75c7e47b8e114d03fa5bb1ac4"
   },
   "apps/gateway/relay.blood": {
-    "mtime": 1798671984.4625158,
-    "seen": 1798672170.9318552,
-    "ast_hash": "6ddbcd695c14b5e596cac2e9e1fd3480",
-    "semantic_hash": "6ddbcd695c14b5e596cac2e9e1fd3480"
+    "mtime": 1798681922.239643,
+    "seen": 1798681964.020191,
+    "ast_hash": "e0f51e3c168d09acafe40d91df9e56b5",
+    "semantic_hash": "e0f51e3c168d09acafe40d91df9e56b5"
   },
   "apps/gateway/build.sh": {
-    "mtime": 1798678914.9756808,
-    "seen": 1798679064.990918,
-    "ast_hash": "647904785732fb369221f7b225a4ceee",
-    "semantic_hash": "647904785732fb369221f7b225a4ceee"
+    "mtime": 1798681166.8270664,
+    "seen": 1798681386.473023,
+    "ast_hash": "d76457450d91121dbb4da60a9bb66fd8",
+    "semantic_hash": "d76457450d91121dbb4da60a9bb66fd8"
   },
   "apps/gateway/frontend/BLOOD-LICENSE.txt": {
     "mtime": 1798673456.0852284,
@@ -3156,22 +3156,22 @@
     "semantic_hash": "4461df80dedee8798c5ff1c667915681"
   },
   "apps/gateway/frontend/bridge.js": {
-    "mtime": 1798673346.8345957,
-    "seen": 1798673551.9630919,
-    "ast_hash": "d193c8f11d0e80fb73ab2855d5991424",
-    "semantic_hash": "d193c8f11d0e80fb73ab2855d5991424"
+    "mtime": 1798681606.576267,
+    "seen": 1798681727.040853,
+    "ast_hash": "b3cf4a665d9638341897cf45de7f385e",
+    "semantic_hash": "b3cf4a665d9638341897cf45de7f385e"
   },
   "apps/gateway/frontend/dashboard.blood": {
-    "mtime": 1798673296.488436,
-    "seen": 1798673551.963094,
-    "ast_hash": "f76a62297d2ad973d90ef8d39344ced0",
-    "semantic_hash": "f76a62297d2ad973d90ef8d39344ced0"
+    "mtime": 1798681227.708088,
+    "seen": 1798681386.473024,
+    "ast_hash": "fada831fd8fcf466f5e3474400ddbdcc",
+    "semantic_hash": "fada831fd8fcf466f5e3474400ddbdcc"
   },
   "apps/gateway/frontend/dashboard_tests.blood": {
-    "mtime": 1798673420.1362298,
-    "seen": 1798673551.963094,
-    "ast_hash": "11377212c0a7f564e61f4973978fe4e5",
-    "semantic_hash": "11377212c0a7f564e61f4973978fe4e5"
+    "mtime": 1798681260.2166348,
+    "seen": 1798681386.473024,
+    "ast_hash": "c417091823c02a6dafc08eef3c89f52e",
+    "semantic_hash": "c417091823c02a6dafc08eef3c89f52e"
   },
   "apps/gateway/frontend/package.blood": {
     "mtime": 1798673187.9527714,
@@ -3180,10 +3180,10 @@
     "semantic_hash": "d1158da8bc24e340ddf5c3a2a4897204"
   },
   "apps/gateway/frontend/surface.blood": {
-    "mtime": 1798673301.364481,
-    "seen": 1798673551.963094,
-    "ast_hash": "8586e07d5cd86c6a13dbe9abae39e2ec",
-    "semantic_hash": "8586e07d5cd86c6a13dbe9abae39e2ec"
+    "mtime": 1798681238.9690037,
+    "seen": 1798681386.473024,
+    "ast_hash": "deb4b1ad7777bd6e7c5655f9da5e502e",
+    "semantic_hash": "deb4b1ad7777bd6e7c5655f9da5e502e"
   },
   "apps/gateway/native/assets.c": {
     "mtime": 1798673810.2378702,
@@ -3216,9 +3216,39 @@
     "semantic_hash": "981410c217822feb0a37f259cf149ef8"
   },
   "apps/gateway/native/install.sh": {
-    "mtime": 1798678957.4776433,
-    "seen": 1798679064.9909189,
-    "ast_hash": "ce379e16cfa8b7fb21eeecf04392c8c9",
-    "semantic_hash": "ce379e16cfa8b7fb21eeecf04392c8c9"
+    "mtime": 1798681531.2116551,
+    "seen": 1798681727.040854,
+    "ast_hash": "e0940aa3294031da6320a17540a72808",
+    "semantic_hash": "e0940aa3294031da6320a17540a72808"
+  },
+  "apps/gateway/auth.blood": {
+    "mtime": 1798681804.324109,
+    "seen": 1798681964.020189,
+    "ast_hash": "6aede38f6d2e0d4aa38f3cbabe2fb2c5",
+    "semantic_hash": "6aede38f6d2e0d4aa38f3cbabe2fb2c5"
+  },
+  "apps/gateway/login.html": {
+    "mtime": 1798681606.551643,
+    "seen": 1798681727.0408509,
+    "ast_hash": "a264b5592e8aa5bf1c3105322dec8189",
+    "semantic_hash": "a264b5592e8aa5bf1c3105322dec8189"
+  },
+  "apps/gateway/native/admin.c": {
+    "mtime": 1798681531.2058454,
+    "seen": 1798681727.0408509,
+    "ast_hash": "8f140e22e6f38ffb5fe6e8da4b151f4b",
+    "semantic_hash": "8f140e22e6f38ffb5fe6e8da4b151f4b"
+  },
+  "apps/gateway/users.blood": {
+    "mtime": 1798681804.324237,
+    "seen": 1798681964.020189,
+    "ast_hash": "a749d1c9a95ff5d3ea2f8a85f7008281",
+    "semantic_hash": "a749d1c9a95ff5d3ea2f8a85f7008281"
+  },
+  "apps/gateway/approvals.blood": {
+    "mtime": 1798681837.0725937,
+    "seen": 1798681964.020187,
+    "ast_hash": "4d06abe341952641adb6904ed4f4c744",
+    "semantic_hash": "4d06abe341952641adb6904ed4f4c744"
   }
 }

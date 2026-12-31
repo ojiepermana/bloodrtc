@@ -1,0 +1,129 @@
+namespace gateway
+
+@derive(std.Json)
+priv struct Access {
+    role: str
+    hosts: Vec<str>
+}
+
+// Never serialize this type to the browser. Only Access is public.
+@derive(std.Json)
+priv struct Account {
+    access: Access
+    secret: str
+}
+
+@derive(std.Json)
+priv struct Profile { email: str, role: str }
+
+@derive(std.Json)
+priv struct Directory { primary: str, accounts: Map<str, Access> }
+
+priv fn all_hosts() -> Access { Access { role: "admin", hosts: [] } }
+
+priv fn permits(access: Access, ip: str) -> bool {
+    if access.role == "admin" { return true }
+    if access.role != "staff" { return false }
+    for allowed_ip in access.hosts {
+        if ip == allowed_ip { return true }
+    }
+    false
+}
+
+priv fn visible_hosts(hosts: Map<str, str>, access: Access) -> Map<str, str> {
+    let result = Map.new<str, str>()
+    for ip in hosts.keys_view() {
+        if permits(access, ip) { result.insert(ip.clone(), hosts.get(ip) ?? "") }
+    }
+    result
+}
+
+priv fn load_users() -> Map<str, Account>
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    if !std.sys.Fs.exists("gateway-users.json")? { return Map.new<str, Account>() }
+    std.json.decode<Map<str, Account>>(std.sys.Fs.read_text("gateway-users.json")?)?
+}
+
+priv fn save_users(users: Map<str, Account>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.write_text("gateway-users.json.tmp", std.json.encode(users))?
+    std.sys.Fs.rename("gateway-users.json.tmp", "gateway-users.json")?
+}
+
+priv fn user_list(primary: str, users: Map<str, Account>) -> str {
+    let result = Map.new<str, Access>()
+    for email in users.keys_view() {
+        let .Ok(user) = try users.get(email) else { continue }
+        result.insert(email.clone(), user.access.clone())
+    }
+    result.insert(primary.clone(), all_hosts())
+    std.json.encode(Directory { primary: primary.clone(), accounts: move result })
+}
+
+priv fn assignments(role: str, selected: str, hosts: Map<str, str>) -> Option<Access> {
+    if role == "admin" { return .Some(all_hosts()) }
+    if role != "staff" { return .None }
+    let ips = Vec.new<str>()
+    if !selected.is_empty() {
+        for ip in selected.split(",") {
+            if !hosts.contains(ip) { return .None }
+            ips.push(ip.clone())
+        }
+    }
+    .Some(Access { role: "staff", hosts: move ips })
+}
+
+// Remove stale grants before an address can be reused for another device.
+priv fn forget_host(users: Map<str, Account>, ip: str) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let updated = Map.new<str, Account>()
+    let changed = false
+    for email in users.keys_view() {
+        let .Ok(user) = try users.get(email) else { continue }
+        let ips = Vec.new<str>()
+        for address in user.access.hosts {
+            if address == ip { changed = true } else { ips.push(address.clone()) }
+        }
+        updated.insert(email.clone(), Account { secret: user.secret.clone(),
+            access: Access { role: user.access.role.clone(), hosts: move ips } })
+    }
+    if changed { save_users(updated)? }
+}
+
+priv fn user_error(text: str) -> std.bytes.Bytes { response("400 Bad Request", text, "text/plain") }
+
+priv fn manage_users(body: str, actor: str, mut login: Login, mut users: Map<str, Account>,
+    hosts: Map<str, str>, session: std.sync.Mutex<Vec<Route>>) -> std.bytes.Bytes
+    needs { std.sys.Fs, Tls } fails { std.sys.IoError } {
+    let email = std.text.ascii_lower_str(field(body, "email"))
+    let action = field(body, "action")
+    if email == login.primary || email == actor { return denied() }
+    if Tls.email(email) != 1 { return user_error("Masukkan alamat email yang valid.") }
+    let exists = users.contains(email)
+    if action == "create" && exists { return user_error("Email sudah terdaftar.") }
+    if action != "create" && !exists { return user_error("Pengguna tidak ditemukan.") }
+    let reset = false
+    if action == "delete" {
+        let _ = users.remove(email)
+        reset = true
+    } else {
+        if action != "create" && action != "update" { return invalid() }
+        let .Some(access) = assignments(field(body, "role"), field(body, "hosts"), hosts)
+            else { return user_error("Periksa peran dan host yang dipilih.") }
+        let password = raw_field(body, "password")
+        let secret = if action == "update" && password.is_empty() {
+            let .Ok(prior) = try users.get(email) else { return invalid() }
+            prior.secret.clone()
+        } else {
+            let bytes = Vec.filled<u8>(48, 0)
+            if Tls.make_secret(password, mut bytes) != 1 {
+                return user_error("Gunakan minimal 15 karakter dan maksimal 255 byte untuk kata sandi.")
+            }
+            reset = true
+            std.enc.hex_str(bytes)
+        }
+        users.insert(email.clone(), Account { access, secret })
+    }
+    save_users(users)?
+    if reset { let _ = login.sessions.remove(email) }
+    session.with { mut routes => disconnect_user(mut routes, email) }
+    response("204 No Content", "", "text/plain")
+}

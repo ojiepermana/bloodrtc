@@ -1,4 +1,4 @@
-// The Blood server owns all sockets. OpenSSL borrows one accepted fd at a time.
+// Blood owns the sockets and keeps an SSL handle with each pending approval.
 #include <arpa/inet.h>
 #include <ifaddrs.h>
 #include <net/if.h>
@@ -13,7 +13,7 @@
 #include <sys/stat.h>
 
 static SSL_CTX *ctx;
-static SSL *client;
+
 
 uint32_t gateway_mask(uint32_t ip) {
     struct ifaddrs *list;
@@ -59,40 +59,45 @@ int32_t gateway_ready(int32_t fd, int32_t ms) {
     return poll(&p, 1, ms);
 }
 
-uint32_t gateway_accept(int32_t fd) {
-    struct sockaddr_in peer;
-    socklen_t size = sizeof peer;
+uint64_t gateway_accept(int32_t fd) {
     struct timeval timeout = {5, 0};
-    if (getpeername(fd, (struct sockaddr *)&peer, &size) ||
-        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout) ||
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout) ||
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout)) return 0;
     ERR_clear_error();
-    client = SSL_new(ctx);
+    SSL *client = SSL_new(ctx);
     if (!client || !SSL_set_fd(client, fd) || SSL_accept(client) != 1) {
         SSL_free(client);
-        client = NULL;
         return 0;
     }
+    return (uintptr_t)client;
+}
+
+uint32_t gateway_peer(int32_t fd) {
+    struct sockaddr_in peer;
+    socklen_t size = sizeof peer;
+    if (getpeername(fd, (struct sockaddr *)&peer, &size)) return 0;
     return ntohl(peer.sin_addr.s_addr);
 }
 
-int32_t gateway_read(unsigned char *data, size_t size) {
+int32_t gateway_read(uint64_t handle, unsigned char *data, size_t size) {
+    SSL *client = (SSL *)(uintptr_t)handle;
     return SSL_read(client, data, (int)size);
 }
 
 // No pipelining. A close during approval must also close the LAN request.
-int32_t gateway_disconnected(void) {
+int32_t gateway_disconnected(uint64_t handle) {
+    SSL *client = (SSL *)(uintptr_t)handle;
     unsigned char byte;
     return gateway_ready(SSL_get_fd(client), 0) > 0 && SSL_peek(client, &byte, 1) <= 0;
 }
 
-void gateway_write(const unsigned char *data, size_t size) {
+void gateway_write(uint64_t handle, const unsigned char *data, size_t size) {
+    SSL *client = (SSL *)(uintptr_t)handle;
     if (SSL_write_ex(client, data, size, &size)) SSL_shutdown(client);
 }
 
-void gateway_close(void) {
-    SSL_free(client);
-    client = NULL;
+void gateway_close(uint64_t handle) {
+    SSL_free((SSL *)(uintptr_t)handle);
 }
 
 int32_t gateway_equal(const unsigned char *a, size_t n, const unsigned char *b, size_t m) {
