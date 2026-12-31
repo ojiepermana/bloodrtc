@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+NSString *viewerCode(void);
 NSString *browserPeer(void);
 void tail_stop(void);
 NSString *tail_address(void);

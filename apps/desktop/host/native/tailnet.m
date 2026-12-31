@@ -1,4 +1,5 @@
 #import "tailnet.h"
+#import "viewer_trust.h"
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
@@ -16,6 +17,8 @@ static const unsigned char page[] = {
 // The UI loop owns discovery, one listener per shared address and one session.
 @interface ShareRoute : NSObject
 @property NSString *ip, *label, *origin, *ticket;
+@property NSString *challenge;
+@property double challengeExpiry;
 @property unsigned index;
 @property uint32_t mask;
 @property uint64_t key;
@@ -63,6 +66,7 @@ void tail_stop(void) {
     output = nil;
     clients = nil;
     routes = nil;
+    verifiedViewer = nil;
     selected = nil;
     requester = nil;
     directory = nil;
@@ -135,6 +139,8 @@ static NSDictionary *physicalPorts(void) {
     return ports;
 }
 
+static BOOL listenOnRoute(ShareRoute *route);
+
 static void discover(void) {
     refreshAt = now() + 2;
     NSDictionary *ports = physicalPorts();
@@ -166,7 +172,7 @@ static void discover(void) {
             route.label = tail ? @"Tailscale" : ports[name];
             route.origin = [NSString stringWithFormat:@"http://%@:7445", ip];
         }
-        [found addObject:route];
+        if (listenOnRoute(route)) [found addObject:route];
     }
     freeifaddrs(list);
     routes = [found sortedArrayUsingComparator:^NSComparisonResult(ShareRoute *a, ShareRoute *b) {
@@ -190,25 +196,29 @@ static BOOL configure(int fd) {
         && !setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
 }
 
-// Discovery does not expose a listener. Only a copy action enables an address.
+// Remote listens on each eligible interface. Only copying a browser link
+// issues a token for /offer. Native requests use a separate approval path.
+static BOOL listenOnRoute(ShareRoute *route) {
+    if (route.fd >= 0) return YES;
+    struct sockaddr_in local = {.sin_len=sizeof local, .sin_family=AF_INET, .sin_port=htons(7445)};
+    if (inet_pton(AF_INET,route.ip.UTF8String,&local.sin_addr) != 1) return NO;
+    unsigned index = route.index;
+    int fd = socket(AF_INET,SOCK_STREAM,0), yes = 1;
+    if (!configure(fd) || setsockopt(fd,IPPROTO_IP,IP_BOUND_IF,&index,sizeof index)
+        || setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof yes)
+        || bind(fd,(struct sockaddr *)&local,sizeof local) || listen(fd,8)) {
+        if (fd >= 0) close(fd);
+        return NO;
+    }
+    route.fd = fd;
+    return YES;
+}
+
 NSString *networkLink(uint64_t key) {
     if (!directory || selected) return nil;
     for (ShareRoute *route in routes) {
-        if (route.key != key) continue;
-        if (route.fd < 0) {
-            struct sockaddr_in local = {.sin_len=sizeof local, .sin_family=AF_INET, .sin_port=htons(7445)};
-            if (inet_pton(AF_INET,route.ip.UTF8String,&local.sin_addr) != 1) return nil;
-            unsigned index = route.index;
-            int fd = socket(AF_INET,SOCK_STREAM,0), yes = 1;
-            if (!configure(fd) || setsockopt(fd,IPPROTO_IP,IP_BOUND_IF,&index,sizeof index)
-                || setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof yes)
-                || bind(fd,(struct sockaddr *)&local,sizeof local) || listen(fd,8)) {
-                if (fd >= 0) close(fd);
-                return nil;
-            }
-            route.fd = fd;
-            route.ticket = NSUUID.UUID.UUIDString;
-        }
+        if (route.key != key || route.fd < 0) continue;
+        if (!route.ticket) route.ticket = NSUUID.UUID.UUIDString;
         return [NSString stringWithFormat:@"%@/#%@",route.origin,route.ticket];
     }
     return nil;
@@ -255,13 +265,29 @@ static BOOL parse(TailRequest *c) {
     NSString *origin = c.route.origin;
     NSString *ticket = c.route.ticket;
     if (![headers[@"host"] isEqual:[origin substringFromIndex:7]]) return NO;
+    // A route belongs to one offer only. Consuming any offer retires
+    // all challenges when the signaling directory is replaced.
+    if (!selected && [lines.firstObject isEqual:@"GET /viewer/challenge HTTP/1.1"] &&
+        [headers[@"x-bloodrtc-viewer"] isEqual:@"1"]) {
+        if (!c.route.challenge || now() >= c.route.challengeExpiry) {
+            c.route.challenge = NSUUID.UUID.UUIDString;
+            c.route.challengeExpiry = now() + 60;
+        }
+        respond(c, @"200 OK", @"text/plain", [c.route.challenge dataUsingEncoding:NSASCIIStringEncoding]);
+        return YES;
+    }
     if ([lines.firstObject isEqual:@"GET / HTTP/1.1"]) {
         respond(c, @"200 OK", @"text/html; charset=utf-8", [NSData dataWithBytes:page length:sizeof page]);
         return YES;
     }
-    if (![lines.firstObject isEqual:@"POST /offer HTTP/1.1"] || selected || !ticket ||
-        ![headers[@"origin"] isEqual:origin] || ![headers[@"content-type"] isEqual:@"application/sdp"] ||
-        ![headers[@"authorization"] isEqual:[@"Bearer " stringByAppendingString:ticket]]) {
+    BOOL browser = [lines.firstObject isEqual:@"POST /offer HTTP/1.1"] && ticket &&
+        [headers[@"authorization"] isEqual:[@"Bearer " stringByAppendingString:ticket]];
+    // This marker selects the native protocol. Only a signed offer can
+    // identify a returning viewer. Unsigned clients need local approval.
+    BOOL direct = [lines.firstObject isEqual:@"POST /viewer HTTP/1.1"] &&
+        [headers[@"x-bloodrtc-viewer"] isEqual:@"1"] && !headers[@"authorization"];
+    if (selected || (!browser && !direct) ||
+        ![headers[@"origin"] isEqual:origin] || ![headers[@"content-type"] isEqual:@"application/sdp"]) {
         respond(c, @"403 Forbidden", @"text/plain", nil);
         return YES;
     }
@@ -273,6 +299,9 @@ static BOOL parse(TailRequest *c) {
     if (c.input.length != offset + n || memcmp((const char *)c.input.bytes+offset,"v=0\r\n",5)) return NO;
     NSData *offer = [c.input subdataWithRange:NSMakeRange(offset,n)];
     if (![offer writeToURL:[directory URLByAppendingPathComponent:@"offer"] options:NSDataWritingAtomic error:nil]) return NO;
+    verifiedViewer = nil;
+    if (direct && now() < c.route.challengeExpiry)
+        verifiedViewer = verifyViewer(headers,origin,c.route.challenge,offer);
     selected = c.route;
     requester = c.peer;
     c.waiting = YES;

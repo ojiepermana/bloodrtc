@@ -42,6 +42,18 @@ h1 {color:white;font-size:24px;margin:0}
 video {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;touch-action:none;outline:none;background:#080a10}
 video.control:focus {cursor:none;box-shadow:inset 0 0 0 2px #5775ff}
 @media(max-width:600px){strong{display:none}header{gap:6px;padding:8px}button{padding:8px}}
+body.native {background:white;color:#1d1d1f;font-size:13px}
+.native header {background:#f5f7fa;padding:8px 14px;min-height:46px}
+.native button {font-size:13px;border-radius:7px;padding:7px 12px;background:#007aff}
+.native #stop {background:#b6302b}
+.native #settings,.native #full {background:#e4eaf3;color:#124e98}
+.native aside {background:white;border-color:#d9dfe8;box-shadow:0 8px 24px #0002}
+.native :is(output,[role=status],section,aside p) {color:#535c6b}
+.native h1 {font-size:20px;color:#1d1d1f}
+.native #scroll {background:#edf1f7}
+.native #scroll span {color:#343b48}
+.native #scroll input:checked+span {color:white;background:#007aff}
+.native input[type=range] {accent-color:#007aff}
 </style>
 <header><strong>BloodRTC</strong><span role="status">Remote desktop</span>
 <button id="listen" hidden>Play sound</button>
@@ -73,8 +85,10 @@ video.control:focus {cursor:none;box-shadow:inset 0 0 0 2px #5775ff}
 <video autoplay playsinline muted tabindex="0" aria-label="Mac display" hidden></video>
 </main>
 <script>
+const desktop = window.webkit?.messageHandlers?.bloodOffer
+const labelFor = (english,indonesian) => desktop ? indonesian : english
 const token = location.hash.slice(1)
-history.replaceState(null, '', '/')
+if (!desktop) history.replaceState(null, '', '/')
 const statusLine = document.querySelector('[role=status]')
 const video = document.querySelector('video')
 const connect = document.querySelector('#connect')
@@ -131,8 +145,8 @@ function receiveProfile(data) {
   }
   sound.volume = Number(controls[0].value)/100
   playSound()
-  document.querySelector('#audioState').textContent = hasSound ? 'System audio shared by Host' : 'System audio is off on this Mac.'
-  saved.textContent = mode ? 'Changes are saved on this Mac for future sessions.' : 'View only. Volume changes apply to this browser.'
+  document.querySelector('#audioState').textContent = hasSound ? labelFor('System audio shared by Host','Host membagikan audio sistem') : labelFor('System audio is off on this Mac.','Audio sistem dinonaktifkan di Host.')
+  saved.textContent = mode ? labelFor('Changes are saved on this Mac for future sessions.','Host menyimpan perubahan untuk sesi berikutnya.') : labelFor('View only. Volume changes apply to this browser.','Hanya lihat. Perubahan volume hanya berlaku di Viewer.')
   settings.hidden = false
 }
 for (const control of controls) control.oninput = () => {
@@ -147,7 +161,7 @@ for (const control of controls) control.onchange = () => {
   const field = Number(control.dataset.field)
   if (field === 1 && !mode) localVolume = control.value
   if (mode) {
-    saved.textContent = 'Saving on Host…'
+    saved.textContent = labelFor('Saving on Host…','Menyimpan di Host…')
     send([8,field,valueOfControl(control)])
   }
 }
@@ -156,6 +170,17 @@ let move, animation, lastClick
 function send(bytes) {
   if (input?.readyState === 'open') input.send(new Uint8Array(bytes))
 }
+// Only the host can enable resizing, after local virtual display approval.
+let resizeTimer, viewerSize
+const displayObserver = new ResizeObserver(() => {
+  clearTimeout(resizeTimer)
+  resizeTimer = setTimeout(() => {
+    const w = video.clientWidth, h = video.clientHeight
+    if (ended || !w || !h || viewerSize === w+'x'+h) return
+    viewerSize = w+'x'+h
+    send([9,w>>8,w,h>>8,h])
+  },400)
+})
 function release() {
   cancelAnimationFrame(animation)
   move = animation = lastClick = null
@@ -164,12 +189,15 @@ function release() {
 function finish(message) {
   if (ended) return
   ended = true
+  displayObserver.disconnect()
+  clearTimeout(resizeTimer)
   release()
   send([5])
   clearTimeout(timer)
   clearInterval(heartbeat)
   request.abort()
   pc?.close()
+  desktop?.postMessage(null).catch(() => {})
   sound.pause()
   sound.srcObject = null
   profile.hidden = settings.hidden = listen.hidden = true
@@ -177,20 +205,20 @@ function finish(message) {
   video.hidden = stopButton.hidden = full.hidden = connect.hidden = true
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
   document.querySelector('section').hidden = false
-  statusLine.textContent = 'Disconnected'
+  statusLine.textContent = labelFor('Disconnected','Terputus')
   document.querySelector('h1').textContent = message
-  document.querySelector('section p').textContent = 'Copy a new link from BloodRTC Host to reconnect.'
+  document.querySelector('section p').textContent = labelFor('Copy a new link from BloodRTC Host to reconnect.','Buka Koneksi Cepat untuk menyambung kembali dengan IP atau tautan baru.')
 }
 function ready() {
   if (ended || mode === undefined || !video.videoWidth) return
   clearTimeout(timer)
   document.querySelector('section').hidden = true
   video.hidden = false
-  video.play().catch(() => finish("Playback unavailable"))
+  video.play().catch(() => finish(labelFor('Playback unavailable','Video tidak dapat diputar')))
   full.hidden = !document.fullscreenEnabled
   video.classList.toggle('control', mode === 1)
   if (profile.hidden) video.focus()
-  statusLine.textContent = mode ? 'Control enabled · Click the screen to type' : 'View only'
+  statusLine.textContent = mode ? labelFor('Control enabled · Click the screen to type','Kontrol aktif · Klik layar untuk mengetik') : labelFor('View only','Hanya lihat')
 }
 function pointer(e, count = 0) {
   if (!profile.hidden || !mode || !video.videoWidth || !e.isPrimary || video.hidden) return
@@ -246,20 +274,20 @@ video.onkeydown = video.onkeyup = e => {
 }
 video.onblur = video.onpointercancel = window.onblur = release
 document.onvisibilitychange = () => { if (document.hidden) release() }
-window.onpagehide = stopButton.onclick = () => finish('Session ended')
+window.onpagehide = stopButton.onclick = () => finish(labelFor('Session ended','Sesi berakhir'))
 full.onclick = async () => {
   if (document.fullscreenElement) await document.exitFullscreen()
   else await document.documentElement.requestFullscreen()
   video.focus()
 }
-document.onfullscreenchange = () => { full.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen' }
-if (!token) finish('Link required')
+document.onfullscreenchange = () => { full.textContent = document.fullscreenElement ? labelFor('Exit full screen','Keluar dari layar penuh') : labelFor('Full screen','Layar penuh') }
+if (!desktop && !token) finish('Link required')
 connect.onclick = async () => {
   connect.hidden = true
   stopButton.hidden = false
-  document.querySelector('h1').textContent = 'Waiting for approval'
-  document.querySelector('section p').textContent = 'Approve the request in BloodRTC Host within 45 seconds.'
-  timer = setTimeout(() => finish('Request timed out'), 65000)
+  document.querySelector('h1').textContent = labelFor('Waiting for approval','Menunggu persetujuan')
+  document.querySelector('section p').textContent = labelFor('Approve the request in BloodRTC Host within 45 seconds.','Setujui permintaan di BloodRTC Host dalam 45 detik.')
+  timer = setTimeout(() => finish(labelFor('Request timed out','Waktu permintaan habis')), 65000)
   try {
     pc = new RTCPeerConnection({bundlePolicy:'max-bundle',iceServers:[]})
     pc.addTransceiver('video',{direction:'recvonly'})
@@ -269,7 +297,7 @@ connect.onclick = async () => {
     input.onopen = () => {
       lastReply = Date.now()
       heartbeat = setInterval(() => {
-        if (Date.now()-lastReply > 11000) finish('Connection lost')
+        if (Date.now()-lastReply > 11000) finish(labelFor('Connection lost','Koneksi terputus'))
         else send([0])
       },2000)
     }
@@ -278,8 +306,9 @@ connect.onclick = async () => {
       lastReply = Date.now()
       if (data[0] === 6) { mode = data[1]; ready() }
       if (data[0] === 7) receiveProfile(data)
+      if (data[0] === 9) displayObserver.observe(video)
     }
-    input.onclose = () => finish('Session ended')
+    input.onclose = () => finish(labelFor('Session ended','Sesi berakhir'))
     pc.ontrack = e => {
       const stream = new MediaStream([e.track])
       if (e.track.kind === 'audio') { sound.srcObject = stream; playSound() }
@@ -287,16 +316,39 @@ connect.onclick = async () => {
     }
     video.onloadedmetadata = ready
     pc.onconnectionstatechange = () => {
-      if (['failed','disconnected'].includes(pc.connectionState)) finish('Connection lost')
+      if (['failed','disconnected'].includes(pc.connectionState)) finish(labelFor('Connection lost','Koneksi terputus'))
     }
     await pc.setLocalDescription(await pc.createOffer())
-    const response = await fetch('/offer',{method:'POST',signal:request.signal,
-      headers:{Authorization:'Bearer '+token,'Content-Type':'application/sdp'},body:pc.localDescription.sdp})
-    if (!response.ok) throw Error()
-    await pc.setRemoteDescription({type:'answer',sdp:await response.text()})
-    document.querySelector('h1').textContent = 'Connecting…'
-    document.querySelector('section p').textContent = 'Waiting for the Mac display.'
-  } catch { finish('Request declined or unavailable') }
+    const answer = await exchange(pc.localDescription.sdp)
+    if (ended) return
+    await pc.setRemoteDescription({type:'answer',sdp:answer})
+    document.querySelector('h1').textContent = labelFor('Connecting…','Menghubungkan…')
+    document.querySelector('section p').textContent = labelFor('Waiting for the Mac display.','Menunggu tampilan Mac.')
+  } catch { finish(labelFor('Request declined or unavailable','Permintaan ditolak atau Host tidak tersedia')) }
+}
+async function exchange(sdp) {
+  if (desktop) return desktop.postMessage(sdp)
+  const response = await fetch('/offer',{method:'POST',signal:request.signal,
+    headers:{Authorization:'Bearer '+token,'Content-Type':'application/sdp'},body:sdp})
+  if (!response.ok) throw Error()
+  return response.text()
+}
+if (desktop) {
+  document.documentElement.lang = 'id'
+  document.body.classList.add('native')
+  statusLine.textContent = 'Meminta akses'
+  video.setAttribute('aria-label','Layar Mac')
+  listen.textContent = 'Putar audio'
+  settings.textContent = 'Pengaturan'
+  full.textContent = 'Layar penuh'
+  stopButton.textContent = 'Putuskan'
+  profile.querySelector('strong').textContent = 'Pengaturan streaming'
+  for (const [id,text] of [['playback','Pemutaran audio'],['fps','Laju bingkai'],['bitrate','Bitrate video']])
+    profile.querySelector('label[for='+id+']').firstChild.data = text+' '
+  document.querySelector('#direction').textContent = 'Arah gulir'
+  document.querySelectorAll('#scroll span').forEach((el,i) => el.textContent = i ? 'Terbalik' : 'Standar')
+  document.querySelector('#done').textContent = 'Selesai'
+  connect.click()
 }
 </script>
 </html>
