@@ -12,11 +12,32 @@ blood build rtchost.main -o ./rtchost
 
 Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk preferensi, direktori signaling privat dan daftar jaringan. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
 
-Tanpa argumen, Host membuka panel **Share This Mac**. Host dapat menunggu tanpa Viewer atau izin perekaman layar. Tombol merah atau **⌘W** menyembunyikan panel ke menu bar macOS. Host dan sesi yang sudah disetujui tetap berjalan. Klik ikon di menu bar untuk melihat status, memilih **Show Host**, mengaktifkan atau mematikan Remote, menyalin tautan per jaringan, atau keluar lewat **Quit BloodRTC Host**. Saat ada permintaan, gunakan **Review Request…** atau **Deny Request**. Saat berbagi layar, **Stop Sharing** mengakhiri sesi tanpa mematikan Remote. Klik ikon Dock untuk langsung membuka panel. Permintaan akses baru menampilkan panel untuk persetujuan. Gunakan **Remote Off** untuk memutus akses atau **⌘Q** untuk keluar dari Host. Setelah persetujuan lokal, [sesi browser](remote.blood) berjalan di proses Host. [ScreenCaptureKit](native/remote.m) menangkap seluruh layar utama termasuk kursor. VideoToolbox mengirim H.264 hingga 1920 × 1080 dan 120 fps dengan rasio layar dipertahankan. Monitor lain tidak digabung.
+Tanpa argumen, Host membuka panel **Share This Mac**. Host dapat menunggu tanpa Viewer atau izin perekaman layar. Tombol merah atau **⌘W** menyembunyikan panel ke menu bar macOS. Host dan sesi yang sudah disetujui tetap berjalan. Klik ikon di menu bar untuk melihat status, memilih **Show Host**, mengaktifkan atau mematikan Remote, menyalin tautan per jaringan, atau keluar lewat **Quit BloodRTC Host**. Saat ada permintaan, gunakan **Review Request…** atau **Deny Request**. Saat berbagi layar, **Stop Sharing** mengakhiri sesi tanpa mematikan Remote. Klik ikon Dock untuk langsung membuka panel. Permintaan akses baru menampilkan panel untuk persetujuan. Gunakan **Remote Off** untuk memutus akses atau **⌘Q** untuk keluar dari Host. Setelah persetujuan lokal, [sesi browser](remote.blood) berjalan di proses Host. [ScreenCaptureKit](native/remote.m) menangkap satu layar pilihan termasuk kursor. VideoToolbox mengirim H.264 hingga 3840 × 2160 (atau orientasi potret) dan hingga 120 fps dengan rasio layar dipertahankan. Monitor lain tidak digabung.
 
 Sakelar **Remote** di kanan atas mengatur akses melalui panel ini. Saat pertama dibuka, akses aktif. **Off** memutus sesi aktif, menghentikan penantian dan menonaktifkan salinan tautan. Host mengingat pilihan terakhir saat dibuka kembali. Aktifkan lagi untuk membuat direktori baru dan salin ulang tautan browser. Sakelar ini hanya mengatur sesi milik panel, termasuk koneksi lewat tautan yang disalin. Proses uji yang dijalankan terpisah dari panel tetap independen.
 
 Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `open ".blood/BloodRTC Host.app"`. Untuk pengujian Viewer lokal lewat terminal, lihat bagian [Jendela desktop](#jendela-desktop). Untuk membangun Host saja, gunakan perintah `blood build` di atas.
+
+## Virtual Retina dan mode headless
+
+Saat ada permintaan, klik **Main display · Switch to Virtual Retina** sebelum memilih **View only** atau **Allow control**. Klik lagi untuk kembali ke layar utama. Pilihan berlaku untuk satu sesi kecuali jika Anda menyimpan izin Virtual Retina. Pada mode utama, Host memakai piksel asli hingga batas 4K tanpa memperbesar sumber kecil atau mengubah resolusi monitor.
+
+**Virtual Retina** membuat layar tambahan 2× untuk sesi macOS yang sudah masuk, termasuk Mac tanpa monitor fisik. Setujui koneksi pertama dari konsol Mac sebelum menggunakannya tanpa monitor. Jika ada monitor, pindahkan jendela aplikasi ke layar **BloodRTC Retina**. Ini desktop tambahan dalam akun yang sama. Mouse dan keyboard tetap mengontrol Mac secara keseluruhan. Host melepas layar virtual saat sesi berakhir.
+
+Layar dimulai pada 1440 × 900 poin. Browser dan aplikasi Remote Desktop yang diperbarui mengirim ukuran area video setelah jendela stabil selama 400 ms, termasuk saat masuk atau keluar dari layar penuh. Host menyesuaikan paling sering sekali per detik. Area 1280 × 720 menghasilkan video 2560 × 1440. Batas bawah 640 × 480 poin dan batas atas 4K dapat menyisakan tepi kosong. Layar virtual berjalan pada 60 Hz. Profil lama mempertahankan bitrate tersimpan. Untuk teks tajam, coba 20–30 Mbps jika jaringan mencukupi.
+
+Fitur ini memakai API privat CoreGraphics dan bisa gagal pada versi macOS tertentu. Jika layar virtual tidak tersedia, Host mengakhiri sesi tanpa membagikan monitor utama. Untuk menguji perubahan ukuran dengan gambar sintetis, jalankan `node tests/e2e/tailnet.mjs --lan --retina` di Mac dengan LAN aktif. Uji memakai port 17445.
+
+## Akses otomatis untuk Viewer tepercaya
+
+1. Jalankan Host dan aktifkan **Remote**. Dari aplikasi Remote Desktop macOS versi terbaru, hubungkan lewat IP LAN atau Tailscale. Buka panel kiri untuk melihat **Kode Viewer**.
+2. Di Host, pilih **Switch to Virtual Retina**. Cocokkan seluruh 16 karakter kode dengan kode yang ditampilkan di Viewer. Hanya jika sama, klik **Trust … for auto-connect** sampai tanda centang muncul. Tanpa centang, izin hanya untuk satu sesi.
+3. Pilih **View only** atau **Allow control**. Host menyimpan izin setelah kanal WebRTC tersambung. Kontrol mengizinkan penggunaan mouse dan keyboard di seluruh Mac. Audio otomatis hanya tersedia jika ikut disetujui pada sesi pertama dan **System audio** masih aktif.
+4. Untuk sesi berikutnya, hubungkan lagi melalui IP. Host langsung membuka Virtual Retina dengan izin tersimpan tanpa menunggu klik. Host harus berjalan, Remote aktif, pengguna sudah masuk, sesi konsol tidak terkunci, izin macOS tersedia, dan tidak ada sesi lain.
+
+**Stop sharing** hanya mengakhiri sesi. **Remote Off** menghentikan akses sampai diaktifkan kembali. Untuk mencabut izin permanen, pilih **Forget all trusted Viewers** atau **Disconnect and forget all trusted Viewers** ketika sesi berlangsung. Jika ada pesan kesalahan, matikan Remote untuk menampilkan tombol tersebut. Untuk mengganti izin, cabut lalu pasangkan ulang.
+
+Viewer menyimpan kunci privat P-256 di Keychain. Host menyimpan kunci publik lengkap dan izin di preferensi lokal. Setiap sambungan IP memerlukan tanda tangan baru atas alamat tujuan, tantangan Host dan penawaran SDP. Koneksi browser, tautan sekali pakai dan Viewer tanpa identitas yang cocok selalu memerlukan persetujuan. Signaling masih memakai HTTP tanpa TLS. Gunakan Tailscale atau LAN yang Anda percaya.
 
 ## Stream Settings
 
@@ -27,19 +48,25 @@ Kartu **Stream Settings** selalu terlihat di halaman utama Host, tepat di bawah 
 | System audio | Off / On, hanya dari Host sebelum sesi | Off |
 | Volume viewer | Slider 0–100%, langkah 1% | 75% |
 | Frame rate | Slider 30–120 fps, langkah 1 fps | 30 fps |
-| Video | Target 5, 10, 20, 30, 50 atau 100 Mbps | 5 Mbps |
+| Video | Target 5, 10, 20, 30, 50 atau 100 Mbps | 20 Mbps |
 | Scrolling | Standard atau Reverse | Standard |
 
 **System audio** membagikan suara aplikasi Mac melalui Opus mono 48 kHz. Mikrofon tidak digunakan. Periksa pilihan ini sebelum menyetujui koneksi. Untuk menghentikan transmisi suara, hentikan sesi dan matikan **System audio** sebelum menyambung lagi. Sakelar **Audio playback** hanya mengatur pemutaran di browser. Volume sistem Mac tidak berubah. Jika browser memblokir pemutaran, klik **Play sound**.
 
 FPS adalah batas maksimum dan bitrate adalah target. Hasil aktual mengikuti laju penyegaran layar, perubahan gambar, kinerja encoder, dan kapasitas jaringan. Di browser, lepaskan slider untuk menyimpan nilainya di Host.
 
-Dalam mode **View only**, perubahan volume bersifat lokal dan tidak tersimpan di Host. Opsi lain hanya bisa dibaca. Pengaturan ini berlaku untuk viewer browser. Viewer native untuk uji jendela tetap terpisah.
+Dalam mode **View only**, perubahan volume bersifat lokal dan tidak tersimpan di Host. Opsi lain hanya bisa dibaca. Pengaturan ini juga berlaku untuk aplikasi [Remote Desktop](../viewer/README.md). Di **Koneksi Cepat**, masukkan IP Host atau tautan sekali pakai. Demo loopback tetap terpisah.
+
+## Koneksi langsung dari Viewer
+
+Saat **Remote** aktif, Host otomatis membuka TCP 7445 pada setiap alamat LAN dan Tailscale yang memenuhi syarat. Panel hanya menampilkan alamat yang berhasil dibuka. Di [Remote Desktop](../viewer/README.md), masukkan IPv4 dari **Viewer IPs and browser links**. Tidak perlu menyalin tautan. Jika alamat tidak muncul, periksa antarmuka dan pastikan port 7445 tersedia.
+
+Perangkat di subnet LAN yang sama atau di tailnet yang bisa menjangkau Host dapat meminta akses. Periksa IP peminta dan setujui hanya permintaan yang Anda kenali. Permintaan tanpa izin tersimpan menunggu **Allow control** atau **View only** selama 45 detik. **Deny** menolak permintaan dan **Remote Off** menutup semua listener serta memutus sesi. Permintaan pertama lewat IP atau tautan membatalkan tautan yang sudah disalin.
 
 ## Browser melalui Wi-Fi, Ethernet atau Tailscale
 
-1. Aktifkan **Remote**. Daftar **Browser links** menampilkan alamat IPv4 privat Wi-Fi dan Ethernet yang aktif, lalu Tailscale bila tersedia. Gulir daftar bila perlu.
-2. Klik ikon salin di kanan alamat tujuan. Tanda centang muncul pada baris yang disalin. Host membuka TCP 7445 hanya pada alamat yang dipilih. Salin beberapa baris untuk menyediakan beberapa pilihan koneksi. Setiap alamat memiliki token sendiri.
+1. Aktifkan **Remote**. Daftar **Viewer IPs and browser links** menampilkan alamat IPv4 privat Wi-Fi dan Ethernet yang aktif, lalu Tailscale bila tersedia. Gulir daftar bila perlu.
+2. Klik ikon salin di kanan alamat tujuan. Tanda centang muncul pada baris yang disalin. Menyalin tautan membuat token untuk browser pada alamat yang dipilih. Setiap alamat memiliki token sendiri.
 3. Buka URL lengkap di Chrome atau Chromium pada perangkat tepercaya. Klik **Request access**. Permintaan pertama membatalkan semua tautan untuk sesi itu.
 4. Periksa IP peminta di Mac dalam 45 detik. Pilih **Allow control** untuk berbagi layar, mouse dan keyboard, **View only** untuk layar saja atau **Deny** untuk menolak.
 5. Saat diminta macOS, buka **System Settings → Privacy & Security**. Aktifkan **Screen & System Audio Recording** untuk BloodRTC Host dan **Accessibility** bila ingin memberi kontrol. Tanpa izin perekaman, sesi dibatalkan. Tanpa izin kontrol, sesi hanya menampilkan layar. Bila macOS meminta, buka ulang Host dan salin tautan baru.

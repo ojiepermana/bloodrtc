@@ -64,7 +64,7 @@ test "Only a pending request can be approved and Off always wins" {
 
 test "Viewer profile edits respect session permissions and preserve other fields" {
     let p = Profile {}
-    assert p.sound == 0 && p.volume == 75 && p.fps == 30 && p.mbps == 5
+    assert p.sound == 0 && p.volume == 75 && p.fps == 30 && p.mbps == 20
     assert !viewer_change(mut p, [8u8,0,1], 1)
     assert !viewer_change(mut p, [8u8,1,0], 0)
     assert !viewer_change(mut p, [8u8,2,29], 1)
@@ -119,4 +119,48 @@ test "Sliders accept exact bitrate stops and the full volume and frame ranges" {
     panel.on(Action.Set(1, 50), mut cmds)
     panel.on(Action.Set(1, 77), mut cmds)
     assert panel.action == .Set(1, 77)
+}
+
+test "Virtual display requires a pending request and cannot switch while sharing" {
+    let cmds = ui.Cmds.new<Action>()
+    let p = Panel { phase: .Ready }
+    p.on(Action.SwitchDisplay, mut cmds)
+    assert !p.virtual_display
+    p.phase = .Pending
+    p.on(Action.SwitchDisplay, mut cmds)
+    assert p.virtual_display
+    p.phase = .Sharing
+    p.on(Action.SwitchDisplay, mut cmds)
+    assert p.virtual_display
+}
+
+test "Remembering a Viewer needs a verified identity and Virtual Retina" {
+    let cmds = ui.Cmds.new<Action>()
+    let p = Panel { phase: .Pending }
+    p.on(Action.SwitchDisplay, mut cmds)
+    p.on(Action.Remember, mut cmds)
+    assert !p.remember
+    p.viewer_code = "ABCD"
+    p.on(Action.Remember, mut cmds)
+    assert p.remember
+    p.on(Action.SwitchDisplay, mut cmds)
+    assert !p.remember && !p.virtual_display
+    p.on(Action.Remember, mut cmds)
+    assert !p.remember
+}
+
+test "Trusted reconnect restores only the approved virtual display permissions" {
+    let p = Panel { phase: .Ready }
+    assert !resume_viewer(mut p, 3)
+    p.viewer_code = "ABCD"
+    for bits in [0u8,2,4,6,8,255] { assert !resume_viewer(mut p, bits) }
+    for bits in [1u8,3,5,7] {
+        p.phase = .Ready
+        assert resume_viewer(mut p, bits)
+        assert p.phase == .Sharing && p.virtual_display && p.grant == bits
+        assert (p.control == 1) == (bits == 3 || bits == 7)
+        assert !resume_viewer(mut p, 7)
+    }
+    p.phase = .Off
+    assert !resume_viewer(mut p, 1)
 }

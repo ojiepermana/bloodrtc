@@ -74,6 +74,10 @@ impl ui.App<Action> for Panel {
     fn on(mut p: Panel, msg: Action, mut _cmds: ui.Cmds<Action>) {
         if msg is .Toggle { p.action = msg; return }
         if p.action is .Toggle { return }
+        if msg is .Forget && p.trusted_count > 0 && p.phase != .Pending {
+            p.action = msg
+            return
+        }
         if p.phase is .Sharing && msg is .Stop { p.action = msg; return }
         if p.phase is .Pending && msg is .Deny { p.action = msg; return }
         // Keep the last drag position in an input batch without masking session actions.
@@ -83,6 +87,15 @@ impl ui.App<Action> for Panel {
             return
         }
         if p.phase is .Ready && msg is .CopyLink(_) { p.action = msg }
+        if p.phase is .Pending && msg is .SwitchDisplay {
+            p.remember = false
+            p.virtual_display = !p.virtual_display
+            return
+        }
+        if p.phase is .Pending && msg is .Remember && p.virtual_display && !p.viewer_code.is_empty() {
+            p.remember = !p.remember
+            return
+        }
         if p.phase is .Pending && (msg is .Allow || msg is .Observe) { p.action = msg }
     }
 
@@ -127,30 +140,34 @@ impl ui.App<Action> for Panel {
             if p.phase is .Pending || p.phase is .Sharing {
                 let primary = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0xffffff).with_bg(ink(0x435fe5)).with_radius(9.0))
                 let danger = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0xb04040).with_bg(ink(0xffeded)).with_radius(9.0))
-                v.col("session", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.all(18.0), gap: 10.0 }, |mut v| {
-                    v.label_styled("Browser at ${p.peer}", local)
+                v.col("session", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.xy(18.0, 10.0), gap: 6.0 }, |mut v| {
+                    v.label_styled(if p.grant > 0 { "Trusted Viewer · ${p.peer}" } else { "Viewer at ${p.peer}" }, local)
                     if p.phase is .Pending {
-                        v.label_styled(if p.profile.sound == 1 { "Share your main display and system audio?" }
-                            else { "Share your entire main display with this device?" }, detail)
-                        v.label_styled("Allow control lets this device use your mouse and keyboard.", note)
+                        v.button_box("display", if p.virtual_display { "Virtual Retina · Fit to viewer ⇄" }
+                            else { "Main display · Switch to Virtual Retina" }, .Fill, .Fixed { pt: 30.0 }, primary, .SwitchDisplay)
+                        v.label_styled(if p.profile.sound == 1 { "Share this display and system audio?" }
+                            else { "Share this display without audio?" }, detail)
+                        v.label_styled(if p.remember { "Future sessions will use the permission you choose below." }
+                            else { "Allow control lets this device use your mouse and keyboard." }, note)
                         v.row("actions", ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0 }, |mut v| {
                             v.button_box("deny", "Deny", .Fixed { pt: 72.0 }, .Fill, danger, .Deny)
                             v.button_box("observe", "View only", .Fixed { pt: 106.0 }, .Fill, local, .Observe)
                             v.button_box("allow", "Allow control", .Fill, .Fill, primary, .Allow)
                         })
                     } else {
-                        v.label_styled(if p.audio_active { "Sharing main display and system audio" }
-                            else { "Sharing your entire main display" }, detail)
+                        let screen = if p.virtual_display { "Virtual Retina" } else { "main display" }
+                        v.label_styled(if p.audio_active { "Sharing $screen and system audio" }
+                            else { "Sharing $screen" }, detail)
                         v.label_styled(if p.control == 1 { "Mouse and keyboard control enabled" } else { "View only" }, note)
                         v.button_box("stop", "Stop sharing", .Fill, .Fixed { pt: 36.0 }, danger, .Stop)
                     }
                 })
             } else {
                 v.col("networks", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
-                    v.label_styled("Browser links", local)
+                    v.label_styled("Viewer IPs and browser links", local)
                     gap(mut v, "heading-gap", 6.0)
                     if p.networks.is_empty() {
-                        v.label_styled(if enabled { "No active network interfaces" } else { "Remote is off" }, detail)
+                        v.label_styled(if enabled { "No address available on port 7445" } else { "Remote is off" }, detail)
                     } else {
                         v.scroll("interfaces", ui.Box { h: .Fill }, |mut v| {
                             for network in p.networks {
@@ -190,11 +207,22 @@ impl ui.App<Action> for Panel {
                 })
             })
             v.row("footer", ui.Box { w: .Hug, h: .Fixed { pt: 48.0 }, align: .Center, gap: 6.0 }, |mut v| {
-                v.icon_styled("shield", "lock.shield", ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, note)
-                v.label_styled(if !p.error.is_empty() { p.error }
-                    else if p.phase is .Pending { "Only approve a device you trust. Expires in 45 seconds." }
-                    else if p.phase is .Sharing { "Turn Remote off at any time to disconnect." }
-                    else { "Each connection requires approval on this Mac." }, note)
+                if p.phase is .Pending && p.virtual_display && !p.viewer_code.is_empty() {
+                    let code = p.viewer_code
+                    let trust = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x2344b5).with_bg(ink(0xe2e8ff)).with_radius(8.0))
+                    v.button_box("remember", if p.remember { "✓ Auto-connect enabled · $code" }
+                        else { "Trust $code for auto-connect" }, .Fixed { pt: 374.0 }, .Fixed { pt: 32.0 }, trust, .Remember)
+                } else if p.trusted_count > 0 && p.phase != .Pending && (p.error.is_empty() || p.phase is .Off) {
+                    let revoke = v.style(type_style(12.0, ui.FACE_SEMIBOLD, 0xb04040).with_bg(ink(0xffeded)).with_radius(8.0))
+                    v.button_box("forget", if p.phase is .Sharing { "Disconnect and forget all trusted Viewers" }
+                        else { "Forget all trusted Viewers (${p.trusted_count})" }, .Fixed { pt: 330.0 }, .Fixed { pt: 30.0 }, revoke, .Forget)
+                } else {
+                    v.icon_styled("shield", "lock.shield", ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, note)
+                    v.label_styled(if !p.error.is_empty() { p.error }
+                        else if p.phase is .Pending { "Only approve a device you trust. Expires in 45 seconds." }
+                        else if p.phase is .Sharing { "Turn Remote off at any time to disconnect." }
+                        else { "New Viewers require approval on this Mac." }, note)
+                }
             })
         })
     }

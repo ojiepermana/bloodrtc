@@ -1,5 +1,34 @@
 # Viewer macOS
 
+## Remote Desktop untuk BloodRTC
+
+Di macOS 14 atau lebih baru pada Apple silicon, pasang Command Line Tools dengan Swift 5.9 atau lebih baru. Dari akar repo jalankan:
+
+```sh
+./scripts/build-viewer-macos.sh
+open ".blood/Remote Desktop.app"
+```
+
+1. Di [BloodRTC Host](../host/README.md), aktifkan **Remote**. Lihat IPv4 Wi-Fi atau Ethernet pada subnet yang sama, atau IPv4 Tailscale di tailnet yang sama. Gunakan jaringan tepercaya karena signaling memakai HTTP tanpa TLS.
+2. Di **Koneksi Cepat**, ketik IP Host (misalnya `192.168.1.10` atau `100.64.0.5`), lalu klik **Hubungkan**. Izinkan akses jaringan lokal bila diminta. Port `:7445` boleh disertakan. Koneksi langsung memerlukan Host versi ini. Tautan lengkap sekali pakai dari Host lama tetap didukung.
+3. Di Host, periksa IP peminta dan pilih **Allow control** atau **View only** dalam 45 detik. Host memerlukan izin perekaman layar dan izin Accessibility untuk kontrol.
+4. Klik layar untuk mengetik. Buka **Pengaturan** untuk mengubah FPS, bitrate, arah gulir dan volume. Host menyimpan perubahan dalam mode kontrol. Dalam mode lihat saja, volume hanya berlaku lokal. Aktifkan **System audio** di Host sebelum sesi bila perlu.
+5. Gunakan panel kiri untuk berpindah sesi atau **Putuskan** untuk berhenti. Setiap Host melayani satu sesi. Untuk menyambung kembali, masukkan IP yang sama. Untuk Virtual Retina, Anda dapat [menyimpan izin di Host](../host/README.md#akses-otomatis-untuk-viewer-tepercaya). Cocokkan **Kode Viewer** di panel kiri dengan kode pada tombol **Trust** di Host sebelum memberi izin. Koneksi berikutnya lewat IP memakai izin tersimpan. Jika Keychain tidak tersedia atau kunci berubah, persetujuan lokal diperlukan lagi.
+
+Aplikasi SwiftUI memuat [halaman sesi](../host/native/viewer.html) yang dibundel ke WebKit. Swift mengirim SDP ke TCP 7445. LAN memakai UDP langsung. Untuk alamat Tailscale, [TailRoute](mac/TailRoute.swift) meneruskan datagram WebRTC lewat soket loopback ke IP Host dan port UDP yang diumumkan Host agar macOS memilih rute VPN. Rentang 100.64.0.0/10 juga dipakai jaringan lain. Pastikan kedua Mac terhubung ke Tailscale.
+
+Uji integrasi dengan Node.js, dependensi Host dan sesi grafis aktif memakai Host sintetis dan pencatat input pada Mac yang sama. Jalankan bergantian dengan port 7445 kosong.
+
+```sh
+node tests/e2e/tailnet.mjs --viewer --lan
+node tests/e2e/tailnet.mjs --viewer
+node tests/e2e/tailnet.mjs --viewer --link --lan
+# Uji akses otomatis dengan kunci sementara dan layar sintetis di port 17445
+node tests/e2e/tailnet.mjs --viewer --lan --trust
+```
+
+## Demo loopback Blood
+
 Viewer Blood mengirim satu pilihan melalui kanal `input` yang andal dan berurutan. Contoh ini memakai IPv4 loopback pada satu Mac. Nomor pilihan harus 1 sampai 255. Versi aplikasi v1 memakai tiga byte `[1, 1, n]` untuk pilihan dan `[1, 2, n]` untuk konfirmasi. Viewer hanya menerima konfirmasi dengan nomor yang dikirim.
 
 Viewer menunggu kanal terbuka dan gambar awal yang cocok sebelum mengirim pilihan. Setelah setiap poll, Viewer mengambil frame H.264 lewat `take_receiver_frame` dan memeriksa byte Annex B, waktu RTP serta penanda keyframe. Acuan awal berisi SPS, PPS dan IDR merah. Gambar P biru mengikuti pilihan ganjil dan P hijau mengikuti pilihan genap. Konfirmasi dan gambar P boleh tiba dalam urutan mana pun. Viewer melaporkan sukses setelah keduanya cocok. Pemeriksaan berlangsung pada data terenkode tanpa dekode atau tampilan.

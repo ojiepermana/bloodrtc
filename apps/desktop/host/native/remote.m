@@ -3,6 +3,7 @@
 #import <VideoToolbox/VideoToolbox.h>
 #import "remote_input.h"
 #import "sound.h"
+#import "virtual_display.h"
 #include <arpa/inet.h>
 
 // The UI thread takes the newest complete display frame. Only one encoded
@@ -10,6 +11,11 @@
 @interface DisplaySession : NSObject <SCStreamOutput, SCStreamDelegate> {
 @public
     SCStream *stream;
+    SCStreamConfiguration *config;
+    RTCVirtualDisplay *virtualDisplay;
+    CGSize requested;
+    uint64_t resizeAfter;
+    BOOL starting, resizing, started, controlEnabled;
     VTCompressionSessionRef encoder;
     CVPixelBufferRef pixels;
     NSData *packet;
@@ -80,8 +86,8 @@ static NSData *picture(CMSampleBufferRef sample, BOOL *sync) {
     if (state.integerValue == SCFrameStatusStopped) { [self stop:nil]; return; }
     if (state.integerValue != SCFrameStatusComplete) return;
     CVPixelBufferRef buffer = CMSampleBufferGetImageBuffer(sample);
-    if (!buffer || CVPixelBufferGetWidth(buffer)!=width || CVPixelBufferGetHeight(buffer)!=height) return;
     @synchronized(self) {
+        if (!buffer || CVPixelBufferGetWidth(buffer)!=width || CVPixelBufferGetHeight(buffer)!=height) return;
         if (stopped) return;
         if (pixels) CVPixelBufferRelease(pixels);
         pixels = CVPixelBufferRetain(buffer);
@@ -95,7 +101,17 @@ static NSData *picture(CMSampleBufferRef sample, BOOL *sync) {
         for (SCDisplay *d in content.displays) if (d.displayID == self->display) source = d;
         @synchronized(self) {
             if (self->stopped) return;
-            if (!source || error) { self->stopped = YES; return; }
+            if (!source || error) {
+                // WindowServer can publish bounds before ScreenCaptureKit
+                // sees a newly attached display. The session deadline bounds retries.
+                if (self->virtualDisplay && !error) {
+                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),
+                        dispatch_get_main_queue(), ^{
+                            @synchronized(self) { if (!self->stopped) [self start]; }
+                        });
+                } else self->stopped = YES;
+                return;
+            }
             SCContentFilter *filter = [[SCContentFilter alloc] initWithDisplay:source excludingWindows:@[]];
             SCStreamConfiguration *cfg = [SCStreamConfiguration new];
             cfg.width = self->width;
@@ -112,6 +128,7 @@ static NSData *picture(CMSampleBufferRef sample, BOOL *sync) {
             cfg.showsCursor = YES;
             cfg.queueDepth = 5;
             cfg.pixelFormat = kCVPixelFormatType_32BGRA;
+            self->config = cfg;
             self->stream = [[SCStream alloc] initWithFilter:filter configuration:cfg delegate:self];
             if (![self->stream addStreamOutput:self type:SCStreamOutputTypeScreen
                 sampleHandlerQueue:dispatch_queue_create("rtc.display",DISPATCH_QUEUE_SERIAL) error:NULL]) {
@@ -124,7 +141,10 @@ static NSData *picture(CMSampleBufferRef sample, BOOL *sync) {
                 return;
             }
             [self->stream startCaptureWithCompletionHandler:^(NSError *failure) {
-                if (failure) [self stop:nil];
+                @synchronized(self) {
+                    if (failure) self->stopped = YES;
+                    else self->started = YES;
+                }
             }];
         }
     }];
@@ -156,45 +176,71 @@ int32_t desktop_remote_access(uint8_t control) {
     return control && (CGPreflightPostEventAccess() || CGRequestPostEventAccess()) ? 2 : 1;
 }
 
-void *desktop_remote_open(uint8_t control, uint8_t audio) {
+static BOOL prepareEncoder(DisplaySession *d) {
+    if (VTCompressionSessionCreate(NULL,(int32_t)d->width,(int32_t)d->height,kCMVideoCodecType_H264,
+        NULL,NULL,NULL,NULL,NULL,&d->encoder)) return NO;
+    NSDictionary *settings = @{
+        (__bridge id)kVTCompressionPropertyKey_RealTime:@YES,
+        (__bridge id)kVTCompressionPropertyKey_AllowFrameReordering:@NO,
+        (__bridge id)kVTCompressionPropertyKey_ProfileLevel:(__bridge id)kVTProfileLevel_H264_Baseline_AutoLevel,
+        (__bridge id)kVTCompressionPropertyKey_AverageBitRate:@(d->mbps * 1000000),
+        (__bridge id)kVTCompressionPropertyKey_ExpectedFrameRate:@(d->fps),
+        (__bridge id)kVTCompressionPropertyKey_MaxKeyFrameInterval:@60
+    };
+    if (VTSessionSetProperties(d->encoder,(__bridge CFDictionaryRef)settings)) {
+        VTCompressionSessionInvalidate(d->encoder);
+        CFRelease(d->encoder);
+        return NO;
+    }
+    return YES;
+}
+
+void *desktop_remote_open(uint8_t control, uint8_t audio, uint8_t useVirtual) {
     @autoreleasepool {
         if (!CGPreflightScreenCaptureAccess() || (control && !CGPreflightPostEventAccess())) return NULL;
+        // An unattended reconnect must not start a new capture behind
+        // the lock screen or in an inactive user session.
+        NSDictionary *console = CFBridgingRelease(CGSessionCopyCurrentDictionary());
+        if (![console[(__bridge NSString *)kCGSessionOnConsoleKey] boolValue] ||
+            [console[@"CGSSessionScreenIsLocked"] boolValue]) return NULL;
         DisplaySession *d = [DisplaySession new];
         if (audio) {
             d->sound = [SystemSound new];
             if (!d->sound) return NULL;
         }
         d->fps = 30;
-        d->mbps = 5;
-        d->display = CGMainDisplayID();
-        d->bounds = CGDisplayBounds(d->display);
-        if (CGRectIsEmpty(d->bounds)) return NULL;
-        CGFloat ratio = MIN(1920.0/d->bounds.size.width,1080.0/d->bounds.size.height);
-        d->width = 2*lround(d->bounds.size.width*ratio/2);
-        d->height = 2*lround(d->bounds.size.height*ratio/2);
-        if (VTCompressionSessionCreate(NULL,(int32_t)d->width,(int32_t)d->height,kCMVideoCodecType_H264,
-            NULL,NULL,NULL,NULL,NULL,&d->encoder)) return NULL;
-        NSDictionary *settings = @{
-            (__bridge id)kVTCompressionPropertyKey_RealTime:@YES,
-            (__bridge id)kVTCompressionPropertyKey_AllowFrameReordering:@NO,
-            (__bridge id)kVTCompressionPropertyKey_ProfileLevel:(__bridge id)kVTProfileLevel_H264_Baseline_AutoLevel,
-            (__bridge id)kVTCompressionPropertyKey_AverageBitRate:@5000000,
-            (__bridge id)kVTCompressionPropertyKey_ExpectedFrameRate:@30,
-            (__bridge id)kVTCompressionPropertyKey_MaxKeyFrameInterval:@60
-        };
-        if (VTSessionSetProperties(d->encoder,(__bridge CFDictionaryRef)settings)) {
-            VTCompressionSessionInvalidate(d->encoder);
-            CFRelease(d->encoder);
-            return NULL;
+        d->mbps = 20;
+        d->controlEnabled = control;
+        if (useVirtual) {
+            d->virtualDisplay = createVirtualDisplay();
+            d->requested = CGSizeMake(1440,900);
+            if (!d->virtualDisplay || !applyRetinaSize(d->virtualDisplay,d->requested)) return NULL;
+            d->display = d->virtualDisplay.displayID;
+            if (!d->display) return NULL;
+            d->width = 2*d->requested.width;
+            d->height = 2*d->requested.height;
+        } else {
+            d->display = CGMainDisplayID();
+            CGDisplayModeRef mode = CGDisplayCopyDisplayMode(d->display);
+            if (!mode) return NULL;
+            double w = CGDisplayModeGetPixelWidth(mode), h = CGDisplayModeGetPixelHeight(mode);
+            CGDisplayModeRelease(mode);
+            if (!w || !h) return NULL;
+            double ratio = MIN(1.0,MIN(3840.0/MAX(w,h),2160.0/MIN(w,h)));
+            d->width = 2*lround(w*ratio/2);
+            d->height = 2*lround(h*ratio/2);
         }
-        if (control) d->input = [[RemoteInput alloc] initWithBounds:d->bounds];
+        d->bounds = CGDisplayBounds(d->display);
+        if (!useVirtual && CGRectIsEmpty(d->bounds)) return NULL;
+        if (!prepareEncoder(d)) return NULL;
+        if (control && !useVirtual) d->input = [[RemoteInput alloc] initWithBounds:d->bounds];
         d->force = YES;
         NSNotificationCenter *nc = NSWorkspace.sharedWorkspace.notificationCenter;
         for (NSString *name in @[NSWorkspaceSessionDidResignActiveNotification,NSWorkspaceScreensDidSleepNotification,NSWorkspaceWillSleepNotification])
             [nc addObserver:d selector:@selector(stop:) name:name object:nil];
         [NSDistributedNotificationCenter.defaultCenter addObserver:d selector:@selector(stop:)
             name:@"com.apple.screenIsLocked" object:nil];
-        [d start];
+        if (!useVirtual) [d start];
         return (__bridge_retained void *)d;
     }
 }
@@ -223,6 +269,42 @@ int32_t desktop_remote_audio(void *ptr, uint8_t *bytes, size_t capacity) {
     }
 }
 
+void desktop_remote_size(void *ptr, uint32_t width, uint32_t height) {
+    DisplaySession *d = (__bridge DisplaySession *)ptr;
+    CGSize size = viewerPoints(width,height);
+    if (d->virtualDisplay && !CGSizeEqualToSize(size,CGSizeZero)) d->requested = size;
+}
+
+// Run on the panel thread between frames. No encoder callback may be
+// outstanding when changing dimensions. Keep the same display and audio.
+static BOOL resizeDisplay(DisplaySession *d, uint64_t now) {
+    CGSize size = d->requested;
+    if (!applyRetinaSize(d->virtualDisplay,size)) return NO;
+    [d->input releaseAll];
+    d->input = nil;
+    d->resizing = YES;
+    d->resizeAfter = now + 1000;
+    d->packet = nil;
+    if (d->pixels) CVPixelBufferRelease(d->pixels);
+    d->pixels = NULL;
+    VTCompressionSessionInvalidate(d->encoder);
+    CFRelease(d->encoder);
+    d->encoder = NULL;
+    d->width = 2*size.width;
+    d->height = 2*size.height;
+    if (!prepareEncoder(d)) { d->encoder = NULL; return NO; }
+    d->config.width = d->width;
+    d->config.height = d->height;
+    [d->stream updateConfiguration:d->config completionHandler:^(NSError *error) {
+        @synchronized(d) {
+            if (error) d->stopped = YES;
+            d->resizing = NO;
+            d->force = YES;
+        }
+    }];
+    return YES;
+}
+
 int32_t desktop_remote_read(void *ptr, uint8_t *dst, size_t capacity, uint8_t refresh) {
     @autoreleasepool {
         DisplaySession *d = (__bridge DisplaySession *)ptr;
@@ -231,7 +313,23 @@ int32_t desktop_remote_read(void *ptr, uint8_t *dst, size_t capacity, uint8_t re
         CVPixelBufferRef buffer = NULL;
         BOOL idr = NO;
         @synchronized(d) {
-            if (d->stopped || CGMainDisplayID()!=d->display || !CGRectEqualToRect(d->bounds,CGDisplayBounds(d->display))) return -1;
+            if (d->stopped) return -1;
+            CGRect current = CGDisplayBounds(d->display);
+            if (d->virtualDisplay) {
+                if (CGDisplayIsInMirrorSet(d->display)) return -1;
+                if (d->resizing) return 0;
+                CGSize points = CGSizeMake(d->width/2,d->height/2);
+                if (!CGSizeEqualToSize(current.size,points)) return 0;
+                if (!d->starting) { d->starting = YES; [d start]; return 0; }
+                if (!d->started) return 0;
+                if (!d->busy && now >= d->resizeAfter && !CGSizeEqualToSize(points,d->requested))
+                    return resizeDisplay(d,now) ? 0 : -1;
+                if (d->controlEnabled && (!d->input || !CGRectEqualToRect(current,d->bounds))) {
+                    [d->input releaseAll];
+                    d->bounds = current;
+                    d->input = [[RemoteInput alloc] initWithBounds:current];
+                }
+            } else if (CGMainDisplayID()!=d->display || !CGRectEqualToRect(d->bounds,current)) return -1;
             if (refresh) d->force = YES;
             if (d->packet) {
                 int32_t n = (int32_t)d->packet.length;
@@ -263,6 +361,7 @@ uint8_t desktop_remote_event(void *ptr, const uint8_t *bytes, size_t count) {
     @autoreleasepool {
         DisplaySession *d = (__bridge DisplaySession *)ptr;
         @synchronized(d) {
+            if (d->virtualDisplay && d->controlEnabled && !d->input) return !d->stopped;
             return !d->stopped && d->input && [d->input handle:bytes length:count];
         }
     }
@@ -279,8 +378,11 @@ void desktop_remote_close(void *ptr) {
         [d->stream removeStreamOutput:d type:SCStreamOutputTypeScreen error:NULL];
         [d->stream stopCaptureWithCompletionHandler:^(NSError *error) {}];
         d->stream = nil;
-        VTCompressionSessionInvalidate(d->encoder);
-        CFRelease(d->encoder);
+        d->virtualDisplay = nil;
+        if (d->encoder) {
+            VTCompressionSessionInvalidate(d->encoder);
+            CFRelease(d->encoder);
+        }
         if (d->pixels) CVPixelBufferRelease(d->pixels);
     }
 }

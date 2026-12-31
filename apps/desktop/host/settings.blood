@@ -5,7 +5,7 @@ priv struct Profile {
     sound: u8 = 0
     volume: u8 = 75
     fps: u8 = 30
-    mbps: u8 = 5
+    mbps: u8 = 20
     reverse: u8 = 0
 }
 

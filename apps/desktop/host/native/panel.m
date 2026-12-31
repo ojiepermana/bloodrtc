@@ -7,7 +7,8 @@ static NSURL *folder;
 size_t desktop_panel_text(uint8_t command, uint8_t *dst, size_t capacity) {
     @autoreleasepool {
         NSString *value;
-        if (command == 3) value = folder.path;
+        if (command == 6) value = viewerCode();
+        else if (command == 3) value = folder.path;
         else if (command == 4) value = tail_address();
         else if (command == 5) value = browserPeer();
         else if (command == 2) value = networkRows();

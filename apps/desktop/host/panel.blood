@@ -1,6 +1,10 @@
 namespace rtchost
 
 priv extern service PanelHost {
+    fn trust_count() -> u8 = "desktop_trust_count"
+    fn trust_grant() -> u8 = "desktop_trust_grant"
+    fn trust_remember(control: u8, audio: u8) -> u8 = "desktop_trust_remember"
+    fn trust_forget() = "desktop_trust_forget"
     fn tray_install() -> u8 = "desktop_tray_install"
     fn tray_status(status: u8) = "desktop_tray_status"
     fn tray_action() -> u64 = "desktop_tray_action"
@@ -23,7 +27,7 @@ priv extern service PanelHost {
 priv enum Phase { Off, Offline, Ready, Pending, Sharing }
 
 @derive(Copy, Eq)
-priv enum Action { None, Toggle, CopyLink(u64), Set(u8, u8), Allow, Observe, Deny, Stop }
+priv enum Action { None, Toggle, SwitchDisplay, Remember, Forget, CopyLink(u64), Set(u8, u8), Allow, Observe, Deny, Stop }
 
 priv struct Panel {
     profile: Profile = Profile {}
@@ -32,6 +36,11 @@ priv struct Panel {
     action: Action = .None
     peer: str = ""
     deadline: u64 = 0
+    virtual_display: bool = false
+    viewer_code: str = ""
+    remember: bool = false
+    trusted_count: u8 = 0
+    grant: u8 = 0
     control: u8 = 0
     audio_active: bool = false
     error: str = ""
@@ -69,6 +78,11 @@ priv fn parse_networks(text: str) -> Vec<Network> {
 
 priv fn prepare_panel(mut p: Panel, message: str = "") needs { PanelHost } {
     p.copied = 0
+    p.virtual_display = false
+    p.viewer_code = ""
+    p.remember = false
+    p.grant = 0
+    p.trusted_count = PanelHost.trust_count()
     p.control = 0
     p.audio_active = false
     p.peer = ""
@@ -91,10 +105,26 @@ priv fn copy_link(window: ui.Window, key: u64) -> bool needs { PanelHost, ui.Win
     window.clipboard_write(url)
 }
 
+// A stored grant can only reconnect to a virtual display. It never
+// authorizes the physical monitor, even when virtual setup fails.
+priv fn resume_viewer(mut p: Panel, grant: u8) -> bool {
+    if p.phase != .Ready || p.viewer_code.is_empty() || grant > 7 || (grant & 1) == 0 { return false }
+    p.grant = grant
+    p.virtual_display = true
+    p.control = (grant >> 1) & 1
+    p.phase = .Sharing
+    true
+}
+
 priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { bloodrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
     let action = p.action
     p.action = .None
     let changed = false
+    if action is .Forget {
+        PanelHost.trust_forget()
+        p.trusted_count = PanelHost.trust_count()
+        return true
+    }
     if action is .Set(field, value) {
         if edit_profile(mut p.profile, field, value, true) {
             save_profile(p.profile)
@@ -118,7 +148,7 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
     }
     if p.phase is .Off || p.phase is .Offline { return changed }
     if PanelHost.tail_poll() < 0 {
-        prepare_panel(mut p, "Network disconnected. Copy a new link.")
+        prepare_panel(mut p, "Network disconnected. Reconnect to try again.")
         return true
     }
     if p.phase is .Ready {
@@ -141,7 +171,7 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
             if access == 0 {
                 prepare_panel(mut p, "Allow Screen Recording in Settings, then reopen Host.")
             } else if bloodrtc.Rtc.now() >= p.deadline {
-                prepare_panel(mut p, "Request expired. Copy a new link.")
+                prepare_panel(mut p, "Request expired. Reconnect to try again.")
             } else {
                 p.control = if access == 2 { 1 } else { 0 }
                 p.phase = .Sharing
@@ -150,9 +180,11 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
         } else { return changed }
     } else if PanelHost.offer() == 1 {
         p.peer = panel_text(5)
+        p.viewer_code = panel_text(6)
+        p.error = ""
+        if resume_viewer(mut p, PanelHost.trust_grant()) { return true }
         p.phase = .Pending
         p.deadline = now + 45000
-        p.error = ""
     } else if action is .CopyLink(key) {
         if copy_link(window, key) {
             PanelHost.tray_copied(1)
@@ -214,7 +246,7 @@ priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHo
     defer window.close()
     let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
     defer scene.close()
-    let app = Panel { profile: load_profile(), tray: PanelHost.tray_install() == 1 }
+    let app = Panel { profile: load_profile(), trusted_count: PanelHost.trust_count(), tray: PanelHost.tray_install() == 1 }
     defer PanelHost.tray_remove()
     defer PanelHost.stop()
     if PanelHost.enabled() == 1 { prepare_panel(mut app) }

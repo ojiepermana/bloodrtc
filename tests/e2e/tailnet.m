@@ -1,6 +1,7 @@
 // Compiled in place of DisplaySession.start in a private test workspace.
 // Exercise the real VideoToolbox encoder without reading any display pixels.
 - (void)start {
+    started = YES;
     if (CVPixelBufferCreate(NULL,width,height,kCVPixelFormatType_32BGRA,
         (__bridge CFDictionaryRef)@{(__bridge id)kCVPixelBufferIOSurfacePropertiesKey:@{}},&pixels)) {
         stopped = YES;

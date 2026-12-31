@@ -1,14 +1,17 @@
 namespace rtchost
 
 // Compiled only with synthetic pixels and a recording event sink.
-priv fn exercise(lan: bool, mode: str) needs { Desktop, std.sys.Fs, std.sys.Stdio, PanelHost, ui.WindowHost, bloodrtc.Rtc }
+priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs { Desktop, std.sys.Fs, std.sys.Stdio, PanelHost, ui.WindowHost, bloodrtc.Rtc }
     fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
     let window = ui.Window.open(436.0, PANEL_HEIGHT, "RTC synthetic display", .Light, .Standard { min_w_pt: 436.0, min_h_pt: PANEL_HEIGHT })
     defer window.close()
     let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
     defer scene.close()
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
-    if mode == "silent" || mode == "control" { save_profile(Profile {}) }
+    let pairing = mode == "pair" || mode == "pairControl"
+    let resuming = mode == "resume" || mode == "resumeControl"
+    if pairing { PanelHost.trust_forget() }
+    if pairing || mode == "silent" || mode == "control" { save_profile(Profile {}) }
     let app = Panel { profile: load_profile() }
     defer PanelHost.stop()
     prepare_panel(mut app)
@@ -27,6 +30,11 @@ priv fn exercise(lan: bool, mode: str) needs { Desktop, std.sys.Fs, std.sys.Stdi
         if !sent {
             for row in app.networks {
                 if (row.label == "Tailscale") == lan { continue }
+                if direct {
+                    std.sys.Stdio.write_out("${row.ip}\n")?
+                    sent = true
+                    break
+                }
                 let buf = Vec.filled<u8>(512, 0)
                 let n = PanelHost.link(row.key, mut buf)
                 if n == 0 { continue }
@@ -38,16 +46,32 @@ priv fn exercise(lan: bool, mode: str) needs { Desktop, std.sys.Fs, std.sys.Stdi
         }
         if app.phase is .Pending {
             if app.peer.is_empty() { fail .WrongState }
-            if mode == "deny" {
+            if resuming { fail .WrongState }
+            if mode == "other" || mode == "revoked" {
+                if app.viewer_code.is_empty() { fail .WrongState }
+            }
+            if mode == "deny" || mode == "other" || mode == "revoked" {
                 app.action = .Deny
                 let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
                 if app.phase != .Ready || PanelHost.offer() != 0 { fail .WrongState }
                 return
             }
-            app.action = if mode == "observe" || mode == "silent" { .Observe } else { .Allow }
+            if pairing {
+                let commands = ui.Cmds.new<Action>()
+                app.on(Action.SwitchDisplay, mut commands)
+                app.on(Action.Remember, mut commands)
+                if !app.remember { fail .WrongState }
+            } else { app.virtual_display = args_virtual && mode == "silent" }
+            app.action = if mode == "pair" || mode == "observe" || mode == "silent" { .Observe } else { .Allow }
         }
         if app.phase is .Sharing {
+            if resuming {
+                let expected = if mode == "resume" { 0u8 } else { 1u8 }
+                if app.grant != 1 + 2 * expected || app.control != expected || !app.virtual_display { fail .WrongState }
+            } else if app.grant != 0 { fail .WrongState }
             if !run_remote(mut app, mut window, mut scene, mut events)? { fail .WrongState }
+            if pairing && PanelHost.trust_count() != 1 { fail .WrongState }
+            if resuming { PanelHost.trust_forget() }
             return
         }
     }
@@ -58,7 +82,7 @@ pub fn main() -> u8 {
     provide { std.sys.Host, bloodrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
         try {
             let args = std.os.args()
-            exercise(args[0] == "lan", args[1])?
+            exercise(args[0] == "lan", args[1], args.len() > 2 && args[2] == "direct", args.len() > 3 && args[3] == "retina")?
             0
         } catch { _ => { 1 } }
     }

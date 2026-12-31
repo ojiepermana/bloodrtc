@@ -9,7 +9,10 @@ import assert from 'node:assert/strict'
 
 const tools = resolve('.blood/rtc-tools')
 process.env.PLAYWRIGHT_BROWSERS_PATH = resolve(tools, 'browsers')
-const {chromium} = createRequire(import.meta.url)(resolve(tools, 'node_modules/playwright'))
+const native = process.argv.includes('--viewer')
+const retina = process.argv.includes('--retina')
+const trust = process.argv.includes('--trust')
+const direct = native && !process.argv.includes('--link')
 const dir = mkdtempSync(resolve(tmpdir(), 'rtc-tail-'))
 let browser, child
 try {
@@ -23,24 +26,64 @@ try {
     assert.match(source,pattern)
     writeFileSync(path,source.replace(pattern,value))
   }
+  if (retina && native) throw Error('--retina uses the browser fixture')
+  if (trust && !direct) throw Error('--trust requires --viewer and direct IP')
+  const port = retina || trust ? '17445' : '7445'
+  if (port !== '7445') patch('tailnet.m', /7445/g, port)
+  // The synthetic host approves automatically. Restrict it to the test Mac.
+  patch('tailnet.m', /if \(!allowed \|\| !configure/, 'if (peer.sin_addr.s_addr != inet_addr(route.ip.UTF8String) || !allowed || !configure')
   patch('remote_input.m',/CGEventPost\(kCGHIDEventTap,event\);/,
     'fprintf(stderr,"event %u key %lld\\n",CGEventGetType(event),CGEventGetIntegerValueField(event,kCGKeyboardEventKeycode));')
   patch('remote.m',/- \(void\)start \{[^]*?(?=- \(void\)encode:)/,readFileSync('tests/e2e/tailnet.m','utf8'))
   patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess[^]*?\n}/,'    return control ? 2 : 1;\n}')
   patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess.*return NULL;/,'')
+  // Simulate an active console only in the synthetic host, which has
+  // neither screen capture nor system input.
+  patch('remote.m', /CFBridgingRelease\(CGSessionCopyCurrentDictionary\(\)\)/,
+    '@{(__bridge NSString *)kCGSessionOnConsoleKey:@YES}')
+  // No SCStream in this fixture. Regenerate the test pattern at the new size.
+  patch('remote.m',/    \[d->stream updateConfiguration:[^]*?    }\];/, '    d->resizing = NO; d->force = YES; [d start];')
   assert.doesNotMatch(readFileSync(host+'native/remote.m','utf8'),/SCShareableContent|CGRequest/)
   assert.doesNotMatch(readFileSync(host+'native/remote_input.m','utf8'),/CGEventPost/)
   cpSync('tests/e2e/tailnet-driver.blood',host+'main.blood')
   execFileSync('blood',['build','rtchost.main','-o',dir+'/fixture'],{cwd:dir})
-  browser = await chromium.launch({channel:'chromium'})
+  if (native) {
+    const mac = dir+'/apps/desktop/viewer/mac/'
+    // Keep tests independent of real Keychain identities and the running Host.
+    const swift = readFileSync(mac+'Session.swift','utf8')
+      .replace('link.ip):7445','link.ip):'+port)
+      .replace('ViewerIdentity.current','ViewerIdentity.testIdentity')
+    writeFileSync(mac+'Session.swift',swift)
+    execFileSync('swiftc',[mac+'Session.swift',mac+'ViewerIdentity.swift',mac+'TailRoute.swift','tests/e2e/viewer-webkit.swift','-o',dir+'/probe'])
+  }
+  else {
+    const {chromium} = createRequire(import.meta.url)(resolve(tools, 'node_modules/playwright'))
+    browser = await chromium.launch({channel:'chromium'})
+  }
   const lan = process.argv.includes('--lan')
-  for (const mode of ['deny','silent','control','observe']) {
-    child = spawn('./fixture', [lan ? 'lan' : 'tail',mode], {cwd:dir, stdio:['ignore','pipe','pipe']})
+  for (const mode of trust ? ['pair','other','resume','revoked','pairControl','resumeControl'] : ['deny','silent','control','observe']) {
+    child = spawn('./fixture', [lan ? 'lan' : 'tail',mode,direct ? 'direct' : 'link',retina ? 'retina' : 'main'], {cwd:dir, stdio:['ignore','pipe','pipe']})
     let log = ''
     child.stderr.on('data',data => { log += data })
     const done = once(child, 'exit')
     const {value:link} = await createInterface({input:child.stdout})[Symbol.asyncIterator]().next()
     assert.ok(link, 'No link. Check the network interface and port 7445.')
+    if (native) {
+      if (direct) {
+        assert.match(link,/^\d+\.\d+\.\d+\.\d+$/)
+        const origin = 'http://'+link+':'+port
+        const response = await fetch(origin+'/offer',{method:'POST', headers:{
+          Origin:origin, 'Content-Type':'application/sdp'},body:'v=0\r\n'})
+        assert.equal(response.status,403)
+      }
+      execFileSync(dir+'/probe',[mode,dir+'/test-key'],{input:link+'\n',stdio:['pipe','inherit','inherit'],timeout:20000})
+      assert.equal((await done)[0],0,log)
+      if (mode === 'control' || mode.endsWith('Control')) {
+        assert.match(log,/event 10 key 11[\s\S]*event 22 key 0[\s\S]*event 11 key 11/)
+      } else assert.doesNotMatch(log,/event [0-9]/)
+      console.log('PASS Viewer', direct ? 'IP' : 'link', lan ? 'LAN' : 'Tailscale', mode)
+      continue
+    }
     const url = new URL(link)
     const page = await browser.newPage()
     await page.goto(url.origin)
@@ -68,6 +111,14 @@ try {
     }, null, {timeout:14000})
     await page.getByText(mode === 'control' ? /Control enabled/ : /^View only$/).waitFor({timeout:5000})
     assert.equal(await post(url.hash.slice(1)),403)
+    if (retina && mode === 'silent') {
+      for (const width of [1152,960]) {
+        await page.setViewportSize({width,height:760})
+        await page.waitForFunction(() => video.videoWidth === 2*video.clientWidth &&
+          video.videoHeight === 2*video.clientHeight, null, {timeout:8000})
+      }
+      console.log('PASS Virtual Retina 2x resize')
+    }
     await page.click('#settings')
     const readSettings = () => page.evaluate(() => [
       ...[...document.querySelectorAll('output')].map(item => item.value),
@@ -76,7 +127,7 @@ try {
     if (mode === 'silent') {
       await page.getByText('System audio is off on this Mac.').waitFor({timeout:3000})
       assert.ok(await page.isDisabled('#volume'))
-      assert.deepEqual(await readSettings(),['75%','30 fps','5 Mbps','0'])
+      assert.deepEqual(await readSettings(),['75%','30 fps','20 Mbps','0'])
       assert.ok(await page.isDisabled('#playback'))
       await page.click('#stop')
       assert.equal((await done)[0],0,log)
