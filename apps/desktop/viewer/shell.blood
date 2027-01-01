@@ -1,0 +1,480 @@
+namespace rtcviewer
+
+// Viewer.icon uses sRGB (0, 0.59, 0.34). Use a darker shade for text.
+priv const VIEWER_ACCENT: u32 = 0x009657
+priv const VIEWER_INK: u32 = 0x006a41
+priv const VIEWER_SELECTION: u32 = 0xbcebd6
+priv const VIEWER_HOVER: u32 = 0xddeee7
+priv const VIEWER_SURFACE: u32 = 0xeff6f3
+
+priv const TOOLBAR_HEIGHT: f32 = 52.0
+priv const RAIL_WIDTH: f32 = 88.0
+priv const STATUS_HEIGHT: f32 = 44.0
+
+// Preview names never enter the connection adapter or the playback list.
+priv fn viewer_name(p: Workspace, ip: str) -> str {
+    for host in p.state.recent {
+        if host.ip == ip && !host.name.is_empty() { return host.name.clone() }
+    }
+    ip.clone()
+}
+
+priv fn shell_icon(mut v: ui.View<DesktopAction>, key: str, symbol: str, hint: str, move action: DesktopAction) {
+    let hover = v.style(ui.Style.plain().with_radius(5.0).with_hover_bg(tint(VIEWER_HOVER)))
+    let ink = v.style(font_style(17.0, ui.FACE_MEDIUM, 0x16191e))
+    v.row(key, ui.Box { w: .Fixed { pt: 36.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center, style: hover }, |mut v| {
+        v.describe(0u8, hint)
+        if !(action is .Disabled) { v.on_click(action.clone()) }
+        let size: f32 = if key == "settings" { 22.0 } else { 28.0 }
+        v.icon_styled("symbol", symbol, ui.Size { w: if key == "switch" { 36.0 } else { size }, h: size }, ui.IconSpec { weight: 2 }, ink)
+    })
+}
+
+priv fn separator(mut v: ui.View<DesktopAction>, key: str) {
+    let line = v.style(ui.Style.plain().with_bg(tint(0xa7beb4)))
+    v.rect(key, ui.Box { w: .Fixed { pt: 1.0 }, h: .Fixed { pt: 17.0 }, style: line })
+}
+
+// Draw the three offline desktops in the same 66 × 46 viewport used by live frames.
+priv fn detail(mut v: ui.View<DesktopAction>, x: f32, y: f32, w: f32, h: f32, r: f32, rgb: u32) {
+    let _ = v.paint_rect(ui.PaintRect { at: ui.Rect { x, y, w, h }, radius: r, fill: tint(rgb) })
+}
+
+priv fn preview_desktop(mut v: ui.View<DesktopAction>, index: u64) {
+    let colors = [0x238df5u32, 0xf3ac2c, 0x30be9d, 0xe65d53, 0x7367d8, 0xffffff]
+    if index == 0 {
+        // Blue folded wallpaper, desktop shortcuts and centered taskbar.
+        for i in 0..6 {
+            detail(mut v, 3.0, 3.0+i.to_f32()*6.0, 3.0, 3.0, 0.6, colors[5-i])
+            detail(mut v, 2.0, 6.5+i.to_f32()*6.0, 5.0, 0.5, 0.0, 0xf3faff)
+        }
+        detail(mut v, 0.0, 42.0, 66.0, 4.0, 0.0, 0xdcecff)
+        for i in 0..5 { detail(mut v, 24.0+i.to_f32()*4.0, 43.0, 2.5, 2.5, 0.5, colors[i]) }
+        v.canvas_static("wallpaper", ui.Size { w: 66.0, h: 46.0 }, |mut c| {
+            let blues = [0x63e6ffu32, 0x169aff, 0x0078fe, 0x0051f1, 0x003acc, 0x01268d, 0x061358]
+            for i in 0..7 {
+                let t = i.to_f32()
+                let stroke = ui.canvas.StrokeStyle { width: 3.0, ink: tint(blues[i]) }
+                c.cubic_bezier(ui.canvas.Pt.new(17.0+t, 33.0), ui.canvas.Pt.new(38.0-t, -2.0),
+                    ui.canvas.Pt.new(52.0+t, 1.0+t*3.0), ui.canvas.Pt.new(46.0, 28.0+t), stroke)
+                c.cubic_bezier(ui.canvas.Pt.new(20.0+t, 37.0), ui.canvas.Pt.new(5.0+t*2.0, 8.0),
+                    ui.canvas.Pt.new(51.0, 21.0+t), ui.canvas.Pt.new(49.0+t, 34.0), stroke)
+            }
+            for i in 0..7 {
+                let t = i.to_f32()
+                c.cubic_bezier(ui.canvas.Pt.new(17.0+t, 35.0), ui.canvas.Pt.new(32.0, 16.0+t*5.0),
+                    ui.canvas.Pt.new(53.0, 4.0+t*3.0), ui.canvas.Pt.new(56.0-t, 38.0),
+                    ui.canvas.StrokeStyle { width: 3.0, ink: tint(blues[i]) })
+            }
+        })
+    } else if index == 1 {
+        // Hills, Finder window and Dock.
+        for i in 0..8 {
+            let x = i.to_f32()*10.0-12.0
+            detail(mut v, x, 14.0+i.to_f32()*2.0, 34.0, 38.0, 17.0, 0x759887)
+            detail(mut v, 43.0-x, 22.0+i.to_f32(), 44.0, 36.0, 18.0, 0x385c39)
+        }
+        detail(mut v, 0.0, 0.0, 66.0, 2.0, 0.0, 0xe3f0fa)
+        detail(mut v, 18.0, 12.0, 34.0, 23.0, 1.5, 0x414c43)
+        detail(mut v, 18.0, 11.0, 34.0, 23.0, 1.5, 0xe1e5eb)
+        detail(mut v, 26.0, 14.0, 26.0, 20.0, 1.0, 0xffffff)
+        for i in 0..3 { detail(mut v, 19.0+i.to_f32()*2.0, 12.0, 1.3, 1.3, 0.6, colors[3-i]) }
+        for i in 0..5 {
+            detail(mut v, 20.0, 16.0+i.to_f32()*3.0, 5.0, 1.0, 0.5, 0xa3b0bf)
+            detail(mut v, 28.0, 16.0+i.to_f32()*3.0, 3.0, 2.0, 0.4, 0x50baf7)
+            detail(mut v, 32.0, 16.5+i.to_f32()*3.0, 12.0, 1.0, 0.5, 0xc7d0dc)
+        }
+        detail(mut v, 8.0, 41.0, 50.0, 5.0, 1.5, 0xc1cacf)
+        for i in 0..12 { detail(mut v, 10.0+i.to_f32()*4.0, 42.0, 3.0, 3.0, 0.8, colors[i%6]) }
+    } else {
+        // Ubuntu launcher and terminal.
+        detail(mut v, 0.0, 0.0, 66.0, 2.0, 0.0, 0x211a23)
+        detail(mut v, 0.0, 0.0, 5.0, 46.0, 0.0, 0x34162e)
+        for i in 0..6 { detail(mut v, 1.0, 4.0+i.to_f32()*5.0, 3.0, 3.0, 0.7, colors[i]) }
+        detail(mut v, 12.0, 9.0, 44.0, 27.0, 1.5, 0x433944)
+        detail(mut v, 12.0, 12.0, 44.0, 24.0, 0.5, 0x250e24)
+        detail(mut v, 53.0, 10.0, 1.5, 1.5, 0.7, 0xff7542)
+        for i in 0..7 {
+            let y = 14.0+i.to_f32()*2.5
+            detail(mut v, 14.0, y, 9.0, 0.8, 0.0, if i%3 == 0 { 0x8cde7c } else { 0xc0a8c4 })
+            detail(mut v, 24.0, y, 4.0+(i*7%19).to_f32(), 0.8, 0.0, 0xcbafca)
+        }
+    }
+}
+
+priv fn desktop_gradient(index: u64, preview: bool) -> ui.Gradient {
+    let top = if !preview { 0xcddaea } else if index == 0 { 0x70bcff } else if index == 1 { 0x90bade } else { 0x4c1455 }
+    let bottom = if !preview { 0x99acc4 } else if index == 0 { 0xd3ebff } else if index == 1 { 0xffefcc } else { 0xe74550 }
+    ui.Gradient { from: tint(top), to: tint(bottom), vertical: true }
+}
+
+priv fn session_tile(mut v: ui.View<DesktopAction>, name: str, index: u64, art: u64, image: ui.ImageId, size: ui.Size, wide: bool, move action: DesktopAction) {
+    let preview = action is .Preview(_)
+    let face = v.style(ui.Style { radius: 4.0, clip_children: true, gradient: .Some(desktop_gradient(art, preview && art < 3)) })
+    let row = v.style(ui.Style.plain().with_radius(6.0).with_hover_bg(ui.Color.from_rgb(VIEWER_ACCENT, 0.06)))
+    let ink = v.style(ui.Style.plain().with_font(ui.Font.sized(15.0, ui.FACE_MEDIUM)).with_color(tint(0x11151b)))
+    v.row("session-$index", ui.Box { h: .Fixed { pt: if wide { 60.0 } else { 52.0 } }, style: row,
+        align: .Center, gap: 10.0, pad: ui.Insets.xy(if wide { 5.0 } else { 0.0 }, 0.0) }, |mut v| {
+        v.on_click(action.clone())
+        v.describe(0u8, name)
+        v.row("frame", ui.Box { w: .Fixed { pt: 72.0 }, h: .Fixed { pt: 52.0 }, pad: ui.Insets.all(3.0) }, |mut v| {
+            v.row("tile", ui.Box { h: .Fill, align: .Center, justify: .Center, style: face }, |mut v| {
+                if preview && art < 3 { preview_desktop(mut v, art) }
+                else if !image.is_none() { v.image("frame", size, image) }
+            })
+        })
+        if wide { v.text_box("name", name, .Fill, .Fixed { pt: 26.0 }, ink) }
+    })
+}
+
+priv fn preview_names() -> Vec<str> { ["PC Kantor", "Mac Studio", "Laptop Rumah"] }
+
+priv const PANEL_WIDTH: f32 = 256.0
+
+priv struct DeviceGroup {
+    name: str
+    members: Vec<str>
+}
+
+priv enum DeviceDrop { None, Favorites, Group(str) }
+
+priv struct DevicePanel {
+    expanded: bool = false
+    drop_target: DeviceDrop = .None
+    search: str = ""
+    filter: str = ""
+    favorites: Vec<str> = []
+    groups: Vec<DeviceGroup> = []
+}
+
+@derive(std.Json)
+priv struct GroupRequest {
+    original: str
+    names: Vec<str> = []
+}
+
+priv fn group_request(panel: DevicePanel, original: str) -> str {
+    let request = GroupRequest { original: original.clone() }
+    for group in panel.groups {
+        if group.name != original { request.names.push(group.name.clone()) }
+    }
+    std.json.encode(request)
+}
+
+priv fn sidebar_target_at(scene: ui.Scene<DesktopAction>, panel: DevicePanel, x: f32, y: f32) -> DeviceDrop {
+    if !panel.expanded { return .None }
+    let hosts = ui.key("workspace").child("body").child("drawer").child("sidebar").child("hosts")
+    let .Some(area) = scene.rect_of(hosts) else { return .None }
+    if x < area.x || x >= area.x+area.w || y < area.y || y >= area.y+area.h { return .None }
+    if scene.rect_of(hosts.child("favorites")) is .Some(row) {
+        if x >= row.x && x < row.x+row.w && y >= row.y && y < row.y+row.h { return .Favorites }
+    }
+    for i in 0..panel.groups.len() {
+        let .Some(row) = scene.rect_of(hosts.child("group-$i")) else { continue }
+        if x >= row.x && x < row.x+row.w && y >= row.y && y < row.y+row.h {
+            return .Group(panel.groups[i].name.clone())
+        }
+    }
+    .None
+}
+
+priv fn group_menu_at(scene: ui.Scene<DesktopAction>, panel: DevicePanel, x: f32, y: f32) -> str {
+    let .Group(name) = sidebar_target_at(scene, panel, x, y) else { return "" }
+    group_request(panel, name)
+}
+
+priv fn save_group(mut p: Workspace, original: str, name: str) {
+    if name.is_empty() { return }
+    if original.is_empty() {
+        let member = if p.preview.is_empty() { p.state.selected.clone() } else { p.preview.clone() }
+        let members: Vec<str> = []
+        if !member.is_empty() { members.push(member.clone()) }
+        p.panel.groups.push(DeviceGroup { name: name.clone(), members })
+        return
+    }
+    for i in 0..p.panel.groups.len() {
+        if p.panel.groups[i].name == original { p.panel.groups[i].name = name.clone(); return }
+    }
+}
+
+priv fn delete_group(mut panel: DevicePanel, name: str) {
+    for i in 0..panel.groups.len() {
+        if panel.groups[i].name != name { continue }
+        if panel.filter == "group-$i" { panel.filter = "all" }
+        for j in (i+1)..panel.groups.len() {
+            if panel.filter == "group-$j" { panel.filter = "group-${j-1}"; break }
+        }
+        let _ = try panel.groups.remove(i)
+        return
+    }
+}
+
+priv fn preview_panel() -> DevicePanel {
+    DevicePanel { expanded: true, favorites: ["PC Kantor"], groups: [
+        DeviceGroup { name: "Kantor", members: ["PC Kantor", "Mac Studio"] },
+        DeviceGroup { name: "Rumah", members: ["Laptop Rumah"] }
+    ] }
+}
+
+priv fn panel_rule(mut v: ui.View<DesktopAction>, key: str) {
+    let line = v.style(ui.Style.plain().with_bg(tint(0xc1d8cd)))
+    v.row(key, ui.Box { h: .Fixed { pt: 25.0 }, pad: ui.Insets.xy(6.0, 0.0), align: .Center }, |mut v| {
+        v.rect("line", ui.Box { h: .Fixed { pt: 1.0 }, style: line })
+    })
+}
+
+priv fn panel_link(mut v: ui.View<DesktopAction>, key: str, title: str, symbol: str, color: u32, selected: bool, targeted: bool) {
+    let style = ui.Style.plain().with_radius(5.0).with_hover_bg(tint(VIEWER_HOVER))
+        .with_bg(if selected { tint(VIEWER_SELECTION) } else { ui.Color.clear() })
+    let bg = v.style(if targeted {
+        style.with_bg(tint(VIEWER_SELECTION)).with_hover_bg(tint(VIEWER_SELECTION)).with_border(2.0, tint(VIEWER_ACCENT))
+    } else { style })
+    let glyph = v.style(font_style(18.0, ui.FACE_MEDIUM, color))
+    let ink = v.style(ui.Style.plain().with_font(ui.Font.sized(16.0, ui.FACE_MEDIUM)).with_color(tint(0x101419)))
+    v.row(key, ui.Box { h: .Fixed { pt: 38.0 }, style: bg, gap: 12.0, pad: ui.Insets.xy(10.0, 0.0), align: .Center }, |mut v| {
+        v.on_click(.Filter(if selected { "" } else { key.clone() }))
+        v.icon_styled("symbol", symbol, ui.Size { w: 30.0, h: 30.0 }, ui.IconSpec { weight: 1 }, glyph)
+        v.text_box("name", title, .Fill, .Fixed { pt: 26.0 }, ink)
+    })
+}
+
+priv fn panel_header(mut v: ui.View<DesktopAction>, panel: DevicePanel, sessions: bool) {
+    let search = v.style(ui.Style.plain().with_bg(tint(0xe0eee8)).with_border(1.0, tint(0xbad6c9)).with_radius(6.0))
+    let ink = v.style(ui.Style.plain().with_font(ui.Font.sized(14.0, ui.FACE_MEDIUM)).with_color(tint(0x131a24))
+        .with_bg(tint(0xe0eee8)).with_pad_xy(2.0, 0.0))
+    v.row("top", ui.Box { h: .Fixed { pt: TOOLBAR_HEIGHT }, align: .Center }, |mut v| {
+        v.spacer("traffic", .Fill, .Hug)
+        if sessions { shell_icon(mut v, "collapse", "sidebar.left", "Ciutkan panel", .Panel) }
+    })
+    v.row("search", ui.Box { h: .Fixed { pt: 32.0 }, pad: ui.Insets.xy(8.0, 0.0), gap: 6.0, align: .Center, style: search }, |mut v| {
+        v.icon_styled("glass", "magnifyingglass", ui.Size { w: 18.0, h: 18.0 }, ui.IconSpec { weight: 2 }, ink)
+        v.field("query", "Cari perangkat", panel.search, ui.FieldSpec { h: .Fixed { pt: 28.0 }, style: ink }, |move text| DesktopAction.Search(move text))
+    })
+    v.spacer("gap", .Hug, .Fixed { pt: 12.0 })
+}
+
+priv fn panel_sections(mut v: ui.View<DesktopAction>, panel: DevicePanel, directory: bool) {
+    let heading = v.style(ui.Style.plain().with_font(ui.Font.sized(17.0, ui.FACE_BOLD)).with_color(tint(0x101216)).with_pad_xy(5.0, 0.0))
+    v.text_box("title", "Remote Desktop", .Fill, .Fixed { pt: 34.0 }, heading)
+    panel_link(mut v, "all", "Semua Perangkat", "square.grid.2x2", VIEWER_ACCENT, panel.filter == "all", false)
+    panel_link(mut v, "favorites", "Favorit", "star", 0xee9900, panel.filter == "favorites", panel.drop_target is .Favorites)
+    panel_link(mut v, "recent", "Riwayat", "clock", 0x59667c, panel.filter == "recent", false)
+    panel_rule(mut v, "groups-rule")
+    v.row("groups", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }, |mut v| {
+        v.text_box("title", "Grup", .Fill, .Fill, heading)
+        shell_icon(mut v, "add", "plus", "Tambah Grup", .NewGroup)
+    })
+    for i in 0..panel.groups.len() {
+        panel_link(mut v, "group-$i", panel.groups[i].name, "folder", VIEWER_ACCENT, panel.filter == "group-$i", panel.drop_target is .Group(name) && name == panel.groups[i].name)
+    }
+    panel_rule(mut v, "sessions-rule")
+    let label = if directory { "Sesi Aktif" } else if !panel.search.trim().is_empty() { "Hasil pencarian" }
+        else if panel.filter == "recent" { "Riwayat" } else if panel.filter == "favorites" { "Favorit" }
+        else if panel.filter == "all" { "Semua Perangkat" } else { "Sesi Aktif" }
+    v.text_box("sessions", label, .Fill, .Fixed { pt: 36.0 }, heading)
+}
+
+priv fn panel_matches(panel: DevicePanel, id: str, name: str) -> bool {
+    let query = std.text.ascii_lower_str(panel.search.trim().clone())
+    if !query.is_empty() { return std.text.ascii_lower_str("$name $id").contains(query) }
+    if panel.filter == "favorites" { return panel.favorites.contains(id) }
+    for i in 0..panel.groups.len() {
+        if panel.filter == "group-$i" { return panel.groups[i].members.contains(id) }
+    }
+    true
+}
+
+// One spring drives the divider, content and video bounds. The two layouts
+// retain their natural widths so controls never wrap as the panel slides.
+priv fn sidebar_width(open: f32) -> f32 {
+    RAIL_WIDTH + (PANEL_WIDTH - RAIL_WIDTH) * open
+}
+
+// The selection moves independently of the rows. Use visible positions, since
+// filtering can leave gaps in the device indices used for stable row IDs.
+priv fn session_selection(mut v: ui.View<DesktopAction>, position: u64, pitch: f32, wide: bool, star: bool) {
+    let y = v.spring("selection-y", position.to_f32()*pitch, ui.motion.GLIDE)
+    let fill = v.style(ui.Style.plain().with_radius(6.0).with_bg(if wide { tint(VIEWER_SELECTION) } else { ui.Color.clear() }))
+    let rim = v.style(ui.Style.plain().with_radius(5.0).with_border(2.0, tint(VIEWER_ACCENT)))
+    v.col("indicator", ui.Box { h: .Fill, pad: ui.Insets { top: y, right: if star { 36.0 } else { 0.0 } } }, |mut v| {
+        v.row("highlight", ui.Box { h: .Fixed { pt: if wide { 60.0 } else { 52.0 } }, style: fill,
+            pad: ui.Insets.xy(if wide { 5.0 } else { 0.0 }, 0.0), align: .Center }, |mut v| {
+            v.rect("rim", ui.Box { w: .Fixed { pt: 72.0 }, h: .Fixed { pt: 52.0 }, style: rim })
+        })
+    })
+}
+
+priv fn session_rows(mut v: ui.View<DesktopAction>, p: Workspace, devices: Vec<str>, wide: bool) {
+    let preview = directory_visible(p) || !p.preview.is_empty()
+    let star = !directory_visible(p) && wide && (p.panel.filter == "all" || p.panel.filter == "favorites")
+    let pitch: f32 = if wide { 63.0 } else { 70.0 }
+    let visible: Vec<u64> = []
+    let selected: Option<u64> = .None
+    for i in 0..devices.len() {
+        let id = devices[i]
+        if wide && !directory_visible(p) && !panel_matches(p.panel, id, if preview { id.clone() } else { viewer_name(p, id) }) { continue }
+        if id == (if preview { p.preview } else { p.state.selected }) { selected = .Some(visible.len()) }
+        visible.push(i)
+    }
+    if visible.is_empty() {
+        if wide {
+            let note = v.style(font_style(13.0, ui.FACE_REGULAR, 0x556378))
+            v.label_styled(if directory_visible(p) { "Belum ada sesi aktif" } else { "Tidak ada perangkat" }, note)
+        }
+        return
+    }
+    let height = pitch*visible.len().to_f32()
+    let clip = v.style(ui.Style { clip_children: true })
+    v.stack("sessions-list", ui.Box { h: .Fixed { pt: height }, style: clip }, |mut v| {
+        if selected is .Some(position) { session_selection(mut v, position, pitch, wide, star) }
+        v.col("rows", ui.Box { h: .Fill, gap: if wide { 3.0 } else { 18.0 } }, |mut v| {
+            for i in visible {
+                let id = devices[i]
+                let name = if preview { id.clone() } else { viewer_name(p, id) }
+                let art = i
+                if directory_visible(p) {
+                    for j in 0..p.directory.devices.len() {
+                        if p.directory.devices[j].name == id { art = j; break }
+                    }
+                }
+                let (image, size) = session_image(p, id)
+                let action = if preview { DesktopAction.Preview(id.clone()) }
+                    else if p.state.sessions.contains(id) { DesktopAction.Send("select", id.clone()) }
+                    else { DesktopAction.Send("history", id.clone()) }
+                if star {
+                    v.row("device-$i", ui.Box { h: .Fixed { pt: 60.0 }, align: .Center }, |mut v| {
+                        session_tile(mut v, name, i, art, image, size, wide, action.clone())
+                        shell_icon(mut v, "favorite", if p.panel.favorites.contains(id) { "star.fill" } else { "star" },
+                            "Favorit", .Favorite(id.clone()))
+                    })
+                } else { session_tile(mut v, name, i, art, image, size, wide, move action) }
+            }
+        })
+    })
+}
+
+priv fn has_sessions(p: Workspace) -> bool {
+    if directory_visible(p) { return !p.directory.active.is_empty() }
+    !p.preview.is_empty() || !p.state.selected.is_empty() || !p.state.sessions.is_empty()
+}
+
+priv fn session_rail(mut v: ui.View<DesktopAction>, p: Workspace, open: f32) {
+    let clip = v.style(ui.Style { clip_children: true, bg: .Some(tint(VIEWER_SURFACE)) })
+    let drawer = v.open_stack("drawer", ui.Box { w: .Fixed { pt: sidebar_width(open) }, h: .Fill, style: clip })
+    let wide = open >= 0.25
+    let fade = if wide { (open-0.25)/0.75 } else { 1.0-open*4.0 }
+    let bg = v.style(ui.Style.plain().with_bg(tint(VIEWER_SURFACE)).with_opacity(fade))
+    let pad = if wide { ui.Insets { left: 12.0, right: 12.0, bottom: 8.0 } } else { ui.Insets.xy(8.0, 10.0) }
+    v.col("sidebar", ui.Box { w: .Fixed { pt: if wide { PANEL_WIDTH } else { RAIL_WIDTH } }, h: .Fill, style: bg, pad, align: .Center }, |mut v| {
+        if wide { panel_header(mut v, p.panel, has_sessions(p)) } else { v.spacer("traffic", .Hug, .Fixed { pt: 52.0 }) }
+        v.scroll("hosts", ui.Box { h: .Fill }, |mut v| {
+            if wide { panel_sections(mut v, p.panel, directory_visible(p)) }
+            let preview = !p.preview.is_empty()
+            let devices = if directory_visible(p) { p.directory.active.clone() } else if preview { preview_names() } else { p.state.sessions.clone() }
+            if wide && !preview && (p.panel.filter == "recent" || p.panel.filter == "all" || p.panel.filter == "favorites" || !p.panel.search.trim().is_empty()) {
+                if p.panel.filter == "recent" && p.panel.search.trim().is_empty() { devices = [] }
+                for host in p.state.recent {
+                    if !devices.contains(host.ip) { devices.push(host.ip.clone()) }
+                }
+            }
+            session_rows(mut v, p, devices, wide)
+        })
+        v.row("bottom", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, justify: if wide { .Start } else { .Center } }, |mut v| {
+            shell_icon(mut v, "settings", "gearshape", "Pengaturan", .AppSettings)
+        })
+    })
+    v.end(move drawer)
+    let rule = v.style(ui.Style.plain().with_bg(tint(0xc1d8cd)))
+    v.rect("edge", ui.Box { w: .Fixed { pt: 1.0 }, h: .Fill, style: rule })
+}
+
+priv fn session_status(mut v: ui.View<DesktopAction>, p: Workspace, available: f32) {
+    let preview = directory_visible(p) || !p.preview.is_empty()
+    let count = 0u64
+    let status = if preview { "Pratinjau" } else { "Meminta akses" }
+    let size = if preview { "1440 × 808" } else { "" }
+    for s in p.players {
+        if !s.ended { count += 1 }
+        if s.ip == p.state.selected {
+            if s.ended { status = "Sesi berakhir" }
+            else if s.playing {
+                status = if s.control { "Terhubung" } else { "Hanya lihat" }
+                size = "${s.width.to_u32()} × ${s.height.to_u32()}"
+            } else if s.granted { status = "Menunggu video" }
+        }
+    }
+    let ink = v.style(font_style(17.0, ui.FACE_MEDIUM, 0x171b22))
+    let dot = v.style(ui.Style.plain().with_radius(6.0).with_bg(tint(if preview { VIEWER_ACCENT } else if !size.is_empty() { 0x12ad39 } else { 0x99a3b3 })))
+    v.rect("dot", ui.Box { w: .Fixed { pt: 12.0 }, h: .Fixed { pt: 12.0 }, style: dot })
+    v.label_styled(status, ink)
+    separator(mut v, "protocol")
+    v.label_styled("BloodRTC", ink)
+    if preview && available >= 784.0 {
+        separator(mut v, "signal")
+        v.icon_styled("bars", "cellularbars", ui.Size { w: 24.0, h: 24.0 }, ui.IconSpec { weight: 2 }, ink)
+        v.label_styled("24 ms", ink)
+        separator(mut v, "duration")
+        v.icon_styled("clock", "clock", ui.Size { w: 24.0, h: 24.0 }, ui.IconSpec { weight: 2 }, ink)
+        v.label_styled("00:12:36", ink)
+    }
+    separator(mut v, "sessions")
+    v.label_styled(if directory_visible(p) { "${p.directory.active.len()} sesi contoh" } else if preview { "3 sesi contoh" } else { "$count sesi aktif" }, ink)
+    v.spacer("spring", .Fill, .Hug)
+    if !size.is_empty() {
+        v.icon_styled("display", "desktopcomputer", ui.Size { w: 28.0, h: 24.0 }, ui.IconSpec { weight: 2 }, ink)
+        v.label_styled(size, ink)
+        separator(mut v, "scale")
+        v.text_box("fit", "Isi otomatis", .Fixed { pt: 100.0 }, .Fixed { pt: 24.0 }, ink)
+    }
+}
+
+priv fn session_image(p: Workspace, ip: str) -> (ui.ImageId, ui.Size) {
+    for s in p.players {
+        if s.ip != ip || s.ended { continue }
+        let number = if ip == p.state.selected && s.playing { 1u32 } else { s.thumbnail }
+        if s.width > 0.0 && s.height > 0.0 && ui.ExternalSlot.new(number) is .Some(slot) {
+            let scale = std.num.min(66.0/s.width, 46.0/s.height)
+            return (ui.ImageId.external(slot), ui.Size { w: s.width*scale, h: s.height*scale })
+        }
+    }
+    (ui.ImageId.none(), ui.Size { w: 0.0, h: 0.0 })
+}
+
+// Slot 1 belongs to the stage. Only sample inactive decoders twice a second.
+priv fn refresh_thumbnails(mut window: ui.Window, mut app: Workspace, current: u64)
+    needs { ui.WindowHost, ui.MacUnsafeHost, Player, Decoder } {
+    for i in 0..app.players.len() {
+        let .Some(slot) = ui.ExternalSlot.new(i.to_u32()+2) else { break }
+        app.players[i].thumbnail = 0
+        let s = app.players[i]
+        if s.id != current && s.granted && !s.ended && s.handle != 0 {
+            let pixels = Player.pixels(s.handle, 1)
+            if pixels != 0 && window.bind_external(slot, .PixelBuffer, pixels, true) {
+                app.players[i].width = Decoder.width(pixels).to_f32()
+                app.players[i].height = Decoder.height(pixels).to_f32()
+                app.players[i].thumbnail = i.to_u32()+2
+                continue
+            }
+        }
+        window.clear_external(slot)
+    }
+}
+
+priv fn session_hint(mut v: ui.View<DesktopAction>, p: Workspace) {
+    let hosts = v.scope_id().child("body").child("drawer").child("sidebar").child("hosts").child("sessions-list").child("rows")
+    let count = if directory_visible(p) { p.directory.active.len() } else if p.preview.is_empty() { p.state.sessions.len() } else { preview_names().len() }
+    for i in 0..count {
+        if !v.hover_within(hosts.child("session-$i")) { continue }
+        let name = if directory_visible(p) { p.directory.active[i].clone() } else if p.preview.is_empty() { viewer_name(p, p.state.sessions[i]) } else { preview_names()[i].clone() }
+        let layer = v.style(ui.Style { overlay: true, blocks_input: false })
+        let tip = v.style(ui.Style { overlay: true, blocks_input: false, radius: 7.0, bg: .Some(tint(0xfafffc)),
+            shadow_blur: 10.0, shadow_dy: 2.0, shadow_alpha: 0.24 })
+        let ink = v.style(font_style(13.0, ui.FACE_MEDIUM, 0x151920))
+        v.row("hint", ui.Box { w: .Hug, h: .Hug, style: layer, pad: ui.Insets { left: RAIL_WIDTH, top: p.pointer_y-14.0 } }, |mut v| {
+            v.row("bubble", ui.Box { w: .Hug, h: .Fixed { pt: 28.0 }, style: tip, pad: ui.Insets.xy(9.0, 0.0), align: .Center }, |mut v| {
+                v.label_styled(name, ink)
+            })
+        })
+        return
+    }
+}

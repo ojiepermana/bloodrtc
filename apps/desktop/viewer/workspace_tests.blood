@@ -29,6 +29,10 @@ test "Viewer history and quick connect dispatch separate approval paths at minim
     assert app.command == "history" && app.value == "100.64.0.3"
     workspace_click(mut scene, mut app, item.child("remove"))
     assert app.command == "forget" && app.value == "100.64.0.3"
+    assert scene.rect_of(body.child("sidebar").child("toggle")) is .None
+    app.state.sessions.push("100.64.0.3")
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
     workspace_click(mut scene, mut app, body.child("sidebar").child("toggle"))
     assert app.compact && app.command == "sidebar"
 }
@@ -223,4 +227,522 @@ test "File drop actions require negotiated control and work without clipboard sy
     receive_settings(mut observer, [11u8,13])
     receive_settings(mut observer, [11u8,14])
     assert !observer.drops && !observer.finder && !observer.finder_multiple
+}
+
+test "Viewer preview keeps a blank stage and local session selection at minimum size" {
+    let app = Workspace { preview: "PC Kantor" }
+    let scene = ui.Scene.open<DesktopAction>(512, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let screen = screen_id()
+    let .Some(blank) = scene.rect_of(screen.child("blank")) else { assert false; return }
+    let footer = ui.key("workspace").child("body").child("content").child("footer")
+    let .Some(bar) = scene.rect_of(footer) else { assert false; return }
+    let .Some(fit) = scene.rect_of(footer.child("fit")) else { assert false; return }
+    assert bar.h == 44.0 && fit.x + fit.w <= 900.0
+    assert blank.w >= 810.0 && blank.h == 600.0 - TOOLBAR_HEIGHT - bar.h
+    assert blank.y + blank.h == bar.y
+    let rail = ui.key("workspace").child("body").child("drawer").child("sidebar")
+    let mac = rail.child("hosts").child("sessions-list").child("rows").child("session-1")
+    let .Some(tile) = scene.rect_of(mac) else { assert false; return }
+    let bubble = ui.key("workspace").child("hint").child("bubble")
+    app.pointer_y = tile.y + tile.h/2.0
+    scene.input(mut app, .Move { x: tile.x + 20.0, y: app.pointer_y })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(tip) = scene.rect_of(bubble) else { assert false; return }
+    assert tip.x >= RAIL_WIDTH && tip.y >= tile.y && tip.y + tip.h <= tile.y + tile.h
+    scene.input(mut app, .Move { x: 400.0, y: 300.0 })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(bubble) is .None
+    workspace_click(mut scene, mut app, mac)
+    assert app.preview == "Mac Studio" && app.command.is_empty() && app.players.is_empty()
+    workspace_click(mut scene, mut app, screen.child("toolbar").child("navigation").child("button"))
+    assert app.panel.expanded
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(panel) = scene.rect_of(rail) else { assert false; return }
+    assert panel.w == PANEL_WIDTH
+    let .Some(end) = scene.rect_of(footer.child("fit")) else { assert false; return }
+    assert end.x + end.w <= 900.0
+    workspace_click(mut scene, mut app, rail.child("top").child("collapse"))
+    assert !app.panel.expanded
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, rail.child("bottom").child("settings"))
+    assert app.preview == "Mac Studio" && app.command == "app-settings"
+}
+
+test "Viewer thumbnails use distinct session frames and hide ended desktops" {
+    let app = Workspace { state: DesktopState { selected: "192.168.1.2" }, players: [
+        Playback { id: 4, ip: "192.168.1.2", handle: 0, playing: true, width: 1920.0, height: 1080.0 },
+        Playback { id: 7, ip: "192.168.1.3", handle: 0, thumbnail: 3, width: 800.0, height: 1200.0 }
+    ] }
+    let (current, landscape) = session_image(app, "192.168.1.2")
+    let (other, portrait) = session_image(app, "192.168.1.3")
+    assert current.is_external() && other.is_external() && current != other
+    assert landscape.w == 66.0 && landscape.h < 46.0
+    assert portrait.w < 66.0 && portrait.h == 46.0
+    app.players[1].ended = true
+    let (closed, _) = session_image(app, "192.168.1.3")
+    assert closed.is_none()
+}
+
+test "Viewer sidebar filters sessions and keeps the preview screen blank" {
+    let app = Workspace { preview: "PC Kantor", panel: preview_panel() }
+    let scene = ui.Scene.open<DesktopAction>(512, 1280.0, 800.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let sidebar = ui.key("workspace").child("body").child("drawer").child("sidebar")
+    let hosts = sidebar.child("hosts")
+    let rows = hosts.child("sessions-list").child("rows")
+    workspace_click(mut scene, mut app, sidebar.child("search").child("query"))
+    scene.input(mut app, .Commit { text: "studio" })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.panel.search == "studio"
+    assert scene.rect_of(rows.child("session-0")) is .None
+    workspace_click(mut scene, mut app, rows.child("session-1"))
+    assert app.preview == "Mac Studio"
+    workspace_click(mut scene, mut app, hosts.child("group-1"))
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.panel.search.is_empty() && app.panel.filter == "group-1"
+    assert scene.rect_of(rows.child("session-1")) is .None
+    workspace_click(mut scene, mut app, rows.child("session-2"))
+    assert app.preview == "Laptop Rumah"
+    assert scene.rect_of(screen_id().child("blank")) is .Some(_)
+    workspace_click(mut scene, mut app, hosts.child("all"))
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, rows.child("device-1").child("favorite"))
+    assert app.panel.favorites.contains("Mac Studio")
+    workspace_click(mut scene, mut app, hosts.child("groups").child("add"))
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.command == "add-group" && scene.rect_of(hosts.child("new")) is .None
+    let .Ok(request) = try std.json.decode<GroupRequest>(app.value) else { assert false; return }
+    assert request.original.is_empty() && request.names.len() == 2
+    app.command = ""
+    save_group(mut app, "", "Studio")
+    assert app.panel.groups.len() == 3 && app.panel.groups[2].members.contains("Laptop Rumah")
+    assert app.command.is_empty()
+}
+
+test "Viewer motion follows the divider, reverses mid-slide and leaves neighbors still on hover" {
+    let app = Workspace { preview: "PC Kantor" }
+    let scene = ui.Scene.open<DesktopAction>(512, 1280.0, 800.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Full)
+    let body = ui.key("workspace").child("body")
+    let drawer = body.child("drawer")
+    let toolbar = screen_id().child("toolbar")
+    let toggle = toolbar.child("navigation").child("button")
+    scene.input(mut app, .Tick { now_ns: 1000000 })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(close) = scene.rect_of(toolbar.child("close")) else { assert false; return }
+    let .Some(audio) = scene.rect_of(toolbar.child("audio")) else { assert false; return }
+    scene.input(mut app, .Move { x: audio.x+10.0, y: audio.y+10.0 })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(after) = scene.rect_of(toolbar.child("close")) else { assert false; return }
+    assert after.x == close.x && after.w == close.w
+    workspace_click(mut scene, mut app, toggle)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.wants_frame_now()
+    let previous = RAIL_WIDTH
+    for t in 1..7u64 {
+        scene.input(mut app, .Tick { now_ns: 1000000+t*16000000 })
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+        let .Some(side) = scene.rect_of(drawer) else { assert false; return }
+        let .Some(stage) = scene.rect_of(screen_id().child("blank")) else { assert false; return }
+        assert side.w > previous && side.w < PANEL_WIDTH
+        assert (stage.x-side.w-1.0).abs() < 0.1 && (stage.x+stage.w-1280.0).abs() < 0.1
+        previous = side.w
+    }
+    workspace_click(mut scene, mut app, toggle)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(turn) = scene.rect_of(drawer) else { assert false; return }
+    assert !app.panel.expanded && (turn.w-previous).abs() < 0.1
+    scene.input(mut app, .Tick { now_ns: 180000000 })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(back) = scene.rect_of(drawer) else { assert false; return }
+    assert back.w < previous && back.w > RAIL_WIDTH
+    scene.input(mut app, .Tick { now_ns: 2000000000 })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(rest) = scene.rect_of(drawer) else { assert false; return }
+    assert rest.w == RAIL_WIDTH && !scene.wants_frame_now()
+}
+
+test "Viewer selection glides between stationary sessions in both sidebar modes" {
+    for wide in [true, false] {
+        let app = Workspace { preview: "PC Kantor", panel: DevicePanel { expanded: wide } }
+        let scene = ui.Scene.open<DesktopAction>(512, 1280.0, 800.0)
+        defer scene.close()
+        let shell = ui.FakeShell {}
+        scene.prefer(.Full)
+        let sidebar = ui.key("workspace").child("body").child("drawer").child("sidebar")
+        let list = sidebar.child("hosts").child("sessions-list")
+        let rows = list.child("rows")
+        let mark = list.child("indicator").child("highlight")
+        scene.input(mut app, .Tick { now_ns: 1000000 })
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+        let .Some(first) = scene.rect_of(rows.child("session-0")) else { assert false; return }
+        let .Some(last) = scene.rect_of(rows.child("session-2")) else { assert false; return }
+        workspace_click(mut scene, mut app, rows.child("session-2"))
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+        assert app.preview == "Laptop Rumah" && scene.wants_frame_now()
+        let previous = first.y
+        for t in 1..7u64 {
+            scene.input(mut app, .Tick { now_ns: 1000000+t*16000000 })
+            let _ = scene.step(app, mut shell, ui.OutlineText {})
+            let .Some(highlight) = scene.rect_of(mark) else { assert false; return }
+            let .Some(row) = scene.rect_of(rows.child("session-2")) else { assert false; return }
+            assert row.y == last.y && highlight.y > previous && highlight.y < last.y
+            previous = highlight.y
+        }
+        workspace_click(mut scene, mut app, rows.child("session-1"))
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+        let .Some(turn) = scene.rect_of(mark) else { assert false; return }
+        assert (turn.y-previous).abs() < 0.1
+        scene.input(mut app, .Tick { now_ns: 2000000000 })
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+        let .Some(rest) = scene.rect_of(mark) else { assert false; return }
+        let .Some(second) = scene.rect_of(rows.child("session-1")) else { assert false; return }
+        assert rest.y == second.y && rest.h == second.h && !scene.wants_frame_now()
+        assert app.preview == "Mac Studio" && scene.rect_of(screen_id().child("blank")) is .Some(_)
+    }
+}
+
+priv fn sample_workspace() -> Workspace {
+    let panel = preview_panel()
+    panel.filter = "all"
+    panel.favorites.push("Mac Studio")
+    Workspace { panel, directory: Directory { local: false, devices: [
+        RecentHost { name: "PC Kantor", ip: "192.168.1.10", network: "LAN", status: "Online" },
+        RecentHost { name: "Mac Studio", ip: "192.168.1.12", network: "LAN", status: "Online" },
+        RecentHost { name: "Laptop Rumah", ip: "100.64.0.15", network: "Tailscale", status: "Offline" }
+    ] } }
+}
+
+test "Viewer directory opens blank samples, returns and disconnects without contacting hosts" {
+    let app = sample_workspace()
+    let scene = ui.Scene.open<DesktopAction>(1024, 1280.0, 800.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let screen = screen_id()
+    let directory = screen.child("directory")
+    let toolbar = screen.child("toolbar")
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, favorite_id(directory, 1))
+    assert app.preview == "Mac Studio" && !app.panel.expanded
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(screen.child("blank")) is .Some(_)
+    workspace_click(mut scene, mut app, toolbar.child("back"))
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.preview.is_empty() && app.directory.active.len() == 1
+    workspace_click(mut scene, mut app, directory.child("device-2").child("favorite"))
+    assert app.panel.favorites.contains("Laptop Rumah")
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, directory.child("device-0").child("open"))
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.preview == "PC Kantor" && app.directory.active.len() == 2
+    workspace_click(mut scene, mut app, toolbar.child("close"))
+    assert app.preview.is_empty() && app.directory.active.len() == 1
+    assert app.players.is_empty() && app.command.is_empty()
+}
+
+test "Viewer catalog accepts new devices and quick connections at minimum width" {
+    let app = sample_workspace()
+    let scene = ui.Scene.open<DesktopAction>(1024, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let screen = screen_id()
+    let address = screen.child("directory").child("address")
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(right) = scene.rect_of(screen.child("directory").child("device-0").child("go")) else { assert false; return }
+    assert right.x+right.w <= 900.0
+    workspace_click(mut scene, mut app, screen.child("toolbar").child("add"))
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.command == "add-device" && app.directory.devices.len() == 3
+    assert scene.rect_of(address.child("name")) is .None
+    let .Ok(request) = try std.json.decode<DeviceSheetRequest>(app.value) else { assert false; return }
+    assert request.groups.len() == 2 && request.addresses.len() == 3 && request.selected == 0
+    app.command = ""
+    add_preview_device(mut app, AddedDevice { name: "Studio", ip: "192.168.1.90", port: 7445, group: 1, favorite: true, network: "LAN" })
+    assert app.directory.devices.len() == 4 && app.panel.favorites.contains("Studio")
+    assert app.panel.groups[0].members.contains("Studio") && app.directory.active.is_empty()
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, address.child("ip"))
+    scene.input(mut app, .Commit { text: "192.168.1.90" })
+    workspace_click(mut scene, mut app, address.child("connect"))
+    assert app.preview == "Studio" && app.directory.devices.len() == 4
+    assert app.players.is_empty() && app.command.is_empty()
+}
+
+test "Viewer sheet maps the selected group and custom port to a preview device only" {
+    let app = sample_workspace()
+    app.panel.filter = "group-1"
+    let .Ok(request) = try std.json.decode<DeviceSheetRequest>(device_sheet_request(app, "")) else { assert false; return }
+    assert request.selected == 2 && request.groups[1] == "Rumah"
+    let json = "{\"selected\":\"\",\"network\":\"\",\"code\":\"\",\"error\":\"\",\"buttons\":[],\"peers\":[],\"sessions\":[],\"recent\":[],\"added\":[{\"name\":\"Mini\",\"ip\":\"192.168.1.55\",\"port\":8090,\"group\":2,\"favorite\":false,\"network\":\"LAN\"}]}"
+    let .Ok(snapshot) = try std.json.decode<DesktopState>(json) else { assert false; return }
+    add_preview_device(mut app, snapshot.added[0])
+    assert app.directory.devices[3].ip == "192.168.1.55:8090"
+    assert app.panel.groups[1].members.contains("Mini") && !app.panel.favorites.contains("Mini")
+    assert app.command.is_empty() && app.preview.is_empty() && app.directory.active.is_empty()
+}
+
+test "Viewer menu targets the visible row and keeps the empty directory available" {
+    let app = launch_workspace()
+    let scene = ui.Scene.open<DesktopAction>(1024, 1080.0, 720.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let list = screen_id().child("directory")
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.panel.groups.is_empty() && app.panel.favorites.is_empty()
+    assert app.directory.devices.is_empty() && scene.rect_of(list.child("empty")) is .Some(_)
+    app.panel.groups.push(DeviceGroup { name: "Rumah", members: [] })
+    add_preview_device(mut app, AddedDevice { name: "Studio", ip: "192.168.1.55", port: 8090, group: 1, favorite: false, network: "LAN" })
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(row) = scene.rect_of(list.child("device-0")) else { assert false; return }
+    assert device_menu_at(scene, app, row.x+20.0, row.y-10.0).is_empty()
+    let json = device_menu_at(scene, app, row.x+20.0, row.y+20.0)
+    let .Ok(request) = try std.json.decode<DeviceSheetRequest>(json) else { assert false; return }
+    assert request.original == "Studio" && request.endpoint == "192.168.1.55:8090" && request.selected == 1
+    assert request.names.is_empty() && request.addresses.is_empty() && !request.favorite
+    device_menu_action(mut app, "favorite", "Studio")
+    assert app.panel.favorites.contains("Studio")
+    device_menu_action(mut app, "connect", "Studio")
+    assert app.preview == "Studio" && app.command.is_empty() && app.players.is_empty()
+    app.preview = ""
+    add_preview_device(mut app, AddedDevice { original: "Studio", name: "Mini", ip: "192.168.1.55", port: 7445, group: 1, favorite: true, network: "LAN" })
+    assert app.directory.devices.len() == 1 && app.directory.devices[0].ip == "192.168.1.55"
+    assert app.directory.active[0] == "Mini" && app.directory.history[0] == "Mini"
+    assert app.panel.favorites[0] == "Mini" && app.panel.groups[0].members[0] == "Mini"
+    device_menu_action(mut app, "delete", "Mini")
+    assert app.panel.groups[0].members.is_empty() && app.panel.favorites.is_empty()
+    assert app.directory.history.is_empty() && app.directory.active.is_empty()
+    assert app.directory.devices.is_empty() && directory_visible(app)
+}
+
+test "Viewer groups keep devices and follow the selected group after rename and deletion" {
+    let app = sample_workspace()
+    let scene = ui.Scene.open<DesktopAction>(1024, 1080.0, 720.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let hosts = ui.key("workspace").child("body").child("drawer").child("sidebar").child("hosts")
+    let .Some(row) = scene.rect_of(hosts.child("group-1")) else { assert false; return }
+    let json = group_menu_at(scene, app.panel, row.x+20.0, row.y+15.0)
+    let .Ok(request) = try std.json.decode<GroupRequest>(json) else { assert false; return }
+    assert request.original == "Rumah" && request.names.len() == 1 && request.names[0] == "Kantor"
+    assert group_menu_at(scene, app.panel, row.x+row.w+10.0, row.y+15.0).is_empty()
+    workspace_click(mut scene, mut app, hosts.child("group-1"))
+    save_group(mut app, request.original, "Studio")
+    assert directory_title(app.panel) == "Studio" && app.panel.groups[1].members.contains("Laptop Rumah")
+    delete_group(mut app.panel, "Kantor")
+    assert app.panel.filter == "group-0" && directory_title(app.panel) == "Studio"
+    delete_group(mut app.panel, "Studio")
+    assert app.panel.groups.is_empty() && app.panel.filter == "all" && app.directory.devices.len() == 3
+    assert app.panel.favorites.contains("Mac Studio") && app.command.is_empty()
+}
+
+test "Viewer drag highlights the group, moves membership and leaves the directory open" {
+    let app = sample_workspace()
+    app.panel.favorites.clear()
+    let scene = ui.Scene.open<DesktopAction>(1024, 1080.0, 720.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let sidebar = ui.key("workspace").child("body").child("drawer").child("sidebar")
+    let toggle = sidebar.child("top").child("collapse")
+    assert scene.rect_of(toggle) is .None
+    let list = screen_id().child("directory")
+    let .Some(row) = scene.rect_of(list.child("device-0").child("open")) else { assert false; return }
+    let .Some(group) = scene.rect_of(sidebar.child("hosts").child("group-1")) else { assert false; return }
+    let x = row.x+24.0
+    let y = row.y+20.0
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: (x*16.0).to_i32(), b: (y*16.0).to_i32(), t_ns: 1 }
+    let hover = ui.engine.HostEvent { kind: ui.engine.EV_MOVE, mods: 0, a: ((group.x+20.0)*16.0).to_i32(), b: ((group.y+15.0)*16.0).to_i32(), t_ns: 2 }
+    track_device_drag(scene, mut app, down)
+    scene.input(mut app, .Down { x, y })
+    assert !app.drag.active && app.drag.name == "PC Kantor"
+    track_device_drag(scene, mut app, hover)
+    scene.input(mut app, .Move { x: group.x+20.0, y: group.y+15.0 })
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert app.drag.active && app.panel.drop_target is .Group(name) && name == "Rumah"
+    assert scene.rect_of(ui.key("workspace").child("device-drag").child("chip")) is .Some(_)
+    assert app.panel.groups[0].members.contains("PC Kantor")
+    let release = hover.clone()
+    release.kind = ui.engine.EV_UP
+    track_device_drag(scene, mut app, release)
+    scene.input(mut app, .Up { x: group.x+20.0, y: group.y+15.0 })
+    finish_device_drag(mut app)
+    assert !app.panel.groups[0].members.contains("PC Kantor") && app.panel.groups[1].members.contains("PC Kantor")
+    assert app.preview.is_empty() && app.panel.filter == "all" && app.panel.drop_target is .None
+    track_device_drag(scene, mut app, down)
+    track_device_drag(scene, mut app, hover)
+    finish_device_drag(mut app)
+    assert app.panel.groups[1].members.len() == 2
+    track_device_drag(scene, mut app, down)
+    track_device_drag(scene, mut app, hover)
+    let outside = down.clone()
+    outside.kind = ui.engine.EV_UP
+    track_device_drag(scene, mut app, outside)
+    assert app.panel.drop_target is .None
+    finish_device_drag(mut app)
+    assert app.panel.groups[1].members.len() == 2 && app.command.is_empty()
+    app.directory.active.push("PC Kantor")
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(toggle) is .Some(_)
+}
+
+test "Viewer favorites accept drops without groups and preserve group membership" {
+    let app = launch_workspace()
+    add_preview_device(mut app, AddedDevice { name: "Mini", ip: "192.168.1.55", port: 7445, group: 0, favorite: false, network: "LAN" })
+    let scene = ui.Scene.open<DesktopAction>(1024, 1080.0, 800.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let list = screen_id().child("directory")
+    let hosts = ui.key("workspace").child("body").child("drawer").child("sidebar").child("hosts")
+    for attempt in 0..2 {
+        scene.invalidate()
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+        let .Some(row) = scene.rect_of(list.child("device-0").child("open")) else { assert false; return }
+        let .Some(star) = scene.rect_of(hosts.child("favorites")) else { assert false; return }
+        let x = star.x+20.0
+        let y = star.y+15.0
+        assert group_menu_at(scene, app.panel, x, y).is_empty()
+        let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: ((row.x+20.0)*16.0).to_i32(), b: ((row.y+20.0)*16.0).to_i32(), t_ns: 1 }
+        let hover = ui.engine.HostEvent { kind: ui.engine.EV_MOVE, mods: 0, a: (x*16.0).to_i32(), b: (y*16.0).to_i32(), t_ns: 2 }
+        track_device_drag(scene, mut app, down)
+        track_device_drag(scene, mut app, hover)
+        assert app.drag.active && app.panel.drop_target is .Favorites
+        if attempt == 0 { assert app.panel.favorites.is_empty() }
+        scene.invalidate()
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+        let release = hover.clone()
+        release.kind = ui.engine.EV_UP
+        track_device_drag(scene, mut app, release)
+        finish_device_drag(mut app)
+        assert app.panel.drop_target is .None && !app.drag.active
+        assert app.panel.favorites.len() == 1 && app.panel.favorites[0] == "Mini"
+        assert app.panel.filter == "all" && app.preview.is_empty()
+        if attempt == 0 {
+            app.panel.groups.push(DeviceGroup { name: "Favorit", members: ["Mini"] })
+        }
+    }
+    assert app.panel.groups[0].members.contains("Mini")
+    assert scene.rect_of(favorite_id(list, 0)) is .Some(_)
+}
+
+test "Viewer grid cards share device menus and drag to groups without losing favorites" {
+    let app = sample_workspace()
+    app.panel.favorites.push("Laptop Rumah")
+    let scene = ui.Scene.open<DesktopAction>(1024, 980.0, 850.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let list = screen_id().child("directory")
+    let .Some(card) = scene.rect_of(favorite_id(list, 2)) else { assert false; return }
+    let .Some(first) = scene.rect_of(favorite_id(list, 0)) else { assert false; return }
+    assert device_menu_at(scene, app, first.x+first.w+6.0, first.y+20.0).is_empty()
+    let x = card.x+24.0
+    let y = card.y+card.h-18.0
+    let menu = device_menu_at(scene, app, x, y)
+    let .Ok(request) = try std.json.decode<DeviceSheetRequest>(menu) else { assert false; return }
+    assert request.original == "Laptop Rumah" && request.favorite && request.selected == 2
+    assert device_menu_at(scene, app, x, card.y+20.0) == menu
+    let hosts = ui.key("workspace").child("body").child("drawer").child("sidebar").child("hosts")
+    let .Some(group) = scene.rect_of(hosts.child("group-0")) else { assert false; return }
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: (x*16.0).to_i32(), b: (y*16.0).to_i32(), t_ns: 1 }
+    let hover = ui.engine.HostEvent { kind: ui.engine.EV_MOVE, mods: 0, a: ((group.x+20.0)*16.0).to_i32(), b: ((group.y+15.0)*16.0).to_i32(), t_ns: 2 }
+    track_device_drag(scene, mut app, down)
+    scene.input(mut app, .Down { x, y })
+    track_device_drag(scene, mut app, hover)
+    scene.input(mut app, .Move { x: group.x+20.0, y: group.y+15.0 })
+    assert app.drag.name == "Laptop Rumah" && app.panel.drop_target is .Group(name) && name == "Kantor"
+    let release = hover.clone()
+    release.kind = ui.engine.EV_UP
+    track_device_drag(scene, mut app, release)
+    scene.input(mut app, .Up { x: group.x+20.0, y: group.y+15.0 })
+    finish_device_drag(mut app)
+    assert app.panel.groups[0].members.contains("Laptop Rumah") && !app.panel.groups[1].members.contains("Laptop Rumah")
+    assert app.panel.favorites.contains("Laptop Rumah") && app.preview.is_empty() && app.command.is_empty()
+    device_menu_action(mut app, "favorite", request.original)
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(favorite_id(list, 2)) is .None
+    assert app.directory.devices.len() == 3 && app.panel.groups[0].members.contains("Laptop Rumah")
+}
+
+test "Viewer reorder animates across rows and commits only a grid drop" {
+    let app = sample_workspace()
+    app.panel.favorites.push("Laptop Rumah")
+    let scene = ui.Scene.open<DesktopAction>(1024, 980.0, 850.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Full)
+    let list = screen_id().child("directory")
+    scene.input(mut app, .Tick { now_ns: 1000000 })
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let .Some(first) = scene.rect_of(favorite_id(list, 0)) else { assert false; return }
+    let .Some(second) = scene.rect_of(favorite_id(list, 1)) else { assert false; return }
+    let .Some(last) = scene.rect_of(favorite_id(list, 2)) else { assert false; return }
+    let down = ui.engine.HostEvent { kind: ui.engine.EV_DOWN, mods: 0, a: ((first.x+40.0)*16.0).to_i32(), b: ((first.y+40.0)*16.0).to_i32(), t_ns: 1 }
+    let hover = ui.engine.HostEvent { kind: ui.engine.EV_MOVE, mods: 0, a: ((last.x+40.0)*16.0).to_i32(), b: ((last.y+40.0)*16.0).to_i32(), t_ns: 2 }
+    track_device_drag(scene, mut app, down)
+    track_device_drag(scene, mut app, hover)
+    assert app.drag.from_grid && app.drag.slot is .Some(slot) && slot == 2
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.wants_frame_now()
+    for t in 1..5u64 {
+        scene.input(mut app, .Tick { now_ns: 1000000+t*16000000 })
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+    }
+    let .Some(mid) = scene.rect_of(favorite_id(list, 1)) else { assert false; return }
+    assert mid.x > first.x && mid.x < second.x
+    assert app.panel.favorites[0] == "PC Kantor"
+    track_device_drag(scene, mut app, ui.engine.HostEvent { kind: ui.engine.EV_KEY, mods: 0, a: 27, b: 53, t_ns: 3 })
+    assert app.drag.slot is .None && app.panel.favorites[0] == "PC Kantor"
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    for t in 5..75u64 {
+        scene.input(mut app, .Tick { now_ns: 1000000+t*16000000 })
+        let _ = scene.step(app, mut shell, ui.OutlineText {})
+    }
+    assert favorite_at(scene, app, list, first.x+40.0, first.y+40.0) == "PC Kantor"
+    track_device_drag(scene, mut app, down)
+    track_device_drag(scene, mut app, hover)
+    let release = hover.clone()
+    release.kind = ui.engine.EV_UP
+    track_device_drag(scene, mut app, release)
+    finish_device_drag(mut app)
+    assert app.panel.favorites[0] == "Mac Studio" && app.panel.favorites[2] == "PC Kantor"
+    assert app.directory.devices[0].name == "PC Kantor" && app.preview.is_empty()
+    app.state.reduce_motion = true
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert favorite_at(scene, app, list, last.x+40.0, last.y+40.0) == "PC Kantor"
+    workspace_click(mut scene, mut app, favorite_id(list, 1))
+    assert app.preview == "Mac Studio"
+    app.preview = ""
+    add_preview_device(mut app, AddedDevice { original: "Mac Studio", name: "Mini", ip: "192.168.1.12", port: 7445, group: 1, favorite: true, network: "LAN" })
+    assert app.panel.favorites[0] == "Mini"
+    reorder_favorites(mut app.panel.favorites, "PC Kantor", 0)
+    assert app.panel.favorites[0] == "PC Kantor" && app.panel.favorites[1] == "Mini"
+    app.state.hide_grid = true
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(list.child("grid")) is .None
 }

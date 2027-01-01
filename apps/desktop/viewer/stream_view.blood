@@ -12,6 +12,7 @@ priv struct Playback {
     id: u64
     ip: str
     handle: u64
+    thumbnail: u32 = 0
     granted: bool = false
     control: bool = false
     ime: bool = false
@@ -26,6 +27,7 @@ priv struct Playback {
     ended: bool = false
     virtual: bool = false
     sound: bool = false
+    muted: bool = false
     audible: bool = true
     profile: bool = false
     volume: u8 = 75
@@ -74,7 +76,7 @@ priv fn rates() -> Vec<u8> { [5u8,10,20,30,50,100] }
 
 priv fn stream_slider(mut v: ui.View<DesktopAction>, field: u8, label: str, value: u8, unit: str, enabled: bool) {
     let ink = v.style(font_style(13.0, ui.FACE_MEDIUM, 0x293649))
-    let blue = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x006dd6))
+    let accent = v.style(font_style(13.0, ui.FACE_SEMIBOLD, VIEWER_INK))
     let pos = value
     if field == 3 {
         for i in 0..6 { if rates()[i] == value { pos = i.to_u8() } }
@@ -89,21 +91,27 @@ priv fn stream_slider(mut v: ui.View<DesktopAction>, field: u8, label: str, valu
             }, .Light, |x| DesktopAction.Set(field, if field == 3 { rates()[x.to_u64()] } else { x.to_u8() }))
         }
         v.spacer("gap", .Fill, .Hug)
-        v.label_styled("$value$unit", blue)
+        v.label_styled("$value$unit", accent)
     })
 }
 
-priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, compact: bool, settings: bool) {
-    let ink = v.style(font_style(13.0, ui.FACE_MEDIUM, 0x334055))
-    let action = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x006dd6).with_radius(7.0)
-        .with_bg(tint(0xeaf2ff)).with_hover_bg(tint(0xd9e8ff)))
-    let stop = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0xb13637).with_radius(7.0).with_hover_bg(tint(0xffeeee)))
-    let w = v.width() - (if compact { 72.0 } else { 220.0 })
-    let h = v.height() - 114.0
-    v.row("toolbar", ui.Box { h: .Fixed { pt: 50.0 }, pad: ui.Insets.xy(12.0, 8.0), align: .Center, gap: 8.0 }, |mut v| {
-        v.label_styled(if s.ended { "Sesi berakhir" } else if !s.granted { "Meminta akses" }
-            else if s.control && s.clipboard > 0 { "Kontrol" }
-            else if s.control { "Kontrol aktif" } else { "Hanya lihat" }, ink)
+priv fn session_toolbar(mut v: ui.View<DesktopAction>, s: Playback, name: str, settings: bool, open: f32, sample: bool) {
+    let bar = v.style(ui.Style.plain().with_bg(tint(VIEWER_SURFACE)))
+    let ink = v.style(ui.Style.plain().with_font(ui.Font.sized(18.0, ui.FACE_BOLD)).with_color(tint(0x101216)))
+    let accent = v.style(font_style(18.0, ui.FACE_MEDIUM, VIEWER_ACCENT))
+    let action = v.style(font_style(12.0, ui.FACE_MEDIUM, VIEWER_INK).with_radius(6.0).with_hover_bg(tint(VIEWER_HOVER)))
+    let stop = v.style(font_style(14.0, ui.FACE_MEDIUM, 0xcf2319).with_radius(6.0).with_hover_bg(tint(0xffe3e0)))
+    v.row("toolbar", ui.Box { h: .Fixed { pt: TOOLBAR_HEIGHT }, style: bar, pad: ui.Insets.xy(10.0, 8.0), align: .Center, gap: 8.0 }, |mut v| {
+        if sample { shell_icon(mut v, "back", "chevron.left", "Semua Perangkat", .DirectoryHome) }
+        let toggle = v.open_row("navigation", ui.Box { w: .Fixed { pt: 36.0 + 9.0*(1.0-open) }, h: .Fill, align: .Center, justify: .Start })
+        shell_icon(mut v, "button", if open >= 0.5 && !sample { "chevron.left" } else { "sidebar.left" },
+            if open >= 0.5 { "Kembali" } else { "Buka panel" }, .Panel)
+        v.spacer("space", .Fill, .Hug)
+        let line = v.style(ui.Style.plain().with_bg(tint(0xa7beb4)).with_opacity(1.0-open))
+        v.rect("left", ui.Box { w: .Fixed { pt: 1.0-open }, h: .Fixed { pt: 17.0 }, style: line })
+        v.end(move toggle)
+        v.icon_styled("computer", "desktopcomputer", ui.Size { w: 28.0, h: 28.0 }, ui.IconSpec { weight: 2 }, accent)
+        v.text_box("name", name, .Fill, .Fixed { pt: 26.0 }, ink)
         if s.control && s.playing && !s.ended && s.clipboard > 0 {
             let busy = s.clipboard == 3 && s.transfer >= 500
             let percent = s.transfer % 1000
@@ -118,16 +126,33 @@ priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, compact: bool
                 v.button_box("cancel", label, .Fixed { pt: 138.0 }, .Fill, stop, .Send("cancel-transfer",""))
             } else { v.button_box("clipboard", label, .Fixed { pt: 138.0 }, .Fill, action, .Send("clipboard","")) }
         }
-        v.spacer("spring", .Fill, .Hug)
-        if s.control && s.playing && !s.ended && !settings {
-            v.button_box("switch", "Cmd+Tab", .Fixed { pt: 86.0 }, .Fill, action, .Send("switch-app",""))
+        if s.ip.is_empty() || (s.control && s.playing && !s.ended && !settings) {
+            shell_icon(mut v, "switch", "keyboard", "Cmd+Tab", if s.ip.is_empty() { .Disabled } else { .Send("switch-app","") })
         }
-        if !s.ended && s.profile {
-            v.button_box("settings", if settings { "Selesai" } else { "Pengaturan" }, .Fixed { pt: 110.0 }, .Fill, action, .Settings)
+        if s.ip.is_empty() || (s.sound && s.audible && !s.ended) {
+            shell_icon(mut v, "audio", if s.muted { "speaker.slash" } else { "speaker.wave.2" },
+                "Audio", if s.ip.is_empty() { .Disabled } else { .Mute })
         }
-        v.button_box("fullscreen", "Layar penuh", .Fixed { pt: 108.0 }, .Fill, action, .Send("fullscreen",""))
-        v.button_box("close", if s.ended { "Tutup" } else { "Putuskan" }, .Fixed { pt: 90.0 }, .Fill, stop, .Send("close",s.ip.clone()))
+        shell_icon(mut v, "fullscreen", "viewfinder", "Layar penuh", .Send("fullscreen",""))
+        if s.ip.is_empty() || (!s.ended && s.profile) {
+            shell_icon(mut v, "settings", if settings { "xmark.circle" } else { "ellipsis.circle" }, "Pengaturan", if s.ip.is_empty() { .Disabled } else { .Settings })
+        }
+        separator(mut v, "right")
+        v.row("close", ui.Box { w: .Fixed { pt: 110.0 }, h: .Fill, style: stop, gap: 7.0, align: .Center, justify: .Center }, |mut v| {
+            v.on_click(.Send("close", s.ip.clone()))
+            v.icon_styled("plug", "powerplug", ui.Size { w: 28.0, h: 28.0 }, ui.IconSpec { weight: 2 }, stop)
+            v.label_styled(if s.ended { "Tutup" } else { "Putuskan" }, stop)
+        })
     })
+}
+
+priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, settings: bool, open: f32) {
+    session_toolbar(mut v, s, name, settings, open, false)
+    let ink = v.style(font_style(13.0, ui.FACE_MEDIUM, 0x334055))
+    let action = v.style(font_style(13.0, ui.FACE_SEMIBOLD, VIEWER_INK).with_radius(7.0)
+        .with_bg(tint(VIEWER_SURFACE)).with_hover_bg(tint(VIEWER_HOVER)))
+    let w = v.width() - sidebar_width(open) - 1.0
+    let h = v.height() - TOOLBAR_HEIGHT - STATUS_HEIGHT
     let bg = v.style(ui.Style.plain().with_bg(tint(if s.playing && !s.ended && !settings { 0x101521 } else { 0xffffff })))
     v.col("stage", ui.Box { h: .Fill, align: .Center, justify: .Center, style: bg, gap: 14.0 }, |mut v| {
         if s.ended { v.label_styled("Sesi berakhir atau Host tidak tersedia.", ink) }
@@ -230,7 +255,7 @@ priv fn playback_event(mut app: Workspace, event: Media, mut feedback: Vec<(str,
             }
             .Audio(id, data) => {
                 if active == id && app.players[i].sound && app.players[i].ip == app.state.selected {
-                    app.players[i].audible = Player.audio(app.players[i].handle, data, app.players[i].volume) != 0
+                    app.players[i].audible = Player.audio(app.players[i].handle, data, if app.players[i].muted { 0 } else { app.players[i].volume }) != 0
                 }
             }
             .End(id) => {

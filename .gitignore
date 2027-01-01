@@ -32,3 +32,6 @@ gateway-password
 gateway-admin
 gateway-users.json
 gateway-users.json.tmp
+
+/dist/macos/
+.DS_Store

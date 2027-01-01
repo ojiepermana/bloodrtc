@@ -1,10 +1,24 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-app=".blood/Remote Desktop.app"
+output=${RTC_BUILD_DIR:-.blood}
+# Keep one local Viewer even when a build requests a .blood subdirectory.
+# Release packaging uses a separate output directory outside .blood.
+case "$output" in
+    .blood/*|./.blood/*|"$PWD"/.blood/*) output=.blood ;;
+esac
+mkdir -p "$output"
+if [ -d .blood ]; then
+    case "$(cd "$output" && pwd -P)" in
+        "$(cd .blood && pwd -P)"/*) output=.blood ;;
+    esac
+fi
+target="$output/Remote Desktop.app"
+stage=$(mktemp -d "$output/.viewer.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+app="$stage/Remote Desktop.app"
 contents="$app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Resources" "$contents/Frameworks"
-rm -f "$contents/Resources/viewer.html"
 kit="$contents/Frameworks/ViewerKit.dylib"
 swiftc -O -target arm64-apple-macos15.0 -emit-library -module-name ViewerKit \
     -Xlinker -install_name -Xlinker @rpath/ViewerKit.dylib apps/desktop/viewer/mac/*.swift -o "$kit"
@@ -27,4 +41,17 @@ cat > "$contents/Info.plist" <<'PLIST'
 PLIST
 ./scripts/install-macos-icon.sh Viewer "$app"
 codesign --force --sign - "$app"
-printf '%s\n' "$app"
+codesign --verify --deep --strict "$app"
+# Swap on the same volume. The exit trap then removes the previous bundle.
+swift - "$app" "$target" <<'SWIFT'
+import Darwin
+let source = CommandLine.arguments[1]
+let target = CommandLine.arguments[2]
+if renamex_np(source, target, UInt32(RENAME_EXCL)) != 0 {
+    guard errno == EEXIST, renamex_np(source, target, UInt32(RENAME_SWAP)) == 0 else {
+        perror("Cannot publish Remote Desktop.app")
+        exit(1)
+    }
+}
+SWIFT
+printf '%s\n' "$target"

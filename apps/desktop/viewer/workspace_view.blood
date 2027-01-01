@@ -21,11 +21,23 @@ priv struct DesktopState {
     peers: Vec<Peer> = []
     sessions: Vec<str> = []
     recent: Vec<RecentHost> = []
+    context: Vec<i64> = []
+    hide_grid: bool = false
+    reduce_motion: bool = false
+    group_name: str = ""
+    menu: str = ""
+    target: str = ""
+    added: Vec<AddedDevice> = []
 }
 
-priv enum DesktopAction { Address(str), Connect, Toggle, Settings, Set(u8, u8), CopyCode, Send(str, str) }
+priv enum DesktopAction { AddDevice, DeviceAddress(str), SubmitDevice, OpenDevice(str), DirectoryHome, AppSettings, Panel, Search(str), Filter(str), Favorite(str), NewGroup, Disabled, Mute, Preview(str), Address(str), Connect, Toggle, Settings, Set(u8, u8), CopyCode, Send(str, str) }
 
 priv struct Workspace {
+    directory: Directory = Directory {}
+    drag: DeviceDrag = DeviceDrag {}
+    panel: DevicePanel = DevicePanel {}
+    preview: str = ""
+    pointer_y: f32 = 0.0
     state: DesktopState = DesktopState {}
     players: Vec<Playback> = []
     settings: bool = false
@@ -52,9 +64,9 @@ priv fn recent_item(mut v: ui.View<DesktopAction>, host: RecentHost, compact: bo
     let name = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x1d293a))
     let ip = v.style(font_style(12.0, ui.FACE_MONO, 0x36465a))
     let status = v.style(font_style(11.0, ui.FACE_MEDIUM, if host.status == "Online" { 0x137448 } else { 0x656d7b }))
-    let row = v.style(ui.Style.plain().with_hover_bg(tint(0xe1eafa)).with_radius(8.0))
-    let glyph = v.style(font_style(14.0, ui.FACE_MEDIUM, 0x006dd6))
-    let muted = v.style(font_style(16.0, ui.FACE_REGULAR, 0x637591).with_hover_bg(tint(0xdce7f6)).with_radius(6.0))
+    let row = v.style(ui.Style.plain().with_hover_bg(tint(VIEWER_HOVER)).with_radius(8.0))
+    let glyph = v.style(font_style(14.0, ui.FACE_MEDIUM, VIEWER_INK))
+    let muted = v.style(font_style(16.0, ui.FACE_REGULAR, 0x637591).with_hover_bg(tint(VIEWER_HOVER)).with_radius(6.0))
     v.row("recent-${host.ip}", ui.Box { h: .Fixed { pt: if compact { 46.0 } else { 70.0 } }, align: .Center }, |mut v| {
         v.row("open", ui.Box { h: .Fill, style: row, align: .Center, justify: .Center, pad: ui.Insets.xy(6.0, 2.0), gap: 7.0 }, |mut v| {
             v.on_click(.Send("history", host.ip.clone()))
@@ -75,13 +87,13 @@ priv fn recent_item(mut v: ui.View<DesktopAction>, host: RecentHost, compact: bo
 }
 
 priv fn navigation(mut v: ui.View<DesktopAction>, p: Workspace) {
-    let bg = v.style(ui.Style.plain().with_bg(tint(0xf0f5fb)))
-    let normal = font_style(13.0, ui.FACE_MEDIUM, 0x203048).with_radius(8.0).with_hover_bg(tint(0xe0ebfa))
+    let bg = v.style(ui.Style.plain().with_bg(tint(VIEWER_SURFACE)))
+    let normal = font_style(13.0, ui.FACE_MEDIUM, 0x203048).with_radius(8.0).with_hover_bg(tint(VIEWER_HOVER))
     let idle = v.style(normal)
-    let active = v.style(normal.with_bg(tint(0xd6e8ff)))
+    let active = v.style(normal.with_bg(tint(VIEWER_SELECTION)))
     let note = v.style(font_style(12.0, ui.FACE_MEDIUM, 0x606e80))
-    let glyph = v.style(font_style(15.0, ui.FACE_MEDIUM, 0x006dd6))
-    let code = v.style(font_style(12.0, ui.FACE_MONO, 0x37435a).with_hover_bg(tint(0xe1eafa)).with_radius(6.0))
+    let glyph = v.style(font_style(15.0, ui.FACE_MEDIUM, VIEWER_INK))
+    let code = v.style(font_style(12.0, ui.FACE_MONO, 0x37435a).with_hover_bg(tint(VIEWER_HOVER)).with_radius(6.0))
     v.col("sidebar", ui.Box { w: .Fixed { pt: if p.compact { 72.0 } else { 220.0 } }, h: .Fill,
         pad: ui.Insets.xy(10.0, 12.0), gap: 7.0, style: bg }, |mut v| {
         v.row("home", ui.Box { h: .Fixed { pt: 38.0 }, style: if p.state.selected.is_empty() { active } else { idle },
@@ -119,21 +131,23 @@ priv fn navigation(mut v: ui.View<DesktopAction>, p: Workspace) {
             }
             for host in p.state.recent { recent_item(mut v, host, p.compact) }
         })
-        v.row("toggle", ui.Box { h: .Fixed { pt: 36.0 }, style: idle, align: .Center, justify: .Center, gap: 8.0 }, |mut v| {
-            v.on_click(.Toggle)
-            v.icon_styled("icon", "sidebar.left", ui.Size { w: 17.0, h: 17.0 }, ui.IconSpec {}, glyph)
-            if !p.compact { v.label_styled("Ciutkan panel", idle) }
-        })
+        if has_sessions(p) {
+            v.row("toggle", ui.Box { h: .Fixed { pt: 36.0 }, style: idle, align: .Center, justify: .Center, gap: 8.0 }, |mut v| {
+                v.on_click(.Toggle)
+                v.icon_styled("icon", "sidebar.left", ui.Size { w: 17.0, h: 17.0 }, ui.IconSpec {}, glyph)
+                if !p.compact { v.label_styled("Ciutkan panel", idle) }
+            })
+        }
     })
 }
 
 priv fn quick_connect(mut v: ui.View<DesktopAction>, p: Workspace) {
     let heading = v.style(font_style(22.0, ui.FACE_BOLD, 0x202635))
     let note = v.style(font_style(13.0, ui.FACE_REGULAR, 0x586477))
-    let accent = v.style(font_style(16.0, ui.FACE_MEDIUM, 0x007aff))
+    let accent = v.style(font_style(16.0, ui.FACE_MEDIUM, VIEWER_ACCENT))
     let field = v.style(ui.Style.plain().with_font(ui.Font.sized(14.0, ui.FACE_REGULAR)).with_color(tint(0x192638))
         .with_bg(tint(0xeff3f8)).with_pad_xy(10.0, 7.0).with_radius(8.0))
-    let button = v.style(font_style(14.0, ui.FACE_SEMIBOLD, 0xffffff).with_bg(tint(0x0074ed)).with_hover_bg(tint(0x005dd0)).with_radius(8.0))
+    let button = v.style(font_style(14.0, ui.FACE_SEMIBOLD, 0xffffff).with_bg(tint(0x007947)).with_hover_bg(tint(VIEWER_INK)).with_radius(8.0))
     v.col("home", ui.Box { w: .Fixed { pt: 484.0 }, gap: 13.0 }, |mut v| {
         v.icon_styled("screen", "desktopcomputer", ui.Size { w: 40.0, h: 40.0 }, ui.IconSpec {}, accent)
         v.label_styled("Koneksi Cepat", heading)
@@ -158,7 +172,48 @@ priv fn quick_connect(mut v: ui.View<DesktopAction>, p: Workspace) {
 
 impl ui.App<DesktopAction> for Workspace {
     fn on(mut p: Workspace, msg: DesktopAction, mut _cmds: ui.Cmds<DesktopAction>) {
+        if p.drag.active { return }
         match msg {
+            .AddDevice => {
+                p.command = "add-device"
+                p.value = device_sheet_request(p, "")
+            }
+            .DeviceAddress(text) => { p.directory.address = text.clone(); p.directory.error = "" }
+            .SubmitDevice => { directory_submit(mut p) }
+            .OpenDevice(name) => { open_sample(mut p, name) }
+            .DirectoryHome => {
+                p.directory.local = false
+                p.preview = ""
+                p.panel.expanded = true
+                p.panel.filter = "all"
+                p.panel.search = ""
+            }
+            .AppSettings => { p.command = "app-settings"; p.value = "" }
+            .Panel => { p.panel.expanded = !p.panel.expanded }
+            .Search(text) => {
+                if directory_visible(p) && !text.is_empty() { p.preview = "" }
+                p.panel.search = text.clone()
+            }
+            .Filter(key) => {
+                if directory_visible(p) { p.preview = "" }
+                p.panel.filter = key.clone()
+                p.panel.search = ""
+            }
+            .Favorite(id) => { toggle_favorite(mut p.panel, id) }
+            .NewGroup => {
+                p.command = "add-group"
+                p.value = group_request(p.panel, "")
+            }
+            .Disabled => {}
+            .Mute => {
+                for i in 0..p.players.len() {
+                    if p.players[i].ip == p.state.selected { p.players[i].muted = !p.players[i].muted }
+                }
+            }
+            .Preview(name) => {
+                if directory_visible(p) && p.preview.is_empty() { open_sample(mut p, name) }
+                else { p.preview = name.clone() }
+            }
             .Address(value) => { p.address = value.clone(); p.state.error = "" }
             .Connect => { p.command = "quick"; p.value = p.address.clone() }
             .Settings => { p.settings = !p.settings }
@@ -169,68 +224,108 @@ impl ui.App<DesktopAction> for Workspace {
                 p.command = "sidebar"
                 p.value = if p.compact { "compact" } else { "expanded" }
             }
-            .Send(command, value) => { p.command = command.clone(); p.value = value.clone() }
+            .Send(command, value) => {
+                if directory_visible(p) && (command == "home" || command == "close") {
+                    if command == "close" {
+                        for i in 0..p.directory.active.len() {
+                            if p.directory.active[i] == p.preview { let _ = try p.directory.active.remove(i); break }
+                        }
+                    }
+                    p.preview = ""
+                    p.panel.expanded = true
+                    p.panel.search = ""
+                    p.panel.filter = "all"
+                    return
+                }
+                if command == "home" || command == "close" {
+                    if !p.preview.is_empty() { p.panel = DevicePanel {} }
+                    p.preview = ""
+                    p.compact = false
+                }
+                p.command = command.clone()
+                p.value = value.clone()
+            }
         }
     }
 
     fn draw(p: Workspace, mut v: ui.View<DesktopAction>) {
+        let directory = directory_visible(p) && p.preview.is_empty()
+        let home = !directory && p.preview.is_empty() && p.state.selected.is_empty()
         let paper = v.style(ui.Style.plain().with_bg(tint(0xffffff)))
-        let bar = v.style(ui.Style.plain().with_bg(tint(0xf6f8fb)))
+        let bar = v.style(ui.Style.plain().with_bg(tint(VIEWER_SURFACE)))
         let heading = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x293649))
         let pending = false
         for s in p.players { if s.ip == p.state.selected && s.clipboard == 2 { pending = true } }
-        let small = v.style(font_style(12.0, ui.FACE_REGULAR, 0x637184))
-        v.col("workspace", ui.Box { h: .Fill, style: paper }, |mut v| {
-            v.row("title", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, style: bar, gap: 12.0 }, |mut v| {
-                v.spacer("traffic", .Fixed { pt: 80.0 }, .Hug)
+        let footer_text = v.style(font_style(16.0, ui.FACE_REGULAR, 0x384659))
+        let box = ui.Box { h: .Fill, style: paper }
+        let root = if home { v.open_col("workspace", box) } else { v.open_stack("workspace", box) }
+        defer v.end(move root)
+        let open = if home { 0.0 } else { v.spring("panel-motion", if p.panel.expanded { 1.0 } else { 0.0 }, ui.motion.GLIDE) }
+        let available = v.width() - sidebar_width(open) - 1.0
+        {
+            if home { v.row("title", ui.Box { h: .Fixed { pt: TOOLBAR_HEIGHT }, align: .Center, style: bar, gap: 12.0 }, |mut v| {
+                v.spacer("traffic", .Fixed { pt: RAIL_WIDTH }, .Hug)
                 v.label_styled("Remote Desktop", heading)
-            })
+                if p.directory.local { v.button_box("back", "Kembali ke pratinjau", .Fixed { pt: 180.0 }, .Fill, heading, .DirectoryHome) }
+            }) }
             v.row("body", ui.Box { h: .Fill }, |mut v| {
-                navigation(mut v, p)
+                if home { navigation(mut v, p) } else { session_rail(mut v, p, open) }
                 v.col("content", ui.Box { h: .Fill, align: .Center }, |mut v| {
                     v.col("screen", ui.Box { h: .Fill, align: .Center, justify: .Center }, |mut v| {
-                        if p.state.selected.is_empty() { quick_connect(mut v, p) }
+                        if directory { directory_view(mut v, p, available) }
+                        else if home { quick_connect(mut v, p) }
+                        else if !p.preview.is_empty() {
+                            session_toolbar(mut v, Playback { id: 0, ip: "", handle: 0 }, p.preview, false, open, directory_visible(p))
+                            v.spacer("blank", .Fill, .Fill)
+                        }
                         else {
                             for s in p.players {
-                                if s.ip == p.state.selected { stream_content(mut v, s, p.compact, p.settings) }
+                                if s.ip == p.state.selected { stream_content(mut v, s, viewer_name(p, s.ip), p.settings, open) }
                             }
                         }
                     })
-                    v.row("footer", ui.Box { h: .Fixed { pt: 30.0 }, style: bar, pad: ui.Insets.xy(14.0, 0.0), align: .Center }, |mut v| {
+                    v.row("footer", ui.Box { h: .Fixed { pt: STATUS_HEIGHT }, gap: if home { 12.0 } else { 4.0 + 8.0*ui.clamp01((available-784.0)/152.0) }, style: bar, pad: ui.Insets.xy(14.0, 0.0), align: .Center }, |mut v| {
                         let phase = p.drop_status % 256
                         let value = p.drop_status / 256
-                        if p.drop_id != 0 && phase != 0 {
-                            let label = match phase {
-                                1 => "Transfer gagal", 2 => "Transfer dibatalkan", 3 => "Terkirim ke Host",
-                                4 => "Tersimpan di Finder", 5 => "Menyiapkan file…",
-                                6 => "Menunggu izin Host", 7 => "Terima $value KiB dari Host?",
-                                11 => "Mencari item di Finder…", 12 => "Lepas $value item di Finder lokal",
-                                13 => "Menunggu izin Host untuk $value item",
-                                8 => "Mengirim $value%", _ => "Menerima $value%"
-                            }
-                            let button = v.style(font_style(12.0, ui.FACE_SEMIBOLD, 0x006dd6).with_radius(6.0).with_hover_bg(tint(0xd9e8ff)))
-                            v.label_styled(label, small)
-                            if phase == 7 { v.button_box("accept", "Terima", .Fixed { pt: 66.0 }, .Fill, button, .Send("accept-drop","")) }
-                            if phase >= 5 {
-                                v.button_box("cancel", if phase == 7 { "Tolak" } else { "Batal" }, .Fixed { pt: 60.0 }, .Fill, button, .Send("cancel-drop",""))
-                            } else if phase == 4 {
-                                v.button_box("finder", "Lihat di Finder", .Fixed { pt: 112.0 }, .Fill, button, .Send("show-drop",""))
-                            }
-                        } else if !p.preedit.is_empty() {
-                            v.text_box("preedit", p.preedit, .Fill, .Fixed { pt: 20.0 }, small)
+                        if directory { directory_status(mut v, p.directory) }
+                        else if !home && phase == 0 && p.preedit.is_empty() && !pending && !p.keyboard {
+                            session_status(mut v, p, available)
                         } else {
-                            v.label_styled(if pending { "Menunggu izin Host untuk berbagi clipboard dua arah" }
-                                else if p.finder && !p.settings && !p.keyboard { "Seret file atau folder antarjendela Finder" }
-                                else if p.keyboard { "Keyboard ke Host   ·   Ctrl+Option+Esc untuk melepas" }
-                                else if p.drop_id != 0 && !p.settings { "Seret file atau folder ke video untuk mengirim ke Host" }
-                                else if p.state.selected.is_empty() { "Remote Desktop" } else { p.state.selected }, small)
+                            if p.drop_id != 0 && phase != 0 {
+                                let label = match phase {
+                                    1 => "Transfer gagal", 2 => "Transfer dibatalkan", 3 => "Terkirim ke Host",
+                                    4 => "Tersimpan di Finder", 5 => "Menyiapkan file…",
+                                    6 => "Menunggu izin Host", 7 => "Terima $value KiB dari Host?",
+                                    11 => "Mencari item di Finder…", 12 => "Lepas $value item di Finder lokal",
+                                    13 => "Menunggu izin Host untuk $value item",
+                                    8 => "Mengirim $value%", _ => "Menerima $value%"
+                                }
+                                let button = v.style(font_style(16.0, ui.FACE_SEMIBOLD, VIEWER_INK).with_radius(6.0).with_hover_bg(tint(VIEWER_HOVER)))
+                                v.label_styled(label, footer_text)
+                                if phase == 7 { v.button_box("accept", "Terima", .Fixed { pt: 66.0 }, .Fill, button, .Send("accept-drop","")) }
+                                if phase >= 5 {
+                                    v.button_box("cancel", if phase == 7 { "Tolak" } else { "Batal" }, .Fixed { pt: 60.0 }, .Fill, button, .Send("cancel-drop",""))
+                                } else if phase == 4 {
+                                    v.button_box("finder", "Lihat di Finder", .Fixed { pt: 132.0 }, .Fill, button, .Send("show-drop",""))
+                                }
+                            } else if !p.preedit.is_empty() {
+                                v.text_box("preedit", p.preedit, .Fill, .Fixed { pt: 24.0 }, footer_text)
+                            } else {
+                                v.label_styled(if pending { "Menunggu izin Host untuk berbagi clipboard dua arah" }
+                                    else if p.finder && !p.settings && !p.keyboard { "Seret file atau folder antarjendela Finder" }
+                                    else if p.keyboard { "Keyboard ke Host   ·   Ctrl+Option+Esc untuk melepas" }
+                                    else if p.drop_id != 0 && !p.settings { "Seret file atau folder ke video untuk mengirim ke Host" }
+                                    else if p.state.selected.is_empty() { "Remote Desktop" } else { p.state.selected }, footer_text)
+                            }
+                            v.spacer("spring", .Fill, .Hug)
+                            v.label_styled(if p.state.network.is_empty() { "LAN dan Tailscale   ·   BloodRTC" } else { "${p.state.network}   ·   BloodRTC" }, footer_text)
                         }
-                        v.spacer("spring", .Fill, .Hug)
-                        v.label_styled(if p.state.network.is_empty() { "LAN dan Tailscale   ·   BloodRTC" } else { "${p.state.network}   ·   BloodRTC" }, small)
                     })
                 })
             })
-        })
+            if directory && p.drag.active { device_drag_hint(mut v, p.drag) }
+            if !home && !p.panel.expanded && open == 0.0 { session_hint(mut v, p) }
+        }
     }
 }
 
@@ -252,7 +347,7 @@ priv fn show_workspace() -> bool needs { DesktopHost, ui.WindowHost, ui.MacUnsaf
 
 priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Media>) -> bool
     needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder, std.sys.Stdio, bloodrtc.Rtc } {
-    let window = ui.Window.open(1280.0, 800.0, "Remote Desktop", .Light, .Standard { min_w_pt: 900.0, min_h_pt: 600.0 })
+    let window = ui.Window.open(1280.0, 800.0, "Remote Desktop", .Light, .Standard { unified_toolbar: true, min_w_pt: 900.0, min_h_pt: 600.0 })
     if !window.is_open() { return false }
     defer window.close()
     let scene = ui.Scene.open<DesktopAction>(2048, 1280.0, 800.0)
@@ -260,7 +355,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
     let output = Vec.filled<u8>(131072, 0)
     defer { let _ = DesktopHost.update(std.bytes.of_str("stop"), [], mut output) }
     let events = Vec.filled<ui.engine.HostEvent>(64, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
-    let app = Workspace {}
+    let app = launch_workspace()
     let .Some(slot) = ui.ExternalSlot.new(1) else { return false }
     defer {
         window.clear_external(slot)
@@ -278,6 +373,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
     let current = 0u64
     let feedback: Vec<(str,str)> = []
     let size = Resize {}
+    let thumb_due = 0u64
     while true {
         let wait = 50u64
         for s in app.players { if !s.ended { wait = 5 } }
@@ -294,6 +390,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         for i in 0..n {
             let ev = events[i]
             if ev.kind == ui.engine.EV_MOVE && i+1 < n && events[i+1].kind == ui.engine.EV_MOVE { continue }
+            if ev.kind == ui.engine.EV_MOVE { app.pointer_y = ev.b.to_f32()/16.0 }
             // Only drain the remote input context. Local fields use Window.route_event.
             if ime && (ev.kind == ui.engine.EV_COMMIT || ev.kind == ui.engine.EV_PREEDIT) {
                 app.preedit = ""
@@ -317,10 +414,26 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
                 }
             }
             if handled { continue }
-            if ev.kind == ui.engine.EV_KEY && ev.a == 13 && app.state.selected.is_empty() {
-                app.command = "quick"
-                app.value = app.address.clone()
+            if directory_visible(app) && app.preview.is_empty() {
+                let dragging = app.drag.active
+                track_device_drag(scene, mut app, ev)
+                if dragging || app.drag.active { scene.invalidate() }
+            }
+            if ev.kind == ui.engine.EV_KEY && ev.a == 13 && app.preview.is_empty() && app.state.selected.is_empty() {
+                if directory_visible(app) {
+                    let address = screen_id().child("directory").child("address")
+                    if scene.focused() != address.child("ip") {
+                        if !window.route_event(ev, mut scene, mut app) { return true }
+                        continue
+                    }
+                    directory_submit(mut app)
+                    scene.invalidate()
+                } else {
+                    app.command = "quick"
+                    app.value = app.address.clone()
+                }
             } else if !window.route_event(ev, mut scene, mut app) { return true }
+            if ev.kind == ui.engine.EV_UP && !app.drag.name.is_empty() { finish_device_drag(mut app) }
         }
         if app.field != 0 {
             for i in 0..app.players.len() {
@@ -408,6 +521,8 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
             app.value = value.clone()
             let _ = try feedback.remove(0)
         }
+        let menu_command = ""
+        let menu = ""
         let count = DesktopHost.update(std.bytes.of_str(app.command), std.bytes.of_str(app.value), mut output)
         if count < 0 {
             std.sys.Stdio.eprintln("Cannot load ViewerKit. Build Remote Desktop.app with scripts/build-viewer-macos.sh.")
@@ -417,6 +532,25 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
             let .Ok(text) = try std.text.from_utf8_slice(output[0..count.to_u64()]) else { return false }
             let .Ok(state) = try std.json.decode<DesktopState>(text) else { return false }
             if app.command == "quick" && state.error.is_empty() { app.address = "" }
+            for device in state.added { add_preview_device(mut app, device) }
+            if state.menu == "local-mac" && directory_visible(app) {
+                app.directory.local = true
+                app.preview = ""
+                app.address = ""
+            }
+            else if state.menu == "save-group" { save_group(mut app, state.target, state.group_name) }
+            else if state.menu == "delete-group" { delete_group(mut app.panel, state.target) }
+            else if !state.menu.is_empty() { device_menu_action(mut app, state.menu, state.target) }
+            if state.context.len() == 2 {
+                let x = state.context[0].to_f32()/16.0
+                let y = state.context[1].to_f32()/16.0
+                menu = group_menu_at(scene, app.panel, x, y)
+                if !menu.is_empty() { menu_command = "group-menu" }
+                else {
+                    menu = device_menu_at(scene, app, x, y)
+                    if !menu.is_empty() { menu_command = "device-menu" }
+                }
+            }
             app.state = move state
             if !app.settings && !app.state.buttons.is_empty() &&
                 scene.rect_of(screen_id().child("stage").child("stream")) is .Some(rect) {
@@ -429,11 +563,18 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
                     }
                 }
             }
+            let prior_count = app.players.len()
             sync_players(mut app, wire)
+            if prior_count != app.players.len() {
+                thumb_due = 0
+                for i in app.players.len()..prior_count {
+                    if ui.ExternalSlot.new(i.to_u32()+2) is .Some(old) { window.clear_external(old) }
+                }
+            }
             scene.invalidate()
         }
-        app.command = ""
-        app.value = ""
+        app.command = move menu_command
+        app.value = move menu
         let next = 0u64
         for s in app.players { if s.ip == app.state.selected && !s.ended { next = s.id } }
         let changed = next != current
@@ -478,6 +619,11 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
             if app.players[i].virtual && !app.settings && scene.rect_of(screen_id().child("stage")) is .Some(area) {
                 sync_size(mut size, current, area, wire)
             }
+        }
+        if changed || (!app.state.selected.is_empty() && app.players.len() > 1 && bloodrtc.Rtc.now() >= thumb_due) {
+            refresh_thumbnails(mut window, mut app, current)
+            thumb_due = bloodrtc.Rtc.now()+500
+            scene.invalidate()
         }
         let drop_id = 0u64
         let multiple = false
@@ -533,7 +679,10 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         if ime && !enable { let _ = window.set_ime_cursor(ui.ImeCursor.inactive()) }
         ime = enable
         let kind = scene.step_host(app, mut window)
-        if !(kind is .Idle) { let _ = window.present(mut scene, kind, false) }
+        if !(kind is .Idle) || window.has_pending_submit() {
+            let active = scene.wants_frame_now()
+            let _ = window.present(mut scene, kind, active)
+        }
         if ime {
             let _ = window.set_ime_cursor(ui.ImeCursor { x: capture.x, y: capture.y, w: 1.0, h: 18.0,
                 sel_start: 0, sel_end: 0, active: 1, pad: 0 })

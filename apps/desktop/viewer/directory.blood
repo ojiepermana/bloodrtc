@@ -1,0 +1,491 @@
+namespace rtcviewer
+
+// Offline UI data stays separate from the adapter's connection history.
+priv struct Directory {
+    devices: Vec<RecentHost> = []
+    active: Vec<str> = []
+    history: Vec<str> = []
+    local: bool = true
+    address: str = ""
+    error: str = ""
+}
+
+priv fn launch_workspace() -> Workspace {
+    Workspace { panel: DevicePanel { expanded: true, filter: "all" }, directory: Directory { local: false } }
+}
+
+priv fn directory_visible(p: Workspace) -> bool {
+    !p.directory.local && p.state.selected.is_empty()
+}
+
+priv fn open_sample(mut p: Workspace, name: str) {
+    if !p.directory.active.contains(name) { p.directory.active.push(name.clone()) }
+    for i in 0..p.directory.history.len() {
+        if p.directory.history[i] == name { let _ = try p.directory.history.remove(i); break }
+    }
+    p.directory.history.push(name.clone())
+    p.preview = name.clone()
+    p.panel.expanded = false
+    p.panel.search = ""
+    p.panel.filter = ""
+    p.directory.address = ""
+    p.directory.error = ""
+}
+
+@derive(std.Json)
+priv struct DeviceSheetRequest {
+    original: str = ""
+    endpoint: str = ""
+    favorite: bool = false
+    groups: Vec<str> = []
+    selected: u64 = 0
+    names: Vec<str> = []
+    addresses: Vec<str> = []
+}
+
+@derive(std.Json)
+priv struct AddedDevice {
+    original: str = ""
+    name: str
+    ip: str
+    port: u16
+    group: u64
+    favorite: bool
+    network: str
+}
+
+priv fn device_sheet_request(p: Workspace, original: str) -> str {
+    let request = DeviceSheetRequest { original: original.clone(), favorite: p.panel.favorites.contains(original) }
+    for i in 0..p.panel.groups.len() {
+        request.groups.push(p.panel.groups[i].name.clone())
+        if original.is_empty() {
+            if p.panel.filter == "group-$i" { request.selected = i+1 }
+        } else if p.panel.groups[i].members.contains(original) { request.selected = i+1 }
+    }
+    for d in p.directory.devices {
+        if d.name == original { request.endpoint = d.ip.clone(); continue }
+        request.names.push(d.name.clone())
+        request.addresses.push(d.ip.clone())
+    }
+    std.json.encode(request)
+}
+
+priv fn replace_member(mut names: Vec<str>, old: str, next: str) {
+    for i in 0..names.len() {
+        if names[i] != old { continue }
+        if next.is_empty() { let _ = try names.remove(i) }
+        else { names[i] = next.clone() }
+        return
+    }
+}
+
+priv fn update_membership(mut p: Workspace, old: str, next: str) {
+    replace_member(mut p.directory.active, old, next)
+    replace_member(mut p.directory.history, old, next)
+    replace_member(mut p.panel.favorites, old, next)
+    for i in 0..p.panel.groups.len() { replace_member(mut p.panel.groups[i].members, old, "") }
+}
+
+priv fn toggle_favorite(mut panel: DevicePanel, name: str) {
+    if panel.favorites.contains(name) { replace_member(mut panel.favorites, name, "") }
+    else { panel.favorites.push(name.clone()) }
+}
+
+priv fn device_menu_action(mut p: Workspace, action: str, name: str) {
+    for i in 0..p.directory.devices.len() {
+        if p.directory.devices[i].name != name { continue }
+        if action == "connect" { open_sample(mut p, name) }
+        if action == "favorite" { toggle_favorite(mut p.panel, name) }
+        if action == "delete" {
+            update_membership(mut p, name, "")
+            let _ = try p.directory.devices.remove(i)
+        }
+        return
+    }
+}
+
+priv fn favorite_id(list: ui.Id, i: u64) -> ui.Id {
+    list.child("grid").child("slot-$i").child("card-$i")
+}
+
+priv fn favorite_at(scene: ui.Scene<DesktopAction>, p: Workspace, list: ui.Id, x: f32, y: f32) -> str {
+    let .Some(grid) = scene.rect_of(list.child("grid")) else { return "" }
+    if y < grid.y || y >= grid.y+grid.h { return "" }
+    for i in 0..p.directory.devices.len() {
+        let .Some(card) = scene.rect_of(favorite_id(list, i)) else { continue }
+        if x >= card.x && x < card.x+card.w && y >= card.y && y < card.y+card.h {
+            return p.directory.devices[i].name.clone()
+        }
+    }
+    ""
+}
+
+priv fn favorite_columns(width: f32) -> u64 {
+    if width >= 1080.0 { 4 } else if width >= 788.0 { 3 } else { 2 }
+}
+
+// Fixed slots keep the drop position stable while the cards slide underneath.
+priv fn favorite_slot(scene: ui.Scene<DesktopAction>, count: u64, x: f32, y: f32) -> Option<u64> {
+    let list = screen_id().child("directory")
+    let .Some(area) = scene.rect_of(list) else { return .None }
+    let .Some(grid) = scene.rect_of(list.child("grid")) else { return .None }
+    if count == 0 || y < area.y || y >= area.y+area.h || y < grid.y || y >= grid.y+grid.h || x < grid.x || x >= grid.x+grid.w { return .None }
+    let columns = favorite_columns(grid.w)
+    let w = std.num.min(280.0, (grid.w+16.0)/columns.to_f32()-16.0)
+    let row = ((y-grid.y+5.0)/(favorite_height(w)+10.0)).to_u64()
+    let col = std.num.min(columns-1, ((x-grid.x+8.0)/(w+16.0)).to_u64())
+    .Some(std.num.min(count-1, row*columns+col))
+}
+
+priv fn reorder_favorites(mut names: Vec<str>, name: str, to: u64) {
+    if to >= names.len() { return }
+    for i in 0..names.len() {
+        if names[i] != name { continue }
+        let pos = i
+        while pos != to {
+            let next = if pos < to { pos+1 } else { pos-1 }
+            names[pos] = names[next].clone()
+            pos = next
+        }
+        names[to] = name.clone()
+        return
+    }
+}
+
+priv fn device_at(scene: ui.Scene<DesktopAction>, p: Workspace, x: f32, y: f32, drag: bool) -> str {
+    if !directory_visible(p) || !p.preview.is_empty() { return "" }
+    let list = screen_id().child("directory")
+    let .Some(area) = scene.rect_of(list) else { return "" }
+    if x < area.x || x >= area.x+area.w || y < area.y || y >= area.y+area.h { return "" }
+    let favorite = favorite_at(scene, p, list, x, y)
+    if !favorite.is_empty() { return favorite }
+    for i in 0..p.directory.devices.len() {
+        let id = list.child("device-$i")
+        let .Some(row) = scene.rect_of(if drag { id.child("open") } else { id }) else { continue }
+        if x >= row.x && x < row.x+row.w && y >= row.y && y < row.y+row.h {
+            return p.directory.devices[i].name.clone()
+        }
+    }
+    ""
+}
+
+priv fn device_menu_at(scene: ui.Scene<DesktopAction>, p: Workspace, x: f32, y: f32) -> str {
+    let name = device_at(scene, p, x, y, false)
+    if name.is_empty() { return "" }
+    device_sheet_request(p, name)
+}
+
+priv struct DeviceDrag {
+    from_grid: bool = false
+    slot: Option<u64> = .None
+    name: str = ""
+    x: f32 = 0.0
+    y: f32 = 0.0
+    active: bool = false
+}
+
+priv fn track_device_drag(scene: ui.Scene<DesktopAction>, mut p: Workspace, ev: ui.engine.HostEvent) {
+    let x = ev.a.to_f32()/16.0
+    let y = ev.b.to_f32()/16.0
+    if ev.kind == ui.engine.EV_DOWN {
+        p.panel.drop_target = .None
+        p.drag = DeviceDrag { name: device_at(scene, p, x, y, true), x, y }
+        if !p.drag.name.is_empty() && scene.rect_of(screen_id().child("directory").child("grid")) is .Some(grid) {
+            p.drag.from_grid = y >= grid.y && y < grid.y+grid.h
+        }
+        return
+    }
+    if p.drag.name.is_empty() { return }
+    if ev.kind == ui.engine.EV_BLUR || (ev.kind == ui.engine.EV_KEY && ev.b == 53) {
+        p.drag = DeviceDrag {}
+        p.panel.drop_target = .None
+        return
+    }
+    if ev.kind != ui.engine.EV_MOVE && ev.kind != ui.engine.EV_UP { return }
+    let dx = x-p.drag.x
+    let dy = y-p.drag.y
+    if !p.drag.active && dx*dx+dy*dy < 25.0 { return }
+    p.drag.active = true
+    p.drag.x = x
+    p.drag.y = y
+    if x < RAIL_WIDTH { p.panel.expanded = true }
+    p.panel.drop_target = sidebar_target_at(scene, p.panel, x, y)
+    if p.drag.from_grid { p.drag.slot = favorite_slot(scene, p.panel.favorites.len(), x, y) }
+}
+
+priv fn finish_device_drag(mut p: Workspace) {
+    if p.drag.active && p.drag.slot is .Some(to) {
+        reorder_favorites(mut p.panel.favorites, p.drag.name, to)
+    } else if p.drag.active && p.panel.drop_target is .Favorites {
+        if !p.panel.favorites.contains(p.drag.name) { p.panel.favorites.push(p.drag.name.clone()) }
+    } else if p.drag.active && p.panel.drop_target is .Group(target) {
+        for i in 0..p.panel.groups.len() {
+            if p.panel.groups[i].name == target {
+                if !p.panel.groups[i].members.contains(p.drag.name) { p.panel.groups[i].members.push(p.drag.name.clone()) }
+            } else { replace_member(mut p.panel.groups[i].members, p.drag.name, "") }
+        }
+    }
+    p.drag = DeviceDrag {}
+    p.panel.drop_target = .None
+}
+
+priv fn device_drag_hint(mut v: ui.View<DesktopAction>, drag: DeviceDrag) {
+    let layer = v.style(ui.Style { overlay: true, blocks_input: false })
+    let chip = v.style(ui.Style { overlay: true, blocks_input: false, radius: 6.0, bg: .Some(tint(VIEWER_INK)),
+        shadow_blur: 9.0, shadow_dy: 2.0, shadow_alpha: 0.22 })
+    let text = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0xffffff))
+    v.row("device-drag", ui.Box { w: .Hug, h: .Hug, style: layer,
+        pad: ui.Insets { left: std.num.clamp(drag.x+14.0, 0.0, v.width()-200.0), top: std.num.max(0.0, drag.y+12.0) } }, |mut v| {
+        v.row("chip", ui.Box { w: .Fixed { pt: 192.0 }, h: .Fixed { pt: 34.0 }, style: chip, pad: ui.Insets.xy(10.0, 0.0), align: .Center, gap: 8.0 }, |mut v| {
+            v.icon_styled("computer", "desktopcomputer", ui.Size { w: 18.0, h: 18.0 }, ui.IconSpec {}, text)
+            v.text_box("name", drag.name, .Fill, .Fixed { pt: 20.0 }, text)
+        })
+    })
+}
+
+// The native popup reserves index zero for "Tanpa grup".
+priv fn add_preview_device(mut p: Workspace, device: AddedDevice) {
+    let ip = if device.port == 7445 { device.ip.clone() } else { "${device.ip}:${device.port}" }
+    let row = RecentHost { name: device.name.clone(), ip, status: "Pratinjau", network: device.network.clone() }
+    if device.original.is_empty() {
+        p.directory.devices.push(move row)
+        p.panel.filter = "all"
+        p.panel.search = ""
+    } else {
+        let index = 0u64
+        while index < p.directory.devices.len() && p.directory.devices[index].name != device.original { index += 1 }
+        if index == p.directory.devices.len() { return }
+        update_membership(mut p, device.original, device.name)
+        p.directory.devices[index] = move row
+    }
+    if device.group > 0 && device.group <= p.panel.groups.len() {
+        p.panel.groups[device.group-1].members.push(device.name.clone())
+    }
+    if device.favorite != p.panel.favorites.contains(device.name) { toggle_favorite(mut p.panel, device.name) }
+    p.directory.error = ""
+}
+
+priv fn directory_submit(mut p: Workspace) {
+    let ip = p.directory.address.trim().clone()
+    if ip.is_empty() || ip.contains("://") || ip.contains(" ") {
+        p.directory.error = "Masukkan IP atau nama Host."
+        return
+    }
+    for device in p.directory.devices {
+        if device.ip == ip || device.name == ip {
+            let target = device.name.clone()
+            open_sample(mut p, target)
+            return
+        }
+    }
+    p.directory.devices.push(RecentHost { name: ip.clone(), ip: ip.clone(), status: "Pratinjau", network: "—" })
+    open_sample(mut p, ip)
+}
+
+priv fn directory_title(panel: DevicePanel) -> str {
+    if !panel.search.trim().is_empty() { return "Hasil pencarian" }
+    if panel.filter == "favorites" { return "Favorit" }
+    if panel.filter == "recent" { return "Riwayat" }
+    for i in 0..panel.groups.len() {
+        if panel.filter == "group-$i" { return panel.groups[i].name.clone() }
+    }
+    "Semua Perangkat"
+}
+
+priv fn directory_text(size: f32, face: u8, color: u32) -> ui.Style {
+    ui.Style.plain().with_font(ui.Font.sized(size, face)).with_color(tint(color))
+}
+
+priv fn directory_header(mut v: ui.View<DesktopAction>, p: Workspace) {
+    let surface = v.style(ui.Style.plain().with_bg(tint(VIEWER_SURFACE)))
+    let title = v.style(directory_text(17.0, ui.FACE_BOLD, 0x101a16))
+    let add = v.style(font_style(14.0, ui.FACE_SEMIBOLD, VIEWER_INK).with_hover_bg(tint(VIEWER_HOVER)).with_radius(5.0))
+    v.row("toolbar", ui.Box { h: .Fixed { pt: TOOLBAR_HEIGHT }, align: .Center, pad: ui.Insets.xy(20.0, 0.0), gap: 12.0, style: surface }, |mut v| {
+        if has_sessions(p) && !p.panel.expanded { shell_icon(mut v, "expand", "sidebar.left", "Buka panel", .Panel) }
+        v.text_box("title", directory_title(p.panel), .Fill, .Fixed { pt: 26.0 }, title)
+        v.row("add", ui.Box { w: .Fixed { pt: 174.0 }, h: .Fixed { pt: 34.0 }, align: .Center, justify: .Center, gap: 6.0, style: add }, |mut v| {
+            v.on_click(.AddDevice)
+            v.icon_styled("plus", "plus", ui.Size { w: 20.0, h: 20.0 }, ui.IconSpec { weight: 2 }, add)
+            v.label_styled("Tambah Perangkat", add)
+        })
+    })
+}
+
+priv fn directory_connect(mut v: ui.View<DesktopAction>, d: Directory) {
+    let heading = v.style(directory_text(18.0, ui.FACE_BOLD, 0x14201b))
+    let field = v.style(directory_text(14.0, ui.FACE_REGULAR, 0x23352e).with_bg(tint(0xf5f8f7))
+        .with_border(1.0, tint(0xd5e1db)).with_radius(7.0).with_pad_xy(14.0, 6.0))
+    let button = v.style(font_style(14.0, ui.FACE_SEMIBOLD, 0xffffff).with_pad_xy(0.0, 12.0).with_bg(tint(0x007947)).with_hover_bg(tint(VIEWER_INK)).with_radius(7.0))
+    v.text_box("quick", "Koneksi Cepat", .Fill, .Fixed { pt: 30.0 }, heading)
+    v.spacer("field-gap", .Hug, .Fixed { pt: 10.0 })
+    v.row("address", ui.Box { h: .Fixed { pt: 44.0 }, gap: 12.0, align: .Center }, |mut v| {
+        v.field("ip", "Masukkan IP atau nama Host", d.address,
+            ui.FieldSpec { h: .Fill, style: field }, |move text| DesktopAction.DeviceAddress(move text))
+        v.button_box("connect", "Hubungkan", .Fixed { pt: 136.0 }, .Fill, button, .SubmitDevice)
+    })
+    if !d.error.is_empty() {
+        let warning = v.style(directory_text(13.0, ui.FACE_MEDIUM, 0xb13637))
+        v.text_box("error", d.error, .Fill, .Fixed { pt: 26.0 }, warning)
+    }
+}
+
+priv fn directory_dot(mut v: ui.View<DesktopAction>, status: str) {
+    let color = if status == "Online" { VIEWER_ACCENT } else { 0x98a8a1 }
+    let dot = v.style(ui.Style.plain().with_bg(tint(color)).with_radius(5.0))
+    v.rect("dot", ui.Box { w: .Fixed { pt: 9.0 }, h: .Fixed { pt: 9.0 }, style: dot })
+}
+
+priv fn favorite_height(width: f32) -> f32 { width*46.0/66.0 + 46.0 }
+
+priv fn favorite_card(mut v: ui.View<DesktopAction>, device: RecentHost, index: u64, width: f32) {
+    let card = v.style(ui.Style { radius: 10.0, clip_children: true, border_w: 1.0, border: .Some(tint(0xd9e5df)),
+        bg: .Some(tint(0xffffff)), hover_bg: .Some(tint(VIEWER_SURFACE)), hover_border: .Some(tint(VIEWER_ACCENT)) })
+    let ink = v.style(directory_text(14.0, ui.FACE_SEMIBOLD, 0x17251e))
+    let note = v.style(font_style(12.0, ui.FACE_MEDIUM, 0x52655d))
+    let height = favorite_height(width)-46.0
+    v.col("card-$index", ui.Box { w: .Fixed { pt: width }, h: .Fixed { pt: height+46.0 }, style: card }, |mut v| {
+        v.on_click(.OpenDevice(device.name.clone()))
+        let crop = v.style(ui.Style { clip_children: true, bg: .Some(tint(VIEWER_SURFACE)) })
+        v.row("preview", ui.Box { h: .Fixed { pt: height }, style: crop, align: .Center, justify: .Center }, |mut v| {
+            if index < 3 {
+                let wallpaper = v.style(ui.Style { scale: width/66.0, gradient: .Some(desktop_gradient(index, true)) })
+                v.row("desktop", ui.Box { w: .Fixed { pt: 66.0 }, h: .Fixed { pt: 46.0 }, style: wallpaper }, |mut v| {
+                    preview_desktop(mut v, index)
+                })
+            } else {
+                v.icon_styled("host", "desktopcomputer", ui.Size { w: 56.0, h: 56.0 }, ui.IconSpec {}, note)
+            }
+        })
+        v.row("caption", ui.Box { h: .Fill, align: .Center, gap: 6.0, pad: ui.Insets.xy(12.0, 0.0) }, |mut v| {
+            v.text_box("name", device.name, .Fill, .Fixed { pt: 22.0 }, ink)
+            directory_dot(mut v, device.status)
+            v.label_styled(device.status, note)
+        })
+    })
+}
+
+priv fn favorite_grid(mut v: ui.View<DesktopAction>, p: Workspace, width: f32) {
+    if p.panel.favorites.is_empty() || p.state.hide_grid { return }
+    let order = p.panel.favorites.clone()
+    if p.drag.slot is .Some(to) { reorder_favorites(mut order, p.drag.name, to) }
+    let heading = v.style(directory_text(18.0, ui.FACE_BOLD, 0x14201b))
+    v.spacer("favorite-gap", .Hug, .Fixed { pt: 24.0 })
+    v.text_box("favorite-title", "Favorit", .Fill, .Fixed { pt: 32.0 }, heading)
+    v.spacer("grid-gap", .Hug, .Fixed { pt: 10.0 })
+    let columns = favorite_columns(width)
+    let w = std.num.min(280.0, (width+16.0)/columns.to_f32()-16.0)
+    let pitch = favorite_height(w)+10.0
+    let rows = (order.len()+columns-1)/columns
+    v.stack("grid", ui.Box { h: .Fixed { pt: rows.to_f32()*pitch-10.0 } }, |mut v| {
+        for i in 0..p.directory.devices.len() {
+            let device = p.directory.devices[i]
+            for pos in 0..order.len() {
+                if order[pos] != device.name { continue }
+                let left = (pos%columns).to_f32()*(w+16.0)
+                let top = (pos/columns).to_f32()*pitch
+                let x = if p.state.reduce_motion { left } else { v.spring("card-x-$i", left, ui.motion.GLIDE) }
+                let y = if p.state.reduce_motion { top } else { v.spring("card-y-$i", top, ui.motion.GLIDE) }
+                let moving = p.drag.active && p.drag.from_grid && p.drag.name == device.name
+                let layer = v.style(ui.Style.plain().with_opacity(if moving { 0.38 } else { 1.0 }))
+                v.row("slot-$i", ui.Box { w: .Hug, h: .Hug, style: layer, pad: ui.Insets { left: x, top: y } }, |mut v| {
+                    favorite_card(mut v, device, i, w)
+                })
+                break
+            }
+        }
+    })
+}
+
+priv fn directory_table(mut v: ui.View<DesktopAction>, p: Workspace, width: f32) {
+    let heading = v.style(directory_text(18.0, ui.FACE_BOLD, 0x14201b))
+    let label = v.style(directory_text(13.0, ui.FACE_SEMIBOLD, 0x506159))
+    let name = v.style(directory_text(14.0, ui.FACE_MEDIUM, 0x19251f))
+    let value = v.style(directory_text(14.0, ui.FACE_REGULAR, 0x43514b))
+    let header = v.style(ui.Style.plain().with_bg(tint(0xf1f6f3)).with_radius(5.0))
+    let row = v.style(ui.Style.plain().with_hover_bg(tint(VIEWER_SURFACE)).with_radius(5.0))
+    let star = v.style(font_style(14.0, ui.FACE_MEDIUM, 0xdf9000))
+    let line = v.style(ui.Style.plain().with_bg(tint(0xe5ede9)))
+    let network = width >= 690.0
+    let ip_width: f32 = if network { 188.0 } else { 142.0 }
+    let title = directory_title(p.panel)
+    v.spacer("table-gap", .Hug, .Fixed { pt: 24.0 })
+    v.text_box("table-title", title, .Fill, .Fixed { pt: 36.0 }, heading)
+    v.spacer("columns-gap", .Hug, .Fixed { pt: 8.0 })
+    v.row("columns", ui.Box { h: .Fixed { pt: 36.0 }, style: header, align: .Center, pad: ui.Insets.xy(12.0, 0.0) }, |mut v| {
+        v.text_box("name", "Nama perangkat", .Fill, .Fixed { pt: 20.0 }, label)
+        v.text_box("ip", "Alamat IP", .Fixed { pt: ip_width }, .Fixed { pt: 20.0 }, label)
+        if network { v.text_box("network", "Jaringan", .Fixed { pt: 120.0 }, .Fixed { pt: 20.0 }, label) }
+        v.text_box("status", "Status", .Fixed { pt: 106.0 }, .Fixed { pt: 20.0 }, label)
+        v.spacer("actions", .Fixed { pt: 68.0 }, .Hug)
+    })
+    let order: Vec<u64> = []
+    if p.panel.filter == "recent" && p.panel.search.trim().is_empty() {
+        for pos in 0..p.directory.history.len() {
+            let target = p.directory.history[p.directory.history.len()-1-pos]
+            for i in 0..p.directory.devices.len() {
+                if p.directory.devices[i].name == target { order.push(i) }
+            }
+        }
+    } else {
+        for i in 0..p.directory.devices.len() {
+            let d = p.directory.devices[i]
+            if panel_matches(p.panel, d.name, d.ip) { order.push(i) }
+        }
+    }
+    if order.is_empty() {
+        v.text_box("empty", if title == "Riwayat" { "Belum ada sesi." } else if p.directory.devices.is_empty() { "Belum ada perangkat. Klik Tambah Perangkat untuk memulai." } else { "Tidak ada perangkat." }, .Fill, .Fixed { pt: 60.0 }, value)
+    }
+    for i in order {
+        let d = p.directory.devices[i]
+        let favorite = p.panel.favorites.contains(d.name)
+        v.row("device-$i", ui.Box { h: .Fixed { pt: 52.0 }, style: row, pad: ui.Insets.xy(12.0, 0.0), align: .Center }, |mut v| {
+            v.row("open", ui.Box { h: .Fill, align: .Center }, |mut v| {
+                v.on_click(.OpenDevice(d.name.clone()))
+                v.icon_styled("computer", "desktopcomputer", ui.Size { w: 24.0, h: 24.0 }, ui.IconSpec { weight: 1 }, value)
+                v.spacer("space", .Fixed { pt: 10.0 }, .Hug)
+                v.text_box("name", d.name, .Fill, .Fixed { pt: 22.0 }, name)
+                v.text_box("ip", d.ip, .Fixed { pt: ip_width }, .Fixed { pt: 22.0 }, value)
+                if network { v.text_box("network", d.network, .Fixed { pt: 120.0 }, .Fixed { pt: 22.0 }, value) }
+                v.row("status", ui.Box { w: .Fixed { pt: 106.0 }, gap: 7.0, align: .Center }, |mut v| {
+                    directory_dot(mut v, d.status)
+                    v.label_styled(d.status, value)
+                })
+            })
+            v.row("favorite", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center }, |mut v| {
+                v.on_click(.Favorite(d.name.clone()))
+                v.describe(0u8, if favorite { "Hapus dari favorit" } else { "Tambah ke favorit" })
+                v.icon_styled("star", if favorite { "star.fill" } else { "star" }, ui.Size { w: 22.0, h: 22.0 }, ui.IconSpec {}, if favorite { star } else { value })
+            })
+            shell_icon(mut v, "go", "chevron.right", "Buka sesi", .OpenDevice(d.name.clone()))
+        })
+        v.rect("rule-$i", ui.Box { h: .Fixed { pt: 1.0 }, style: line })
+    }
+    v.spacer("bottom", .Hug, .Fixed { pt: 24.0 })
+}
+
+priv fn directory_view(mut v: ui.View<DesktopAction>, p: Workspace, available: f32) {
+    directory_header(mut v, p)
+    let inset: f32 = if available >= 800.0 { 32.0 } else { 20.0 }
+    let width = available-2.0*inset
+    v.scroll("directory", ui.Box { h: .Fill, pad: ui.Insets.xy(inset, 20.0) }, |mut v| {
+        directory_connect(mut v, p.directory)
+        if (p.panel.filter == "" || p.panel.filter == "all") && p.panel.search.trim().is_empty() {
+            favorite_grid(mut v, p, width)
+        }
+        directory_table(mut v, p, width)
+    })
+}
+
+priv fn directory_status(mut v: ui.View<DesktopAction>, d: Directory) {
+    let ink = v.style(font_style(14.0, ui.FACE_MEDIUM, 0x34483f))
+    let online = 0u64
+    for device in d.devices { if device.status == "Online" { online += 1 } }
+    v.label_styled("${d.devices.len()} perangkat", ink)
+    separator(mut v, "online")
+    directory_dot(mut v, "Online")
+    v.label_styled("$online online", ink)
+    separator(mut v, "sessions")
+    v.label_styled("${d.active.len()} sesi aktif", ink)
+    v.spacer("stretch", .Fill, .Hug)
+    v.label_styled("Pratinjau", ink)
+}

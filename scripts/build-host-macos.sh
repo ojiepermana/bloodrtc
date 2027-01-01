@@ -2,7 +2,22 @@
 # Local Finder build. The Viewer is an optional companion at runtime.
 set -eu
 cd "$(dirname "$0")/.."
-app=".blood/BloodRTC Host.app"
+output=${RTC_BUILD_DIR:-.blood}
+# Keep one local Host even when a build requests a .blood subdirectory.
+# Release packaging uses a separate output directory outside .blood.
+case "$output" in
+    .blood/*|./.blood/*|"$PWD"/.blood/*) output=.blood ;;
+esac
+mkdir -p "$output"
+if [ -d .blood ]; then
+    case "$(cd "$output" && pwd -P)" in
+        "$(cd .blood && pwd -P)"/*) output=.blood ;;
+    esac
+fi
+target="$output/BloodRTC Host.app"
+stage=$(mktemp -d "$output/.host.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+app="$stage/BloodRTC Host.app"
 bin="$app/Contents/MacOS"
 mkdir -p "$bin"
 blood build rtchost.main -o "$bin/rtchost"
@@ -22,4 +37,17 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 PLIST
 ./scripts/install-macos-icon.sh Host "$app"
 codesign --force --sign - "$app"
-printf '%s\n' "$app"
+codesign --verify --deep --strict "$app"
+# Swap on the same volume. The exit trap then removes the previous bundle.
+swift - "$app" "$target" <<'SWIFT'
+import Darwin
+let source = CommandLine.arguments[1]
+let target = CommandLine.arguments[2]
+if renamex_np(source, target, UInt32(RENAME_EXCL)) != 0 {
+    guard errno == EEXIST, renamex_np(source, target, UInt32(RENAME_SWAP)) == 0 else {
+        perror("Cannot publish BloodRTC Host.app")
+        exit(1)
+    }
+}
+SWIFT
+printf '%s\n' "$target"
