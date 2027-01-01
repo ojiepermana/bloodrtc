@@ -1,4 +1,5 @@
-#import <AppKit/AppKit.h>
+#define DESKTOP_ICON "../icons/Host.png"
+#import "../../app_icon.h"
 #import "tailnet.h"
 
 // A transient popover keeps the Blood UI and WebRTC event pump running while

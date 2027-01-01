@@ -2,7 +2,7 @@
 
 ## Remote Desktop untuk BloodRTC
 
-Di macOS 14 atau lebih baru pada Apple silicon, pasang Command Line Tools dengan Swift 5.9 atau lebih baru. Dari akar repo jalankan:
+Di macOS 15 atau lebih baru pada Apple silicon, pasang Command Line Tools, Blood dan [dependensi native](../../../packages/rtc/README.md). Dari akar repo jalankan:
 
 ```sh
 ./scripts/build-viewer-macos.sh
@@ -13,11 +13,59 @@ open ".blood/Remote Desktop.app"
 2. Di **Koneksi Cepat**, ketik IP Host (misalnya `192.168.1.10` atau `100.64.0.5`), lalu klik **Hubungkan**. Izinkan akses jaringan lokal bila diminta. Port `:7445` boleh disertakan. Koneksi langsung memerlukan Host versi ini. Tautan lengkap sekali pakai dari Host lama tetap didukung.
 3. Di Host, periksa IP peminta dan pilih **Allow control** atau **View only** dalam 45 detik. Host memerlukan izin perekaman layar dan izin Accessibility untuk kontrol.
 4. Klik layar untuk mengetik. Buka **Pengaturan** untuk mengubah FPS, bitrate, arah gulir dan volume. Host menyimpan perubahan dalam mode kontrol. Dalam mode lihat saja, volume hanya berlaku lokal. Aktifkan **System audio** di Host sebelum sesi bila perlu.
-5. Gunakan panel kiri untuk berpindah sesi atau **Putuskan** untuk berhenti. Setiap Host melayani satu sesi. Untuk menyambung kembali, masukkan IP yang sama. Untuk Virtual Retina, Anda dapat [menyimpan izin di Host](../host/README.md#akses-otomatis-untuk-viewer-tepercaya). Cocokkan **Kode Viewer** di panel kiri dengan kode pada tombol **Trust** di Host sebelum memberi izin. Koneksi berikutnya lewat IP memakai izin tersimpan. Jika Keychain tidak tersedia atau kunci berubah, persetujuan lokal diperlukan lagi.
+5. Gunakan panel kiri untuk berpindah sesi atau **Putuskan** untuk berhenti. Setiap Host melayani satu sesi. Untuk menyambung kembali, klik IP di **Riwayat**.
 
-Aplikasi SwiftUI memuat [halaman sesi](../host/native/viewer.html) yang dibundel ke WebKit. Swift mengirim SDP ke TCP 7445. LAN memakai UDP langsung. Untuk alamat Tailscale, [TailRoute](mac/TailRoute.swift) meneruskan datagram WebRTC lewat soket loopback ke IP Host dan port UDP yang diumumkan Host agar macOS memilih rute VPN. Rentang 100.64.0.0/10 juga dipakai jaringan lain. Pastikan kedua Mac terhubung ke Tailscale.
+Viewer menyimpan 20 IP LAN dan Tailscale terakhir yang berhasil memutar video, diurutkan dari yang terbaru. Riwayat tersimpan di preferensi lokal macOS tanpa token tautan. Klik **×** di samping perangkat pada bagian **Riwayat** untuk menghapus satu alamat. Jika sesi masih berjalan, klik IP untuk kembali ke sesi itu.
 
-Uji integrasi dengan Node.js, dependensi Host dan sesi grafis aktif memakai Host sintetis dan pencatat input pada Mac yang sama. Jalankan bergantian dengan port 7445 kosong.
+Sidebar menampilkan nama komputer macOS, IP, jenis jaringan dan status. Viewer memeriksa layanan BloodRTC pada setiap IP di riwayat saat baris muncul dan setiap 15 detik setelah pemeriksaan sebelumnya selesai. **Online** berarti Host menjawab, meskipun mungkin sedang melayani sesi lain. **Offline** berarti layanan tidak terjangkau, misalnya saat Remote dimatikan. Nama terakhir tetap tersimpan sampai perangkat dihapus dari riwayat. Host lama yang belum mengirim nama ditampilkan sebagai **BloodRTC Host** jika namanya belum pernah tersimpan.
+
+Setiap **sesi baru dari riwayat** memerlukan persetujuan Host, termasuk untuk Viewer tepercaya. Untuk memakai izin otomatis Virtual Retina, masukkan IP lewat **Koneksi Cepat**. Anda dapat [menyimpan izin di Host](../host/README.md#akses-otomatis-untuk-viewer-tepercaya). Klik **Tampilkan kode Viewer** untuk membaca identitas dari Keychain. Cocokkan **Kode Viewer** di panel kiri dengan kode pada tombol **Trust** di Host sebelum memberi izin. Koneksi berikutnya lewat Koneksi Cepat memakai izin tersimpan. Jika Keychain tidak tersedia atau kunci berubah, persetujuan lokal diperlukan lagi.
+
+Host dan Viewer memakai paket `ui` dari Blood. [Antarmuka Viewer](workspace_view.blood) mengatur jendela, Koneksi Cepat, riwayat dan pemilihan sesi. Klik **Ciutkan panel** di bawah sidebar untuk memperluas area video. Klik ikon yang sama untuk menampilkan kembali nama perangkat.
+
+[Receiver BloodRTC](stream.blood) menjalankan ICE, DTLS, SRTP dan kanal input SCTP pada tugas terpisah. [Adapter macOS](mac/Session.swift) memilih alamat lokal sesuai rute IPv4 dan mengirim SDP lewat TCP 7445. Media dan kontrol memakai UDP langsung pada LAN atau Tailscale. Pastikan kedua Mac terhubung ke tailnet yang sama untuk IP Tailscale. Rentang 100.64.0.0/10 juga dipakai jaringan lain.
+
+[VideoToolbox](native/playback.m) mendekode H.264 ke pixel buffer Metal. [Blood UI](stream_view.blood) menampilkan video, tombol layar penuh dan pengaturan stream. AVFoundation mendekode dan memutar Opus hanya untuk sesi yang dipilih. Halaman HTML hanya dipakai oleh klien browser.
+
+Klik video untuk mengarahkan keyboard ke Host. Klik kiri, kanan, tengah, seret dan gulir mengikuti area gambar. [Kontrol](stream_input.blood) memakai kode tombol fisik macOS dan pemetaan teks ASCII standar AS. Saat indikator **Keyboard ke Host** muncul, Cmd+C dan Cmd+V memakai papan klip Host. Untuk berbagi clipboard dengan Mac lokal, aktifkan sinkronisasi clipboard di toolbar. Viewer meminta macOS menyerahkan Cmd+Tab selama fokus ada di video. Jika macOS tetap mengambil pintasan itu, klik **Cmd+Tab** di toolbar. Tekan **Ctrl+Option+Esc** atau klik di luar video untuk mengembalikan keyboard ke Mac lokal.
+
+Gunakan Host dan Viewer terbaru untuk IME. Pilih sumber input di Viewer, klik posisi pengetikan di video, lalu pilih kandidat. Teks sementara muncul di bagian bawah Viewer. Hanya teks yang sudah dikonfirmasi yang dikirim melalui kanal input BloodRTC. Host lama tetap menerima tombol fisik tanpa fitur IME.
+
+Saat berpindah sesi, membuka pengaturan atau kehilangan fokus, Viewer melepas tombol yang ditahan. Mode **Hanya lihat** memblokir input dan perubahan pengaturan di Host.
+
+### Clipboard dua arah
+
+1. Hubungkan Viewer dan Host versi terbaru dengan izin kontrol. Klik **Sinkron clipboard** di toolbar Viewer, lalu pilih **Sync text, images, files and folders ⇄** di Host. Dengan versi lama, pilihan yang tersedia mengikuti kemampuan kedua aplikasi.
+2. Setelah muncul **Clipboard · Aktif**, salin dengan Cmd+C di salah satu Mac. Tunggu sampai status kembali menjadi **Clipboard · Aktif** sebelum menempel dengan Cmd+V di Mac lain. Klik video sebelum menempel ke Host. Tekan Ctrl+Option+Esc untuk kembali memakai pintasan lokal.
+3. Klik **Batal** pada indikator persentase di Viewer atau **Cancel** di Host untuk membatalkan transfer file atau folder tanpa mematikan sinkronisasi. Klik **Clipboard · Aktif** di Viewer atau **Stop clipboard sync** di Host untuk berhenti menyinkronkan. Kembali ke halaman utama, berpindah sesi, atau memutus koneksi juga menghentikan sinkronisasi.
+
+Salinan baru dari semua aplikasi ikut tersinkron, termasuk saat Viewer berada di latar belakang. Hentikan sinkronisasi sebelum menyalin informasi pribadi. Isi lama dan salinan yang ditandai rahasia atau sementara oleh aplikasi dilewati.
+
+- Teks tanpa format mendukung hingga 64 KiB UTF-8.
+- Salin gambar dari editor untuk menempel gambar langsung. PNG dan TIFF dikirim sebagai PNG hingga 24 megapiksel dan 16 MiB.
+- Pilih satu atau beberapa file dan folder di Finder. Folder bertingkat, folder kosong, dan file tersembunyi di dalam folder ikut disalin. Hindari menyalin folder yang berisi data pribadi. Symlink, file khusus, nama tersembunyi pada pilihan teratas, dan nama duplikat di tujuan dapat menggagalkan transfer.
+- Jika kedua aplikasi mendukung folder, file dikirim bertahap melalui BloodRTC tanpa batas 16 MiB atau 32 file. Pastikan ruang sementara di Mac tujuan cukup. Persentase menghitung data dan entri folder yang diproses. Menyalin item baru saat transfer berjalan membatalkan transfer sebelumnya. Untuk pasangan aplikasi versi lama yang mendukung file, batas lama 16 MiB dan 32 file tetap berlaku.
+- File diterima dalam direktori sementara dengan nama dan isi asli, tanpa izin eksekusi atau metadata asli. Tempel ke tujuan sebelum menyalin file lain. Jika transfer gagal, clipboard tujuan dapat tetap berisi salinan sebelumnya.
+
+### Drag and drop dua arah
+
+Gunakan Viewer dan Host terbaru dalam sesi **Allow control**. Sinkronisasi clipboard boleh tetap mati. Hanya sesi yang dipilih di Viewer yang bisa mengirim dan menerima kiriman.
+
+Buka Finder di kedua Mac. Pastikan Host memiliki izin **Accessibility** dan jendela Finder remote terlihat di video. Tutup pengaturan stream agar area video menerima seretan.
+
+1. **Lokal ke remote** — Seret satu atau beberapa file dan folder dari Finder lokal. Lepas di area kosong folder yang terbuka di Finder remote atau di ikon folder tujuan. Periksa nama folder di panel Host lalu pilih **Accept** atau **Decline**.
+2. **Remote ke lokal** — Pilih file dan folder di Finder remote dengan **Cmd + klik** atau **Shift + klik**. Lepas tombol pengubah, lalu seret salah satu item terpilih hingga kursor keluar dari area video. Periksa jumlah item di Viewer, lalu lepas di folder tujuan di Finder lokal. Host mengirim nama dan jenis item untuk ikon seret. Host memilih **Accept** sekali untuk seluruh pilihan. Progres dan pembatalan berlaku untuk semua item. Selama kursor tetap di dalam video, seretan tetap mengontrol desktop remote.
+3. Lihat progres di kedua aplikasi. Klik **Batal** di Viewer atau **Cancel** di Host untuk menghentikan transfer. Permintaan persetujuan kedaluwarsa setelah 60 detik. Berpindah sesi atau memutus koneksi membatalkan kiriman yang belum selesai.
+
+Hasil langsung masuk ke folder tujuan. Klik **Lihat di Finder** atau **Show in Finder** untuk menemukannya. Jika Finder tidak memberikan lokasi yang jelas, buka folder tujuan dalam tampilan ikon lalu coba lagi. Nama yang sudah ada tidak ditimpa. Jika transfer gagal, periksa nama, izin akses folder, dan ruang kosong.
+
+Pengiriman dari kartu sesi Host ke Viewer tetap tersedia. Seret dari Finder di Mac Host ke kartu tersebut dan pilih **Terima** di Viewer untuk menyimpan ke `~/Downloads/BloodRTC/`. Gunakan kedua aplikasi terbaru agar seluruh pilihan ikut terkirim. Versi lama yang hanya mendukung pengiriman ke Downloads tetap memakai cara lama.
+
+Transfer mendukung banyak file, folder bertingkat dan folder kosong. File tersembunyi di dalam folder ikut terkirim. Periksa isinya sebelum menyeret folder. Symlink dan file khusus tidak didukung. Hanya satu kiriman drag and drop yang dapat berjalan dalam satu sesi pada satu waktu. Berkas sumber tetap di tempatnya.
+
+### Pengujian
+
+Uji integrasi dengan Node.js, dependensi Host dan sesi grafis aktif memakai Host sintetis dan pencatat input pada Mac yang sama. Jalankan bergantian dengan port 17445 kosong. Tes memeriksa piksel Metal, dekode audio, persetujuan, pengaturan dan input tanpa mengirim event ke desktop sistem.
 
 ```sh
 node tests/e2e/tailnet.mjs --viewer --lan
@@ -25,6 +73,9 @@ node tests/e2e/tailnet.mjs --viewer
 node tests/e2e/tailnet.mjs --viewer --link --lan
 # Uji akses otomatis dengan kunci sementara dan layar sintetis di port 17445
 node tests/e2e/tailnet.mjs --viewer --lan --trust
+# Uji jendela Blood UI dengan layar aktif dan Host sintetis di port 17445
+node tests/e2e/tailnet.mjs --workspace --lan
+node tests/e2e/tailnet.mjs --workspace
 ```
 
 ## Demo loopback Blood

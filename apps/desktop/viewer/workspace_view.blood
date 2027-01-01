@@ -1,0 +1,543 @@
+namespace rtcviewer
+
+priv extern service DesktopHost {
+    fn drop(action: u8, input: [u8], mut output: [u8]) -> u64 = "viewer_drop"
+    fn drop_zone(x: f32, y: f32, width: f32, height: f32) = "viewer_drop_zone"
+    fn clipboard(action: u8, input: [u8], mut output: [u8]) -> u64 = "viewer_clipboard"
+    fn keyboard(active: u8) = "viewer_keyboard"
+    fn update(command: [u8], value: [u8], mut output: [u8]) -> i64 = "viewer_workspace"
+}
+
+@derive(std.Json)
+priv struct RecentHost { ip: str, name: str, network: str, status: str }
+
+@derive(std.Json)
+priv struct DesktopState {
+    selected: str = ""
+    network: str = ""
+    code: str = ""
+    error: str = ""
+    buttons: Vec<AuxButton> = []
+    peers: Vec<Peer> = []
+    sessions: Vec<str> = []
+    recent: Vec<RecentHost> = []
+}
+
+priv enum DesktopAction { Address(str), Connect, Toggle, Settings, Set(u8, u8), CopyCode, Send(str, str) }
+
+priv struct Workspace {
+    state: DesktopState = DesktopState {}
+    players: Vec<Playback> = []
+    settings: bool = false
+    finder: bool = false
+    drop_id: u64 = 0
+    drop_status: u64 = 0
+    keyboard: bool = false
+    preedit: str = ""
+    field: u8 = 0
+    setting: u8 = 0
+    compact: bool = false
+    address: str = ""
+    command: str = ""
+    value: str = ""
+}
+
+priv fn tint(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
+
+priv fn font_style(size: f32, face: u8, hex: u32) -> ui.Style {
+    ui.Style.plain().with_font(ui.Font.aligned(size, face, .Center)).with_color(tint(hex))
+}
+
+priv fn recent_item(mut v: ui.View<DesktopAction>, host: RecentHost, compact: bool) {
+    let name = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x1d293a))
+    let ip = v.style(font_style(12.0, ui.FACE_MONO, 0x36465a))
+    let status = v.style(font_style(11.0, ui.FACE_MEDIUM, if host.status == "Online" { 0x137448 } else { 0x656d7b }))
+    let row = v.style(ui.Style.plain().with_hover_bg(tint(0xe1eafa)).with_radius(8.0))
+    let glyph = v.style(font_style(14.0, ui.FACE_MEDIUM, 0x006dd6))
+    let muted = v.style(font_style(16.0, ui.FACE_REGULAR, 0x637591).with_hover_bg(tint(0xdce7f6)).with_radius(6.0))
+    v.row("recent-${host.ip}", ui.Box { h: .Fixed { pt: if compact { 46.0 } else { 70.0 } }, align: .Center }, |mut v| {
+        v.row("open", ui.Box { h: .Fill, style: row, align: .Center, justify: .Center, pad: ui.Insets.xy(6.0, 2.0), gap: 7.0 }, |mut v| {
+            v.on_click(.Send("history", host.ip.clone()))
+            v.icon_styled("network", if host.network == "LAN" { "network" } else { "point.3.connected.trianglepath.dotted" },
+                ui.Size { w: 17.0, h: 17.0 }, ui.IconSpec {}, if compact { status } else { glyph })
+            if !compact {
+                v.col("details", ui.Box { h: .Fill, justify: .Center, gap: 2.0 }, |mut v| {
+                    v.text_box("name", host.name, .Fill, .Fixed { pt: 18.0 }, name)
+                    v.label_styled(host.ip, ip)
+                    v.label_styled("● ${host.status} · ${host.network}", status)
+                })
+            }
+        })
+        if !compact {
+            v.button_box("remove", "×", .Fixed { pt: 24.0 }, .Fixed { pt: 26.0 }, muted, .Send("forget", host.ip.clone()))
+        }
+    })
+}
+
+priv fn navigation(mut v: ui.View<DesktopAction>, p: Workspace) {
+    let bg = v.style(ui.Style.plain().with_bg(tint(0xf0f5fb)))
+    let normal = font_style(13.0, ui.FACE_MEDIUM, 0x203048).with_radius(8.0).with_hover_bg(tint(0xe0ebfa))
+    let idle = v.style(normal)
+    let active = v.style(normal.with_bg(tint(0xd6e8ff)))
+    let note = v.style(font_style(12.0, ui.FACE_MEDIUM, 0x606e80))
+    let glyph = v.style(font_style(15.0, ui.FACE_MEDIUM, 0x006dd6))
+    let code = v.style(font_style(12.0, ui.FACE_MONO, 0x37435a).with_hover_bg(tint(0xe1eafa)).with_radius(6.0))
+    v.col("sidebar", ui.Box { w: .Fixed { pt: if p.compact { 72.0 } else { 220.0 } }, h: .Fill,
+        pad: ui.Insets.xy(10.0, 12.0), gap: 7.0, style: bg }, |mut v| {
+        v.row("home", ui.Box { h: .Fixed { pt: 38.0 }, style: if p.state.selected.is_empty() { active } else { idle },
+            align: .Center, justify: .Center, gap: 8.0 }, |mut v| {
+            v.on_click(.Send("home", ""))
+            v.icon_styled("plus", "plus.circle", ui.Size { w: 17.0, h: 17.0 }, ui.IconSpec {}, glyph)
+            if !p.compact { v.label_styled("Koneksi Cepat", idle) }
+        })
+        if !p.compact && p.state.code.is_empty() {
+            v.button_box("identity", "Tampilkan kode Viewer", .Fill, .Fixed { pt: 28.0 }, idle, .Send("code", ""))
+        } else if !p.compact {
+            v.label_styled("Kode Viewer", note)
+            v.button_box("code", p.state.code, .Fill, .Fixed { pt: 24.0 }, code, .CopyCode)
+        }
+        v.scroll("hosts", ui.Box { h: .Fill }, |mut v| {
+            if !p.compact && !p.state.sessions.is_empty() { v.label_styled("Sesi", note) }
+            for ip in p.state.sessions {
+                let style = if ip == p.state.selected { active } else { idle }
+                v.row("session-$ip", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center }, |mut v| {
+                    v.row("select", ui.Box { h: .Fixed { pt: 36.0 }, style, align: .Center, justify: .Center, gap: 6.0 }, |mut v| {
+                        v.on_click(.Send("select", ip.clone()))
+                        v.icon_styled("screen", "desktopcomputer", ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, glyph)
+                        if !p.compact { v.label_styled(ip, idle) }
+                    })
+                    if !p.compact { v.button_box("close", "×", .Fixed { pt: 24.0 }, .Fixed { pt: 26.0 }, idle, .Send("close", ip.clone())) }
+                })
+            }
+            v.spacer("space", .Hug, .Fixed { pt: 10.0 })
+            if !p.compact {
+                v.label_styled("Riwayat", note)
+                if p.state.recent.is_empty() {
+                    v.spacer("empty", .Hug, .Fixed { pt: 8.0 })
+                    v.label_styled("Belum ada koneksi.", note)
+                }
+            }
+            for host in p.state.recent { recent_item(mut v, host, p.compact) }
+        })
+        v.row("toggle", ui.Box { h: .Fixed { pt: 36.0 }, style: idle, align: .Center, justify: .Center, gap: 8.0 }, |mut v| {
+            v.on_click(.Toggle)
+            v.icon_styled("icon", "sidebar.left", ui.Size { w: 17.0, h: 17.0 }, ui.IconSpec {}, glyph)
+            if !p.compact { v.label_styled("Ciutkan panel", idle) }
+        })
+    })
+}
+
+priv fn quick_connect(mut v: ui.View<DesktopAction>, p: Workspace) {
+    let heading = v.style(font_style(22.0, ui.FACE_BOLD, 0x202635))
+    let note = v.style(font_style(13.0, ui.FACE_REGULAR, 0x586477))
+    let accent = v.style(font_style(16.0, ui.FACE_MEDIUM, 0x007aff))
+    let field = v.style(ui.Style.plain().with_font(ui.Font.sized(14.0, ui.FACE_REGULAR)).with_color(tint(0x192638))
+        .with_bg(tint(0xeff3f8)).with_pad_xy(10.0, 7.0).with_radius(8.0))
+    let button = v.style(font_style(14.0, ui.FACE_SEMIBOLD, 0xffffff).with_bg(tint(0x0074ed)).with_hover_bg(tint(0x005dd0)).with_radius(8.0))
+    v.col("home", ui.Box { w: .Fixed { pt: 484.0 }, gap: 13.0 }, |mut v| {
+        v.icon_styled("screen", "desktopcomputer", ui.Size { w: 40.0, h: 40.0 }, ui.IconSpec {}, accent)
+        v.label_styled("Koneksi Cepat", heading)
+        v.label_styled("Aktifkan Remote di Host, lalu masukkan IP LAN atau Tailscale.", note)
+        v.row("address", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, gap: 10.0 }, |mut v| {
+            if p.address.starts_with("http://") {
+                v.button_box("ticket", "Tautan sekali pakai   ×", .Fill, .Fill, note, .Address(""))
+            } else {
+                v.field("ip", "IP Host atau tautan", p.address, ui.FieldSpec { h: .Fill, style: field },
+                    |move value| DesktopAction.Address(move value))
+            }
+            v.button_box("connect", "Hubungkan", .Fixed { pt: 114.0 }, .Fill, button, .Connect)
+        })
+        if !p.state.error.is_empty() {
+            let warning = v.style(font_style(13.0, ui.FACE_MEDIUM, 0xb13637))
+            v.label_styled(p.state.error, warning)
+        }
+        v.label_styled("Sesi dari riwayat selalu memerlukan persetujuan Host.", note)
+        v.label_styled("Akses otomatis Virtual Retina hanya berlaku lewat Koneksi Cepat.", note)
+    })
+}
+
+impl ui.App<DesktopAction> for Workspace {
+    fn on(mut p: Workspace, msg: DesktopAction, mut _cmds: ui.Cmds<DesktopAction>) {
+        match msg {
+            .Address(value) => { p.address = value.clone(); p.state.error = "" }
+            .Connect => { p.command = "quick"; p.value = p.address.clone() }
+            .Settings => { p.settings = !p.settings }
+            .Set(field, value) => { p.field = field; p.setting = value }
+            .CopyCode => { p.command = "copy" }
+            .Toggle => {
+                p.compact = !p.compact
+                p.command = "sidebar"
+                p.value = if p.compact { "compact" } else { "expanded" }
+            }
+            .Send(command, value) => { p.command = command.clone(); p.value = value.clone() }
+        }
+    }
+
+    fn draw(p: Workspace, mut v: ui.View<DesktopAction>) {
+        let paper = v.style(ui.Style.plain().with_bg(tint(0xffffff)))
+        let bar = v.style(ui.Style.plain().with_bg(tint(0xf6f8fb)))
+        let heading = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x293649))
+        let pending = false
+        for s in p.players { if s.ip == p.state.selected && s.clipboard == 2 { pending = true } }
+        let small = v.style(font_style(12.0, ui.FACE_REGULAR, 0x637184))
+        v.col("workspace", ui.Box { h: .Fill, style: paper }, |mut v| {
+            v.row("title", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center, style: bar, gap: 12.0 }, |mut v| {
+                v.spacer("traffic", .Fixed { pt: 80.0 }, .Hug)
+                v.label_styled("Remote Desktop", heading)
+            })
+            v.row("body", ui.Box { h: .Fill }, |mut v| {
+                navigation(mut v, p)
+                v.col("content", ui.Box { h: .Fill, align: .Center }, |mut v| {
+                    v.col("screen", ui.Box { h: .Fill, align: .Center, justify: .Center }, |mut v| {
+                        if p.state.selected.is_empty() { quick_connect(mut v, p) }
+                        else {
+                            for s in p.players {
+                                if s.ip == p.state.selected { stream_content(mut v, s, p.compact, p.settings) }
+                            }
+                        }
+                    })
+                    v.row("footer", ui.Box { h: .Fixed { pt: 30.0 }, style: bar, pad: ui.Insets.xy(14.0, 0.0), align: .Center }, |mut v| {
+                        let phase = p.drop_status % 256
+                        let value = p.drop_status / 256
+                        if p.drop_id != 0 && phase != 0 {
+                            let label = match phase {
+                                1 => "Transfer gagal", 2 => "Transfer dibatalkan", 3 => "Terkirim ke Host",
+                                4 => "Tersimpan di Finder", 5 => "Menyiapkan file…",
+                                6 => "Menunggu izin Host", 7 => "Terima $value KiB dari Host?",
+                                11 => "Mencari item di Finder…", 12 => "Lepas $value item di Finder lokal",
+                                13 => "Menunggu izin Host untuk $value item",
+                                8 => "Mengirim $value%", _ => "Menerima $value%"
+                            }
+                            let button = v.style(font_style(12.0, ui.FACE_SEMIBOLD, 0x006dd6).with_radius(6.0).with_hover_bg(tint(0xd9e8ff)))
+                            v.label_styled(label, small)
+                            if phase == 7 { v.button_box("accept", "Terima", .Fixed { pt: 66.0 }, .Fill, button, .Send("accept-drop","")) }
+                            if phase >= 5 {
+                                v.button_box("cancel", if phase == 7 { "Tolak" } else { "Batal" }, .Fixed { pt: 60.0 }, .Fill, button, .Send("cancel-drop",""))
+                            } else if phase == 4 {
+                                v.button_box("finder", "Lihat di Finder", .Fixed { pt: 112.0 }, .Fill, button, .Send("show-drop",""))
+                            }
+                        } else if !p.preedit.is_empty() {
+                            v.text_box("preedit", p.preedit, .Fill, .Fixed { pt: 20.0 }, small)
+                        } else {
+                            v.label_styled(if pending { "Menunggu izin Host untuk berbagi clipboard dua arah" }
+                                else if p.finder && !p.settings && !p.keyboard { "Seret file atau folder antarjendela Finder" }
+                                else if p.keyboard { "Keyboard ke Host   ·   Ctrl+Option+Esc untuk melepas" }
+                                else if p.drop_id != 0 && !p.settings { "Seret file atau folder ke video untuk mengirim ke Host" }
+                                else if p.state.selected.is_empty() { "Remote Desktop" } else { p.state.selected }, small)
+                        }
+                        v.spacer("spring", .Fill, .Hug)
+                        v.label_styled(if p.state.network.is_empty() { "LAN dan Tailscale   ·   BloodRTC" } else { "${p.state.network}   ·   BloodRTC" }, small)
+                    })
+                })
+            })
+        })
+    }
+}
+
+priv fn show_workspace() -> bool needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder,
+    std.sys.Stdio, bloodrtc.Rtc, std.sys.Clock, std.tasks.Tasks } {
+    let wire = std.sync.Channel.new<Wire>(0)
+    defer std.sync.Channel.release(move wire)
+    let media = std.sync.Channel.new<Media>(32)
+    defer std.sync.Channel.release(move media)
+    scope {
+        let worker = fork { stream_worker(wire, media) }
+        let result = workspace_loop(wire, media)
+        wire.close()
+        media.close()
+        std.tasks.Task.join_ok(move worker)
+        return result
+    }
+}
+
+priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Media>) -> bool
+    needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder, std.sys.Stdio, bloodrtc.Rtc } {
+    let window = ui.Window.open(1280.0, 800.0, "Remote Desktop", .Light, .Standard { min_w_pt: 900.0, min_h_pt: 600.0 })
+    if !window.is_open() { return false }
+    defer window.close()
+    let scene = ui.Scene.open<DesktopAction>(2048, 1280.0, 800.0)
+    defer scene.close()
+    let output = Vec.filled<u8>(131072, 0)
+    defer { let _ = DesktopHost.update(std.bytes.of_str("stop"), [], mut output) }
+    let events = Vec.filled<ui.engine.HostEvent>(64, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
+    let app = Workspace {}
+    let .Some(slot) = ui.ExternalSlot.new(1) else { return false }
+    defer {
+        window.clear_external(slot)
+        close_players(app)
+    }
+    let capture = Controls {}
+    let ime = false
+    let buffer = Vec.filled<u8>(1024, 0)
+    defer DesktopHost.keyboard(0)
+    let clip = Vec.filled<u8>(65541, 0)
+    defer { let _ = DesktopHost.clipboard(0, [], mut clip) }
+    defer { let _ = DesktopHost.drop(0, [], mut clip) }
+    let clip_active = false
+    let clip_due = 0u64
+    let current = 0u64
+    let feedback: Vec<(str,str)> = []
+    let size = Resize {}
+    while true {
+        let wait = 50u64
+        for s in app.players { if !s.ended { wait = 5 } }
+        let n = window.poll_window(wait, mut events, mut scene, ui.OutlineText {})
+        // Queue a fresh local copy before the corresponding Cmd+V on the ordered input channel.
+        if clip_active {
+            let now = bloodrtc.Rtc.now()
+            if now >= clip_due || n > 0 {
+                clip_due = now + 60
+                let len = DesktopHost.clipboard(2, [], mut clip)
+                if len > 0 { let _ = wire.try_send(.Send(current, clip[0..len].to_vec())) }
+            }
+        }
+        for i in 0..n {
+            let ev = events[i]
+            if ev.kind == ui.engine.EV_MOVE && i+1 < n && events[i+1].kind == ui.engine.EV_MOVE { continue }
+            // Only drain the remote input context. Local fields use Window.route_event.
+            if ime && (ev.kind == ui.engine.EV_COMMIT || ev.kind == ui.engine.EV_PREEDIT) {
+                app.preedit = ""
+                if ev.kind == ui.engine.EV_COMMIT {
+                    let len = ui.WindowHost.ime_commit(window.host_handle(), mut buffer)
+                    if capture.focus && len == ev.a.to_u64() {
+                        commit_text(current, buffer[0..len], ev.mods & ui.engine.COMMIT_COMPOSED != 0, wire)
+                    }
+                } else if capture.focus && ev.mods != 0 {
+                    let len = ui.WindowHost.ime_preedit(window.host_handle(), mut buffer)
+                    let result = try std.text.from_utf8_slice(buffer[0..len])
+                    if result is .Ok(value) { app.preedit = move value }
+                }
+                scene.invalidate()
+                continue
+            }
+            let handled = false
+            if !app.settings && current != 0 && scene.rect_of(screen_id().child("stage").child("stream")) is .Some(rect) {
+                for s in app.players {
+                    if s.id == current { handled = route_remote(mut capture, s, rect, ev, wire) }
+                }
+            }
+            if handled { continue }
+            if ev.kind == ui.engine.EV_KEY && ev.a == 13 && app.state.selected.is_empty() {
+                app.command = "quick"
+                app.value = app.address.clone()
+            } else if !window.route_event(ev, mut scene, mut app) { return true }
+        }
+        if app.field != 0 {
+            for i in 0..app.players.len() {
+                if app.players[i].id != current { continue }
+                if app.players[i].control {
+                    let _ = wire.try_send(.Send(current, [8u8, app.field, app.setting]))
+                } else if app.field == 1 { app.players[i].volume = app.setting }
+            }
+            app.field = 0
+        }
+        if app.command == "accept-drop" || app.command == "cancel-drop" || app.command == "show-drop" {
+            if app.drop_id != 0 && app.drop_id == current {
+                let action = if app.command == "accept-drop" { 4u8 } else if app.command == "cancel-drop" { 5u8 } else { 7u8 }
+                let count = DesktopHost.drop(action, [], mut clip)
+                if count > 0 { let _ = wire.try_send(.Send(current, clip[0..count].to_vec())) }
+            }
+            app.command = ""
+        }
+        if app.command == "cancel-transfer" {
+            if clip_active {
+                let count = DesktopHost.clipboard(7, [], mut clip)
+                if count > 0 { let _ = wire.try_send(.Send(current, clip[0..count].to_vec())) }
+            }
+            app.command = ""
+        }
+        if app.command == "clipboard" {
+            for i in 0..app.players.len() {
+                let s = app.players[i]
+                if s.id != current || !s.control || !s.playing || s.ended || s.clipboard == 0 { continue }
+                let request = s.clipboard == 1
+                let mode = if !request { 0u8 } else if s.folders { 8u8 } else if s.rich_clipboard { 5u8 } else { 2u8 }
+                app.players[i].clipboard = if request { 2 } else { 1 }
+                let _ = wire.try_send(.Send(current, [11u8, mode]))
+                scene.invalidate()
+            }
+            app.command = ""
+        }
+        if app.command == "switch-app" {
+            for s in app.players {
+                if s.id == current && s.playing && s.control && !s.ended && !app.settings {
+                    let _ = wire.try_send(.Send(current, key_packet("MetaLeft", true)))
+                    let _ = wire.try_send(.Send(current, key_packet("Tab", true)))
+                    let _ = wire.try_send(.Send(current, key_packet("Tab", false)))
+                    let _ = wire.try_send(.Send(current, key_packet("MetaLeft", false)))
+                }
+            }
+            app.command = ""
+        }
+        if app.command == "copy" {
+            let _ = window.clipboard_write(app.state.code)
+            if clip_active { let _ = DesktopHost.clipboard(4, [], mut clip) }
+            app.command = ""
+        }
+        for _ in 0..32 {
+            let .Ok(event) = media.try_recv() else { break }
+            if event is .Data(id, data) && !data.is_empty() && data[0] >= 18 && data[0] <= 27 {
+                if id == current && id != 0 && app.drop_id == id {
+                    let reply = DesktopHost.drop(3, data, mut clip)
+                    if reply > 0 { let _ = wire.try_send(.Send(id, clip[0..reply].to_vec())) }
+                }
+                continue
+            }
+            if event is .Data(id, data) && id == current && !data.is_empty() && data[0] >= 12 && data[0] <= 17 {
+                for s in app.players {
+                    if shares_clipboard(s, current) && clip_active {
+                        let reply = DesktopHost.clipboard(3, data, mut clip)
+                        if reply > 0 { let _ = wire.try_send(.Send(current, clip[0..reply].to_vec())) }
+                    }
+                }
+                continue
+            }
+            if playback_event(mut app, event, mut feedback) { scene.invalidate() }
+            if event is .Data(id, data) && id == current && data.len() == 2 && data[0] == 11 {
+                for s in app.players {
+                    if shares_clipboard(s, current) && !clip_active {
+                        let _ = DesktopHost.clipboard(if s.folders { 8 } else if s.rich_clipboard { 5 } else { 1 }, [], mut clip)
+                        clip_active = true
+                    }
+                }
+            }
+        }
+        if app.command.is_empty() && !feedback.is_empty() {
+            let (action, value) = feedback[0]
+            app.command = action.clone()
+            app.value = value.clone()
+            let _ = try feedback.remove(0)
+        }
+        let count = DesktopHost.update(std.bytes.of_str(app.command), std.bytes.of_str(app.value), mut output)
+        if count < 0 {
+            std.sys.Stdio.eprintln("Cannot load ViewerKit. Build Remote Desktop.app with scripts/build-viewer-macos.sh.")
+            return false
+        }
+        if count > 0 {
+            let .Ok(text) = try std.text.from_utf8_slice(output[0..count.to_u64()]) else { return false }
+            let .Ok(state) = try std.json.decode<DesktopState>(text) else { return false }
+            if app.command == "quick" && state.error.is_empty() { app.address = "" }
+            app.state = move state
+            if !app.settings && !app.state.buttons.is_empty() &&
+                scene.rect_of(screen_id().child("stage").child("stream")) is .Some(rect) {
+                for b in app.state.buttons {
+                    for s in app.players {
+                        if current == b.id && s.id == current && s.ip == app.state.selected {
+                            let _ = remote_pointer(mut capture, s, rect, b.x.to_f32()/16.0, b.y.to_f32()/16.0,
+                                b.mask, b.phase == 1, b.phase == 2, b.time, wire)
+                        }
+                    }
+                }
+            }
+            sync_players(mut app, wire)
+            scene.invalidate()
+        }
+        app.command = ""
+        app.value = ""
+        let next = 0u64
+        for s in app.players { if s.ip == app.state.selected && !s.ended { next = s.id } }
+        let changed = next != current
+        if changed || app.settings { release_input(mut capture, current, wire) }
+        let sharing = false
+        for i in 0..app.players.len() {
+            if app.players[i].id != current { continue }
+            if changed && app.players[i].clipboard >= 2 {
+                app.players[i].clipboard = 1
+                let _ = wire.try_send(.Send(current, [11u8,0]))
+            }
+            sharing = shares_clipboard(app.players[i], current)
+            let status = if sharing { DesktopHost.clipboard(6, [], mut clip) } else { 0u64 }
+            if app.players[i].transfer != status {
+                app.players[i].transfer = status
+                scene.invalidate()
+            }
+        }
+        if clip_active && !sharing {
+            let _ = DesktopHost.clipboard(0, [], mut clip)
+            clip_active = false
+        }
+        if changed {
+            window.clear_external(slot)
+            app.settings = false
+            size = Resize {}
+            current = next
+            scene.invalidate()
+        }
+        for i in 0..app.players.len() {
+            if app.players[i].id != current || !app.players[i].granted { continue }
+            let pixels = Player.pixels(app.players[i].handle, if changed { 1 } else { 0 })
+            if pixels != 0 && window.bind_external(slot, .PixelBuffer, pixels, true) {
+                app.players[i].width = Decoder.width(pixels).to_f32()
+                app.players[i].height = Decoder.height(pixels).to_f32()
+                if !app.players[i].playing {
+                    app.players[i].playing = true
+                    feedback.push(("playing", "$current"))
+                }
+                scene.invalidate()
+            }
+            if app.players[i].virtual && !app.settings && scene.rect_of(screen_id().child("stage")) is .Some(area) {
+                sync_size(mut size, current, area, wire)
+            }
+        }
+        let drop_id = 0u64
+        let multiple = false
+        let finder = false
+        for s in app.players {
+            if s.id == current && s.control && s.drops && s.playing && !s.ended { drop_id = current; finder = s.finder; multiple = s.finder_multiple }
+        }
+        if drop_id != app.drop_id {
+            if app.drop_id != 0 { let _ = wire.try_send(.Send(app.drop_id, [11u8,12])) }
+            let _ = DesktopHost.drop(0, [], mut clip)
+            app.finder = finder
+            if finder { let _ = DesktopHost.drop(if multiple { 11u8 } else { 8u8 }, [], mut clip) }
+            app.drop_id = drop_id
+            app.drop_status = 0
+            if drop_id != 0 { let _ = wire.try_send(.Send(drop_id, [11u8,11])) }
+            scene.invalidate()
+        }
+        if drop_id != 0 {
+            if !app.settings && scene.rect_of(screen_id().child("stage").child("stream")) is .Some(area) {
+                DesktopHost.drop_zone(area.x, area.y, area.w, area.h)
+            } else { DesktopHost.drop_zone(0.0,0.0,0.0,0.0) }
+            let length = DesktopHost.drop(2, [], mut clip)
+            if length > 0 { let _ = wire.try_send(.Send(drop_id, clip[0..length].to_vec())) }
+            let status = DesktopHost.drop(6, [], mut clip)
+            if status % 256 == 12 && app.drop_status % 256 != 12 {
+                // The Host identified a Finder item under the original press.
+                // Cancel its in-progress drag before releasing the mouse button.
+                if capture.buttons == 1 {
+                    let _ = wire.try_send(.Send(drop_id, key_packet("Escape", true)))
+                    let _ = wire.try_send(.Send(drop_id, key_packet("Escape", false)))
+                    release_input(mut capture, drop_id, wire)
+                    let _ = DesktopHost.drop(10, [], mut clip)
+                } else {
+                    let cancel = DesktopHost.drop(5, [], mut clip)
+                    if cancel > 0 { let _ = wire.try_send(.Send(drop_id, clip[0..cancel].to_vec())) }
+                }
+            }
+            if status != app.drop_status {
+                app.drop_status = status
+                scene.invalidate()
+            }
+        }
+        if app.keyboard != capture.focus {
+            app.keyboard = capture.focus
+            DesktopHost.keyboard(if app.keyboard { 1 } else { 0 })
+            app.preedit = ""
+            scene.invalidate()
+        }
+        let enable = false
+        for s in app.players {
+            if s.id == current && capture.focus && s.ime && s.control && s.playing && !s.ended { enable = true }
+        }
+        if ime && !enable { let _ = window.set_ime_cursor(ui.ImeCursor.inactive()) }
+        ime = enable
+        let kind = scene.step_host(app, mut window)
+        if !(kind is .Idle) { let _ = window.present(mut scene, kind, false) }
+        if ime {
+            let _ = window.set_ime_cursor(ui.ImeCursor { x: capture.x, y: capture.y, w: 1.0, h: 18.0,
+                sel_start: 0, sel_end: 0, active: 1, pad: 0 })
+        }
+    }
+    true
+}

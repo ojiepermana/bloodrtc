@@ -164,3 +164,51 @@ test "Trusted reconnect restores only the approved virtual display permissions" 
     p.phase = .Off
     assert !resume_viewer(mut p, 1)
 }
+
+test "Clipboard approval requires a live control session and a fresh request" {
+    let cmds = ui.Cmds.new<Action>()
+    let p = Panel { phase: .Sharing, grant: 3 }
+    p.on(Action.AllowClipboard, mut cmds)
+    assert p.action == .None
+    p.clipboard = 2
+    p.on(Action.AllowClipboard, mut cmds)
+    assert p.action == .None
+    p.control = 1
+    p.on(Action.AllowClipboard, mut cmds)
+    assert p.action == .AllowClipboard
+    p.action = .None
+    p.clipboard = 3
+    p.on(Action.StopClipboard, mut cmds)
+    assert p.action == .StopClipboard
+    p.on(Action.Stop, mut cmds)
+    assert p.action == .Stop
+}
+
+test "Folder transfer cancellation leaves clipboard sharing active" {
+    let cmds = ui.Cmds.new<Action>()
+    let p = Panel { phase: .Sharing, control: 1, folders: true, clipboard: 3 }
+    p.on(Action.CancelTransfer, mut cmds)
+    assert p.action == .None
+    p.transfer = 1050
+    p.on(Action.CancelTransfer, mut cmds)
+    assert p.action == .CancelTransfer && p.clipboard == 3
+    p.on(Action.Stop, mut cmds)
+    assert p.action == .Stop
+}
+
+test "File drop controls require a selected control session and never override Stop" {
+    let p = Panel { phase: .Sharing }
+    let cmds = ui.Cmds.new<Action>()
+    p.on(Action.Drop(4), mut cmds)
+    assert p.action == .None
+    p.control = 1
+    p.on(Action.Drop(4), mut cmds)
+    assert p.action == .None
+    p.drops = true
+    p.drop_status = 7
+    p.on(Action.Drop(4), mut cmds)
+    assert p.action == .Drop(4) && p.clipboard == 0
+    p.on(Action.Stop, mut cmds)
+    p.on(Action.Drop(5), mut cmds)
+    assert p.action == .Stop
+}

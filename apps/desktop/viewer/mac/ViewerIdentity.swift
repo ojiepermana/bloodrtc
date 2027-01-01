@@ -7,7 +7,7 @@ struct ViewerIdentity {
 
     init(key: P256.Signing.PrivateKey) { self.key = key }
 
-    // Never send a private key to WebKit or store it in preferences. If the
+    // Never send a private key to the session or store it in preferences. If the
     // Keychain is unavailable the ordinary manual approval path still works.
     static let current: ViewerIdentity? = {
         let query: [CFString: Any] = [

@@ -1,0 +1,56 @@
+namespace rtcviewer
+
+// Compiled only in the synthetic test workspace.
+priv fn inspect_stream(mut window: ui.Window, scene: ui.Scene<DesktopAction>, app: Workspace, current: u64,
+    kind: ui.engine.FrameKind, mut verified: bool) needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost } {
+    let output = [0u8]
+    for s in app.players {
+        if s.id != current || !s.playing || !s.profile { continue }
+        if s.virtual && scene.rect_of(screen_id().child("stage")) is .Some(area) {
+            let w = area.w.to_u32()
+            let h = area.h.to_u32()
+            let size = "$w,$h,${s.width.to_u32()},${s.height.to_u32()}"
+            let _ = DesktopHost.update(std.bytes.of_str("size"), std.bytes.of_str(size), mut output)
+        }
+        let _ = DesktopHost.update(std.bytes.of_str("transfer"), std.bytes.of_str("${s.transfer}"), mut output)
+        let _ = DesktopHost.update(std.bytes.of_str("drop"), std.bytes.of_str("${app.drop_status % 256}"), mut output)
+        for button in ["accept","cancel"] {
+            if scene.rect_of(ui.key("workspace").child("body").child("content").child("footer").child(button)) is .Some(r) {
+                let point = "$button,${(r.x+r.w/2.0).to_u32()},${(r.y+r.h/2.0).to_u32()}"
+                let _ = DesktopHost.update(std.bytes.of_str("point"), std.bytes.of_str(point), mut output)
+            }
+        }
+        let ctrl = if s.control { 1u8 } else { 0 }
+        let sound = if s.sound { 1u8 } else { 0 }
+        let report = "$ctrl,$sound,${s.volume},${s.fps},${s.mbps},${s.reverse}"
+        if DesktopHost.update(std.bytes.of_str("probe"), std.bytes.of_str(report), mut output) == 1 {
+            let _ = window.post_event(ui.engine.EV_SCROLL, 0, 0, -320)
+        }
+        let stage = screen_id().child("stage")
+        if app.settings {
+            for (key, label, offset) in [("volume","Volume",82.0f32),("fps","Frame rate",75.0f32),
+                ("bitrate","Bitrate",128.0f32),("scroll","scroll",110.0f32)] {
+                let row = stage.child("profile").child(label)
+                if scene.rect_of(if key == "scroll" { row } else { row.child("slider") }) is .Some(r) {
+                    let point = "$key,${(r.x+offset).to_u32()},${(r.y+r.h/2.0).to_u32()}"
+                    let _ = DesktopHost.update(std.bytes.of_str("point"), std.bytes.of_str(point), mut output)
+                }
+            }
+        }
+        if !verified && !app.settings && !(kind is .Idle) && scene.rect_of(stage.child("stream")) is .Some(r) {
+            let .Some(root) = scene.rect_of(ui.key("workspace")) else { return }
+            let size = window.pixel_size()
+            let bgra = Vec.filled<u8>(size.byte_len(), 0)
+            let scale = size.w.to_f32()/root.w
+            let left = ((r.y+r.h/2.0)*scale).to_u64()*size.w.to_u64()
+            let red = 4*(left+((r.x+r.w/4.0)*scale).to_u64())
+            let blue = 4*(left+((r.x+r.w*0.75)*scale).to_u64())
+            if window.flush_sync(scene.slab.v.decl.bytes.view_of(), kind, false) != 0 &&
+                window.read_pixels(mut bgra) == bgra.len() && blue+2 < bgra.len() &&
+                bgra[red+2] > 190 && bgra[red] < 70 && bgra[blue] > 190 && bgra[blue+2] < 70 {
+                verified = true
+                let _ = DesktopHost.update(std.bytes.of_str("rendered"), [], mut output)
+            }
+        }
+    }
+}

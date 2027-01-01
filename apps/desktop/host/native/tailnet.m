@@ -277,7 +277,15 @@ static BOOL parse(TailRequest *c) {
         return YES;
     }
     if ([lines.firstObject isEqual:@"GET / HTTP/1.1"]) {
-        respond(c, @"200 OK", @"text/html; charset=utf-8", [NSData dataWithBytes:page length:sizeof page]);
+        // A status check never creates an offer or consumes a browser ticket.
+        if ([headers[@"x-bloodrtc-status"] isEqual:@"1"]) {
+            NSString *name = CFBridgingRelease(SCDynamicStoreCopyComputerName(NULL, NULL));
+            NSData *body = [NSJSONSerialization dataWithJSONObject:@{@"service":@"BloodRTC", @"name":name ?: @"Mac"}
+                options:0 error:nil];
+            respond(c, @"200 OK", @"application/json", body);
+        } else {
+            respond(c, @"200 OK", @"text/html; charset=utf-8", [NSData dataWithBytes:page length:sizeof page]);
+        }
         return YES;
     }
     BOOL browser = [lines.firstObject isEqual:@"POST /offer HTTP/1.1"] && ticket &&

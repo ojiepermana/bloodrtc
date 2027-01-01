@@ -30,6 +30,16 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
     defer Desktop.remote_close(host)
     if Desktop.remote_video(host, app.profile.fps, app.profile.mbps) == 0 { fail .NotReady }
     let frame = Vec.filled<u8>(2097152, 0)
+    let clip = Vec.filled<u8>(65541, 0)
+    defer { let _ = Desktop.clipboard(0, [], mut clip) }
+    defer { let _ = Desktop.drop(0, [], mut clip) }
+    app.drops = false
+    app.drop_status = 0
+    app.clipboard = 0
+    app.rich_clipboard = false
+    app.folders = false
+    app.transfer = 0
+    let clip_due = 0u64
     let opened = false
     let refresh = true
     let next = 0u64
@@ -41,6 +51,29 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
             return true
         }
         if app.action is .Stop || app.action is .Toggle { return true }
+        if app.action is .Drop(action) {
+            app.action = .None
+            if app.drops {
+                let count = Desktop.drop(action, [], mut clip)
+                if count > 0 { bloodrtc.send_binary(mut session, clip[0..count])? }
+            }
+        }
+        if app.action is .CancelTransfer {
+            app.action = .None
+            if opened && app.control == 1 && app.clipboard == 3 && app.folders {
+                let count = Desktop.clipboard(7, [], mut clip)
+                if count > 0 { bloodrtc.send_binary(mut session, clip[0..count])? }
+            }
+        }
+        if opened && app.control == 1 && app.clipboard >= 2 &&
+            (app.action is .AllowClipboard || app.action is .StopClipboard) {
+            app.clipboard = if app.action is .AllowClipboard { 3 } else { 0 }
+            app.action = .None
+            let rich = app.clipboard == 3 && app.rich_clipboard
+            let _ = Desktop.clipboard(if rich && app.folders { 8 } else if rich { 5 } else if app.clipboard == 3 { 1 } else { 0 }, [], mut clip)
+            bloodrtc.send_binary(mut session, [11u8, if rich && app.folders { 9u8 } else if rich { 6u8 } else { app.clipboard }])?
+            scene.invalidate()
+        }
         let prior = app.profile
         let sync = false
         if app.action is .Set(field, value) {
@@ -68,6 +101,15 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
                     deadline = now + 12000
                     video_deadline = deadline
                     bloodrtc.send_binary(mut session, [6u8, app.control])?
+                    if app.control == 1 { bloodrtc.send_binary(mut session, [10u8])? } // UTF-8 input supported
+                    if app.control == 1 {
+                        bloodrtc.send_binary(mut session, [11u8,1])? // text
+                        bloodrtc.send_binary(mut session, [11u8,4])? // images and files
+                        bloodrtc.send_binary(mut session, [11u8,7])? // streamed folders
+                        bloodrtc.send_binary(mut session, [11u8,14])? // Finder multi-selection
+                        bloodrtc.send_binary(mut session, [11u8,13])? // Finder coordinates and file promises
+                        bloodrtc.send_binary(mut session, [11u8,10])? // per-transfer file drops
+                    }
                     if app.virtual_display { bloodrtc.send_binary(mut session, [9u8])? }
                     sync = true
                 },
@@ -77,6 +119,37 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
                     if bytes.len() == 1 && bytes[0] == 0 {
                         deadline = now + 12000
                         bloodrtc.send_binary(mut session, [0u8])?
+                    } else if bytes[0] == 11 {
+                        if app.control == 1 && bytes.len() == 2 {
+                            if bytes[1] == 11 || bytes[1] == 12 {
+                                app.drops = bytes[1] == 11
+                                if !app.drops {
+                                    let _ = Desktop.drop(0, [], mut clip)
+                                    app.drop_status = 0
+                                }
+                                scene.invalidate()
+                            } else if (bytes[1] == 2 || bytes[1] == 5 || bytes[1] == 8) && app.clipboard == 0 {
+                                app.folders = bytes[1] == 8
+                                app.rich_clipboard = app.folders || bytes[1] == 5
+                                app.clipboard = 2
+                                window.set_visible(true)
+                                scene.invalidate()
+                            } else if bytes[1] == 0 {
+                                app.clipboard = 0
+                                let _ = Desktop.clipboard(0, [], mut clip)
+                                scene.invalidate()
+                            }
+                        }
+                    } else if bytes[0] >= 18 && bytes[0] <= 27 {
+                        if app.control == 1 && app.drops {
+                            let reply = Desktop.drop(3, bytes, mut clip)
+                            if reply > 0 { bloodrtc.send_binary(mut session, clip[0..reply])? }
+                        }
+                    } else if bytes[0] >= 12 && bytes[0] <= 17 {
+                        if app.control == 1 && app.clipboard == 3 {
+                            let reply = Desktop.clipboard(3, bytes, mut clip)
+                            if reply > 0 { bloodrtc.send_binary(mut session, clip[0..reply])? }
+                        }
                     } else if bytes[0] == 9 {
                         if app.virtual_display && bytes.len() == 5 {
                             Desktop.remote_size(host, bytes[1].to_u32() * 256 + bytes[2].to_u32(),
@@ -107,6 +180,34 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
             scene.invalidate()
         }
         if !opened { continue }
+        if app.drops {
+            if scene.rect_of(ui.Id.root().child("host").child("session")) is .Some(area) {
+                Desktop.drop_zone(area.x, area.y, area.w, area.h)
+            }
+            let count = Desktop.drop(2, [], mut clip)
+            if count > 0 { bloodrtc.send_binary(mut session, clip[0..count])? }
+            let state = Desktop.drop(6, [], mut clip)
+            if state != app.drop_status {
+                app.drop_status = state
+                if state % 256 == 7 || state % 256 == 10 {
+                    let n = Desktop.drop(9, [], mut clip)
+                    app.drop_name = ""
+                    if (try std.text.from_utf8_slice(clip[0..n])) is .Ok(name) { app.drop_name = name }
+                    window.set_visible(true)
+                }
+                scene.invalidate()
+            }
+        }
+        if app.control == 1 && app.clipboard == 3 && now >= clip_due {
+            clip_due = now + 60
+            let count = Desktop.clipboard(2, [], mut clip)
+            if count > 0 { bloodrtc.send_binary(mut session, clip[0..count])? }
+        }
+        let status = if app.clipboard == 3 { Desktop.clipboard(6, [], mut clip) } else { 0u64 }
+        if app.transfer != status {
+            app.transfer = status
+            scene.invalidate()
+        }
         if sound == 1 {
             let count = Desktop.remote_audio(host, mut audio)
             if count < 0 {

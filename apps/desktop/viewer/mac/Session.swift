@@ -1,4 +1,5 @@
-import WebKit
+import Foundation
+import Darwin
 
 struct HostLink {
     let ip: String
@@ -29,23 +30,60 @@ struct HostLink {
     }
 }
 
-// Only the bundled page may exchange one SDP offer. The token stays in Swift.
+enum ConnectionSource {
+    case quick, history
+}
+
+// Ask the OS which local IPv4 address reaches this host. No datagram is
+// sent here. BloodRTC owns the actual ICE socket and its ephemeral port.
+func localAddress(for host: String) -> String? {
+    let fd = socket(AF_INET, SOCK_DGRAM, 0)
+    guard fd >= 0 else { return nil }
+    defer { close(fd) }
+    var addr = sockaddr_in()
+    addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    addr.sin_family = sa_family_t(AF_INET)
+    addr.sin_port = UInt16(7445).bigEndian
+    guard inet_pton(AF_INET, host, &addr.sin_addr) == 1 else { return nil }
+    var size = socklen_t(addr.sin_len)
+    let ok = withUnsafeMutablePointer(to: &addr) { ptr in
+        ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            connect(fd, $0, size) == 0 && getsockname(fd, $0, &size) == 0
+        }
+    }
+    guard ok else { return nil }
+    return String(cString: inet_ntoa(addr.sin_addr))
+}
+
+// HTTP signaling only. Keep ticket and Keychain operations outside the media path.
 @MainActor
-final class Signaling: NSObject, WKScriptMessageHandlerWithReply, URLSessionTaskDelegate {
-    private var cancelled = false
+final class Session: NSObject, URLSessionTaskDelegate {
+    let id: Int
+    let ip: String
+    let network: String
+    let local: String
+    var answer = ""
+    var playing = false
+    private(set) var ended = false
+    private let source: ConnectionSource
     private var link: HostLink?
-    private var route: TailRoute?
     private var task: URLSessionDataTask?
 
-    init(_ link: HostLink) { self.link = link }
+    init?(_ link: HostLink, source: ConnectionSource, id: Int) {
+        guard let local = localAddress(for: link.ip) else { return nil }
+        self.local = local
+        self.id = id
+        self.ip = link.ip
+        self.network = link.network
+        self.link = link
+        self.source = source
+    }
 
-    func cancel() {
-        guard !cancelled else { return }
-        cancelled = true
+    func close() {
+        ended = true
         link = nil
         task?.cancel()
-        // Give the ordered channel time to flush the disconnect message.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { self.route = nil }
+        task = nil
     }
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask,
@@ -54,16 +92,8 @@ final class Signaling: NSObject, WKScriptMessageHandlerWithReply, URLSessionTask
         completionHandler(nil)
     }
 
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
-                               replyHandler: @escaping (Any?, String?) -> Void) {
-        if message.body is NSNull {
-            cancel()
-            replyHandler(true, nil)
-            return
-        }
-        guard let link, message.frameInfo.isMainFrame,
-              let sdp = message.body as? String, sdp.hasPrefix("v=0\r\n"), sdp.utf8.count <= 65536
-        else { replyHandler(nil, "Invalid offer"); return }
+    func exchange(_ sdp: String, replyHandler: @escaping (String?) -> Void) {
+        guard let link, sdp.hasPrefix("v=0\r\n"), sdp.utf8.count <= 65536 else { replyHandler(nil); return }
         self.link = nil
         let origin = "http://\(link.ip):7445"
         let path = link.token == nil ? "/viewer" : "/offer"
@@ -78,89 +108,68 @@ final class Signaling: NSObject, WKScriptMessageHandlerWithReply, URLSessionTask
         request.setValue("application/sdp", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data(sdp.utf8)
         let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: .main)
-        if link.token == nil, let identity = ViewerIdentity.current {
-            var probe = URLRequest(url: URL(string: origin + "/viewer/challenge")!, timeoutInterval: 4)
-            probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
+        // History always requests local approval, even on a paired Mac.
+        if source == .quick, link.token == nil {
             let unsigned = request
-            task = session.dataTask(with: probe) { data, response, _ in
-                MainActor.assumeIsolated {
-                    guard !self.cancelled else {
-                        session.invalidateAndCancel()
-                        replyHandler(nil, "Cancelled")
-                        return
-                    }
-                    var signed = unsigned
-                    if (response as? HTTPURLResponse)?.statusCode == 200, let data, data.count == 36,
-                       let nonce = String(data: data, encoding: .ascii) {
-                        identity.sign(&signed, origin: origin, challenge: nonce)
-                    }
-                    self.submit(signed, link, session, replyHandler)
+            Task {
+                let identity = await Task.detached { ViewerIdentity.current }.value
+                guard !ended else {
+                    session.invalidateAndCancel()
+                    replyHandler(nil)
+                    return
                 }
+                guard let identity else {
+                    submit(unsigned, link, session, replyHandler)
+                    return
+                }
+                challenge(identity, origin, unsigned, link, session, replyHandler)
             }
-            task?.resume()
         } else {
             submit(request, link, session, replyHandler)
         }
     }
 
+    private func challenge(_ identity: ViewerIdentity, _ origin: String, _ unsigned: URLRequest,
+                           _ link: HostLink, _ session: URLSession,
+                           _ replyHandler: @escaping (String?) -> Void) {
+        var probe = URLRequest(url: URL(string: origin + "/viewer/challenge")!, timeoutInterval: 4)
+        probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
+        task = session.dataTask(with: probe) { data, response, _ in
+            MainActor.assumeIsolated {
+                guard !self.ended else {
+                    session.invalidateAndCancel()
+                    replyHandler(nil)
+                    return
+                }
+                var signed = unsigned
+                if (response as? HTTPURLResponse)?.statusCode == 200, let data, data.count == 36,
+                   let nonce = String(data: data, encoding: .ascii) {
+                    identity.sign(&signed, origin: origin, challenge: nonce)
+                }
+                self.submit(signed, link, session, replyHandler)
+            }
+        }
+        task?.resume()
+    }
+
     private func submit(_ request: URLRequest, _ link: HostLink, _ session: URLSession,
-                        _ replyHandler: @escaping (Any?, String?) -> Void) {
+                        _ replyHandler: @escaping (String?) -> Void) {
         task = session.dataTask(with: request) { data, response, error in
             guard error == nil, (response as? HTTPURLResponse)?.statusCode == 200,
                   let data, data.count <= 65536, let answer = String(data: data, encoding: .utf8),
                   answer.hasPrefix("v=0\r\n") else {
-                replyHandler(nil, "Unavailable")
+                replyHandler(nil)
                 return
             }
             MainActor.assumeIsolated {
-                guard !self.cancelled else { replyHandler(nil, "Cancelled"); return }
-                if link.network == "Tailscale" {
-                    guard let route = TailRoute(answer: answer, host: link.ip) else {
-                        replyHandler(nil, "Route unavailable")
-                        return
-                    }
-                    self.route = route
-                    replyHandler(route.answer, nil)
-                } else {
-                    replyHandler(answer, nil)
-                }
+                guard !self.ended else { replyHandler(nil); return }
+                guard answer.split(separator: "\r\n").contains(where: {
+                    $0.hasPrefix("o=- ") && $0.hasSuffix(" IN IP4 \(link.ip)")
+                }) else { replyHandler(nil); return }
+                replyHandler(answer)
             }
         }
         task?.resume()
         session.finishTasksAndInvalidate()
-    }
-}
-
-@MainActor
-final class Session: NSObject, Identifiable, WKNavigationDelegate {
-    let ip: String
-    let network: String
-    let web: WKWebView
-    private let signaling: Signaling
-
-    init(_ link: HostLink, page: String) {
-        ip = link.ip
-        network = link.network
-        signaling = Signaling(link)
-        let config = WKWebViewConfiguration()
-        config.preferences.isElementFullscreenEnabled = true
-        config.websiteDataStore = .nonPersistent()
-        config.mediaTypesRequiringUserActionForPlayback = []
-        config.userContentController.addScriptMessageHandler(signaling, contentWorld: .page, name: "bloodOffer")
-        web = WKWebView(frame: .zero, configuration: config)
-        super.init()
-        web.navigationDelegate = self
-        // WebKit exposes WebRTC in a trustworthy context. No local server is used.
-        web.loadHTMLString(page, baseURL: URL(string: "http://localhost"))
-    }
-
-    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-        decisionHandler(action.request.url?.absoluteString == "http://localhost/" ? .allow : .cancel)
-    }
-
-    func close() {
-        signaling.cancel()
-        web.evaluateJavaScript("finish('Session ended')")
     }
 }

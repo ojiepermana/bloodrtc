@@ -1,0 +1,226 @@
+namespace rtcviewer
+
+priv fn workspace_click(mut scene: ui.Scene<DesktopAction>, mut app: Workspace, id: ui.Id) {
+    let .Some(rect) = scene.rect_of(id) else { assert false; return }
+    let x = rect.x + rect.w / 2.0
+    let y = rect.y + rect.h / 2.0
+    scene.input(mut app, .Move { x, y })
+    scene.input(mut app, .Down { x, y })
+    scene.input(mut app, .Up { x, y })
+}
+
+test "Viewer history and quick connect dispatch separate approval paths at minimum window size" {
+    let state = DesktopState { recent: [RecentHost {
+        ip: "100.64.0.3", network: "Tailscale", name: "Mac mini", status: "Online"
+    }] }
+    let app = Workspace { state, address: "192.168.1.2" }
+    let scene = ui.Scene.open<DesktopAction>(512, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let root = ui.Id.root().child("workspace")
+    let body = root.child("body")
+    let home = body.child("content").child("screen").child("home")
+    workspace_click(mut scene, mut app, home.child("address").child("connect"))
+    assert app.command == "quick" && app.value == "192.168.1.2"
+    let item = body.child("sidebar").child("hosts").child("recent-100.64.0.3")
+    workspace_click(mut scene, mut app, item.child("open"))
+    assert app.command == "history" && app.value == "100.64.0.3"
+    workspace_click(mut scene, mut app, item.child("remove"))
+    assert app.command == "forget" && app.value == "100.64.0.3"
+    workspace_click(mut scene, mut app, body.child("sidebar").child("toggle"))
+    assert app.compact && app.command == "sidebar"
+}
+
+test "native Viewer needs control and a click in the actual video before typing" {
+    let wire = std.sync.Channel.new<Wire>(16)
+    defer std.sync.Channel.release(move wire)
+    let s = Playback { id: 7, ip: "192.168.1.8", handle: 0, playing: true }
+    let rect = ui.Rect { x: 220.0, y: 100.0, w: 800.0, h: 400.0 }
+    let c = Controls {}
+    let key = ui.engine.HostEvent { kind: ui.engine.EV_TEXT, a: 0, b: 98, mods: 0, t_ns: 1 }
+    assert !remote_pointer(mut c, s, rect, 620.0, 300.0, 1, true, false, 1, wire)
+    receive_settings(mut s, [6u8,1])
+    assert !remote_pointer(mut c, s, rect, 620.0, 90.0, 1, true, false, 1, wire)
+    assert !route_remote(mut c, s, rect, key, wire)
+    assert wire.len() == 0
+    assert remote_pointer(mut c, s, rect, 620.0, 300.0, 1, true, false, 1, wire)
+    let .Ok(.Send(id, bytes)) = wire.try_recv() else { assert false; return }
+    assert id == 7 && bytes == [1u8,128,0,128,0,1,1]
+    assert remote_pointer(mut c, s, rect, 0.0, 600.0, 1, false, true, 2, wire)
+    let .Ok(.Send(_, up)) = wire.try_recv() else { assert false; return }
+    assert up == [1u8,0,0,255,255,0,0]
+    assert route_remote(mut c, s, rect, key, wire)
+    let .Ok(.Send(_, down)) = wire.try_recv() else { assert false; return }
+    assert down == key_packet("KeyB",true)
+    release_input(mut c, s.id, wire)
+    let .Ok(.Send(_, release)) = wire.try_recv() else { assert false; return }
+    assert release == [4u8] && !c.focus
+    assert !route_remote(mut c, s, rect, key, wire)
+    assert wheel_axis(-320,0) == 20 && wheel_axis(-320,1) == 65516
+}
+
+test "native Viewer keeps observer volume local and ignores invalid stream settings" {
+    let s = Playback { id: 1, ip: "100.64.0.1", handle: 0 }
+    receive_settings(mut s, [6u8,0])
+    receive_settings(mut s, [6u8,1])
+    receive_settings(mut s, [7u8,1,62,60,30,1])
+    assert !s.control && s.volume == 62 && s.fps == 60 && s.mbps == 30 && s.reverse == 1
+    s.volume = 20
+    receive_settings(mut s, [7u8,1,75,120,100,0])
+    receive_settings(mut s, [7u8,1,70,60,7,1])
+    assert s.volume == 20 && s.fps == 120 && s.mbps == 100 && s.reverse == 0
+}
+
+test "remote Command shortcuts do not stick and release restores local keys" {
+    let wire = std.sync.Channel.new<Wire>(16)
+    defer std.sync.Channel.release(move wire)
+    let s = Playback { id: 3, ip: "192.168.1.2", handle: 0, playing: true }
+    let c = Controls { focus: true }
+    let rect = ui.Rect { x: 0.0, y: 0.0, w: 300.0, h: 160.0 }
+    let tab = ui.engine.HostEvent { kind: ui.engine.EV_KEY, a: 9, b: 48, mods: 1, t_ns: 1 }
+    receive_settings(mut s, [10u8])
+    assert !s.ime && !route_remote(mut c, s, rect, tab, wire)
+    receive_settings(mut s, [6u8,1])
+    assert !s.ime && route_remote(mut c, s, rect, tab, wire)
+    let .Ok(.Send(_, cmd)) = wire.try_recv() else { assert false; return }
+    let .Ok(.Send(_, down)) = wire.try_recv() else { assert false; return }
+    let .Ok(.Send(_, up)) = wire.try_recv() else { assert false; return }
+    assert cmd == key_packet("MetaLeft",true) && down == key_packet("Tab",true) && up == key_packet("Tab",false)
+    let escape = ui.engine.HostEvent { kind: ui.engine.EV_KEY, a: 27, b: 53, mods: 12, t_ns: 2 }
+    assert route_remote(mut c, s, rect, escape, wire)
+    let .Ok(.Send(_, release)) = wire.try_recv() else { assert false; return }
+    assert release == [4u8] && !c.focus && !route_remote(mut c, s, rect, tab, wire)
+    assert wire.len() == 0
+}
+
+test "remote IME capability and committed text preserve composed ASCII and UTF8" {
+    let wire = std.sync.Channel.new<Wire>(16)
+    defer std.sync.Channel.release(move wire)
+    let s = Playback { id: 5, ip: "100.64.0.2", handle: 0 }
+    receive_settings(mut s, [6u8,1])
+    receive_settings(mut s, [10u8])
+    assert s.ime
+    commit_text(s.id, [98u8], false, wire)
+    commit_text(s.id, [98u8], true, wire)
+    commit_text(s.id, std.bytes.of_str("漢"), true, wire)
+    commit_text(s.id, [0u8], true, wire)
+    commit_text(s.id, Vec.filled<u8>(1024, 65), true, wire)
+    let .Ok(.Send(_, key)) = wire.try_recv() else { assert false; return }
+    let .Ok(.Send(_, composed)) = wire.try_recv() else { assert false; return }
+    let .Ok(.Send(id, text)) = wire.try_recv() else { assert false; return }
+    assert key == key_packet("KeyB",true) && composed == [10u8,98]
+    assert id == 5 && text == [10u8,230,188,162] && wire.len() == 0
+}
+
+test "Clipboard ignores unsolicited grants and remains available only during control" {
+    let s = Playback { id: 6, ip: "192.168.1.6", handle: 0, playing: true, width: 1280.0, height: 800.0 }
+    receive_settings(mut s, [11u8,1])
+    assert s.clipboard == 0
+    receive_settings(mut s, [6u8,1])
+    receive_settings(mut s, [11u8,1])
+    receive_settings(mut s, [11u8,3])
+    assert s.clipboard == 1
+    let app = Workspace { state: DesktopState { selected: s.ip.clone() }, players: [s.clone()] }
+    let scene = ui.Scene.open<DesktopAction>(512, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let toolbar = screen_id().child("toolbar")
+    workspace_click(mut scene, mut app, toolbar.child("clipboard"))
+    assert app.command == "clipboard"
+    let .Some(close) = scene.rect_of(toolbar.child("close")) else { assert false; return }
+    assert close.x + close.w <= 900.0
+    s.clipboard = 2
+    receive_settings(mut s, [11u8,3])
+    assert shares_clipboard(s, 6) && !shares_clipboard(s, 7)
+    receive_settings(mut s, [11u8,0])
+    assert s.clipboard == 1
+    let observer = Playback { id: 7, ip: "100.64.1.1", handle: 0 }
+    receive_settings(mut observer, [6u8,0])
+    receive_settings(mut observer, [11u8,1])
+    receive_settings(mut observer, [11u8,3])
+    assert observer.clipboard == 0
+}
+
+test "Media clipboard requires matching capabilities, request and approval" {
+    let s = Playback { id: 9, ip: "192.168.1.6", handle: 0, playing: true }
+    receive_settings(mut s, [11u8,4])
+    assert !s.rich_clipboard
+    receive_settings(mut s, [6u8,1])
+    receive_settings(mut s, [11u8,1])
+    receive_settings(mut s, [11u8,4])
+    assert s.rich_clipboard && s.clipboard == 1
+    receive_settings(mut s, [11u8,6])
+    assert !shares_clipboard(s, 9)
+    s.clipboard = 2
+    receive_settings(mut s, [11u8,3])
+    assert !shares_clipboard(s, 9)
+    receive_settings(mut s, [11u8,6])
+    assert shares_clipboard(s, 9) && !shares_clipboard(s, 10)
+    receive_settings(mut s, [11u8,0])
+    assert !shares_clipboard(s, 9)
+    let legacy = Playback { id: 10, ip: "192.168.1.7", handle: 0, playing: true }
+    receive_settings(mut legacy, [6u8,1])
+    receive_settings(mut legacy, [11u8,1])
+    legacy.clipboard = 2
+    receive_settings(mut legacy, [11u8,4])
+    receive_settings(mut legacy, [11u8,6])
+    assert !legacy.rich_clipboard && !shares_clipboard(legacy, 10)
+    receive_settings(mut legacy, [11u8,3])
+    assert shares_clipboard(legacy, 10)
+}
+
+test "Folder clipboard negotiates streaming and exposes cancellation while progress is visible" {
+    let s = Playback { id: 12, ip: "192.168.1.8", handle: 0, playing: true, width: 1280.0, height: 800.0 }
+    receive_settings(mut s, [6u8,1])
+    receive_settings(mut s, [11u8,1])
+    receive_settings(mut s, [11u8,4])
+    receive_settings(mut s, [11u8,7])
+    assert s.folders && s.clipboard == 1
+    s.clipboard = 2
+    receive_settings(mut s, [11u8,6])
+    assert !shares_clipboard(s, 12)
+    receive_settings(mut s, [11u8,9])
+    assert shares_clipboard(s, 12)
+    s.transfer = 2042
+    let app = Workspace { state: DesktopState { selected: s.ip.clone() }, players: [s.clone()] }
+    let scene = ui.Scene.open<DesktopAction>(512, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, screen_id().child("toolbar").child("cancel"))
+    assert app.command == "cancel-transfer"
+}
+
+test "File drop actions require negotiated control and work without clipboard sync" {
+    let s = Playback { id: 21, ip: "192.168.1.21", handle: 0, playing: true, width: 1280.0, height: 800.0 }
+    receive_settings(mut s, [11u8,10])
+    receive_settings(mut s, [11u8,13])
+    receive_settings(mut s, [11u8,14])
+    assert !s.drops && !s.finder && !s.finder_multiple
+    receive_settings(mut s, [6u8,1])
+    receive_settings(mut s, [11u8,10])
+    assert s.drops && !s.finder && !shares_clipboard(s, 21)
+    receive_settings(mut s, [11u8,13])
+    assert s.finder && !s.finder_multiple
+    receive_settings(mut s, [11u8,14])
+    assert s.finder_multiple
+    let app = Workspace { state: DesktopState { selected: s.ip.clone() }, players: [s.clone()], drop_id: 21, drop_status: 7 }
+    let scene = ui.Scene.open<DesktopAction>(512, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let footer = ui.key("workspace").child("body").child("content").child("footer")
+    workspace_click(mut scene, mut app, footer.child("accept"))
+    assert app.command == "accept-drop"
+    workspace_click(mut scene, mut app, footer.child("cancel"))
+    assert app.command == "cancel-drop"
+    let observer = Playback { id: 22, ip: "192.168.1.22", handle: 0 }
+    receive_settings(mut observer, [6u8,0])
+    receive_settings(mut observer, [11u8,10])
+    receive_settings(mut observer, [11u8,13])
+    receive_settings(mut observer, [11u8,14])
+    assert !observer.drops && !observer.finder && !observer.finder_multiple
+}

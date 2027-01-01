@@ -25,6 +25,8 @@ Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", a
 
 ## Koneksi Receiver IPv4
 
+Untuk Viewer desktop, gunakan `create_desktop_receiver(ip)` agar H.264 level 4.2, Opus 48 kHz dan kanal input dinegosiasikan dalam satu koneksi. Panggil `take_receiver_audio(mut viewer)` setelah setiap poll untuk mengambil payload Opus terakhir yang sudah diautentikasi. Hasil kosong berarti belum ada paket baru. Decoder dan pemutaran berada di aplikasi.
+
 Pakai alamat IPv4 yang dapat dijangkau kedua pemilik. Untuk dua proses pada satu Mac, gunakan `ipv4("127.0.0.1")`. Setiap proses menyediakan layanan `bloodrtc.Rtc` dan menjalankan satu loop I/O.
 
 1. Buat `viewer` dengan `create_receiver(ip)` untuk H.264 level 3.1 atau `create_receiver_1080p60(ip)` bila dekoder mendukung Constrained Baseline level 4.2. Daftarkan `defer bloodrtc.release_receiver(move viewer)`. Kirim teks lengkap `receiver_offer(viewer)` ke pengirim.

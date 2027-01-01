@@ -39,6 +39,20 @@ Fitur ini memakai API privat CoreGraphics dan bisa gagal pada versi macOS terten
 
 Viewer menyimpan kunci privat P-256 di Keychain. Host menyimpan kunci publik lengkap dan izin di preferensi lokal. Setiap sambungan IP memerlukan tanda tangan baru atas alamat tujuan, tantangan Host dan penawaran SDP. Koneksi browser, tautan sekali pakai dan Viewer tanpa identitas yang cocok selalu memerlukan persetujuan. Signaling masih memakai HTTP tanpa TLS. Gunakan Tailscale atau LAN yang Anda percaya.
 
+## Clipboard dua arah
+
+Saat Viewer native meminta sinkronisasi, pilih **Sync text, images, files and folders ⇄** untuk berbagi teks, gambar, file dan folder, atau **Deny** pada panel Host. Izin berlaku hanya untuk sesi kontrol saat ini, termasuk untuk Viewer tepercaya. Saat mengirim atau menerima file dan folder, panel menampilkan persentase. Pilih **Cancel** untuk membatalkan transfer itu saja atau **Stop clipboard sync** untuk mematikan sinkronisasi tanpa memutus koneksi.
+
+Setelah diizinkan, setiap salinan baru dari aplikasi apa pun di kedua Mac dapat mengganti clipboard Mac lain. Batasnya 64 KiB untuk teks dan 16 MiB untuk gambar dari editor. Dengan kedua aplikasi terbaru, file dan folder di Finder dikirim bertahap tanpa batas 16 MiB. Periksa ruang disk di tujuan serta isi folder, termasuk file tersembunyi, sebelum menyalin. Versi lama yang hanya mendukung teks tetap menampilkan **Sync text clipboard both ways**. Hentikan sinkronisasi sebelum menyalin informasi pribadi. Lihat [petunjuk Viewer](../viewer/README.md#clipboard-dua-arah).
+
+## Drag and drop dua arah
+
+Dalam sesi kontrol aktif, Viewer bisa menyeret file atau folder langsung ke Finder yang terlihat di video. Host menggunakan izin **Accessibility** untuk mengenali folder di bawah kursor. Untuk arah sebaliknya, pilih satu atau beberapa file dan folder di Finder remote, seret salah satunya keluar dari area video lalu lepas di Finder lokal. Host meminta satu persetujuan untuk seluruh pilihan dan menampilkan jumlah item jika lebih dari satu. Sinkronisasi clipboard boleh tetap mati.
+
+Periksa nama tujuan atau item yang akan dikirim di panel Host sebelum memilih **Accept** atau **Decline**. Klik **Cancel** untuk membatalkan transfer atau **Show in Finder** untuk melihat hasilnya. Aplikasi tidak mengalihkan tujuan Finder yang gagal dikenali ke Downloads.
+
+Untuk mengirim dari Mac Host melalui kartu sesi, seret file atau folder ke kartu **BloodRTC Host**. Kiriman melalui kartu sesi masuk ke `~/Downloads/BloodRTC/` setelah Viewer menyetujui. Lihat [petunjuk drag and drop](../viewer/README.md#drag-and-drop-dua-arah).
+
 ## Stream Settings
 
 Kartu **Stream Settings** selalu terlihat di halaman utama Host, tepat di bawah kartu koneksi atau sesi. Host menyimpan satu [profil](settings.blood) di preferensi macOS. Saat kanal WebRTC dibuka, browser menerima profil itu. Perubahan satu opsi di Host atau di **Settings** pada browser dengan **Allow control** berlaku langsung dan menjadi bawaan untuk sesi berikutnya. Jika kedua pihak mengubah opsi yang sama, nilai terakhir yang diterima Host berlaku.
@@ -58,6 +72,8 @@ FPS adalah batas maksimum dan bitrate adalah target. Hasil aktual mengikuti laju
 Dalam mode **View only**, perubahan volume bersifat lokal dan tidak tersimpan di Host. Opsi lain hanya bisa dibaca. Pengaturan ini juga berlaku untuk aplikasi [Remote Desktop](../viewer/README.md). Di **Koneksi Cepat**, masukkan IP Host atau tautan sekali pakai. Demo loopback tetap terpisah.
 
 ## Koneksi langsung dari Viewer
+
+Selama **Remote** aktif, perangkat yang dapat menjangkau layanan dari subnet LAN atau Tailscale yang diizinkan bisa meminta status dan nama komputer macOS sebelum persetujuan sesi. Pemeriksaan ini tidak membuka sesi, meminta akses layar atau memakai token tautan. Matikan **Remote** untuk menghentikan respons status.
 
 Saat **Remote** aktif, Host otomatis membuka TCP 7445 pada setiap alamat LAN dan Tailscale yang memenuhi syarat. Panel hanya menampilkan alamat yang berhasil dibuka. Di [Remote Desktop](../viewer/README.md), masukkan IPv4 dari **Viewer IPs and browser links**. Tidak perlu menyalin tautan. Jika alamat tidak muncul, periksa antarmuka dan pastikan port 7445 tersedia.
 

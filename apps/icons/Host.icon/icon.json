@@ -1,0 +1,43 @@
+{
+  "fill": {
+    "automatic-gradient": "srgb:0.91,0.055,0.13,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": true,
+          "image-name": "Host.png",
+          "name": "Host",
+          "position": {
+            "scale": 0.73,
+            "translation-in-points": [
+              10,
+              -22
+            ]
+          },
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1,0.30,0.27,1"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": true,
+        "value": 0.2
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

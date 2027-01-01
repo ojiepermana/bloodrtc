@@ -1,0 +1,250 @@
+namespace rtcviewer
+
+priv extern service Player {
+    fn open() -> u64 = "viewer_player_open"
+    fn close(handle: u64) = "viewer_player_close"
+    fn video(handle: u64, bytes: [u8]) = "viewer_player_video"
+    fn pixels(handle: u64, force: u8) -> u64 = "viewer_player_pixels"
+    fn audio(handle: u64, bytes: [u8], volume: u8) -> i32 = "viewer_player_audio"
+}
+
+priv struct Playback {
+    id: u64
+    ip: str
+    handle: u64
+    granted: bool = false
+    control: bool = false
+    ime: bool = false
+    finder_multiple: bool = false
+    finder: bool = false
+    drops: bool = false
+    folders: bool = false
+    rich_clipboard: bool = false
+    transfer: u64 = 0
+    clipboard: u8 = 0 // unavailable, available, requested, active
+    playing: bool = false
+    ended: bool = false
+    virtual: bool = false
+    sound: bool = false
+    audible: bool = true
+    profile: bool = false
+    volume: u8 = 75
+    fps: u8 = 30
+    mbps: u8 = 20
+    reverse: u8 = 0
+    width: f32 = 0.0
+    height: f32 = 0.0
+}
+
+priv fn shares_clipboard(s: Playback, selected: u64) -> bool {
+    s.id == selected && s.control && s.playing && !s.ended && s.clipboard == 3
+}
+
+priv fn receive_settings(mut session: Playback, data: [u8]) {
+    if data.len == 2 && data[0] == 6 && data[1] <= 1 && !session.granted {
+        session.granted = true
+        session.control = data[1] == 1
+    } else if data.len == 2 && data[0] == 11 && session.control {
+        if data[1] == 14 { session.finder_multiple = true }
+        if data[1] == 13 { session.finder = true }
+        if data[1] == 10 { session.drops = true }
+        if data[1] == 1 && session.clipboard == 0 { session.clipboard = 1 }
+        if data[1] == 4 && session.clipboard == 1 { session.rich_clipboard = true }
+        if data[1] == 7 && session.clipboard == 1 && session.rich_clipboard { session.folders = true }
+        if session.clipboard == 2 && data[1] == (if session.folders { 9u8 } else if session.rich_clipboard { 6u8 } else { 3u8 }) {
+            session.clipboard = 3
+        }
+        if data[1] == 0 && session.clipboard >= 2 { session.clipboard = 1 }
+    } else if data.len == 1 && data[0] == 10 && session.control {
+        session.ime = true
+    } else if data.len == 1 && data[0] == 9 && session.granted {
+        session.virtual = true
+    } else if data.len == 6 && data[0] == 7 && session.granted && data[1] <= 1 && data[2] <= 100 &&
+        data[3] >= 30 && data[3] <= 120 && rates().contains(data[4]) && data[5] <= 1 {
+        session.sound = data[1] == 1
+        if session.control || !session.profile { session.volume = data[2] }
+        session.fps = data[3]
+        session.mbps = data[4]
+        session.reverse = data[5]
+        session.profile = true
+    }
+}
+
+priv fn rates() -> Vec<u8> { [5u8,10,20,30,50,100] }
+
+priv fn stream_slider(mut v: ui.View<DesktopAction>, field: u8, label: str, value: u8, unit: str, enabled: bool) {
+    let ink = v.style(font_style(13.0, ui.FACE_MEDIUM, 0x293649))
+    let blue = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x006dd6))
+    let pos = value
+    if field == 3 {
+        for i in 0..6 { if rates()[i] == value { pos = i.to_u8() } }
+    }
+    v.row(label, ui.Box { h: .Fixed { pt: 36.0 }, align: .Center }, |mut v| {
+        v.row("label", ui.Box { w: .Fixed { pt: 140.0 }, align: .Center }, |mut v| { v.label_styled(label, ink) })
+        if enabled {
+            ui.kit.slider(mut v, "slider", label, pos.to_f32(), ui.kit.SliderSpec {
+                min: if field == 2 { 30.0 } else { 0.0 },
+                max: if field == 2 { 120.0 } else if field == 3 { 5.0 } else { 100.0 },
+                width: 216.0, step: 1.0
+            }, .Light, |x| DesktopAction.Set(field, if field == 3 { rates()[x.to_u64()] } else { x.to_u8() }))
+        }
+        v.spacer("gap", .Fill, .Hug)
+        v.label_styled("$value$unit", blue)
+    })
+}
+
+priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, compact: bool, settings: bool) {
+    let ink = v.style(font_style(13.0, ui.FACE_MEDIUM, 0x334055))
+    let action = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0x006dd6).with_radius(7.0)
+        .with_bg(tint(0xeaf2ff)).with_hover_bg(tint(0xd9e8ff)))
+    let stop = v.style(font_style(13.0, ui.FACE_SEMIBOLD, 0xb13637).with_radius(7.0).with_hover_bg(tint(0xffeeee)))
+    let w = v.width() - (if compact { 72.0 } else { 220.0 })
+    let h = v.height() - 114.0
+    v.row("toolbar", ui.Box { h: .Fixed { pt: 50.0 }, pad: ui.Insets.xy(12.0, 8.0), align: .Center, gap: 8.0 }, |mut v| {
+        v.label_styled(if s.ended { "Sesi berakhir" } else if !s.granted { "Meminta akses" }
+            else if s.control && s.clipboard > 0 { "Kontrol" }
+            else if s.control { "Kontrol aktif" } else { "Hanya lihat" }, ink)
+        if s.control && s.playing && !s.ended && s.clipboard > 0 {
+            let busy = s.clipboard == 3 && s.transfer >= 500
+            let percent = s.transfer % 1000
+            let label = if busy {
+                if s.transfer == 500 { "Siapkan · Batal" }
+                else if s.transfer >= 2000 { "Terima $percent% · Batal" } else { "Kirim $percent% · Batal" }
+            } else if s.clipboard == 2 { "Batal sinkron" }
+                else if s.clipboard == 1 { if s.folders { "Sinkron clipboard" } else if s.rich_clipboard { "Teks, gambar, file" } else { "Sinkron clipboard" } }
+                else if s.transfer == 1 { "Mengirim…" } else if s.transfer == 2 { "Menerima…" }
+                else if s.transfer == 4 { "Dibatalkan" } else if s.transfer == 3 { "Transfer gagal" } else { "Clipboard · Aktif" }
+            if busy {
+                v.button_box("cancel", label, .Fixed { pt: 138.0 }, .Fill, stop, .Send("cancel-transfer",""))
+            } else { v.button_box("clipboard", label, .Fixed { pt: 138.0 }, .Fill, action, .Send("clipboard","")) }
+        }
+        v.spacer("spring", .Fill, .Hug)
+        if s.control && s.playing && !s.ended && !settings {
+            v.button_box("switch", "Cmd+Tab", .Fixed { pt: 86.0 }, .Fill, action, .Send("switch-app",""))
+        }
+        if !s.ended && s.profile {
+            v.button_box("settings", if settings { "Selesai" } else { "Pengaturan" }, .Fixed { pt: 110.0 }, .Fill, action, .Settings)
+        }
+        v.button_box("fullscreen", "Layar penuh", .Fixed { pt: 108.0 }, .Fill, action, .Send("fullscreen",""))
+        v.button_box("close", if s.ended { "Tutup" } else { "Putuskan" }, .Fixed { pt: 90.0 }, .Fill, stop, .Send("close",s.ip.clone()))
+    })
+    let bg = v.style(ui.Style.plain().with_bg(tint(if s.playing && !s.ended && !settings { 0x101521 } else { 0xffffff })))
+    v.col("stage", ui.Box { h: .Fill, align: .Center, justify: .Center, style: bg, gap: 14.0 }, |mut v| {
+        if s.ended { v.label_styled("Sesi berakhir atau Host tidak tersedia.", ink) }
+        else if settings {
+            let title = v.style(font_style(19.0, ui.FACE_BOLD, 0x192638))
+            v.col("profile", ui.Box { w: .Fixed { pt: 470.0 }, gap: 14.0 }, |mut v| {
+                v.label_styled("Pengaturan stream", title)
+                stream_slider(mut v, 2, "Frame rate", s.fps, " FPS", s.control)
+                stream_slider(mut v, 3, "Bitrate", s.mbps, " Mbps", s.control)
+                if s.sound && s.audible { stream_slider(mut v, 1, "Volume", s.volume, "%", true) }
+                else { v.label_styled(if s.sound { "Audio tidak tersedia di Viewer." } else { "Audio sistem nonaktif di Host." }, ink) }
+                let label = if s.reverse == 1 { "Arah gulir · Terbalik" } else { "Arah gulir · Normal" }
+                if s.control {
+                    v.button_box("scroll", label, .Fill, .Fixed { pt: 36.0 }, action, .Set(4, 1-s.reverse))
+                    v.label_styled("Perubahan disimpan di Host.", ink)
+                } else {
+                    v.label_styled(label, ink)
+                    v.label_styled("Hanya lihat. Perubahan volume berlaku di Viewer.", ink)
+                }
+            })
+        } else if s.playing {
+            let scale = std.num.min(w/s.width, h/s.height)
+            if ui.ExternalSlot.new(1) is .Some(slot) {
+                v.image("stream", ui.Size { w: s.width*scale, h: s.height*scale }, ui.ImageId.external(slot))
+            }
+        } else { v.label_styled(if s.granted { "Menunggu video…" } else { "Menunggu persetujuan Host…" }, ink) }
+    })
+}
+
+priv fn screen_id() -> ui.Id {
+    ui.Id.root().child("workspace").child("body").child("content").child("screen")
+}
+
+priv struct Resize { w: u32 = 0, h: u32 = 0, due: u64 = 0 }
+
+priv fn sync_size(mut size: Resize, id: u64, rect: ui.Rect, wire: std.sync.Channel<Wire>) needs { bloodrtc.Rtc } {
+    let now = bloodrtc.Rtc.now()
+    // A narrow window can be smaller than a usable macOS Retina mode.
+    // Scale the resulting video into the stage instead of stalling the Host.
+    let w = std.num.max(960u32, rect.w.to_u32())
+    let h = std.num.max(640u32, rect.h.to_u32())
+    if size.w != w || size.h != h {
+        size = Resize { w, h, due: now+400 }
+    } else if size.due != 0 && now >= size.due {
+        let _ = wire.try_send(.Send(id, word_packet(9, size.w, size.h)))
+        size.due = 0
+    }
+}
+
+priv fn end_playback(mut s: Playback) needs { Player } {
+    if s.handle != 0 { Player.close(s.handle) }
+    s.handle = 0
+    s.clipboard = 0
+    s.ended = true
+    s.playing = false
+}
+
+priv fn sync_players(mut app: Workspace, wire: std.sync.Channel<Wire>) needs { Player } {
+    let remaining: Vec<Playback> = []
+    for peer in app.state.peers {
+        let found = false
+        for prior in app.players {
+            if prior.id != peer.id { continue }
+            found = true
+            let kept = prior.clone()
+            if peer.ended && !prior.ended {
+                end_playback(mut kept)
+                let _ = wire.try_send(.Stop(peer.id))
+            }
+            remaining.push(move kept)
+            if !peer.answer.is_empty() { let _ = wire.try_send(.Answer(peer.id, peer.answer.clone())) }
+        }
+        if !found {
+            let _ = wire.try_send(.Start(peer.id, peer.local.clone()))
+            remaining.push(Playback { id: peer.id, ip: peer.ip.clone(), handle: Player.open() })
+        }
+    }
+    for prior in app.players {
+        let keep = false
+        for s in remaining { if s.id == prior.id { keep = true } }
+        if !keep {
+            let _ = wire.try_send(.Stop(prior.id))
+            if prior.handle != 0 { Player.close(prior.handle) }
+        }
+    }
+    app.players = move remaining
+}
+
+priv fn playback_event(mut app: Workspace, event: Media, mut feedback: Vec<(str,str)>) -> bool needs { Player } {
+    for i in 0..app.players.len() {
+        if app.players[i].ended { continue }
+        let active = app.players[i].id
+        match event {
+            .Offer(id, text) => { if active == id { feedback.push(("offer","$id|$text")) } }
+            .Data(id, data) => {
+                if active == id { receive_settings(mut app.players[i], data); return true }
+            }
+            .Video(id, frame) => {
+                if active == id { Player.video(app.players[i].handle, frame.data) }
+            }
+            .Audio(id, data) => {
+                if active == id && app.players[i].sound && app.players[i].ip == app.state.selected {
+                    app.players[i].audible = Player.audio(app.players[i].handle, data, app.players[i].volume) != 0
+                }
+            }
+            .End(id) => {
+                if active == id {
+                    end_playback(mut app.players[i])
+                    feedback.push(("ended","$id"))
+                    return true
+                }
+            }
+        }
+    }
+    false
+}
+
+priv fn close_players(app: Workspace) needs { Player } {
+    for s in app.players { if s.handle != 0 { Player.close(s.handle) } }
+}

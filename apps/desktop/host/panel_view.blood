@@ -82,6 +82,16 @@ impl ui.App<Action> for Panel {
         if p.phase is .Pending && msg is .Deny { p.action = msg; return }
         // Keep the last drag position in an input batch without masking session actions.
         if p.action != .None && !(p.action is .Set(_, _)) { return }
+        if p.phase is .Sharing && p.control == 1 && ((msg is .AllowClipboard && p.clipboard == 2) ||
+            (msg is .StopClipboard && p.clipboard >= 2) ||
+            (msg is .CancelTransfer && p.clipboard == 3 && p.folders && p.transfer >= 500)) {
+            p.action = msg
+            return
+        }
+        if msg is .Drop(_) && p.phase is .Sharing && p.control == 1 && p.drops {
+            p.action = msg
+            return
+        }
         if msg is .Set(field, _) {
             if field != 0 || p.phase != .Sharing { p.action = msg }
             return
@@ -158,7 +168,44 @@ impl ui.App<Action> for Panel {
                         let screen = if p.virtual_display { "Virtual Retina" } else { "main display" }
                         v.label_styled(if p.audio_active { "Sharing $screen and system audio" }
                             else { "Sharing $screen" }, detail)
-                        v.label_styled(if p.control == 1 { "Mouse and keyboard control enabled" } else { "View only" }, note)
+                        if p.drops {
+                            let phase = p.drop_status % 256
+                            let value = p.drop_status / 256
+                            v.row("drop", ui.Box { h: .Fixed { pt: 26.0 }, gap: 5.0, align: .Center }, |mut v| {
+                                let label = match phase {
+                                    1 => "Transfer failed", 2 => "Transfer cancelled", 3 => "Sent to Viewer",
+                                    4 => "Saved in Finder", 5 => "Preparing files…",
+                                    6 => "Waiting for Viewer", 7 => if p.drop_name.is_empty() { "Receive $value KiB?" } else { "Save $value KiB in ${p.drop_name}?" },
+                                    10 => "Send ${p.drop_name} to Viewer?", 12 => "Dragging in Viewer…", 13 => "Preparing delivery…",
+                                    8 => "Sending $value%", 9 => "Receiving $value%",
+                                    _ => "Drop files or folders here to send to Viewer"
+                                }
+                                v.text_box("transfer", label, .Fill, .Fixed { pt: 24.0 }, note)
+                                if phase == 7 || phase == 10 { v.button_box("accept", "Accept", .Fixed { pt: 65.0 }, .Fill, primary, .Drop(4)) }
+                                if phase >= 5 {
+                                    v.button_box("cancel", if phase == 7 || phase == 10 { "Decline" } else { "Cancel" }, .Fixed { pt: 70.0 }, .Fill, danger, .Drop(5))
+                                } else if phase == 4 {
+                                    v.button_box("finder", "Show in Finder", .Fixed { pt: 114.0 }, .Fill, primary, .Drop(7))
+                                }
+                            })
+                        } else { v.label_styled(if p.control == 1 { "Mouse and keyboard control enabled" } else { "View only" }, note) }
+                        if p.control == 1 && p.clipboard == 2 {
+                            v.row("clipboard", ui.Box { h: .Fixed { pt: 30.0 }, gap: 6.0 }, |mut v| {
+                                v.button_box("share", if p.folders { "Sync text, images, files and folders ⇄" } else if p.rich_clipboard { "Sync text, images and files ⇄" } else { "Sync text clipboard both ways" }, .Fill, .Fill, primary, .AllowClipboard)
+                                v.button_box("deny", "Deny", .Fixed { pt: 66.0 }, .Fill, danger, .StopClipboard)
+                            })
+                        } else if p.clipboard == 3 {
+                            v.row("sync", ui.Box { h: .Fixed { pt: 30.0 }, gap: 6.0, align: .Center }, |mut v| {
+                                if p.transfer >= 500 {
+                                    let percent = p.transfer % 1000
+                                    v.label_styled(if p.transfer == 500 { "Preparing…" } else if p.transfer >= 2000 {
+                                        "Receiving $percent%" } else { "Sending $percent%" }, local)
+                                    v.button_box("cancel", "Cancel", .Fixed { pt: 70.0 }, .Fill, danger, .CancelTransfer)
+                                } else if p.transfer == 4 { v.label_styled("Cancelled", note) }
+                                else if p.transfer == 3 { v.label_styled("Transfer failed", note) }
+                                v.button_box("disable", "Stop clipboard sync", .Fill, .Fill, local, .StopClipboard)
+                            })
+                        }
                         v.button_box("stop", "Stop sharing", .Fill, .Fixed { pt: 36.0 }, danger, .Stop)
                     }
                 })

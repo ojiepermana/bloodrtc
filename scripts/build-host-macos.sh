@@ -20,5 +20,6 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+./scripts/install-macos-icon.sh Host "$app"
 codesign --force --sign - "$app"
 printf '%s\n' "$app"

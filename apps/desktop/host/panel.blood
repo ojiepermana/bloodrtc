@@ -27,7 +27,7 @@ priv extern service PanelHost {
 priv enum Phase { Off, Offline, Ready, Pending, Sharing }
 
 @derive(Copy, Eq)
-priv enum Action { None, Toggle, SwitchDisplay, Remember, Forget, CopyLink(u64), Set(u8, u8), Allow, Observe, Deny, Stop }
+priv enum Action { None, Toggle, SwitchDisplay, Remember, Forget, CopyLink(u64), Set(u8, u8), Allow, Observe, Deny, Stop, AllowClipboard, StopClipboard, CancelTransfer, Drop(u8) }
 
 priv struct Panel {
     profile: Profile = Profile {}
@@ -42,6 +42,13 @@ priv struct Panel {
     trusted_count: u8 = 0
     grant: u8 = 0
     control: u8 = 0
+    drops: bool = false
+    drop_name: str = ""
+    drop_status: u64 = 0
+    folders: bool = false
+    transfer: u64 = 0
+    rich_clipboard: bool = false
+    clipboard: u8 = 0 // 2 requested, 3 approved for this session only
     audio_active: bool = false
     error: str = ""
     copied: u64 = 0
@@ -84,6 +91,7 @@ priv fn prepare_panel(mut p: Panel, message: str = "") needs { PanelHost } {
     p.grant = 0
     p.trusted_count = PanelHost.trust_count()
     p.control = 0
+    p.clipboard = 0
     p.audio_active = false
     p.peer = ""
     p.rows = ""

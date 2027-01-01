@@ -85,6 +85,26 @@ static NSDictionary *keyCodes(void) {
     }
     buttons = mask;
 }
+// A committed string is independent of physical keys and their modifier flags.
+- (BOOL)insertText:(NSString *)text {
+    if (!text.length) return NO;
+    for (NSUInteger start = 0; start < text.length;) {
+        UniChar units[20];
+        NSUInteger count = MIN(20, text.length - start);
+        [text getCharacters:units range:NSMakeRange(start,count)];
+        if (CFStringIsSurrogateHighCharacter(units[count-1])) count--;
+        for (int down = 1; down >= 0; down--) {
+            CGEventRef event = CGEventCreateKeyboardEvent(NULL,0,down);
+            if (!event) return NO;
+            CGEventSetFlags(event,0);
+            CGEventKeyboardSetUnicodeString(event,count,units);
+            [self post:event];
+            CFRelease(event);
+        }
+        start += count;
+    }
+    return YES;
+}
 - (void)releaseAll {
     if (buttons) [self pointer:0 count:0];
     for (int i=0; i<128; i++) if (held[i]) [self key:i down:NO];
@@ -120,6 +140,9 @@ static uint16_t word(const uint8_t *p) { return ((uint16_t)p[0]<<8) | p[1]; }
             if (n != 1) return NO;
             [self releaseAll];
             return YES;
+        case 10:
+            if (n < 2 || n > 1024 || memchr(b+1,0,n-1)) return NO;
+            return [self insertText:[[NSString alloc] initWithBytes:b+1 length:n-1 encoding:NSUTF8StringEncoding]];
         default: return NO;
     }
 }

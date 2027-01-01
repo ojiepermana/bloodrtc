@@ -6,6 +6,10 @@ Run `blood check` and `blood test` after edits (both auto-sync disk).
 
 Tracer Bullet (mulai dari satu sesi IPv4 yang menampilkan video dan mengembalikan input, lalu perluas jalur yang sama).
 
+## Build aplikasi macOS
+
+Setelah setiap build aplikasi macOS berhasil, salin hasilnya ke `/Users/ojiepermana/Development/apps/`. Buat folder tersebut jika belum ada. Untuk aplikasi `.app`, salin seluruh bundle beserta binary dan dependensinya. Untuk build binary mandiri, salin executable-nya. Jika sudah ada hasil build dengan nama yang sama, timpa sepenuhnya tanpa mengubah isi folder lainnya.
+
 ## Incremental graph updates
 
 - Before finishing any task that changes source, configuration, or documentation, use the Graphify skill in incremental mode (`/graphify . --update`) from the repository root. Run it once after the final edits, before committing if a commit was requested.

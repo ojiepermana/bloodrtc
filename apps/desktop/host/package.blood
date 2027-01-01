@@ -10,7 +10,7 @@ Package {
         macos: Link {
             c_sources: ["native/remote.m", "native/sound.m", "native/remote_input.m", "native/bench.m", "native/desktop.m", "native/panel.m", "native/tray.m", "native/tailnet.m"]
             c_flags: ["-fobjc-arc"]
-            frameworks: ["AVFoundation", "Security", "CoreGraphics", "Metal", "QuartzCore", "AppKit", "SystemConfiguration", "ScreenCaptureKit", "CoreMedia", "CoreVideo", "VideoToolbox"]
+            frameworks: ["ApplicationServices", "AVFoundation", "Security", "CoreGraphics", "Metal", "QuartzCore", "AppKit", "SystemConfiguration", "ScreenCaptureKit", "CoreMedia", "CoreVideo", "VideoToolbox"]
         }
     }
 }

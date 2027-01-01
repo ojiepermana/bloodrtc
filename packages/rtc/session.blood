@@ -76,6 +76,8 @@ pub linear struct Session {
     priv local: Identity
     priv remote: Identity = Identity {}
     priv phase: Phase = .Bound
+    priv receiver_audio_ssrc: Option<u32> = .None
+    priv receiver_audio: Vec<u8> = []
     priv receiver_ssrc: Option<u32> = .None
     priv receiver_rtx_ssrc: Option<u32> = .None
     priv reception: Reception = Reception {}
@@ -360,6 +362,7 @@ priv fn finish(mut s: Session, reason: DisconnectReason, handle: (mut Session, E
     s.incoming.truncate_zeroize(0)
     s.outgoing.truncate_zeroize(0)
     s.pending_dtls.truncate_zeroize(0)
+    s.receiver_audio.clear()
     s.audio_queue.clear()
     s.video_queue.clear()
     s.frames = FrameInbox {}
@@ -495,7 +498,7 @@ priv fn secure(mut s: Session) needs { Rtc } fails { DisconnectReason } {
     if status == 1 {
         let peer = Vec.filled<u8>(32, 0)
         if Rtc.peer(s.transport, mut peer) != 1 || Rtc.equal(s.remote.digest, peer) != 1 { fail .IdentityMismatch }
-        if Rtc.install(s.transport, s.receiver_ssrc ?? 0, s.receiver_rtx_ssrc ?? 0) != 1 { fail .Protection }
+        if Rtc.install(s.transport, s.receiver_ssrc ?? 0, s.receiver_rtx_ssrc ?? 0, s.receiver_audio_ssrc ?? 0) != 1 { fail .Protection }
         deadlines(s, Rtc.now())?
         s.protected = true
         clear_nominations(mut s.ice)

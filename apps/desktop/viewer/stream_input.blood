@@ -1,0 +1,216 @@
+namespace rtcviewer
+
+// Map the macOS hardware key carried in Blood UI key events to the Host protocol.
+priv fn key_name(code: i32) -> str {
+    match code {
+        0 => "KeyA", 1 => "KeyS", 2 => "KeyD", 3 => "KeyF",
+        4 => "KeyH", 5 => "KeyG", 6 => "KeyZ", 7 => "KeyX",
+        8 => "KeyC", 9 => "KeyV", 10 => "IntlBackslash", 11 => "KeyB",
+        12 => "KeyQ", 13 => "KeyW", 14 => "KeyE", 15 => "KeyR",
+        16 => "KeyY", 17 => "KeyT", 18 => "Digit1", 19 => "Digit2",
+        20 => "Digit3", 21 => "Digit4", 22 => "Digit6", 23 => "Digit5",
+        24 => "Equal", 25 => "Digit9", 26 => "Digit7", 27 => "Minus",
+        28 => "Digit8", 29 => "Digit0", 30 => "BracketRight", 31 => "KeyO",
+        32 => "KeyU", 33 => "BracketLeft", 34 => "KeyI", 35 => "KeyP",
+        36 => "Enter", 37 => "KeyL", 38 => "KeyJ", 39 => "Quote",
+        40 => "KeyK", 41 => "Semicolon", 42 => "Backslash", 43 => "Comma",
+        44 => "Slash", 45 => "KeyN", 46 => "KeyM", 47 => "Period",
+        48 => "Tab", 49 => "Space", 50 => "Backquote", 51 => "Backspace",
+        53 => "Escape", 54 => "MetaRight", 55 => "MetaLeft", 56 => "ShiftLeft",
+        58 => "AltLeft", 59 => "ControlLeft", 60 => "ShiftRight", 61 => "AltRight",
+        62 => "ControlRight", 65 => "NumpadDecimal", 67 => "NumpadMultiply", 69 => "NumpadAdd",
+        75 => "NumpadDivide", 76 => "NumpadEnter", 78 => "NumpadSubtract", 81 => "NumpadEqual",
+        82 => "Numpad0", 83 => "Numpad1", 84 => "Numpad2", 85 => "Numpad3",
+        86 => "Numpad4", 87 => "Numpad5", 88 => "Numpad6", 89 => "Numpad7",
+        91 => "Numpad8", 92 => "Numpad9", 96 => "F5", 97 => "F6",
+        98 => "F7", 99 => "F3", 100 => "F8", 101 => "F9",
+        103 => "F11", 109 => "F10", 111 => "F12", 115 => "Home",
+        116 => "PageUp", 117 => "Delete", 118 => "F4", 119 => "End",
+        120 => "F2", 121 => "PageDown", 122 => "F1", 123 => "ArrowLeft",
+        124 => "ArrowRight", 125 => "ArrowDown", 126 => "ArrowUp",
+        _ => ""
+    }
+}
+
+// EV_TEXT carries a Unicode scalar instead of a hardware key.
+priv fn printable_key(scalar: i32) -> str {
+    match scalar {
+        65 | 97 => "KeyA",
+        83 | 115 => "KeyS",
+        68 | 100 => "KeyD",
+        70 | 102 => "KeyF",
+        72 | 104 => "KeyH",
+        71 | 103 => "KeyG",
+        90 | 122 => "KeyZ",
+        88 | 120 => "KeyX",
+        67 | 99 => "KeyC",
+        86 | 118 => "KeyV",
+        66 | 98 => "KeyB",
+        81 | 113 => "KeyQ",
+        87 | 119 => "KeyW",
+        69 | 101 => "KeyE",
+        82 | 114 => "KeyR",
+        89 | 121 => "KeyY",
+        84 | 116 => "KeyT",
+        49 | 33 => "Digit1",
+        50 | 64 => "Digit2",
+        51 | 35 => "Digit3",
+        52 | 36 => "Digit4",
+        54 | 94 => "Digit6",
+        53 | 37 => "Digit5",
+        61 | 43 => "Equal",
+        57 | 40 => "Digit9",
+        55 | 38 => "Digit7",
+        45 | 95 => "Minus",
+        56 | 42 => "Digit8",
+        48 | 41 => "Digit0",
+        93 | 125 => "BracketRight",
+        79 | 111 => "KeyO",
+        85 | 117 => "KeyU",
+        91 | 123 => "BracketLeft",
+        73 | 105 => "KeyI",
+        80 | 112 => "KeyP",
+        76 | 108 => "KeyL",
+        74 | 106 => "KeyJ",
+        39 | 34 => "Quote",
+        75 | 107 => "KeyK",
+        59 | 58 => "Semicolon",
+        92 | 124 => "Backslash",
+        44 | 60 => "Comma",
+        47 | 63 => "Slash",
+        78 | 110 => "KeyN",
+        77 | 109 => "KeyM",
+        46 | 62 => "Period",
+        32 => "Space",
+        126 | 96 => "Backquote",
+        _ => ""
+    }
+}
+
+@derive(std.Json)
+priv struct AuxButton { id: u64, x: i32, y: i32, mask: u8, phase: u8, time: u64 }
+
+priv struct Controls {
+    focus: bool = false
+    over: bool = false
+    buttons: u8 = 0
+    mods: u32 = 0
+    clicks: u8 = 0
+    last_button: u8 = 0
+    last: u64 = 0
+    x: f32 = 0.0
+    y: f32 = 0.0
+}
+
+priv fn key_packet(name: str, down: bool) -> Vec<u8> {
+    let data = [3u8, if down { 1u8 } else { 0u8 }]
+    for b in std.bytes.of_str(name) { data.push(b) }
+    data
+}
+
+priv fn commit_text(id: u64, text: [u8], composed: bool, wire: std.sync.Channel<Wire>) {
+    if text.len == 0 || text.len > 1023 { return }
+    if !composed && text.len == 1 {
+        let key = printable_key(text[0].to_i32())
+        if !key.is_empty() {
+            let _ = wire.try_send(.Send(id, key_packet(key, true)))
+            return
+        }
+    }
+    let bytes: Vec<u8> = [10u8]
+    for b in text {
+        if b == 0 { return }
+        bytes.push(b)
+    }
+    let _ = wire.try_send(.Send(id, move bytes))
+}
+
+priv fn axis(value: f32, size: f32) -> u32 {
+    (std.num.min(1.0f32, std.num.max(0.0f32, value/size))*65535.0 + 0.5).to_u32()
+}
+
+priv fn word_packet(kind: u8, x: u32, y: u32) -> Vec<u8> {
+    [kind, (x>>8).to_u8(), (x&255).to_u8(), (y>>8).to_u8(), (y&255).to_u8()]
+}
+
+priv fn wheel_axis(delta: i32, reverse: u8) -> u32 {
+    let value = std.num.max(-2000, std.num.min(2000, delta/16))
+    ((65536 + (if reverse == 1 { value } else { -value })) & 65535).to_u32()
+}
+
+priv fn release_input(mut c: Controls, id: u64, wire: std.sync.Channel<Wire>) {
+    if c.focus { let _ = wire.try_send(.Send(id, [4u8])) }
+    c = Controls {}
+}
+
+priv fn remote_pointer(mut c: Controls, s: Playback, rect: ui.Rect, x: f32, y: f32,
+    mask: u8, down: bool, up: bool, now: u64, wire: std.sync.Channel<Wire>) -> bool {
+    if !s.control || !s.playing || s.ended || rect.w <= 0.0 || rect.h <= 0.0 { return false }
+    c.over = x >= rect.x && y >= rect.y && x < rect.x+rect.w && y < rect.y+rect.h
+    if !c.over && c.buttons == 0 {
+        if down { release_input(mut c, s.id, wire) }
+        return false
+    }
+    if down {
+        c.focus = true
+        c.buttons = c.buttons | mask
+        c.clicks = if mask == c.last_button && now >= c.last && now-c.last < 450000000 && c.clicks < 3 &&
+            x-c.x < 5.0 && c.x-x < 5.0 && y-c.y < 5.0 && c.y-y < 5.0 { c.clicks+1 } else { 1 }
+        c.last_button = mask
+        c.last = now
+        c.x = x
+        c.y = y
+    } else if up {
+        if c.buttons & mask == 0 { return false }
+        c.buttons = c.buttons & (255-mask)
+    }
+    let bytes = word_packet(1, axis(x-rect.x, rect.w), axis(y-rect.y, rect.h))
+    bytes.push(c.buttons)
+    bytes.push(if down { c.clicks } else { 0 })
+    let _ = wire.try_send(.Send(s.id, move bytes))
+    down || up || c.buttons != 0
+}
+
+priv fn route_remote(mut c: Controls, s: Playback, rect: ui.Rect, ev: ui.engine.HostEvent,
+    wire: std.sync.Channel<Wire>) -> bool {
+    if !s.control || !s.playing || s.ended { return false }
+    let k = ev.kind
+    if k == ui.engine.EV_BLUR { release_input(mut c, s.id, wire); return false }
+    if k == ui.engine.EV_DOWN || k == ui.engine.EV_UP || k == ui.engine.EV_MOVE {
+        return remote_pointer(mut c, s, rect, ev.a.to_f32()/16.0, ev.b.to_f32()/16.0, 1,
+            k == ui.engine.EV_DOWN, k == ui.engine.EV_UP, ev.t_ns, wire)
+    }
+    if k == ui.engine.EV_SCROLL && c.over {
+        let _ = wire.try_send(.Send(s.id, word_packet(2, wheel_axis(ev.a,s.reverse), wheel_axis(ev.b,s.reverse))))
+        return true
+    }
+    if !c.focus { return false }
+    if k == ui.engine.EV_MODS || k == ui.engine.EV_KEY || k == ui.engine.EV_KEY_UP || k == ui.engine.EV_TEXT {
+        if k == ui.engine.EV_KEY && ev.b == 53 && ev.mods & 12 == 12 {
+            release_input(mut c, s.id, wire)
+            return true
+        }
+        let names = ["MetaLeft","ShiftLeft","AltLeft","ControlLeft"]
+        for i in 0..4 {
+            let bit = 1u32 << i.to_u32()
+            if (c.mods & bit) != (ev.mods & bit) {
+                let _ = wire.try_send(.Send(s.id, key_packet(names[i], ev.mods & bit != 0)))
+            }
+        }
+        c.mods = ev.mods
+        if k != ui.engine.EV_MODS {
+            let name = if k == ui.engine.EV_TEXT { printable_key(ev.b) } else { key_name(ev.b) }
+            // AppKit can omit key-up for Command chords. Keep Command held for repeated Tab.
+            // Forward real releases too, in case Command was pressed after the key.
+            // The Host ignores duplicate releases.
+            if !name.is_empty() {
+                let _ = wire.try_send(.Send(s.id, key_packet(name, k != ui.engine.EV_KEY_UP)))
+                if k == ui.engine.EV_KEY && ev.mods & 1 != 0 {
+                    let _ = wire.try_send(.Send(s.id, key_packet(name, false)))
+                }
+            }
+        }
+        return true
+    }
+    false
+}

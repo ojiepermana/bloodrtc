@@ -1,4 +1,8 @@
 #import <AppKit/AppKit.h>
+#import "../../clipboard.h"
+#import "finder.h"
+#define BLOOD_FINDER_HOST 1
+#import "../../file_drop.h"
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <VideoToolbox/VideoToolbox.h>
 #import "remote_input.h"
@@ -231,6 +235,7 @@ void *desktop_remote_open(uint8_t control, uint8_t audio, uint8_t useVirtual) {
             d->height = 2*lround(h*ratio/2);
         }
         d->bounds = CGDisplayBounds(d->display);
+        finderDisplay = d->display;
         if (!useVirtual && CGRectIsEmpty(d->bounds)) return NULL;
         if (!prepareEncoder(d)) return NULL;
         if (control && !useVirtual) d->input = [[RemoteInput alloc] initWithBounds:d->bounds];
@@ -385,4 +390,16 @@ void desktop_remote_close(void *ptr) {
         }
         if (d->pixels) CVPixelBufferRelease(d->pixels);
     }
+}
+
+uint64_t desktop_clipboard(uint8_t action, const uint8_t *input, size_t size, uint8_t *output, size_t capacity) {
+    return syncClipboard(action,input,size,output,capacity,NO);
+}
+
+uint64_t desktop_drop(uint8_t action, const uint8_t *input, size_t size, uint8_t *output, size_t capacity) {
+    return fileDrop(action,input,size,output,capacity);
+}
+
+void desktop_drop_zone(float x, float y, float width, float height) {
+    @autoreleasepool { dropZone(@"BloodRTC Host",x,y,width,height); }
 }

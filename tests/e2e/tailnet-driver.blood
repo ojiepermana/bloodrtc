@@ -47,10 +47,13 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
         if app.phase is .Pending {
             if app.peer.is_empty() { fail .WrongState }
             if resuming { fail .WrongState }
+            if mode == "historyDeny" || mode == "historyApproved" {
+                if !app.viewer_code.is_empty() || PanelHost.trust_count() != 1 { fail .WrongState }
+            }
             if mode == "other" || mode == "revoked" {
                 if app.viewer_code.is_empty() { fail .WrongState }
             }
-            if mode == "deny" || mode == "other" || mode == "revoked" {
+            if mode == "deny" || mode == "historyDeny" || mode == "other" || mode == "revoked" {
                 app.action = .Deny
                 let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
                 if app.phase != .Ready || PanelHost.offer() != 0 { fail .WrongState }
@@ -62,7 +65,7 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
                 app.on(Action.Remember, mut commands)
                 if !app.remember { fail .WrongState }
             } else { app.virtual_display = args_virtual && mode == "silent" }
-            app.action = if mode == "pair" || mode == "observe" || mode == "silent" { .Observe } else { .Allow }
+            app.action = if mode == "pair" || mode == "historyApproved" || mode == "observe" || mode == "silent" { .Observe } else { .Allow }
         }
         if app.phase is .Sharing {
             if resuming {

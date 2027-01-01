@@ -574,3 +574,23 @@ test "0030 AC-1 loopback reaches SCTP when unrelated datagrams precede the first
         assert stats(r.session)?.sctp_connected && stats(s)?.sctp_connected
     }
 }
+
+test "desktop receiver negotiates bundled Opus and drains authenticated audio once" {
+    provide { Rtc } {
+        let r = create_desktop_receiver(ipv4("127.0.0.1")?)?
+        defer release_receiver(move r)
+        let s = create(Config {}, .None)?
+        defer release(move s)
+        connect_loopback(mut r, mut s)?
+        assert r.session.receiver_audio_ssrc == .Some(s.audio_ssrc)
+        let opus = [248u8, 255, 254]
+        send_audio(mut s, opus, 960)?
+        for _ in 0..20 {
+            let _ = poll(mut s, 1)?
+            let _ = poll_receiver(mut r, 1)?
+            if !r.session.receiver_audio.is_empty() { break }
+        }
+        assert take_receiver_audio(mut r) == opus
+        assert take_receiver_audio(mut r).is_empty()
+    }
+}

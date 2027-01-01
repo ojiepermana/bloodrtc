@@ -744,7 +744,7 @@ int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
     return written == (int)n ? 1 : -1;
 }
 
-static int context(srtp_t *dst, int outbound, uint8_t *key, uint32_t source, uint32_t repair) {
+static int context(srtp_t *dst, int outbound, uint8_t *key, uint32_t source, uint32_t repair, uint32_t audio) {
     srtp_policy_t p = {0};
     srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(&p.rtp);
     srtp_crypto_policy_set_aes_cm_128_hmac_sha1_80(&p.rtcp);
@@ -757,11 +757,17 @@ static int context(srtp_t *dst, int outbound, uint8_t *key, uint32_t source, uin
         rtx.ssrc.value = repair;
         p.next = &rtx;
     }
+    srtp_policy_t sound = p;
+    if (audio) {
+        sound.ssrc.value = audio;
+        p.next = &sound;
+    }
     return srtp_create(dst, &p) == srtp_err_status_ok;
 }
 
 // RFC 5764 section 4.2. Never expose exporter bytes across the ABI.
-int32_t brtc_install(Transport *t, uint32_t source, uint32_t repair) {
+int32_t brtc_install(Transport *t, uint32_t source, uint32_t repair, uint32_t audio) {
+    if (audio && (!source || source == audio || repair == audio)) return 0;
     if (repair && (!source || source == repair)) return 0;
     if (t->tx || t->rx || !SSL_is_init_finished(t->ssl) ||
         !SSL_get0_peer_certificate(t->ssl)) return 0;
@@ -779,10 +785,10 @@ int32_t brtc_install(Transport *t, uint32_t source, uint32_t repair) {
             memcpy(keys[i]+16, material + 32 + i*14, 14);
         }
         int server = SSL_is_server(t->ssl);
-        ok = context(&tx, 1, keys[server], 0, 0) && context(&rx, 0, keys[!server], 0, 0);
+        ok = context(&tx, 1, keys[server], 0, 0, 0) && context(&rx, 0, keys[!server], 0, 0, 0);
         // Invalid RTCP can remove a stream from rx. Keep RTP replay
         // history on its own context, pinned to the negotiated SSRCs.
-        if (ok && source) ok = context(&video, 0, keys[!server], source, repair);
+        if (ok && source) ok = context(&video, 0, keys[!server], source, repair, audio);
     }
     OPENSSL_cleanse(material, sizeof(material));
     OPENSSL_cleanse(keys, sizeof(keys));
