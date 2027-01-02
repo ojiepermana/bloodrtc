@@ -161,7 +161,7 @@ void *viewer_bench_open(uint8_t control) {
                 reason:@"Measure 60 Hz desktop video"];
             [view->link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSDefaultRunLoopMode];
             if (!control) {
-                view->queue = dispatch_queue_create("rtcviewer.bench", DISPATCH_QUEUE_SERIAL);
+                view->queue = dispatch_queue_create("streamlyviewer.bench", DISPATCH_QUEUE_SERIAL);
                 CGWindowID target = (CGWindowID)window.windowNumber;
                 [SCShareableContent getCurrentProcessShareableContentWithCompletionHandler:^(SCShareableContent *content, NSError *error) {
                     @synchronized(view) {

@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 // A local Stop must survive packet loss. Only a development restart keeps
 // recovery enabled. Network errors and sleep never go through this path.

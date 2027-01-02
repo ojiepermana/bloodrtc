@@ -172,7 +172,7 @@ void *desktop_open(uint8_t denied, uint8_t measure) {
             CFRelease(host->encoder);
             return NULL;
         }
-        host->queue = dispatch_queue_create("rtchost.capture", DISPATCH_QUEUE_SERIAL);
+        host->queue = dispatch_queue_create("streamlyhost.capture", DISPATCH_QUEUE_SERIAL);
         NSRect rect = NSMakeRect(0, 0, 360, 240);
         NSWindow *window = [[NSWindow alloc] initWithContentRect:rect styleMask:NSWindowStyleMaskBorderless
                                                        backing:NSBackingStoreBuffered defer:NO];

@@ -46,7 +46,7 @@ package_dir() {
 web=$(package_dir ui.web)/js
 ui=$(package_dir ui)
 test -f "$web/window.js" || { echo "Jalankan blood pkg fetch terlebih dahulu." >&2; exit 1; }
-blood build gatewayweb --target wasm32-unknown-unknown --emit cdylib -o "$out/surface.wasm"
+blood build streamlygateweb --target wasm32-unknown-unknown --emit cdylib -o "$out/surface.wasm"
 install -m 644 apps/gateway/dashboard.html apps/gateway/login.html apps/gateway/frontend/bridge.js apps/desktop/host/native/viewer.html "$out/"
 notice() {
     echo '/*'
@@ -94,7 +94,7 @@ set -- dashboard.html login.html viewer.html surface.wasm ui.wgsl abi.js bridge.
 } > "$pkg/native/assets.inc"
 
 # Keep the server portable across CPU generations, independently of the build host.
-(cd "$pkg" && BLOOD_CPU=generic blood build gateway.main --target "$target" -o "$out/gateway")
+(cd "$pkg" && BLOOD_CPU=generic blood build streamlygate.main --target "$target" -o "$out/gateway")
 # Check before publishing: both a loader and a shared-library dependency
 # would break deployment to a filesystem containing only the executable.
 readelf -W -h -l -d -V "$out/gateway" > "$out/elf.txt"

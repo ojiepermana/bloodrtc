@@ -16,7 +16,7 @@ export function build(dir, sha) {
     cpSync('packages/rtc/' + path, tree + '/' + path, {recursive: true})
   }
   const manifest = readFileSync(tree + '/package.blood', 'utf8')
-  const name = manifest.match(/\bname:\s*"(bloodrtc|streamlyrtc)"/)?.[1]
+  const name = manifest.match(/\bname:\s*"([a-z][a-z0-9_]*)"/)?.[1]
   if (!name) throw new Error('Unknown RTC package in ' + sha)
   const probe = readFileSync('tools/probes/measure.blood', 'utf8')
   writeFileSync(tree + '/measure.blood', probe.replaceAll('streamlyrtc.', name + '.'))

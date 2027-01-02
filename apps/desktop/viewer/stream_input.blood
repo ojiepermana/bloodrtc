@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 // Map the macOS hardware key carried in Blood UI key events to the Host protocol.
 priv fn key_name(code: i32) -> str {

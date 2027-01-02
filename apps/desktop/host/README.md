@@ -4,8 +4,8 @@ Program Blood untuk satu sesi IPv4 lokal atau Tailscale. Dari akar workspace, se
 
 ```sh
 ./scripts/prepare-rtc.sh
-blood build rtchost.main -o ./rtchost
-./rtchost
+blood build streamlyhost.main -o ./streamlyhost
+./streamlyhost
 ```
 
 ## Panel mandiri
@@ -60,7 +60,7 @@ Fitur ini memakai API privat CoreGraphics dan bisa gagal pada versi macOS terten
 
 Di **Settings → Viewer fingerprints**, periksa izin per perangkat. Pilih **Forget** untuk menghapus satu catatan beserta akses otomatisnya atau **Forget all** untuk menghapus semuanya. Untuk mengubah izin, hapus catatan lalu setujui koneksi baru. **Stop sharing** mengakhiri sesi saat ini. **Disconnect and forget all Viewers** mengakhiri sesi sekaligus menghapus seluruh catatan.
 
-Saat jaringan pulih, Mac bangun atau aplikasi dimulai ulang oleh skrip build, Viewer mencoba IP terakhir. Jika IP LAN berubah, Viewer mencari layanan Bonjour `_bloodrtc._tcp` berdasarkan fingerprint Host. Selama Remote aktif di LAN, Host mengumumkan layanan tersebut dan membuktikan identitasnya dengan kunci P-256. Kunci privat disimpan di `~/Library/Application Support/BloodRTC Host/identity.p256` dengan akses khusus pemilik. Jangan membagikan atau menyalin kunci ini ke Mac lain.
+Saat jaringan pulih, Mac bangun atau aplikasi dimulai ulang oleh skrip build, Viewer mencoba IP terakhir. Jika IP LAN berubah, Viewer mencari layanan Bonjour `_streamly._tcp` berdasarkan fingerprint Host. Selama Remote aktif di LAN, Host mengumumkan layanan tersebut dan membuktikan identitasnya dengan kunci P-256. Kunci privat disimpan di `~/Library/Application Support/Streamly Host/identity.p256` dengan akses khusus pemilik. Jangan membagikan atau menyalin kunci ini ke Mac lain.
 
 Host meminta Viewer menunggu jika desktop terkunci, akun tidak aktif atau Host masih melayani sesi lain. Setelah desktop siap, Host memeriksa tanda tangan baru dan izin **Auto-connect** yang masih tersimpan sebelum menerima permintaan `/viewer/resume`. Jika izin sudah dicabut atau identitas berubah, Host menolak permintaan otomatis tanpa membuka panel persetujuan.
 
@@ -139,7 +139,7 @@ Driver uji menjalankan Host dengan `--browser` dan mengirim satu baris JSON beri
 
 ## Satu pilihan dari Viewer
 
-Jalankan `./tests/e2e/input-macos.sh` dari akar workspace setelah penyiapan native. Mode `./rtchost --input DIREKTORI` menunggu tawaran [Viewer](../viewer/README.md) dalam direktori kosong privat yang sama selama paling lama sepuluh detik. Host mengembalikan tawaran yang diterima beserta jawaban SDP. Host hanya menerima satu kanal bernama `input`. Setelah menerima tiga byte `[1, 1, n]` dengan `n` dari 1 sampai 255, Host menerapkan pilihan lokal dan membalas `[1, 2, n]` lewat RTC. Nomor 17 dan 42 menjadi contoh format aplikasi v1.
+Jalankan `./tests/e2e/input-macos.sh` dari akar workspace setelah penyiapan native. Mode `./streamlyhost --input DIREKTORI` menunggu tawaran [Viewer](../viewer/README.md) dalam direktori kosong privat yang sama selama paling lama sepuluh detik. Host mengembalikan tawaran yang diterima beserta jawaban SDP. Host hanya menerima satu kanal bernama `input`. Setelah menerima tiga byte `[1, 1, n]` dengan `n` dari 1 sampai 255, Host menerapkan pilihan lokal dan membalas `[1, 2, n]` lewat RTC. Nomor 17 dan 42 menjadi contoh format aplikasi v1.
 
 Saat terhubung, Host mengirim SPS, PPS dan gambar IDR merah 64 × 64. Ketika pilihan masuk, Host mengirim gambar P yang mengacu pada IDR itu. Nomor ganjil menghasilkan biru dan nomor genap menghasilkan hijau. Contoh memakai `mtu: 60` agar ketiga bentuk paket H.264 muncul dalam satu sesi. Semua gambar acuan tertanam di program.
 
@@ -159,7 +159,7 @@ Pada macOS arm64 dengan sesi grafis aktif, jalankan `--desktop DIREKTORI` bersam
 
 VideoToolbox mengodekan gambar 120 × 80 dengan laju maksimum sepuluh gambar per detik. Encoder memproses satu gambar sekaligus. Adapter menyalin SPS, PPS dan satu IDR ke satu slot yang diganti saat gambar baru selesai. Blood meneruskan gambar lewat RTC dengan waktu RTP yang terus meningkat. Pesan `input` v1 untuk 17 atau 42 mengubah angka di jendela dan memicu konfirmasi lewat kanal yang sama. Host menghentikan sesi satu detik kemudian atau saat mencapai batas 30 detik.
 
-Skrip [uji desktop](../../../tests/e2e/desktop-macos.sh) mengatur `RTC_DESKTOP_TEST` khusus pada Host. `deny` menyimulasikan penolakan saat mencari jendela. `close` menutup jendela saat pilihan masuk. `late-picture` menunda perubahan angka 400 ms agar Viewer menerima 00 sesudah klik. `wrong-picture` menukar angka di jendela dan `wrong-ack` mengubah nomor pada tanda terima. `stop-error` menyimulasikan galat pada callback penghentian setelah Viewer menampilkan pilihan. Host tetap melepas keluaran, encoder dan jendela lalu melaporkan kegagalan.
+Skrip [uji desktop](../../../tests/e2e/desktop-macos.sh) mengatur `STREAMLY_DESKTOP_TEST` khusus pada Host. `deny` menyimulasikan penolakan saat mencari jendela. `close` menutup jendela saat pilihan masuk. `late-picture` menunda perubahan angka 400 ms agar Viewer menerima 00 sesudah klik. `wrong-picture` menukar angka di jendela dan `wrong-ack` mengubah nomor pada tanda terima. `stop-error` menyimulasikan galat pada callback penghentian setelah Viewer menampilkan pilihan. Host tetap melepas keluaran, encoder dan jendela lalu melaporkan kegagalan.
 
 ## Build mandiri pada macOS arm64
 
@@ -175,7 +175,7 @@ Jika paket berada di subdirektori, tambahkan `path: "packages/rtc"` di dalam `.G
 blood pkg lock
 blood check
 BLOOD_NO_VERDICT_CACHE=1 blood test --frozen
-blood build rtchost.main --frozen -o /tmp/rtchost
+blood build streamlyhost.main --frozen -o /tmp/streamlyhost
 ```
 
-Pada satu Mac, gunakan direktori privat kosong yang sama untuk `/tmp/rtchost --desktop DIR` dan `/tmp/rtcviewer --desktop DIR 17`. Izinkan perekaman layar untuk Host. Hapus direktori seusai sesi. Signaling desktop v1 memakai offer SDP, salinannya dalam request dan answer SDP. Pesan pilihan v1 di kanal input memakai [1, 1, 17] dan balasan [1, 2, 17]. Versi ini terpisah dari versi pustaka RTC dan mode pengukuran. Jika versi tidak cocok, kembalikan manifes serta lock pasangan yang lulus dan ulangi build.
+Pada satu Mac, gunakan direktori privat kosong yang sama untuk `/tmp/streamlyhost --desktop DIR` dan `/tmp/streamlyviewer --desktop DIR 17`. Izinkan perekaman layar untuk Host. Hapus direktori seusai sesi. Signaling desktop v1 memakai offer SDP, salinannya dalam request dan answer SDP. Pesan pilihan v1 di kanal input memakai [1, 1, 17] dan balasan [1, 2, 17]. Versi ini terpisah dari versi pustaka RTC dan mode pengukuran. Jika versi tidak cocok, kembalikan manifes serta lock pasangan yang lulus dan ulangi build.

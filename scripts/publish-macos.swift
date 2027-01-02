@@ -45,8 +45,8 @@ func runningGUI(_ identifier: String) throws -> NSRunningApplication? {
         if app.bundleIdentifier == identifier { return app }
         // Direct development executables can lack a bundle ID.
         let name = app.executableURL?.lastPathComponent
-        if identifier == "local.bloodrtc.host", name == "rtchost" || name == "StreamlyHost" { return app }
-        if identifier == "local.bloodrtc.viewer", name == "rtcviewer" || name == "RemoteDesktop" || name == "Streamly" { return app }
+        if identifier == "local.streamly.host", name == "StreamlyHost" { return app }
+        if identifier == "local.streamly.viewer", name == "Streamly" { return app }
     }
     return nil
 }
@@ -67,7 +67,7 @@ func restart(_ old: NSRunningApplication, _ identifier: String, at installed: UR
     let size = confstr(_CS_DARWIN_USER_TEMP_DIR, &path, path.count)
     guard size > 0, size <= path.count else { throw PublishError("Cannot locate the macOS user temp directory") }
     let pid = old.processIdentifier
-    let marker = URL(fileURLWithPath: String(cString: path)).appendingPathComponent("local.bloodrtc.rebuild.\(pid)")
+    let marker = URL(fileURLWithPath: String(cString: path)).appendingPathComponent("local.streamly.rebuild.\(pid)")
     guard mkdir(marker.path, 0o700) == 0 else { throw PublishError("Cannot prepare restart for \(identifier)") }
     defer { try? files.removeItem(at: marker) }
     // Allow the normal Quit handler to close sessions and save the Viewer directory.
@@ -76,7 +76,7 @@ func restart(_ old: NSRunningApplication, _ identifier: String, at installed: UR
     }
     let snapshot = marker.appendingPathComponent("viewer.json")
     let restore = files.fileExists(atPath: snapshot.path)
-    let arguments = restore ? ["--env", "BLOODRTC_REBUILD_FROM=\(pid)"] : []
+    let arguments = restore ? ["--env", "STREAMLY_REBUILD_FROM=\(pid)"] : []
     try run("/usr/bin/open", arguments + [installed.path])
     guard try waitUntil({
         guard let app = try runningGUI(identifier) else { return false }
@@ -95,17 +95,17 @@ func publish(_ staged: URL, _ target: URL) throws {
     let output = target.deletingLastPathComponent().resolvingSymlinksInPath()
     let local = URL(fileURLWithPath: ".blood", isDirectory: true).resolvingSymlinksInPath()
     // Test fixtures and release packaging publish only to their own output.
-    guard output.path == local.path, environment["RTC_BUILD_ONLY"] != "1" else {
+    guard output.path == local.path, environment["STREAMLY_BUILD_ONLY"] != "1" else {
         return try swapBundle(staged, target)
     }
-    guard let identifier = Bundle(url: staged)?.bundleIdentifier, identifier.hasPrefix("local.bloodrtc."),
+    guard let identifier = Bundle(url: staged)?.bundleIdentifier, identifier.hasPrefix("local.streamly."),
           let home = environment["HOME"], home.hasPrefix("/") else {
         throw PublishError("Invalid development app or home directory")
     }
     let apps = URL(fileURLWithPath: home).appendingPathComponent("Development/apps", isDirectory: true)
     try files.createDirectory(at: apps, withIntermediateDirectories: true)
     let installed = apps.appendingPathComponent(target.lastPathComponent)
-    let temporary = apps.appendingPathComponent(".rtc-install-\(UUID().uuidString)")
+    let temporary = apps.appendingPathComponent(".streamly-install-\(UUID().uuidString)")
     try files.createDirectory(at: temporary, withIntermediateDirectories: false)
     defer { try? files.removeItem(at: temporary) }
     let copy = temporary.appendingPathComponent(target.lastPathComponent)

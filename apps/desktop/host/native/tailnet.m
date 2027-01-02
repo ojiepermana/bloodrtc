@@ -240,8 +240,8 @@ static BOOL parse(TailRequest *c) {
     // A route belongs to one offer only. Consuming any offer retires
     // all challenges when the signaling directory is replaced.
     if ([lines.firstObject isEqual:@"GET /viewer/challenge HTTP/1.1"] &&
-        [headers[@"x-bloodrtc-viewer"] isEqual:@"1"]) {
-        if (selected || ([headers[@"x-bloodrtc-resume"] isEqual:@"1"] && !hostConsoleReady())) {
+        [headers[@"x-streamly-viewer"] isEqual:@"1"]) {
+        if (selected || ([headers[@"x-streamly-resume"] isEqual:@"1"] && !hostConsoleReady())) {
             respond(c, @"409 Conflict", @"text/plain", nil);
             return YES;
         }
@@ -254,12 +254,12 @@ static BOOL parse(TailRequest *c) {
     }
     if ([lines.firstObject isEqual:@"GET / HTTP/1.1"]) {
         // A status check never creates an offer or consumes a browser ticket.
-        if ([headers[@"x-bloodrtc-status"] isEqual:@"1"]) {
+        if ([headers[@"x-streamly-status"] isEqual:@"1"]) {
             NSString *name = CFBridgingRelease(SCDynamicStoreCopyComputerName(NULL, NULL));
-            NSMutableDictionary *status = [@{@"service":@"BloodRTC", @"name":name ?: @"Mac"} mutableCopy];
+            NSMutableDictionary *status = [@{@"service":@"Streamly", @"name":name ?: @"Mac"} mutableCopy];
             // Advertise only a listening, verified Tailscale interface to LAN
             // heartbeat requests. The address is covered by the Host proof.
-            if (c.hostNonce && !c.route.tail && [headers[@"x-bloodrtc-routes"] isEqual:@"1"]) {
+            if (c.hostNonce && !c.route.tail && [headers[@"x-streamly-routes"] isEqual:@"1"]) {
                 for (ShareRoute *r in routes) {
                     if (r.tail && r.fd >= 0 && [r.ip isEqual:tailIPString]) status[@"tail"] = r.ip;
                 }
@@ -277,7 +277,7 @@ static BOOL parse(TailRequest *c) {
     // identify a returning viewer. Unsigned clients need local approval.
     BOOL resume = [lines.firstObject isEqual:@"POST /viewer/resume HTTP/1.1"];
     BOOL direct = (resume || [lines.firstObject isEqual:@"POST /viewer HTTP/1.1"]) &&
-        [headers[@"x-bloodrtc-viewer"] isEqual:@"1"] && !headers[@"authorization"];
+        [headers[@"x-streamly-viewer"] isEqual:@"1"] && !headers[@"authorization"];
     if ((selected && !resume) || (!browser && !direct) ||
         ![headers[@"origin"] isEqual:origin] || ![headers[@"content-type"] isEqual:@"application/sdp"]) {
         respond(c, @"403 Forbidden", @"text/plain", nil);

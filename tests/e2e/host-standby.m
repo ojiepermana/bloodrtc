@@ -17,9 +17,9 @@ uint8_t desktop_panel_enabled(void) { return remote; }
 @end
 @implementation StandbyFixture
 + (StandbyFixture *)mainBundle { return [self new]; }
-- (NSString *)bundleIdentifier { return @"local.bloodrtc.host"; }
+- (NSString *)bundleIdentifier { return @"local.streamly.host"; }
 + (instancetype)daemonServiceWithPlistName:(NSString *)name {
-    assert([name isEqual:@"local.bloodrtc.standby.plist"]);
+    assert([name isEqual:@"local.streamly.standby.plist"]);
     return [self new];
 }
 + (void)openSystemSettingsLoginItems { settingsOpened = YES; }
@@ -67,20 +67,20 @@ int main(void) {
         assert(!sameLAN((struct in_addr){inet_addr("192.168.2.9")}, @"192.168.1.12", mask));
         assert(!sameLAN((struct in_addr){inet_addr("100.64.0.8")}, @"100.64.0.10", mask));
 
-        NSString *probe = @"GET / HTTP/1.1\r\nHost: 192.168.1.12:7445\r\nX-BloodRTC-Status: 1\r\n\r\n";
+        NSString *probe = @"GET / HTTP/1.1\r\nHost: 192.168.1.12:7445\r\nX-Streamly-Status: 1\r\n\r\n";
         NSString *reply = exchange(probe, YES);
         assert([reply hasPrefix:@"HTTP/1.1 200 OK\r\n"]);
-        assert([reply hasSuffix:@"\r\n\r\n{\"service\":\"BloodRTC\",\"name\":\"\",\"state\":\"loggedOut\"}"]);
+        assert([reply hasSuffix:@"\r\n\r\n{\"service\":\"Streamly\",\"name\":\"\",\"state\":\"loggedOut\"}"]);
         assert(!exchange(probe, NO).length);
         assert([exchange([probe stringByAppendingString:probe], YES) hasPrefix:@"HTTP/1.1 503 "]);
         for (NSString *line in @[@"POST /offer", @"POST /viewer", @"GET /viewer/challenge"]) {
             reply = exchange([probe stringByReplacingOccurrencesOfString:@"GET /" withString:line], YES);
-            assert([reply hasPrefix:@"HTTP/1.1 503 Service Unavailable\r\nX-BloodRTC-State: loggedOut\r\n"]);
+            assert([reply hasPrefix:@"HTTP/1.1 503 Service Unavailable\r\nX-Streamly-State: loggedOut\r\n"]);
             assert([reply hasSuffix:@"\r\n\r\n"]);
         }
-        for (NSString *header in @[@"Other: 1", @"X-BloodRTC-Status: 1\r\nHost: 192.168.1.12:7445",
-                                   @"X-BloodRTC-Status: 1\r\nTransfer-Encoding: chunked"]) {
-            reply = exchange([probe stringByReplacingOccurrencesOfString:@"X-BloodRTC-Status: 1" withString:header], YES);
+        for (NSString *header in @[@"Other: 1", @"X-Streamly-Status: 1\r\nHost: 192.168.1.12:7445",
+                                   @"X-Streamly-Status: 1\r\nTransfer-Encoding: chunked"]) {
+            reply = exchange([probe stringByReplacingOccurrencesOfString:@"X-Streamly-Status: 1" withString:header], YES);
             assert([reply hasPrefix:@"HTTP/1.1 503 "]);
         }
         assert(!exchange(@"GET / HTTP/1.1\r\n", YES).length);

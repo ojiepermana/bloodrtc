@@ -14,8 +14,8 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM HUP
-blood build rtchost.main -o "$fixture/host"
-blood build rtcviewer.main -o "$fixture/viewer"
+blood build streamlyhost.main -o "$fixture/host"
+blood build streamlyviewer.main -o "$fixture/viewer"
 
 start() {
     mkdir "$fixture/$1"
@@ -54,7 +54,7 @@ cat "$fixture/log" "$fixture/result"
 # 0035 AC-4. Only the Viewer knows the choice, and only protected PLI
 # releases the selected IDR. One signaling directory serves both pictures.
 start recover recover
-RTC_VIEWER_TEST=recover "$fixture/viewer" --video "$fixture/recover" 42 >"$fixture/result" 2>"$fixture/log" ||
+STREAMLY_VIEWER_TEST=recover "$fixture/viewer" --video "$fixture/recover" 42 >"$fixture/result" 2>"$fixture/log" ||
     { cat "$fixture/log" >&2; exit 1; }
 finish recover
 test "$(cat "$fixture/recover.host")" = 'Host PLI 1 RequestKeyframe before IDR 96000
@@ -68,7 +68,7 @@ cat "$fixture/log" "$fixture/result"
 echo 'PASS 0035 one connection, negotiated PLI and recovery through Metal'
 
 start delayed late
-RTC_VIEWER_TEST=slow "$fixture/viewer" --video "$fixture/delayed" 42 >"$fixture/result" 2>"$fixture/log" ||
+STREAMLY_VIEWER_TEST=slow "$fixture/viewer" --video "$fixture/delayed" 42 >"$fixture/result" 2>"$fixture/log" ||
     { cat "$fixture/log" >&2; exit 1; }
 finish delayed
 test "$(cat "$fixture/result")" = 'Viewer confirmed and rendered 42'
@@ -78,7 +78,7 @@ grep -Fx 'Metal verified 120 x 80 for 42' "$fixture/log"
 reject() {
     if [ "$1" = close ]; then start close ""; else start "$1" "$1"; fi
     status=0
-    RTC_VIEWER_TEST="$1" "$fixture/viewer" --video "$fixture/$1" 17 >"$fixture/result" 2>"$fixture/log" || status=$?
+    STREAMLY_VIEWER_TEST="$1" "$fixture/viewer" --video "$fixture/$1" 17 >"$fixture/result" 2>"$fixture/log" || status=$?
     finish "$1"
     cat "$fixture/log"
     test "$status" -eq 1

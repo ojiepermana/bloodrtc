@@ -3,7 +3,7 @@
 // Wait for the previous encoder call before advancing to the next interval.
 // Repeating a sequence number while waiting also exercises stale suppression.
 static int32_t scripted_reports(uint8_t *packet, size_t cap, int32_t n) {
-    if (!getenv("RTC_TEST_RR") || n < 32 || word(packet) != 0x81c90007) return n;
+    if (!getenv("STREAMLY_TEST_RR") || n < 32 || word(packet) != 0x81c90007) return n;
     static const uint8_t losses[] = {6, 0, 0, 0, 6};
     int first = 0;
     if (access("FIXTURE_DIR/rr-16000000", F_OK) == 0) first = 2;

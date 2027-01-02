@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 priv struct Ticket { token: str, expires: u64 }
 

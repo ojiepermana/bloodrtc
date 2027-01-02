@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 priv struct Offer {
     expected: str

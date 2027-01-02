@@ -12,7 +12,7 @@
 #endif
 #include <usrsctp.h>
 
-extern uint64_t brtc_now(void);
+extern uint64_t streamly_rtc_now(void);
 
 enum { DATA_BYTES = 1024, DATA_SLOTS = 512, GAP_SLOTS = 128, RX_CAPACITY = 262144 };
 
@@ -71,13 +71,13 @@ typedef struct Association {
     unsigned pending_ack;
 } Association;
 
-static BrtcMutex lock = BRTC_MUTEX_INIT;
+static StreamlyRtcMutex lock = STREAMLY_RTC_MUTEX_INIT;
 static Association *all;
 static uintptr_t token;
 static uint64_t last_ms;
 
 static void advance_timers(void) {
-    uint64_t now = brtc_now();
+    uint64_t now = streamly_rtc_now();
     if (now <= last_ms) return;
     uint64_t elapsed = now - last_ms;
     last_ms = now;
@@ -208,11 +208,11 @@ static void dispose(Association *a) {
     free(a);
 }
 
-void brtc_sctp_free(Association *a) {
+void streamly_rtc_sctp_free(Association *a) {
     if (!a) return;
-    brtc_lock(&lock);
+    streamly_rtc_lock(&lock);
     dispose(a);
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
 }
 
 static int configure(struct socket *s) {
@@ -230,15 +230,15 @@ static int set_rto(struct socket *s, uint32_t maximum) {
     return usrsctp_setsockopt(s, IPPROTO_SCTP, SCTP_RTOINFO, &rto, sizeof(rto));
 }
 
-Association *brtc_sctp_new(uint16_t port, int32_t client) {
+Association *streamly_rtc_sctp_new(uint16_t port, int32_t client) {
     if (!port) return NULL;
     Association *a = calloc(1, sizeof(*a));
     if (!a) return NULL;
-    brtc_lock(&lock);
+    streamly_rtc_lock(&lock);
     if (!token) {
         usrsctp_init_nothreads(0, output, NULL);
         usrsctp_sysctl_set_sctp_ecn_enable(0);
-        last_ms = brtc_now();
+        last_ms = streamly_rtc_now();
     }
     // Do not charge idle time before this association to its first T1.
     advance_timers();
@@ -280,11 +280,11 @@ Association *brtc_sctp_new(uint16_t port, int32_t client) {
         a->listener = s;
         a->socket = NULL;
     }
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return a;
 fail:
     dispose(a);
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return NULL;
 }
 
@@ -414,7 +414,7 @@ static void handle_sack(Association *a, const uint8_t *d) {
     }
     if (advanced || !a->flight_bytes) a->rto_ms = 200;
     if (!a->flight_bytes) a->t3 = 0;
-    else if (advanced || !a->t3) a->t3 = brtc_now() + a->rto_ms;
+    else if (advanced || !a->t3) a->t3 = streamly_rtc_now() + a->rto_ms;
 }
 
 static void timeout(Association *a, uint64_t now) {
@@ -460,7 +460,7 @@ static void send_sack(Association *a) {
     write16(packet + 26, 0);
     checksum(packet, n);
     if (output(a->token, packet, n, 0, 0)) {
-        a->sack_due = brtc_now() + 1;
+        a->sack_due = streamly_rtc_now() + 1;
         return;
     }
     a->sack_due = a->pending_ack = 0;
@@ -608,7 +608,7 @@ static void receive_data(Association *a, const uint8_t *d, unsigned len) {
     if (gap || (d[1] & 8) || (a->interactive & (UINT64_C(1) << sid)) ||
         !a->rx_bytes || a->rx_bytes == RX_CAPACITY || ++a->pending_ack >= 2)
         send_sack(a);
-    else a->sack_due = brtc_now() + 20;
+    else a->sack_due = streamly_rtc_now() + 20;
 }
 
 static void forward_tsn(Association *a, const uint8_t *d, unsigned len) {
@@ -656,11 +656,11 @@ static void forward_tsn(Association *a, const uint8_t *d, unsigned len) {
     send_sack(a);
 }
 
-void brtc_sctp_interactive(Association *a, uint16_t sid) {
+void streamly_rtc_sctp_interactive(Association *a, uint16_t sid) {
     if (sid >= 64) return;
-    brtc_lock(&lock);
+    streamly_rtc_lock(&lock);
     a->interactive |= UINT64_C(1) << sid;
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
 }
 
 // Positive means established, with that many usable bidirectional streams.
@@ -692,10 +692,10 @@ static int streams(Association *a) {
     }
 }
 
-int32_t brtc_sctp_streams(Association *a) {
-    brtc_lock(&lock);
+int32_t streamly_rtc_sctp_streams(Association *a) {
+    streamly_rtc_lock(&lock);
     int count = streams(a);
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return count;
 }
 
@@ -743,14 +743,14 @@ static int reset_event(Association *a, uint8_t *out, size_t n, size_t cap) {
 
 // Validate the borrowed record before routing any chunks. Only usrsctp can
 // move us into ESTABLISHED, including when DATA follows a bundled COOKIE.
-void brtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
+void streamly_rtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
     uint8_t control[16384];
     if (n > sizeof control || !framed(data, n, a->port)) return;
     memcpy(control, data, n);
     checksum(control, n);
     if (memcmp(control + 8, data + 8, 4)) return;
 
-    brtc_lock(&lock);
+    streamly_rtc_lock(&lock);
     advance_timers();
     if (data[12] == SCTP_INITIATION || data[12] == SCTP_INITIATION_ACK) {
         int ack = data[12] == SCTP_INITIATION_ACK;
@@ -797,13 +797,13 @@ void brtc_sctp_input(Association *a, const uint8_t *data, size_t n) {
         }
     }
 done:
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
 }
 
 // Even when the send window is full, sleep only until the next ACK or
 // retransmission. A peer response will wake the ordinary socket poll.
-uint32_t brtc_sctp_wait(Association *a, uint64_t now, uint32_t limit) {
-    brtc_lock(&lock);
+uint32_t streamly_rtc_sctp_wait(Association *a, uint64_t now, uint32_t limit) {
+    streamly_rtc_lock(&lock);
     uint64_t due = a->sack_due;
     if (!due || (a->t3 && a->t3 < due)) due = a->t3;
     if (a->head || a->ready) limit = 0;
@@ -811,12 +811,12 @@ uint32_t brtc_sctp_wait(Association *a, uint64_t now, uint32_t limit) {
         if (due <= now) limit = 0;
         else if (due - now < limit) limit = (uint32_t)(due - now);
     }
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return limit;
 }
 
-int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
-    brtc_lock(&lock);
+int32_t streamly_rtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
+    streamly_rtc_lock(&lock);
     advance_timers();
     if (a->established) {
         if (a->sack_due && last_ms >= a->sack_due) send_sack(a);
@@ -828,17 +828,17 @@ int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
     // Timers advanced on another session may append control before DTLS
     // accepts this DATA. Commit exactly the kind of record we prepared.
     a->prepared_data = !p && n > 0;
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return n;
 }
 
 // The session owner calls this before its next input or timer turn.
-void brtc_sctp_accepted(Association *a) {
-    brtc_lock(&lock);
+void streamly_rtc_sctp_accepted(Association *a) {
+    streamly_rtc_lock(&lock);
     Packet *p = a->head;
     if (a->prepared_data) {
         a->prepared_data = 0;
-        if (!a->flight_bytes) a->t3 = brtc_now() + a->rto_ms;
+        if (!a->flight_bytes) a->t3 = streamly_rtc_now() + a->rto_ms;
         a->flight_bytes += a->tx[a->sent % DATA_SLOTS].size;
         a->sent++;
     } else if (p) {
@@ -847,19 +847,19 @@ void brtc_sctp_accepted(Association *a) {
         a->queued -= p->len;
         free(p);
     }
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
 }
 
 // A pull consumer which accepts each record synchronously.
-int32_t brtc_sctp_packet(Association *a, uint8_t *out, size_t cap) {
-    int n = brtc_sctp_prepare(a, out, cap);
-    if (n > 0) brtc_sctp_accepted(a);
+int32_t streamly_rtc_sctp_packet(Association *a, uint8_t *out, size_t cap) {
+    int n = streamly_rtc_sctp_prepare(a, out, cap);
+    if (n > 0) streamly_rtc_sctp_accepted(a);
     return n;
 }
 
-int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap,
+int32_t streamly_rtc_sctp_read(Association *a, uint8_t *out, size_t cap,
                        uint16_t *sid, uint32_t *ppid, int32_t *eor) {
-    brtc_lock(&lock);
+    streamly_rtc_lock(&lock);
     int n = 0;
     if (a->listener && (n = streams(a)) <= 0) goto done;
     Message *m = a->ready;
@@ -890,24 +890,24 @@ int32_t brtc_sctp_read(Association *a, uint8_t *out, size_t cap,
         else n = -1;
     }
 done:
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return n;
 }
 
 // A record received before the local OPEN can still be waiting for an
 // earlier TSN. Do not mistake a buffered confirmation for a fresh one.
-int32_t brtc_sctp_buffered(Association *a) {
-    brtc_lock(&lock);
+int32_t streamly_rtc_sctp_buffered(Association *a) {
+    streamly_rtc_lock(&lock);
     int pending = a->rx_bytes || a->ready || a->assembly;
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return pending;
 }
 
-int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
+int32_t streamly_rtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
                        const uint8_t *data, size_t n) {
     if (!n || n > DATA_SLOTS * DATA_BYTES || sid >= 64) return 0;
     unsigned slots = (unsigned)((n + DATA_BYTES - 1) / DATA_BYTES);
-    brtc_lock(&lock);
+    streamly_rtc_lock(&lock);
     int accepted = a->established && sid < a->stream_count &&
         !(a->resetting & (UINT64_C(1) << sid)) && a->next_tsn - a->base + slots <= DATA_SLOTS;
     if (accepted) {
@@ -928,15 +928,15 @@ int32_t brtc_sctp_send(Association *a, uint16_t sid, uint32_t ppid,
             n -= bytes;
         }
     }
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return accepted;
 }
 
 // Keep the original size on every fragment, even after a cumulative ACK
 // retires the start of a record. Gap ACKs can still be revoked.
-int32_t brtc_sctp_exceeds(Association *a, uint32_t limit) {
+int32_t streamly_rtc_sctp_exceeds(Association *a, uint32_t limit) {
     int exceeds = 0;
-    brtc_lock(&lock);
+    streamly_rtc_lock(&lock);
     for (uint32_t tsn = a->base; tsn != a->next_tsn; ++tsn) {
         const Fragment *f = &a->tx[tsn % DATA_SLOTS];
         if ((f->ppid == 51 || f->ppid == 53) && f->record_size > limit) {
@@ -944,6 +944,6 @@ int32_t brtc_sctp_exceeds(Association *a, uint32_t limit) {
             break;
         }
     }
-    brtc_unlock(&lock);
+    streamly_rtc_unlock(&lock);
     return exceeds;
 }

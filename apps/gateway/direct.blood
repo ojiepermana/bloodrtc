@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 priv fn tail_address(value: str) -> bool {
     let .Ok(ip) = try std.sys.Ipv4Addr.parse(value) else { return false }

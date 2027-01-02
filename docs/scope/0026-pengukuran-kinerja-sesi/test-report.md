@@ -8,7 +8,7 @@ Tester Sol menjalankan [prosedur pengukuran](development-report.md) pada `73c68a
 | `BLOOD_NO_VERDICT_CACHE=1 blood test` | 0 | 139 lulus, tidak ada yang dilewati |
 | `node --test scripts/*.test.mjs` | 0 | 18 lulus termasuk 11 tes pengukuran |
 | `node scripts/measure.mjs 65f09ab 2548fd9` | 0 | 18 sesi lengkap, 9 pasangan dan 3 ringkasan |
-| `RTC_MEASURE_ABORT=1 node scripts/measure.mjs 65f09ab 2548fd9` | 1 sesuai harapan | `disturbance/interrupted`, 16 sampel pengirim dan 4 sampel proses tanpa hasil pengganti |
+| `STREAMLY_MEASURE_ABORT=1 node scripts/measure.mjs 65f09ab 2548fd9` | 1 sesuai harapan | `disturbance/interrupted`, 16 sampel pengirim dan 4 sampel proses tanpa hasil pengganti |
 
 ## Bukti penerimaan
 

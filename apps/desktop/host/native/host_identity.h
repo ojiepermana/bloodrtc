@@ -8,7 +8,7 @@ static void loadHostIdentity(void) {
     if (hostKey) return;
     NSFileManager *fm = NSFileManager.defaultManager;
     NSURL *base = [fm URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
-    NSURL *folder = [base URLByAppendingPathComponent:@"BloodRTC Host" isDirectory:YES];
+    NSURL *folder = [base URLByAppendingPathComponent:@"Streamly Host" isDirectory:YES];
     if (!folder || ![fm createDirectoryAtURL:folder withIntermediateDirectories:YES
         attributes:@{NSFilePosixPermissions:@0700} error:nil]) return;
     NSURL *file = [folder URLByAppendingPathComponent:@"identity.p256"];
@@ -43,7 +43,7 @@ static void advertiseHost(BOOL enabled, int port) {
     } else if (!announcement) {
         loadHostIdentity();
         if (!hostKey) return;
-        announcement = [[NSNetService alloc] initWithDomain:@"local." type:@"_bloodrtc._tcp."
+        announcement = [[NSNetService alloc] initWithDomain:@"local." type:@"_streamly._tcp."
             name:fingerprint(hostPublic) port:port];
         [announcement publish];
     }
@@ -51,7 +51,7 @@ static void advertiseHost(BOOL enabled, int port) {
 
 static NSString *hostProof(NSString *origin, NSString *nonce, NSData *body) {
     if (!hostKey || !nonce || !body) return @"";
-    NSString *prefix = [NSString stringWithFormat:@"BloodRTC host v1\n%@\n%@\n",origin,nonce];
+    NSString *prefix = [NSString stringWithFormat:@"Streamly host v1\n%@\n%@\n",origin,nonce];
     NSMutableData *message = [[prefix dataUsingEncoding:NSUTF8StringEncoding] mutableCopy];
     [message appendData:body];
     NSData *sig = CFBridgingRelease(SecKeyCreateSignature(hostKey,

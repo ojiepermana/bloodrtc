@@ -13,7 +13,7 @@ private final class DesktopAdapter: NSObject {
     private var serial = 0
     private var wakeID: Int?
     private var fullScreenPoints = NSSize.zero
-    private var matchScreen = UserDefaults.standard.object(forKey: "BloodRTCMatchScreen") as? Bool ?? true
+    private var matchScreen = UserDefaults.standard.object(forKey: "StreamlyMatchScreen") as? Bool ?? true
     private var sessions: [Session] = []
     private var selected: Session?
     private var dirty = true
@@ -394,7 +394,7 @@ private final class DesktopAdapter: NSObject {
                     break
                 }
                 matchScreen.toggle()
-                UserDefaults.standard.set(matchScreen, forKey: "BloodRTCMatchScreen")
+                UserDefaults.standard.set(matchScreen, forKey: "StreamlyMatchScreen")
             case "fullscreen": root.window?.toggleFullScreen(nil)
             default: break
             }

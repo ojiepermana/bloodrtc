@@ -27,7 +27,7 @@ final class ViewerSettings: NSWindowController {
         input.font = heading.font
         modes.addItems(withTitles: ["Nonaktif", "Keyboard", "Mouse", "Keyboard dan Mouse"])
         modes.setAccessibilityLabel("Immersive Mode")
-        let saved = defaults.integer(forKey: "BloodRTCImmersiveMode")
+        let saved = defaults.integer(forKey: "StreamlyImmersiveMode")
         modes.selectItem(at: (0...3).contains(saved) ? saved : 0)
         modes.target = self
         modes.action = #selector(updateOptions)
@@ -63,7 +63,7 @@ final class ViewerSettings: NSWindowController {
     required init?(coder: NSCoder) { nil }
 
     @objc private func updateOptions() {
-        defaults.set(immersive, forKey: "BloodRTCImmersiveMode")
+        defaults.set(immersive, forKey: "StreamlyImmersiveMode")
         motion.isEnabled = !hideGrid
         changed?()
     }

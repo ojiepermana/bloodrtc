@@ -6,7 +6,7 @@ Pengirim dan penerima berjalan di Mac yang sama dengan macOS 27.3.1 arm64, Blood
 
 ## Pelaksanaan
 
-Perintah berjalan satu per satu dari akar paket dengan prasyarat [laporan pengembangan](development-report.md). Firefox menggunakan `FIREFOX_APP` dan `RTC_FIREFOX_PROFILE` untuk aplikasi dan profil sementara khusus uji. Playwright menekan **Start RTC test** di Chrome. Tester menekan tombol yang sama melalui antarmuka Firefox dan Safari.
+Perintah berjalan satu per satu dari akar paket dengan prasyarat [laporan pengembangan](development-report.md). Firefox menggunakan `FIREFOX_APP` dan `STREAMLY_FIREFOX_PROFILE` untuk aplikasi dan profil sementara khusus uji. Playwright menekan **Start RTC test** di Chrome. Tester menekan tombol yang sama melalui antarmuka Firefox dan Safari.
 
 | Perintah | Target | Hasil | Kode keluar |
 | --- | --- | --- | --- |

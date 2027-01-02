@@ -10,18 +10,18 @@
 #include <ws2tcpip.h>
 #include <windows.h>
 
-typedef SRWLOCK BrtcMutex;
-#define BRTC_MUTEX_INIT SRWLOCK_INIT
-static inline void brtc_lock(BrtcMutex *m) { AcquireSRWLockExclusive(m); }
-static inline void brtc_unlock(BrtcMutex *m) { ReleaseSRWLockExclusive(m); }
+typedef SRWLOCK StreamlyRtcMutex;
+#define STREAMLY_RTC_MUTEX_INIT SRWLOCK_INIT
+static inline void streamly_rtc_lock(StreamlyRtcMutex *m) { AcquireSRWLockExclusive(m); }
+static inline void streamly_rtc_unlock(StreamlyRtcMutex *m) { ReleaseSRWLockExclusive(m); }
 #else
 #include <arpa/inet.h>
 #include <pthread.h>
 
-typedef pthread_mutex_t BrtcMutex;
-#define BRTC_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
-static inline void brtc_lock(BrtcMutex *m) { pthread_mutex_lock(m); }
-static inline void brtc_unlock(BrtcMutex *m) { pthread_mutex_unlock(m); }
+typedef pthread_mutex_t StreamlyRtcMutex;
+#define STREAMLY_RTC_MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
+static inline void streamly_rtc_lock(StreamlyRtcMutex *m) { pthread_mutex_lock(m); }
+static inline void streamly_rtc_unlock(StreamlyRtcMutex *m) { pthread_mutex_unlock(m); }
 #endif
 
 #endif

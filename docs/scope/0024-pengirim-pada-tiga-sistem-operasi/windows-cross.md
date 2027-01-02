@@ -13,7 +13,7 @@ Penanganan reset UDP mengacu pada [TailRTC karya Lewis Orton](../../../tailrtc/s
 Gunakan Blood 0.0.23, Perl, Make, CMake 4.5.1 dan [LLVM-MinGW UCRT](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) dengan Clang 23.1.8. SHA-256 arsip `llvm-mingw-20261215-ucrt-macos-universal.tar.xz` yang digunakan adalah `b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c`. Ekstrak ke direktori sementara. Kumpulkan arsip OpenSSL 3.5.10, libSRTP 2.8.3 dan usrsctp 0.9.5.0 dari `.rtc-deps/src` serta [zlib-1.4.tar.gz](https://github.com/madler/zlib/releases/tag/v1.4) dalam satu direktori. [Skrip lokal](../../../scripts/windows-cross.sh) memeriksa empat hash, membangun pustaka statis dan menyalin paket ke direktori kerja baru di TMPDIR.
 
 ```sh
-LLVM_MINGW="$work/llvm" RTC_ARCHIVES="$work" TMPDIR="$work" JOBS=8 \
+LLVM_MINGW="$work/llvm" STREAMLY_ARCHIVES="$work" TMPDIR="$work" JOBS=8 \
   PATH="$PWD/.rtc-deps/tools/venv/bin:$PATH" sh scripts/windows-cross.sh
 ```
 
@@ -34,7 +34,7 @@ Untuk memeriksa build native, ikuti [persiapan Windows](development-report.md#AC
 
 ## Regresi sesudah port
 
-macOS dengan Chromium 161.0.8219.4 dan Linux Kiri dengan Chromium 156.0.8078.159 lulus `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (139), `sh scripts/session-test.sh` (15), `RTC_REAL_SUSPEND=1 sh scripts/video-test.sh --main10` (26, Y=513), lima kasus transport C dan satu uji validator bukti. Kedua platform mengamati puncak 1007,8125 Hz untuk nada 1 kHz pada empat sesi. Perintah browser memakai `node scripts/browser-ipv4.mjs --release` dengan opsi pada tabel.
+macOS dengan Chromium 161.0.8219.4 dan Linux Kiri dengan Chromium 156.0.8078.159 lulus `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test` (139), `sh scripts/session-test.sh` (15), `STREAMLY_REAL_SUSPEND=1 sh scripts/video-test.sh --main10` (26, Y=513), lima kasus transport C dan satu uji validator bukti. Kedua platform mengamati puncak 1007,8125 Hz untuk nada 1 kHz pada empat sesi. Perintah browser memakai `node scripts/browser-ipv4.mjs --release` dengan opsi pada tabel.
 
 | Opsi dan hasil | run_id macOS | run_id Linux |
 | --- | --- | --- |

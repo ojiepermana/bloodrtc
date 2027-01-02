@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 priv extern service Player {
     fn open() -> u64 = "viewer_player_open"

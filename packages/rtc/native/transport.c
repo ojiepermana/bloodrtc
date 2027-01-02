@@ -66,7 +66,7 @@ typedef struct Transport {
 // The registry protects token lookup and callback admission, never a callback
 // or a blocking socket operation. Waiters look up the token again on wake, so
 // none can retain an address after the I/O owner frees it.
-static BrtcMutex lifecycle = BRTC_MUTEX_INIT;
+static StreamlyRtcMutex lifecycle = STREAMLY_RTC_MUTEX_INIT;
 #ifdef _WIN32
 static CONDITION_VARIABLE released = CONDITION_VARIABLE_INIT;
 #else
@@ -75,7 +75,7 @@ static pthread_cond_t released = PTHREAD_COND_INITIALIZER;
 static Transport *running;
 static uint64_t next_token;
 
-uint64_t brtc_start(Transport *t) {
+uint64_t streamly_rtc_start(Transport *t) {
 #ifndef _WIN32
     struct pollfd p[] = {{.fd = t->fd, .events = POLLIN},
                          {.fd = t->wake[0], .events = POLLIN}};
@@ -84,18 +84,18 @@ uint64_t brtc_start(Transport *t) {
     if (n < 0 || ((p[0].revents | p[1].revents) & (POLLERR | POLLHUP | POLLNVAL)))
         return 0;
 #endif
-    brtc_lock(&lifecycle);
+    streamly_rtc_lock(&lifecycle);
     uint64_t token = 0;
     if (!t->token && next_token != UINT64_MAX) {
         token = t->token = ++next_token;
         t->next = running;
         running = t;
     }
-    brtc_unlock(&lifecycle);
+    streamly_rtc_unlock(&lifecycle);
     return token;
 }
 
-int32_t brtc_stopping(Transport *t) { return atomic_load(&t->stopping) != STOP_NONE; }
+int32_t streamly_rtc_stopping(Transport *t) { return atomic_load(&t->stopping) != STOP_NONE; }
 
 // Return the previous state. Only the first caller can change it.
 static int claim_stop(Transport *t, int cause) {
@@ -104,7 +104,7 @@ static int claim_stop(Transport *t, int cause) {
     return previous;
 }
 
-int32_t brtc_stop(Transport *t) {
+int32_t streamly_rtc_stop(Transport *t) {
     return claim_stop(t, STOP_REQUESTED);
 }
 
@@ -128,11 +128,11 @@ static int callback_thread(Transport *t) {
 }
 
 // Never allow a synchronous producer to wait for its own callback.
-int32_t brtc_worker(uint64_t token) {
-    brtc_lock(&lifecycle);
+int32_t streamly_rtc_worker(uint64_t token) {
+    streamly_rtc_lock(&lifecycle);
     Transport *t = lookup(token);
-    int status = !t || brtc_stopping(t) ? -1 : !callback_thread(t);
-    brtc_unlock(&lifecycle);
+    int status = !t || streamly_rtc_stopping(t) ? -1 : !callback_thread(t);
+    streamly_rtc_unlock(&lifecycle);
     return status;
 }
 
@@ -145,21 +145,21 @@ static void signal_owner(Transport *t) {
 #endif
 }
 
-void brtc_wake(uint64_t token) {
-    brtc_lock(&lifecycle);
+void streamly_rtc_wake(uint64_t token) {
+    streamly_rtc_lock(&lifecycle);
     Transport *t = lookup(token);
-    if (t && !brtc_stopping(t)) signal_owner(t);
-    brtc_unlock(&lifecycle);
+    if (t && !streamly_rtc_stopping(t)) signal_owner(t);
+    streamly_rtc_unlock(&lifecycle);
 }
 
-int32_t brtc_close_wait(uint64_t token) {
-    brtc_lock(&lifecycle);
+int32_t streamly_rtc_close_wait(uint64_t token) {
+    streamly_rtc_lock(&lifecycle);
     for (;;) {
         Transport *t = lookup(token);
         if (!t) break;
         if (claim_stop(t, STOP_REQUESTED) == STOP_NONE) signal_owner(t);
         if (callback_thread(t)) {
-            brtc_unlock(&lifecycle);
+            streamly_rtc_unlock(&lifecycle);
             return 0;
         }
 #ifdef _WIN32
@@ -168,13 +168,13 @@ int32_t brtc_close_wait(uint64_t token) {
         pthread_cond_wait(&released, &lifecycle);
 #endif
     }
-    brtc_unlock(&lifecycle);
+    streamly_rtc_unlock(&lifecycle);
     return 1;
 }
 
-int32_t brtc_enter_callback(Transport *t, int32_t terminal) {
-    brtc_lock(&lifecycle);
-    int admitted = terminal || !brtc_stopping(t);
+int32_t streamly_rtc_enter_callback(Transport *t, int32_t terminal) {
+    streamly_rtc_lock(&lifecycle);
+    int admitted = terminal || !streamly_rtc_stopping(t);
     if (admitted) {
 #ifdef _WIN32
         t->callback_thread = GetCurrentThreadId();
@@ -183,19 +183,19 @@ int32_t brtc_enter_callback(Transport *t, int32_t terminal) {
 #endif
         t->in_callback = 1;
     }
-    brtc_unlock(&lifecycle);
+    streamly_rtc_unlock(&lifecycle);
     return admitted;
 }
 
-void brtc_leave_callback(Transport *t) {
-    brtc_lock(&lifecycle);
+void streamly_rtc_leave_callback(Transport *t) {
+    streamly_rtc_lock(&lifecycle);
     t->in_callback = 0;
-    brtc_unlock(&lifecycle);
+    streamly_rtc_unlock(&lifecycle);
 }
 
 // Consent age includes suspend. Keep the capture clock and public deadlines
 // in their original domain. Zero means the age cannot be established.
-uint64_t brtc_elapsed_ms(void) {
+uint64_t streamly_rtc_elapsed_ms(void) {
 #ifdef _WIN32
     ULONGLONG ticks;
     QueryInterruptTime(&ticks);
@@ -213,7 +213,7 @@ uint64_t brtc_elapsed_ms(void) {
 #endif
 }
 
-uint64_t brtc_media_now_ns(void) {
+uint64_t streamly_rtc_media_now_ns(void) {
 #ifdef _WIN32
     LARGE_INTEGER ticks, frequency;
     if (!QueryPerformanceFrequency(&frequency) || !QueryPerformanceCounter(&ticks)) return 0;
@@ -226,10 +226,10 @@ uint64_t brtc_media_now_ns(void) {
 #endif
 }
 
-uint64_t brtc_now_us(void) { return brtc_media_now_ns() / 1000; }
-uint64_t brtc_now(void) { return brtc_now_us() / 1000; }
+uint64_t streamly_rtc_now_us(void) { return streamly_rtc_media_now_ns() / 1000; }
+uint64_t streamly_rtc_now(void) { return streamly_rtc_now_us() / 1000; }
 
-uint64_t brtc_ntp(void) {
+uint64_t streamly_rtc_ntp(void) {
 #ifdef _WIN32
     FILETIME stamp;
     GetSystemTimePreciseAsFileTime(&stamp);
@@ -247,7 +247,7 @@ uint64_t brtc_ntp(void) {
            ((micros << 32) / 1000000);
 }
 
-void brtc_free(Transport *t) {
+void streamly_rtc_free(Transport *t) {
     if (!t) return;
     if (t->tx) srtp_dealloc(t->tx);
     if (t->rx) srtp_dealloc(t->rx);
@@ -257,11 +257,11 @@ void brtc_free(Transport *t) {
     if (t->fd != INVALID_SOCKET) closesocket(t->fd);
     if (t->network) WSACloseEvent(t->network);
     WSACleanup();
-    brtc_lock(&lifecycle);
+    streamly_rtc_lock(&lifecycle);
     if (t->wake) CloseHandle(t->wake);
 #else
     if (t->fd >= 0) close(t->fd);
-    brtc_lock(&lifecycle);
+    streamly_rtc_lock(&lifecycle);
     if (t->wake[0] >= 0) close(t->wake[0]);
     if (t->wake[1] >= 0) close(t->wake[1]);
 #endif
@@ -277,7 +277,7 @@ void brtc_free(Transport *t) {
 #else
     if (started) pthread_cond_broadcast(&released);
 #endif
-    brtc_unlock(&lifecycle);
+    streamly_rtc_unlock(&lifecycle);
 }
 
 #ifdef _WIN32
@@ -320,7 +320,7 @@ static struct in6_addr as_ipv6(IpAddress ip) {
     return result;
 }
 
-int32_t brtc_parse6(const uint8_t *text, size_t n, IpAddress *ip) {
+int32_t streamly_rtc_parse6(const uint8_t *text, size_t n, IpAddress *ip) {
     char buf[INET6_ADDRSTRLEN];
     struct in6_addr addr;
     // Darwin also accepts a zone suffix. SDP carries no interface index.
@@ -332,7 +332,7 @@ int32_t brtc_parse6(const uint8_t *text, size_t n, IpAddress *ip) {
     return 1;
 }
 
-int32_t brtc_format6(const IpAddress *ip, uint8_t *out, size_t cap) {
+int32_t streamly_rtc_format6(const IpAddress *ip, uint8_t *out, size_t cap) {
     struct in6_addr addr = as_ipv6(*ip);
     if (cap < INET6_ADDRSTRLEN || !inet_ntop(AF_INET6, &addr, (char *)out, INET6_ADDRSTRLEN)) return -1;
     return (int32_t)strlen((char *)out);
@@ -368,7 +368,7 @@ static int bind_family(Transport *t, int family) {
     return 1;
 }
 
-Transport *brtc_bind(void) {
+Transport *streamly_rtc_bind(void) {
     Transport *t = calloc(1, sizeof(*t));
     if (!t) return NULL;
     atomic_init(&t->stopping, STOP_NONE);
@@ -385,24 +385,24 @@ Transport *brtc_bind(void) {
     if ((!bind_family(t, AF_INET6) && !bind_family(t, AF_INET)) ||
         pipe(t->wake) || !nonblocking(t->wake[0]) || !nonblocking(t->wake[1])) {
 #endif
-        brtc_free(t);
+        streamly_rtc_free(t);
         return NULL;
     }
     return t;
 }
 
-uint16_t brtc_port(Transport *t) { return t->port; }
-int32_t brtc_dual(Transport *t) { return t->dual; }
+uint16_t streamly_rtc_port(Transport *t) { return t->port; }
+int32_t streamly_rtc_dual(Transport *t) { return t->dual; }
 
 static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source,
                        uint32_t ms, int32_t *writable) {
 #ifdef _WIN32
     HANDLE events[] = {t->wake, t->network};
     if (writable) *writable = 0;
-    const uint64_t until = brtc_now() + ms;
+    const uint64_t until = streamly_rtc_now() + ms;
     for (;;) {
         DWORD ready = WaitForMultipleObjects(2, events, FALSE, ms);
-        if (ready == WAIT_TIMEOUT || ready == WAIT_OBJECT_0 || brtc_stopping(t)) return 0;
+        if (ready == WAIT_TIMEOUT || ready == WAIT_OBJECT_0 || streamly_rtc_stopping(t)) return 0;
         WSANETWORKEVENTS io;
         if (ready != WAIT_OBJECT_0 + 1 || WSAEnumNetworkEvents(t->fd, t->network, &io))
             return io_failure(t);
@@ -415,7 +415,7 @@ static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source
             break;
         }
         // The initial FD_WRITE can arrive while only a read is requested.
-        uint64_t now = brtc_now();
+        uint64_t now = streamly_rtc_now();
         if ((writable && *writable) || now >= until) return 0;
         ms = (uint32_t)(until - now);
     }
@@ -423,18 +423,18 @@ static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source
     struct pollfd p[] = {{.fd = t->fd, .events = POLLIN | (writable ? POLLOUT : 0)},
                          {.fd = t->wake[0], .events = POLLIN}};
     if (writable) *writable = 0;
-    const uint64_t until = brtc_now() + ms;
+    const uint64_t until = streamly_rtc_now() + ms;
     int ready;
     for (;;) {
         ready = poll(p, 2, ms);
         if (ready >= 0) break;
         if (errno != EINTR) return io_failure(t);
-        uint64_t now = brtc_now();
+        uint64_t now = streamly_rtc_now();
         if (now >= until) return 0;
         ms = (uint32_t)(until - now);
     }
     if (!ready) return 0;
-    if (brtc_stopping(t)) return 0;
+    if (streamly_rtc_stopping(t)) return 0;
     if ((p[0].revents | p[1].revents) & (POLLERR | POLLHUP | POLLNVAL)) return io_failure(t);
     if (p[1].revents & POLLIN) {
         uint8_t signals[64];
@@ -467,11 +467,11 @@ static int32_t receive(Transport *t, uint8_t *data, size_t cap, Endpoint *source
     return (int32_t)n;
 }
 
-int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *source, uint32_t ms) {
+int32_t streamly_rtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *source, uint32_t ms) {
     return receive(t, data, cap, source, ms, NULL);
 }
 
-int32_t brtc_recv_writable(Transport *t, uint8_t *data, size_t cap, Endpoint *source,
+int32_t streamly_rtc_recv_writable(Transport *t, uint8_t *data, size_t cap, Endpoint *source,
                            uint32_t ms, int32_t *writable) {
     return receive(t, data, cap, source, ms, writable);
 }
@@ -486,9 +486,9 @@ static int32_t send_datagram(Transport *t, const Endpoint *dest, const uint8_t *
     else v4.sin_addr.s_addr = htonl(dest->ip.bits);
     const struct sockaddr *addr = t->dual ? (const struct sockaddr *)&v6 : (const struct sockaddr *)&v4;
     socklen_t size = t->dual ? sizeof(v6) : sizeof(v4);
-    brtc_lock(&lifecycle);
-    if (brtc_stopping(t)) {
-        brtc_unlock(&lifecycle);
+    streamly_rtc_lock(&lifecycle);
+    if (streamly_rtc_stopping(t)) {
+        streamly_rtc_unlock(&lifecycle);
         return -1;
     }
 #ifdef _WIN32
@@ -510,17 +510,17 @@ static int32_t send_datagram(Transport *t, const Endpoint *dest, const uint8_t *
     else if (error == EAGAIN || error == EWOULDBLOCK) result = 0;
     else result = (fatal || error == EBADF || error == ENOTSOCK) ? io_failure(t) : -1;
 #endif
-    brtc_unlock(&lifecycle);
+    streamly_rtc_unlock(&lifecycle);
     return result;
 }
 
 // Paced originals and DTLS distinguish writable, buffer and interrupt retries.
 // Other paths keep their previous sent / transient / failed contract.
-int32_t brtc_send_video(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_send_video(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_datagram(t, dest, data, n, 0);
 }
 
-int32_t brtc_send_dtls(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_send_dtls(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_datagram(t, dest, data, n, 1);
 }
 
@@ -529,30 +529,30 @@ static int32_t send_once(Transport *t, const Endpoint *dest, const uint8_t *data
     return result > 1 ? 0 : result;
 }
 
-int32_t brtc_send(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_send(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_once(t, dest, data, n, 1);
 }
 
-int32_t brtc_send_candidate(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_send_candidate(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_once(t, dest, data, n, 0);
 }
 
 // A repair is disposable. A later NACK can request a fresh packet.
-int32_t brtc_send_rtx(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_send_rtx(Transport *t, const Endpoint *dest, const uint8_t *data, size_t n) {
     return send_once(t, dest, data, n, 0);
 }
 
-int32_t brtc_random(uint8_t *out, size_t n) { return RAND_bytes_ex(NULL, out, n, 0); }
-uint32_t brtc_crc32(const uint8_t *data, size_t n) { return crc32_z(0, data, n); }
+int32_t streamly_rtc_random(uint8_t *out, size_t n) { return RAND_bytes_ex(NULL, out, n, 0); }
+uint32_t streamly_rtc_crc32(const uint8_t *data, size_t n) { return crc32_z(0, data, n); }
 
-int32_t brtc_hmac(const uint8_t *key, size_t k, const uint8_t *data, size_t n,
+int32_t streamly_rtc_hmac(const uint8_t *key, size_t k, const uint8_t *data, size_t n,
                   uint8_t *out, size_t cap) {
     size_t len = 0;
     return EVP_Q_mac(NULL, "HMAC", NULL, "SHA1", NULL, key, k, data, n, out, cap, &len)
         && len == 20;
 }
 
-int32_t brtc_equal(const uint8_t *a, size_t n, const uint8_t *b, size_t m) {
+int32_t streamly_rtc_equal(const uint8_t *a, size_t n, const uint8_t *b, size_t m) {
     return n == m && CRYPTO_memcmp(a, b, n) == 0;
 }
 
@@ -591,7 +591,7 @@ static SSL *new_dtls(SSL_CTX *ctx) {
     return ssl;
 }
 
-int32_t brtc_identity(Transport *t, uint8_t *out, size_t cap) {
+int32_t streamly_rtc_identity(Transport *t, uint8_t *out, size_t cap) {
     SSL_CTX *ctx = SSL_CTX_new(DTLS_method());
     EVP_PKEY *key = EVP_PKEY_Q_keygen(NULL, NULL, "EC", "P-256");
     X509 *cert = X509_new();
@@ -633,7 +633,7 @@ static void init_srtp(void) { initialized = srtp_init() == srtp_err_status_ok; }
 static void ensure_srtp(void) { pthread_once(&once, init_srtp); }
 #endif
 
-int32_t brtc_role(Transport *t, int32_t client) {
+int32_t streamly_rtc_role(Transport *t, int32_t client) {
     ensure_srtp();
     if (!initialized || !t->ssl || SSL_check_private_key(t->ssl) != 1) return 0;
     if (client) SSL_set_connect_state(t->ssl);
@@ -641,11 +641,11 @@ int32_t brtc_role(Transport *t, int32_t client) {
     return 1;
 }
 
-int32_t brtc_feed(Transport *t, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_feed(Transport *t, const uint8_t *data, size_t n) {
     return BIO_write(SSL_get_rbio(t->ssl), data, (int)n) == (int)n;
 }
 
-int32_t brtc_drain(Transport *t, uint8_t *out, size_t cap) {
+int32_t streamly_rtc_drain(Transport *t, uint8_t *out, size_t cap) {
     BIO *b = SSL_get_wbio(t->ssl);
     return BIO_ctrl_pending(b) ? BIO_read(b, out, (int)cap) : 0;
 }
@@ -664,7 +664,7 @@ static int outcome(SSL *ssl, int n) {
 // with the same DTLS configuration in isolation before selecting its path.
 // The caller feeds the accepted record (including any following messages)
 // to the live client, which keeps the random and transcript it already sent.
-int32_t brtc_opening(Transport *t, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_opening(Transport *t, const uint8_t *data, size_t n) {
     ERR_clear_error();
     SSL *trial = new_dtls(SSL_get_SSL_CTX(t->ssl));
     if (!trial) return -1;
@@ -703,7 +703,7 @@ done:
     return accepted;
 }
 
-int32_t brtc_handshake(Transport *t) {
+int32_t streamly_rtc_handshake(Transport *t) {
     SSL *ssl = t->ssl;
     ERR_clear_error();
     if (DTLSv1_handle_timeout(ssl) < 0) return -1;
@@ -726,17 +726,17 @@ int32_t brtc_handshake(Transport *t) {
     return -1;
 }
 
-int32_t brtc_peer(Transport *t, uint8_t *out, size_t cap) {
+int32_t streamly_rtc_peer(Transport *t, uint8_t *out, size_t cap) {
     return digest(SSL_get0_peer_certificate(t->ssl), out, cap);
 }
 
-int32_t brtc_read(Transport *t, uint8_t *out, size_t cap) {
+int32_t streamly_rtc_read(Transport *t, uint8_t *out, size_t cap) {
     if (!t->tx || !t->rx) return -1;
     ERR_clear_error();
     return outcome(t->ssl, SSL_read(t->ssl, out, (int)cap));
 }
 
-int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
+int32_t streamly_rtc_write(Transport *t, const uint8_t *data, size_t n) {
     if (!t->tx || !t->rx) return 0;
     ERR_clear_error();
     int written = outcome(t->ssl, SSL_write(t->ssl, data, (int)n));
@@ -766,7 +766,7 @@ static int context(srtp_t *dst, int outbound, uint8_t *key, uint32_t source, uin
 }
 
 // RFC 5764 section 4.2. Never expose exporter bytes across the ABI.
-int32_t brtc_install(Transport *t, uint32_t source, uint32_t repair, uint32_t audio) {
+int32_t streamly_rtc_install(Transport *t, uint32_t source, uint32_t repair, uint32_t audio) {
     if (audio && (!source || source == audio || repair == audio)) return 0;
     if (repair && (!source || source == repair)) return 0;
     if (t->tx || t->rx || !SSL_is_init_finished(t->ssl) ||
@@ -804,7 +804,7 @@ int32_t brtc_install(Transport *t, uint32_t source, uint32_t repair, uint32_t au
     return 1;
 }
 
-int32_t brtc_unprotect(Transport *t, uint8_t *packet, size_t n) {
+int32_t streamly_rtc_unprotect(Transport *t, uint8_t *packet, size_t n) {
     if (!t->video || n <= 22 || n > INT_MAX) return 0;
     int len = (int)n;
     if (srtp_unprotect(t->video, packet, &len) != srtp_err_status_ok) return 0;
@@ -835,11 +835,11 @@ static int32_t protect(Transport *t, uint8_t *packet, size_t cap, int32_t n, int
     return len;
 }
 
-int32_t brtc_protect(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
+int32_t streamly_rtc_protect(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
     return protect(t, packet, cap, n, 0);
 }
 
-int32_t brtc_protect_control(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
+int32_t streamly_rtc_protect_control(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
     return protect(t, packet, cap, n, 1);
 }
 
@@ -937,7 +937,7 @@ static int valid_control(const uint8_t *p, size_t n) {
     return 1;
 }
 
-int32_t brtc_control(Transport *t, uint8_t *packet, size_t n) {
+int32_t streamly_rtc_control(Transport *t, uint8_t *packet, size_t n) {
     if (!t->rx || n < 8 + CONTROL_TRAILER || n > 65535 ||
         (n - CONTROL_TRAILER) % 4) return 0;
     uint32_t sender = word(packet + 4);

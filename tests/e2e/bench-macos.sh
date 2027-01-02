@@ -27,8 +27,8 @@ revision=$(git rev-parse HEAD)
 if [ -n "$(git status --porcelain)" ]; then revision=$revision+dirty; fi
 machine="$(sysctl -n hw.model)-$(uname -m)-$(sw_vers -productVersion)"
 (cd tests/e2e/bench && blood build -o "$tmp/report") >&2
-blood build rtchost.main -o "$tmp/host" >&2
-blood build rtcviewer.main -o "$tmp/viewer" >&2
+blood build streamlyhost.main -o "$tmp/host" >&2
+blood build streamlyviewer.main -o "$tmp/viewer" >&2
 cc -Wall -Werror tests/e2e/rebind.c -o "$tmp/rebind"
 for bin in host viewer report; do
     otool -L "$tmp/$bin" >"$tmp/$bin.libs"
@@ -48,11 +48,11 @@ timing() {
 }
 
 status=0
-for RTC_BENCH_CONTROL in $runs; do
-    RTC_MEASURE_SESSION=$(od -An -tu4 -N4 /dev/urandom | tr -d ' ')
-    test "$RTC_MEASURE_SESSION" -gt 0
-    export RTC_BENCH_CONTROL RTC_MEASURE_SESSION
-    dir="$tmp/sdp-$RTC_MEASURE_SESSION"
+for STREAMLY_BENCH_CONTROL in $runs; do
+    STREAMLY_MEASURE_SESSION=$(od -An -tu4 -N4 /dev/urandom | tr -d ' ')
+    test "$STREAMLY_MEASURE_SESSION" -gt 0
+    export STREAMLY_BENCH_CONTROL STREAMLY_MEASURE_SESSION
+    dir="$tmp/sdp-$STREAMLY_MEASURE_SESSION"
     mkdir "$dir"
     for i in 1 2 3 4 5; do gpu_sample; sleep 0.2; done >"$tmp/before"
     /usr/bin/time -p -o "$tmp/host.time" "$tmp/host" --bench "$dir" >"$tmp/producer" &
@@ -90,15 +90,15 @@ for RTC_BENCH_CONTROL in $runs; do
         printf '"host_exit":%s,"viewer_exit":%s,"baseline":[%s],"active":[%s]}\n' \
             "$hx" "$vx" "$(paste -sd, "$tmp/before")" "$(paste -sd, "$tmp/active")"
     } >"$tmp/cost"
-    if "$tmp/report" "$tmp/producer" "$tmp/consumer" "$tmp/cost" "$RTC_BENCH_CONTROL" \
-        "$revision" "$machine" "$RTC_MEASURE_SESSION" >"$tmp/summary"; then
+    if "$tmp/report" "$tmp/producer" "$tmp/consumer" "$tmp/cost" "$STREAMLY_BENCH_CONTROL" \
+        "$revision" "$machine" "$STREAMLY_MEASURE_SESSION" >"$tmp/summary"; then
         cat "$tmp/summary"
     else
         status=1
         if test -s "$tmp/summary"; then cat "$tmp/summary"
         else
             printf '{"session":%s,"host_exit":%s,"viewer_exit":%s,"failures":["missing or malformed trace"]}\n' \
-                "$RTC_MEASURE_SESSION" "$hx" "$vx"
+                "$STREAMLY_MEASURE_SESSION" "$hx" "$vx"
         fi
     fi
 done

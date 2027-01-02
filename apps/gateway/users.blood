@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 @derive(std.Json)
 priv struct Access {

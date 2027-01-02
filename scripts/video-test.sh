@@ -27,7 +27,7 @@ cat >native/transport.c <<'C'
 #include <time.h>
 static _Thread_local uint64_t suspend_ms;
 static _Thread_local struct timespec frozen;
-void brtc_advance(int32_t ms) {
+void streamly_rtc_advance(int32_t ms) {
     if (ms < 0) { frozen.tv_sec = 0; suspend_ms = 0; return; }
     if (!frozen.tv_sec) clock_gettime(CLOCK_MONOTONIC, &frozen);
     frozen.tv_nsec += ms * 1000000L;
@@ -35,7 +35,7 @@ void brtc_advance(int32_t ms) {
     frozen.tv_nsec %= 1000000000L;
 }
 static _Thread_local int32_t calendar;
-void brtc_calendar(int32_t seconds) { calendar = seconds; }
+void streamly_rtc_calendar(int32_t seconds) { calendar = seconds; }
 static int test_clock(clockid_t clock, struct timespec *ts) {
     if (clock == CLOCK_REALTIME && calendar) {
         *ts = (struct timespec){calendar, 500000000};
@@ -49,19 +49,19 @@ static int test_clock(clockid_t clock, struct timespec *ts) {
 static _Thread_local int fault, attempts, identical;
 static _Thread_local size_t saved_size;
 static _Thread_local uint8_t saved[1500];
-void brtc_stall(int32_t kind) {
+void streamly_rtc_stall(int32_t kind) {
     fault = kind;
     attempts = 0;
     identical = 0;
 }
-int32_t brtc_retry_status(void) { return identical ? attempts : -attempts; }
+int32_t streamly_rtc_retry_status(void) { return identical ? attempts : -attempts; }
 static _Thread_local int busy_fd = -1, audio_drops, video_blocks, held_state;
 static _Thread_local uint8_t held[2048];
 static _Thread_local size_t held_size;
-void brtc_unblock(void) { busy_fd = -1; }
-int32_t brtc_blocked(void) { return held_state; }
-int32_t brtc_blocked_video(void) { return video_blocks; }
-int32_t brtc_dropped_audio(void) { return audio_drops; }
+void streamly_rtc_unblock(void) { busy_fd = -1; }
+int32_t streamly_rtc_blocked(void) { return held_state; }
+int32_t streamly_rtc_blocked_video(void) { return video_blocks; }
+int32_t streamly_rtc_dropped_audio(void) { return audio_drops; }
 static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
                            const struct sockaddr *addr, socklen_t len) {
     const uint8_t *p = data;
@@ -101,31 +101,31 @@ static ssize_t test_sendto(int fd, const void *data, size_t n, int flags,
     return sendto(fd, data, n, flags, addr, len);
 }
 #define sendto test_sendto
-#define brtc_elapsed_ms real_elapsed_ms
-#define brtc_recv real_recv
-#define brtc_write real_write
+#define streamly_rtc_elapsed_ms real_elapsed_ms
+#define streamly_rtc_recv real_recv
+#define streamly_rtc_write real_write
 #include "transport.inc"
-#undef brtc_elapsed_ms
-uint64_t brtc_elapsed_ms(void) { return real_elapsed_ms() + suspend_ms; }
-void brtc_suspend(void) {
-    if (getenv("RTC_REAL_SUSPEND") && *getenv("RTC_REAL_SUSPEND")) {
+#undef streamly_rtc_elapsed_ms
+uint64_t streamly_rtc_elapsed_ms(void) { return real_elapsed_ms() + suspend_ms; }
+void streamly_rtc_suspend(void) {
+    if (getenv("STREAMLY_REAL_SUSPEND") && *getenv("STREAMLY_REAL_SUSPEND")) {
         struct timespec remaining = {31, 0};
         while (nanosleep(&remaining, &remaining) && errno == EINTR) {}
     } else suspend_ms = 31000;
 }
-#undef brtc_write
-#undef brtc_recv
+#undef streamly_rtc_write
+#undef streamly_rtc_recv
 static _Thread_local Transport *observed;
 static _Thread_local int media_count[2], bad_media;
-void brtc_observe_media(Transport *t) {
+void streamly_rtc_observe_media(Transport *t) {
     observed = t;
     media_count[0] = media_count[1] = bad_media = 0;
 }
-int32_t brtc_media_ok(void) {
+int32_t streamly_rtc_media_ok(void) {
     observed = NULL;
     return !bad_media && media_count[0] == 8 && media_count[1] == 8;
 }
-int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *src, uint32_t ms) {
+int32_t streamly_rtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *src, uint32_t ms) {
     int n = real_recv(t, data, cap, src, ms);
     if (t != observed || n < 12 || data[0] != 128) return n;
     int pt = data[1] & 127;
@@ -136,7 +136,7 @@ int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *src, uint32
     ++media_count[audio];
     return 0;
 }
-void brtc_block_lanes(Transport *t) {
+void streamly_rtc_block_lanes(Transport *t) {
     busy_fd = t->fd;
     held_state = video_blocks = audio_drops = 0;
     held_size = 0;
@@ -147,15 +147,15 @@ void brtc_block_lanes(Transport *t) {
 static _Thread_local Transport *sender;
 static _Thread_local uint8_t header[12], ack_tsn[4];
 static _Thread_local int dropped;
-void brtc_track(Transport *peer) {
+void streamly_rtc_track(Transport *peer) {
     sender = peer;
     dropped = 0;
     memset(header, 0, sizeof header);
     memset(ack_tsn, 0, sizeof ack_tsn);
 }
-void brtc_untrack(void) { sender = NULL; }
-int32_t brtc_losses(void) { return dropped; }
-int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
+void streamly_rtc_untrack(void) { sender = NULL; }
+int32_t streamly_rtc_losses(void) { return dropped; }
+int32_t streamly_rtc_write(Transport *t, const uint8_t *data, size_t n) {
     if (n == 1 && data[0] == 0xaa) {
         if (fault == 22) { fault = 0; return 0; }
         return 1;
@@ -181,7 +181,7 @@ int32_t brtc_write(Transport *t, const uint8_t *data, size_t n) {
     }
     return real_write(t, data, n);
 }
-int32_t brtc_end_data(int32_t type, int32_t wrong) {
+int32_t streamly_rtc_end_data(int32_t type, int32_t wrong) {
     uint8_t packet[20] = {0};
     size_t n = type == 7 ? 20 : 16;
     memcpy(packet, header, 8);
@@ -196,7 +196,7 @@ int32_t brtc_end_data(int32_t type, int32_t wrong) {
 C
 cat >> native/transport.c <<'C'
 
-int32_t brtc_open_video(Transport *t, uint8_t *data, size_t cap, int32_t n) {
+int32_t streamly_rtc_open_video(Transport *t, uint8_t *data, size_t cap, int32_t n) {
     if (n < 12 || (size_t)n > cap || !t->rx) return -1;
     int len = n;
     return srtp_unprotect(t->rx, data, &len) == srtp_err_status_ok ? len : -1;
@@ -204,30 +204,30 @@ int32_t brtc_open_video(Transport *t, uint8_t *data, size_t cap, int32_t n) {
 C
 mv native/sctp.c native/sctp.inc
 cat >native/sctp.c <<'C'
-#define brtc_sctp_prepare real_prepare
-#define brtc_sctp_accepted real_accepted
-#define brtc_sctp_send real_enqueue
+#define streamly_rtc_sctp_prepare real_prepare
+#define streamly_rtc_sctp_accepted real_accepted
+#define streamly_rtc_sctp_send real_enqueue
 #include "sctp.inc"
-#undef brtc_sctp_send
-#undef brtc_sctp_prepare
-#undef brtc_sctp_accepted
+#undef streamly_rtc_sctp_send
+#undef streamly_rtc_sctp_prepare
+#undef streamly_rtc_sctp_accepted
 // Keep a synthetic control backlog ready independently of the DATA window.
 // Count commits, including the case where DTLS accepts zero bytes.
 static _Thread_local int remaining;
-void brtc_backlog(int32_t count) { remaining = count; }
-int32_t brtc_remaining(void) { return remaining; }
-int32_t brtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
+void streamly_rtc_backlog(int32_t count) { remaining = count; }
+int32_t streamly_rtc_remaining(void) { return remaining; }
+int32_t streamly_rtc_sctp_prepare(Association *a, uint8_t *out, size_t cap) {
     if (!remaining) return real_prepare(a, out, cap);
     out[0] = 0xaa;
     return 1;
 }
-void brtc_sctp_accepted(Association *a) {
+void streamly_rtc_sctp_accepted(Association *a) {
     if (remaining) --remaining;
     else real_accepted(a);
 }
 static _Thread_local int pressure;
-void brtc_pressure(int32_t enabled) { pressure = enabled; }
-int32_t brtc_sctp_send(Association *a, uint16_t id, uint32_t ppid, const uint8_t *data, size_t n) {
+void streamly_rtc_pressure(int32_t enabled) { pressure = enabled; }
+int32_t streamly_rtc_sctp_send(Association *a, uint16_t id, uint32_t ppid, const uint8_t *data, size_t n) {
     if (pressure == 2 && ppid == 53 && n > 1024) return 0;
     if (pressure == 1 && ppid == 50 && n == 1 && data[0] == 2) return 0;
     return real_enqueue(a, id, ppid, data, n);
@@ -236,26 +236,26 @@ C
 cat >> video_tests.blood <<'BLOOD'
 
 priv extern service VideoTestReceiver {
-    fn observe_media(n: Native) = "brtc_observe_media"
-    fn media_ok() -> i32 = "brtc_media_ok"
-    fn backlog(count: i32) = "brtc_backlog"
-    fn remaining() -> i32 = "brtc_remaining"
-    fn block_lanes(n: Native) = "brtc_block_lanes"
-    fn unblock() = "brtc_unblock"
-    fn blocked() -> i32 = "brtc_blocked"
-    fn blocked_video() -> i32 = "brtc_blocked_video"
-    fn dropped_audio() -> i32 = "brtc_dropped_audio"
-    fn pressure(enabled: i32) = "brtc_pressure"
-    fn track(peer: Native) = "brtc_track"
-    fn untrack() = "brtc_untrack"
-    fn losses() -> i32 = "brtc_losses"
-    fn end_data(kind: i32, wrong: i32) -> i32 = "brtc_end_data"
-    fn suspend() = "brtc_suspend"
-    fn advance(ms: i32) = "brtc_advance"
-    fn calendar(seconds: i32) = "brtc_calendar"
-    fn stall(kind: i32) = "brtc_stall"
-    fn retry_status() -> i32 = "brtc_retry_status"
-    fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "brtc_open_video"
+    fn observe_media(n: Native) = "streamly_rtc_observe_media"
+    fn media_ok() -> i32 = "streamly_rtc_media_ok"
+    fn backlog(count: i32) = "streamly_rtc_backlog"
+    fn remaining() -> i32 = "streamly_rtc_remaining"
+    fn block_lanes(n: Native) = "streamly_rtc_block_lanes"
+    fn unblock() = "streamly_rtc_unblock"
+    fn blocked() -> i32 = "streamly_rtc_blocked"
+    fn blocked_video() -> i32 = "streamly_rtc_blocked_video"
+    fn dropped_audio() -> i32 = "streamly_rtc_dropped_audio"
+    fn pressure(enabled: i32) = "streamly_rtc_pressure"
+    fn track(peer: Native) = "streamly_rtc_track"
+    fn untrack() = "streamly_rtc_untrack"
+    fn losses() -> i32 = "streamly_rtc_losses"
+    fn end_data(kind: i32, wrong: i32) -> i32 = "streamly_rtc_end_data"
+    fn suspend() = "streamly_rtc_suspend"
+    fn advance(ms: i32) = "streamly_rtc_advance"
+    fn calendar(seconds: i32) = "streamly_rtc_calendar"
+    fn stall(kind: i32) = "streamly_rtc_stall"
+    fn retry_status() -> i32 = "streamly_rtc_retry_status"
+    fn open_video(n: Native, mut data: [u8], count: i32) -> i32 = "streamly_rtc_open_video"
 }
 
 test "0017 receiver AC-1 recover lost DATA before the ordered marker" {
@@ -1362,7 +1362,7 @@ test "0008 receiver Main10 AC-1 AC-4 deliver encoder output to decoder" {
 }
 BLOOD
 fi
-if [ -n "${RTC_REAL_SUSPEND:-}" ]; then
+if [ -n "${STREAMLY_REAL_SUSPEND:-}" ]; then
     set -- "$@" --timeout='streamlyrtc.0024 receiver AC-3 suspend with frozen media time expires queued video and input=60'
 fi
 BLOOD_NO_VERDICT_CACHE=1 blood test -k 'receiver' "$@"

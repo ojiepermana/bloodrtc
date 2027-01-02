@@ -20,7 +20,7 @@ export function validateRun(run) {
     'dtls', 'srtp', 'network', 'peer', 'scenario', 'evidence']) {
     if (typeof run[key] !== 'string' || !run[key].trim()) throw new Error('missing ' + key)
   }
-  if (run.cpu === 'unknown') throw new Error('set RTC_CPU when the guest cannot identify the host CPU')
+  if (run.cpu === 'unknown') throw new Error('set STREAMLY_CPU when the guest cannot identify the host CPU')
   if (!/^OpenSSL \d+\.\d+\.\d+/.test(run.dtls) || !/^libSRTP \d+\.\d+\.\d+/.test(run.srtp))
     throw new Error('missing provider version')
   if (run.kind !== 'runtime' || typeof run.ipv6 !== 'boolean' || run.result !== 'pass' ||
@@ -29,11 +29,11 @@ export function validateRun(run) {
 }
 
 export function platformRun(run_id, chromium, optimized, cycles, handles) {
-  const revision = process.env.RTC_REVISION ||
+  const revision = process.env.STREAMLY_REVISION ||
     execFileSync('git', ['rev-parse', 'HEAD'], {encoding: 'utf8'}).trim() +
     (execFileSync('git', ['status', '--porcelain']).length ? '+dirty' : '')
   const run = {
-    run_id, os: platform() + ' ' + version(), kernel: release(), cpu: process.env.RTC_CPU || cpus()[0]?.model,
+    run_id, os: platform() + ' ' + version(), kernel: release(), cpu: process.env.STREAMLY_CPU || cpus()[0]?.model,
     arch: arch(), blood: execFileSync('blood', ['--version'], {encoding: 'utf8'}).trim(),
     revision, build: optimized ? 'release' : 'dev',
     ...transportEnvironment(),

@@ -6,7 +6,7 @@ struct DirectoryStore {
     init() throws {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                                   appropriateFor: nil, create: true)
-        file = support.appendingPathComponent("local.bloodrtc.viewer", isDirectory: true)
+        file = support.appendingPathComponent("local.streamly.viewer", isDirectory: true)
             .appendingPathComponent("directory.json")
     }
 

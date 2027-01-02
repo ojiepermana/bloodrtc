@@ -3,7 +3,7 @@ Package {
     version: "0.1.0"
     entry: "streamlyrtc.main"
     ffi: Ffi {
-        symbols: ["brtc_*"]
+        symbols: ["streamly_rtc_*"]
         common: Link {
             c_sources: ["native/transport.c", "native/sctp.c"]
             include_dirs: [".rtc-deps/include"]

@@ -1,4 +1,4 @@
-namespace gatewayweb
+namespace streamlygateweb
 
 priv enum Action { Name(str), Address(str), Add, Watch(str), Remove(str) }
 

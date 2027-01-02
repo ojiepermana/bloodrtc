@@ -3,9 +3,9 @@ import SystemConfiguration
 
 extension ViewerIdentity {
     static var testIdentity: ViewerIdentity? {
-        let url = URL(fileURLWithPath: ProcessInfo.processInfo.environment["RTC_KEY"]!)
-        if ProcessInfo.processInfo.environment["RTC_MODE"] == "historyDeny" { return nil }
-        if ProcessInfo.processInfo.environment["RTC_MODE"] == "other" { return ViewerIdentity(key: .init()) }
+        let url = URL(fileURLWithPath: ProcessInfo.processInfo.environment["STREAMLY_KEY"]!)
+        if ProcessInfo.processInfo.environment["STREAMLY_MODE"] == "historyDeny" { return nil }
+        if ProcessInfo.processInfo.environment["STREAMLY_MODE"] == "other" { return ViewerIdentity(key: .init()) }
         if let bytes = try? Data(contentsOf: url) {
             return try? ViewerIdentity(key: P256.Signing.PrivateKey(rawRepresentation: bytes))
         }
@@ -50,7 +50,7 @@ extension DesktopAdapter {
     }
 
     func exercise() async {
-        let scenario = ProcessInfo.processInfo.environment["RTC_MODE"]!
+        let scenario = ProcessInfo.processInfo.environment["STREAMLY_MODE"]!
         guard let window = root.window, let address = readLine(), let link = HostLink(address) else { exit(2) }
         let ip = link.ip
         if scenario == "savedIdle" {
@@ -115,7 +115,7 @@ extension DesktopAdapter {
         }
         let mode = ["manual":"silent", "manualAgain":"deny", "mainPair":"silent", "mainResume":"silent", "historyDeny":"deny", "historyApproved":"silent", "pair":"silent", "resume":"silent", "other":"deny", "revoked":"deny"][scenario] ?? scenario
         if scenario == "online" || scenario == "offline" {
-            let suite = ProcessInfo.processInfo.environment["RTC_KEY"]!
+            let suite = ProcessInfo.processInfo.environment["STREAMLY_KEY"]!
             let defaults = UserDefaults(suiteName: suite)!
             let history = ConnectionHistory(defaults: defaults)
             let name = SCDynamicStoreCopyComputerName(nil, nil) as String? ?? "Mac"
@@ -215,7 +215,7 @@ extension DesktopAdapter {
                     mode == "control" ? "1,1,75,30,20,0" :
                     mode.hasSuffix("Control") ? "1,0,75,30,20,0" : "0,0,75,30,20,0"), profile)
                 precondition(rendered)
-                if let dir = ProcessInfo.processInfo.environment["RTC_TEST_RR"] {
+                if let dir = ProcessInfo.processInfo.environment["STREAMLY_TEST_RR"] {
                     for _ in 0..<32 where !FileManager.default.fileExists(atPath:dir+"/rr-rejected") { await pause() }
                     await pause()
                 }
@@ -242,7 +242,7 @@ extension DesktopAdapter {
                 if mode == "control" || mode == "observe" { precondition(audio) }
                 if mode == "control" {
                     // Drag transfers work without enabling clipboard sharing.
-                    let test = URL(fileURLWithPath:ProcessInfo.processInfo.environment["RTC_KEY"]!).deletingLastPathComponent()
+                    let test = URL(fileURLWithPath:ProcessInfo.processInfo.environment["STREAMLY_KEY"]!).deletingLastPathComponent()
                     let project = test.appendingPathComponent("Proyek 日本語")
                     try! FileManager.default.createDirectory(at:project.appendingPathComponent("sub/empty"),withIntermediateDirectories:true)
                     let bytes = Data(repeating:37,count:3*1024*1024+17)
@@ -334,7 +334,7 @@ extension DesktopAdapter {
                     toolbarButton = "settings"
                     await pause()
                     // Clipboards are private to this test. Copy a multi-packet UTF-8 message.
-                    let board = NSPasteboard(name: .init(ProcessInfo.processInfo.environment["RTC_BOARD"]!))
+                    let board = NSPasteboard(name: .init(ProcessInfo.processInfo.environment["STREAMLY_BOARD"]!))
                     defer { board.releaseGlobally() }
                     func copy(_ value: String) {
                         board.clearContents()

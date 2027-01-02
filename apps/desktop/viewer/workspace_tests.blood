@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 priv fn workspace_click(mut scene: ui.Scene<DesktopAction>, mut app: Workspace, id: ui.Id) {
     let .Some(rect) = scene.rect_of(id) else { assert false; return }

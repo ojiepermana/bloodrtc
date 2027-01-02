@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 priv extern service Desktop {
     fn drop(action: u8, input: [u8], mut output: [u8]) -> u64 = "desktop_drop"
@@ -60,7 +60,7 @@ priv fn stream_window(mut session: streamlyrtc.Session, until: u64, fault: str)
         fault != "wrong-picture" && fault != "wrong-ack" && fault != "stop-error" && fault != "disconnect" {
         fail .WrongState
     }
-    let id = std.sys.Env.var("RTC_MEASURE_SESSION") ?? "0"
+    let id = std.sys.Env.var("STREAMLY_MEASURE_SESSION") ?? "0"
     let parsed: Option<u64> = try std.num.parse_u64(id)
     let .Some(serial) = parsed else { fail .WrongState }
     let trace = HostTrace { session: serial }

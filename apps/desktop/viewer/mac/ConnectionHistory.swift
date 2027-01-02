@@ -26,8 +26,8 @@ enum HostStatus: String {
 
 @MainActor
 final class ConnectionHistory: ObservableObject {
-    private static let key = "BloodRTCRecentHosts"
-    private static let namesKey = "BloodRTCHostNames"
+    private static let key = "StreamlyRecentHosts"
+    private static let namesKey = "StreamlyHostNames"
     private static let limit = 20
     private let defaults: UserDefaults
     @Published private(set) var entries: [HostLink] = []
@@ -68,7 +68,7 @@ final class ConnectionHistory: ObservableObject {
         var request = URLRequest(url: URL(string: "http://\(host.ip):7445/")!, timeoutInterval: 3)
         let nonce = UUID().uuidString
         if expectedKey != nil { request.setValue(nonce, forHTTPHeaderField: "X-Host-Nonce") }
-        request.setValue("1", forHTTPHeaderField: "X-BloodRTC-Status")
+        request.setValue("1", forHTTPHeaderField: "X-Streamly-Status")
         let (bytes, response) = try await StatusClient.session.bytes(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         var data = Data()
@@ -82,14 +82,12 @@ final class ConnectionHistory: ObservableObject {
             else { throw URLError(.badServerResponse) }
         }
         if response.mimeType == "text/html",
-           ["Streamly", "BloodRTC · Remote Desktop"].contains(where: { title in
-               data.prefix(512).range(of: Data("<title>\(title)</title>".utf8)) != nil
-           }) {
+           data.prefix(512).range(of: Data("<title>Streamly</title>".utf8)) != nil {
             return (.online, "")
         }
         struct StatusReply: Decodable { let service: String; let name: String; let state: String? }
         let reply = try JSONDecoder().decode(StatusReply.self, from: data)
-        guard reply.service == "BloodRTC" else { throw URLError(.badServerResponse) }
+        guard reply.service == "Streamly" else { throw URLError(.badServerResponse) }
         if reply.state == "loggedOut" { return (.loggedOut, "") }
         let clean = reply.name.components(separatedBy: .controlCharacters.union(.newlines))
             .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)

@@ -17,8 +17,8 @@ const { chromium } = createRequire(import.meta.url)(resolve(tools, 'node_modules
 const release = process.argv.includes('--release')
 const suffix = process.platform === 'win32' ? '.exe' : ''
 const host = process.argv.includes('--host')
-const exe = resolve('.blood/' + (host ? 'rtchost' : 'probe') + (release ? '-release' : '') + suffix)
-execFileSync('blood', ['build', ...(release ? ['--release'] : []), host ? 'rtchost.main' : 'streamlyrtc.probe.main', '-o', exe], { stdio: 'pipe' })
+const exe = resolve('.blood/' + (host ? 'streamlyhost' : 'probe') + (release ? '-release' : '') + suffix)
+execFileSync('blood', ['build', ...(release ? ['--release'] : []), host ? 'streamlyhost.main' : 'streamlyrtc.probe.main', '-o', exe], { stdio: 'pipe' })
 
 function frame(color) {
   return execFileSync(resolve(tools, 'ffmpeg' + suffix), [

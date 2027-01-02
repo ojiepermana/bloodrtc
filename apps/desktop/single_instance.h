@@ -10,7 +10,7 @@
 #include <unistd.h>
 
 static NSString *desktopLockPath(const char *role) {
-    return [NSString stringWithFormat:@"/Users/Shared/.local.bloodrtc.%s.lock", role];
+    return [NSString stringWithFormat:@"/Users/Shared/.local.streamly.%s.lock", role];
 }
 
 static NSString *desktopSocketPath(const char *role) {
@@ -20,7 +20,7 @@ static NSString *desktopSocketPath(const char *role) {
     if (!size || size > sizeof directory || stat(directory, &st) ||
         st.st_uid != geteuid() || (st.st_mode & 0077)) return nil;
     return [[NSString stringWithUTF8String:directory]
-        stringByAppendingPathComponent:[NSString stringWithFormat:@"local.bloodrtc.%s.sock", role]];
+        stringByAppendingPathComponent:[NSString stringWithFormat:@"local.streamly.%s.sock", role]];
 }
 
 // The shared inode contains no data and is never removed or replaced. Reusing

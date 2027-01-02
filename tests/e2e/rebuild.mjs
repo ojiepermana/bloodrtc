@@ -32,7 +32,7 @@ export async function rebuild(dir, board, recovery = false, wake = false) {
     }
   }
   async function quitForBuild(app) {
-    const marker = tmp.replace(/\/$/,'')+'/local.bloodrtc.rebuild.'+app.pid
+    const marker = tmp.replace(/\/$/,'')+'/local.streamly.rebuild.'+app.pid
     mkdirSync(marker,{mode:0o700})
     markers.push(marker)
     execFileSync('swift',['-e',`
@@ -50,9 +50,9 @@ export async function rebuild(dir, board, recovery = false, wake = false) {
   function host(mode) { return launch('fixture',['lan', mode, 'direct','main']) }
   function viewer(ip, previous, idle = false, port = 0) {
     const app = launch('.blood/Streamly.app/Contents/MacOS/Streamly', [], {
-      RTC_UDP_PORT:String(port), RTC_MODE:port ? 'wake' : idle ? 'savedIdle' : recovery ? 'recovery' : previous ? 'rebuildResume' : 'rebuildPair',
-      RTC_KEY:dir+'/test-key', RTC_BOARD:board,
-      BLOODRTC_REBUILD_FROM:previous ? String(previous.pid) : ''
+      STREAMLY_UDP_PORT:String(port), STREAMLY_MODE:port ? 'wake' : idle ? 'savedIdle' : recovery ? 'recovery' : previous ? 'rebuildResume' : 'rebuildPair',
+      STREAMLY_KEY:dir+'/test-key', STREAMLY_BOARD:board,
+      STREAMLY_REBUILD_FROM:previous ? String(previous.pid) : ''
     })
     app.input.end(ip+'\n')
     return app
@@ -96,7 +96,7 @@ export async function rebuild(dir, board, recovery = false, wake = false) {
     assert.equal(state.targets.length,1)
     assert.deepEqual(Object.keys(state.targets[0]).sort(),['hostKey','ip','publicKey'])
     assert.equal(Buffer.from(state.targets[0].hostKey,'base64').length,65)
-    const path = dir+'/local.bloodrtc.viewer/directory.json'
+    const path = dir+'/local.streamly.viewer/directory.json'
     const saved = JSON.parse(readFileSync(path,'utf8'))
     assert.equal(saved.devices.length,1)
     assert.equal(saved.devices[0].host_key,state.targets[0].hostKey)

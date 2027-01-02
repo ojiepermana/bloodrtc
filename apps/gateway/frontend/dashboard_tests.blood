@@ -1,4 +1,4 @@
-namespace gatewayweb
+namespace streamlygateweb
 
 test "gateway dashboard validates form data and sends typed actions" {
     let app = Dashboard { hosts: Map.new<str, str>() }

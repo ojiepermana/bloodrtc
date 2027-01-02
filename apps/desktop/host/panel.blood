@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 priv extern service PanelHost {
     fn instance_start() -> i32 = "desktop_instance_start"

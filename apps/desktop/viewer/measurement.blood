@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 @derive(std.Json)
 priv struct Presentation {

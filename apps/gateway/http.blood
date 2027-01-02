@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 priv extern service Tls {
     fn create_admin() -> i32 = "gateway_create_admin"
@@ -103,7 +103,7 @@ priv fn ask_host(item: Offer) -> std.os.Fd
     let fd = std.sys.Net.connect(.V4 { ip, port: 7445 }, .Some(std.os.Timespec { sec: 4, nsec: 0 }))?
     errdefer std.sys.Net.close_quiet(move fd)
     let host = "${ip.text()}:7445"
-    let request = "POST $path HTTP/1.1\r\nHost: $host\r\nOrigin: http://$host\r\nX-BloodRTC-Viewer: 1\r\nX-Host-Nonce: ${item.token}\r\n${item.proof}Content-Type: application/sdp\r\nContent-Length: ${offer.len()}\r\nConnection: close\r\n\r\n$offer"
+    let request = "POST $path HTTP/1.1\r\nHost: $host\r\nOrigin: http://$host\r\nX-Streamly-Viewer: 1\r\nX-Host-Nonce: ${item.token}\r\n${item.proof}Content-Type: application/sdp\r\nContent-Length: ${offer.len()}\r\nConnection: close\r\n\r\n$offer"
     std.sys.Net.send(fd, request)?
     move fd
 }

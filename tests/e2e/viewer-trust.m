@@ -32,7 +32,7 @@ static NSData *newViewer(NSDictionary **signedHeaders) {
     CFRelease(public);
     NSString *origin = testOrigin, *challenge = NSUUID.UUID.UUIDString;
     NSData *offer = [testOffer dataUsingEncoding:NSUTF8StringEncoding];
-    NSString *message = [NSString stringWithFormat:@"BloodRTC viewer v1\n%@\n%@\n%@", origin, challenge, testOffer];
+    NSString *message = [NSString stringWithFormat:@"Streamly viewer v1\n%@\n%@\n%@", origin, challenge, testOffer];
     NSData *proof = CFBridgingRelease(SecKeyCreateSignature(secret, kSecKeyAlgorithmECDSASignatureMessageX962SHA256,
         (__bridge CFDataRef)[message dataUsingEncoding:NSUTF8StringEncoding], NULL));
     CFRelease(secret);
@@ -153,7 +153,7 @@ static TailRequest *request(ShareRoute *route, NSString *verb, NSDictionary *pro
     c.route = route;
     c.peer = @"192.168.1.9";
     NSMutableString *wire = [NSMutableString stringWithFormat:
-        @"%@ HTTP/1.1\r\nHost: 192.168.1.5:7445\r\nX-BloodRTC-Viewer: 1\r\n", verb];
+        @"%@ HTTP/1.1\r\nHost: 192.168.1.5:7445\r\nX-Streamly-Viewer: 1\r\n", verb];
     for (NSString *name in proof) [wire appendFormat:@"%@: %@\r\n", name, proof[name]];
     if ([verb hasPrefix:@"POST"]) {
         [wire appendFormat:@"Origin: %@\r\nContent-Type: application/sdp\r\nContent-Length: %lu\r\n\r\n%@",
@@ -193,13 +193,13 @@ static void resumeRequests(NSData *viewer, NSDictionary *proof) {
     assert(!selected && !verifiedViewer && !requester && ![NSData dataWithContentsOfURL:offer]);
     route.challengeExpiry = now() + 60;
     consoleReady = NO;
-    request(route, @"GET /viewer/challenge", @{@"X-BloodRTC-Resume":@"1"}, 409);
+    request(route, @"GET /viewer/challenge", @{@"X-Streamly-Resume":@"1"}, 409);
     request(route, @"GET /viewer/challenge", nil, 200);
     request(route, resume, proof, 409);
     request(route, resume, nil, 403);
     assert(!selected && !verifiedViewer && !requester && ![NSData dataWithContentsOfURL:offer]);
     consoleReady = YES;
-    request(route, @"GET /viewer/challenge", @{@"X-BloodRTC-Resume":@"1"}, 200);
+    request(route, @"GET /viewer/challenge", @{@"X-Streamly-Resume":@"1"}, 200);
     request(route, resume, proof, 0);
     assert([verifiedViewer isEqual:viewer] && desktop_trust_grant() == 1);
     request(route, @"GET /viewer/challenge", nil, 409);
@@ -227,7 +227,7 @@ static void resumeRequests(NSData *viewer, NSDictionary *proof) {
 
 int main(void) {
     @autoreleasepool {
-        NSString *suite = [@"local.bloodrtc.test." stringByAppendingString:NSUUID.UUID.UUIDString];
+        NSString *suite = [@"local.streamly.test." stringByAppendingString:NSUUID.UUID.UUIDString];
         store = [[NSUserDefaults alloc] initWithSuiteName:suite];
         NSDictionary *proof = nil;
         NSData *first = newViewer(&proof);

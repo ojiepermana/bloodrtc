@@ -11,7 +11,7 @@ blood check
 BLOOD_NO_VERDICT_CACHE=1 blood test
 node --test scripts/*.test.mjs
 node scripts/measure.mjs 65f09ab 2548fd9 > .blood/measure.jsonl
-RTC_MEASURE_ABORT=1 node scripts/measure.mjs 65f09ab 2548fd9 > .blood/interrupted.jsonl
+STREAMLY_MEASURE_ABORT=1 node scripts/measure.mjs 65f09ab 2548fd9 > .blood/interrupted.jsonl
 ```
 
 Perintah terakhir sengaja keluar dengan kode 1. Gunakan nama berkas baru bila ingin menyimpan hasil lama. Jangan masukkan JSONL ke Git. Setiap baris percobaan menyimpan UUID lokal, revisi, pengulangan, konfigurasi, interval, sampel dan hasil. Baris pembanding menyimpan pasangan UUID, kegagalan serta median dan rentang tiap revisi. Percobaan gagal tetap muncul dengan fase dan alasan. Jika satu sisi gagal, pasangan itu tidak menyumbang angka. Bila hanya satu metrik hilang, kedua sisi dikeluarkan dari ringkasan metrik tersebut.

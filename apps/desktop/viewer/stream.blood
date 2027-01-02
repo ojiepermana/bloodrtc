@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 // A serial identifies one approval attempt, even when reconnecting to the same IP.
 @derive(std.Json)

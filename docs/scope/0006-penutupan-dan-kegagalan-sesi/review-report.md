@@ -22,7 +22,7 @@ Aktivasi sesudah penyusunan SDP dan pelepasan oleh satu pemilik mendukung AC-1 d
 
 ### 🟠 Permintaan tutup dapat menimpa kegagalan I/O lebih awal, `session.blood:410`
 
-**Problem**: Ketika `Rtc.recv` sudah mengembalikan nilai negatif, pemilik masih membaca jam dan memeriksa `deadlines` sebelum memproses `Io`. Bila thread lain menjalankan `brtc_close_wait` pada sela itu, `native/transport.c:86` menandai sesi berhenti. Baris 277 menghasilkan `LocalClose`, sehingga baris 411 terlewati. Bahkan sesudah propagasi galat, `request_close` di baris 211–212 menetapkan `LocalClose` jika thread lain sudah mengubah tanda berhenti. Uji `scripts/session-test.sh:204` baru memulai dua thread setelah callback `Disconnected` memperoleh alasan akhir.
+**Problem**: Ketika `Rtc.recv` sudah mengembalikan nilai negatif, pemilik masih membaca jam dan memeriksa `deadlines` sebelum memproses `Io`. Bila thread lain menjalankan `streamly_rtc_close_wait` pada sela itu, `native/transport.c:86` menandai sesi berhenti. Baris 277 menghasilkan `LocalClose`, sehingga baris 411 terlewati. Bahkan sesudah propagasi galat, `request_close` di baris 211–212 menetapkan `LocalClose` jika thread lain sudah mengubah tanda berhenti. Uji `scripts/session-test.sh:204` baru memulai dua thread setelah callback `Disconnected` memperoleh alasan akhir.
 
 **Why it matters**: Pemanggil melihat penutupan lokal meski I/O lebih dulu gagal. Aplikasi kehilangan sebab pertama yang diperlukan untuk membedakan kegagalan transport dari penutupan biasa.
 
@@ -63,7 +63,7 @@ Ketiga temuan awal sudah ditangani. Perbaikan urutan galat I/O memperkenalkan re
 
 #### 🟠 Kegagalan kirim ke calon ICE menutup seluruh sesi, `native/transport.c:214`
 
-**Problem**: `brtc_send` memanggil `io_failure` untuk setiap kegagalan permanen `sendto`. Fungsi itu langsung mencatat `STOP_IO` di baris 86. Jika pemeriksaan calon B menghasilkan `ENETUNREACH`, `ice.blood:125` sampai baris 128 mengabaikan galat sesuai kontrak calon. Namun tanda berhenti sudah aktif. Pengiriman ke A ikut ditolak di `native/transport.c:208` dan `dispatch` menyelesaikan sesi dengan `Disconnected(Io)` di `session.blood:492`. Balasan ke alamat alternatif di `ice.blood:249` mengalami masalah serupa.
+**Problem**: `streamly_rtc_send` memanggil `io_failure` untuk setiap kegagalan permanen `sendto`. Fungsi itu langsung mencatat `STOP_IO` di baris 86. Jika pemeriksaan calon B menghasilkan `ENETUNREACH`, `ice.blood:125` sampai baris 128 mengabaikan galat sesuai kontrak calon. Namun tanda berhenti sudah aktif. Pengiriman ke A ikut ditolak di `native/transport.c:208` dan `dispatch` menyelesaikan sesi dengan `Disconnected(Io)` di `session.blood:492`. Balasan ke alamat alternatif di `ice.blood:249` mengalami masalah serupa.
 
 **Why it matters**: Satu alamat tanpa rute dalam tawaran dengan beberapa kandidat dapat menggagalkan pemilihan jalur lain atau memutus panggilan yang sudah terhubung. Sebelum perubahan ini, pemeriksaan calon yang gagal tetap mengizinkan penggunaan jalur aktif.
 

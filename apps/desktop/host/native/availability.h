@@ -2,7 +2,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 
 // The panel thread owns this state across listener and session restarts.
-static NSString *const KeepAwakeKey = @"BloodRTCHostKeepAwake";
+static NSString *const KeepAwakeKey = @"StreamlyHostKeepAwake";
 enum { AvailabilityOff, AvailabilityOn, AvailabilityMixed, AvailabilityUnknown };
 
 @interface HostAvailability : NSObject
@@ -115,7 +115,7 @@ static uint8_t readWakeStatus(void) {
 }
 
 static BOOL hostBundle(void) {
-    return [NSBundle.mainBundle.bundleIdentifier isEqual:@"local.bloodrtc.host"] &&
+    return [NSBundle.mainBundle.bundleIdentifier isEqual:@"local.streamly.host"] &&
            [NSBundle.mainBundle.bundleURL.pathExtension isEqual:@"app"];
 }
 

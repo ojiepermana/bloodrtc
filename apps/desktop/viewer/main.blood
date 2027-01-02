@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 priv fn selection(text: str) -> u8 fails { std.Malformed, std.Overflow } {
     let n = std.num.parse_u64(text)?

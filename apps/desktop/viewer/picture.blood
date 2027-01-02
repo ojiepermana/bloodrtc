@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 priv extern service Decoder {
     fn observe() -> u64 = "viewer_observe"

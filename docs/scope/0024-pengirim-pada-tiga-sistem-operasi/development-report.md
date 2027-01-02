@@ -59,7 +59,7 @@ Perintah berikut keluar 0 di macOS dan Linux. Uji Main10 memakai PyAV dari `.blo
 | --- | --- |
 | `blood check` dan `BLOOD_NO_VERDICT_CACHE=1 blood test` | Pemeriksaan paket dan 139 dari 139 tes lulus. |
 | `sh scripts/session-test.sh` | 15 dari 15 lulus. Simulasi interupsi mengurangi sisa waktu tunggu dan sinyal produsen membangunkan soket. Termasuk fallback IPv4 saat bind dua keluarga gagal dan filter Tailscale dengan alamat sintetis. |
-| `RTC_REAL_SUSPEND=1 sh scripts/video-test.sh --main10` | 26 dari 26 lulus. Dua peran DTLS dikalikan H.264, H.265 Main dan Main10 menghasilkan enam penerimaan payload SRTP yang cocok. Dekode Main10 terpisah menghasilkan PT 110, yuv420p10le, 128 × 96, Y 513. Termasuk perubahan kalender dan galat kirim sementara. |
+| `STREAMLY_REAL_SUSPEND=1 sh scripts/video-test.sh --main10` | 26 dari 26 lulus. Dua peran DTLS dikalikan H.264, H.265 Main dan Main10 menghasilkan enam penerimaan payload SRTP yang cocok. Dekode Main10 terpisah menghasilkan PT 110, yuv420p10le, 128 × 96, Y 513. Termasuk perubahan kalender dan galat kirim sementara. |
 | `node --test scripts/platform-evidence.test.mjs` | Validator menerima contoh lengkap dan menolak delapan variasi cacat, termasuk versi penyedia hilang dan kompilasi saja. |
 
 [Transport](../../../native/transport.c) memakai `mach_continuous_time` di macOS dan `CLOCK_BOOTTIME` di Linux untuk mengukur umur izin. [ICE](../../../ice.blood) membawa waktu verifikasi saat migrasi. [Sesi](../../../session.blood) mempertahankan tenggat monoton biasa dan memeriksa jam tambahan sebelum mengirim. Jika waktu tidak tersedia, mundur atau mencapai 30 detik, izin berakhir.
@@ -76,7 +76,7 @@ Regresi browser berikut juga keluar 0. Semua perintah memakai `node scripts/brow
 
 ### AC-5. Pencatatan dan persiapan Windows
 
-[Catatan JSON](../../../scripts/platform-evidence.mjs) pada akhir `--platform` berlaku untuk siklus browser itu saja. Gunakan `RTC_CPU` bila CPU tamu tidak dikenali dan `RTC_REVISION` untuk salinan di luar Git. Simpan keluaran dengan run_id yang sama. Ringkasan di atas menjadi bukti tersimpan. Kegagalan sebelum catatan sukses perlu dicatat terpisah dengan perintah dan galat pertama.
+[Catatan JSON](../../../scripts/platform-evidence.mjs) pada akhir `--platform` berlaku untuk siklus browser itu saja. Gunakan `STREAMLY_CPU` bila CPU tamu tidak dikenali dan `STREAMLY_REVISION` untuk salinan di luar Git. Simpan keluaran dengan run_id yang sama. Ringkasan di atas menjadi bukti tersimpan. Kegagalan sebelum catatan sukses perlu dicatat terpisah dengan perintah dan galat pertama.
 
 Menurut [panduan Windows Blood 0.0.23](https://github.com/anomalyco/blood/blob/v0.0.23/docs/windows-bootstrap.md), target Windows masih eksperimental. Siapkan Windows 10 atau 11 x64, Clang 16 atau lebih baru, lld-link, MSVC C++ Build Tools dan Windows SDK. Gunakan [rilis Blood 0.0.23](https://github.com/anomalyco/blood/releases/tag/v0.0.23) untuk x86-64 Windows. Jalankan pemeriksaan di terminal pengembang x64.
 

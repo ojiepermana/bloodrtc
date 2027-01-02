@@ -17,7 +17,7 @@ uint8_t desktop_instance_reopen(void) {
 uint8_t desktop_build_restart(void) {
     @autoreleasepool {
         NSString *parent = desktopSocketPath("host").stringByDeletingLastPathComponent;
-        NSString *name = [NSString stringWithFormat:@"local.bloodrtc.rebuild.%d", getpid()];
+        NSString *name = [NSString stringWithFormat:@"local.streamly.rebuild.%d", getpid()];
         NSString *path = [parent stringByAppendingPathComponent:name];
         struct stat st;
         if (!path || lstat(path.fileSystemRepresentation, &st) || !S_ISDIR(st.st_mode) ||
@@ -28,7 +28,7 @@ uint8_t desktop_build_restart(void) {
 }
 
 // One local host per process. The Blood UI event loop owns these resources.
-static NSString *const RemoteDisabledKey = @"BloodRTCHostRemoteDisabled";
+static NSString *const RemoteDisabledKey = @"StreamlyHostRemoteDisabled";
 static NSURL *folder;
 
 size_t desktop_panel_text(uint8_t command, uint8_t *dst, size_t capacity) {
@@ -95,7 +95,7 @@ uint8_t desktop_panel_offer(void) {
 }
 
 // One versioned profile for this Mac. Blood validates every field on load.
-static NSString *const StreamProfileKey = @"BloodRTCStreamProfileV1";
+static NSString *const StreamProfileKey = @"StreamlyStreamProfileV1";
 
 void desktop_panel_load_profile(uint8_t *bytes, size_t count) {
     @autoreleasepool {

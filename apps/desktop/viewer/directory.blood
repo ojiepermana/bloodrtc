@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 // Offline UI data stays separate from the adapter's connection history.
 priv struct Directory {

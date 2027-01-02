@@ -1,6 +1,6 @@
 Package {
-    name: "gateway"
-    entry: "gateway.main"
+    name: "streamlygate"
+    entry: "streamlygate.main"
     ffi: Ffi {
         symbols: ["gateway_*"]
         linux: Link {

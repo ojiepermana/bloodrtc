@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 priv extern service Bench {
     fn open(control: u8) -> u64 = "viewer_bench_open"
@@ -127,9 +127,9 @@ priv fn play_bench(dir: str, mut trace: BenchViewer)
 priv fn benchmark(dir: str)
     needs { Bench, streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Stdio, ui.WindowHost }
     fails { std.sys.IoError, streamlyrtc.RtcError } {
-    let parsed: Option<u64> = try std.num.parse_u64(std.sys.Env.var("RTC_MEASURE_SESSION") ?? "")
+    let parsed: Option<u64> = try std.num.parse_u64(std.sys.Env.var("STREAMLY_MEASURE_SESSION") ?? "")
     let .Some(session) = parsed else { fail .WrongState }
-    let control = std.sys.Env.var("RTC_BENCH_CONTROL") ?? ""
+    let control = std.sys.Env.var("STREAMLY_BENCH_CONTROL") ?? ""
     if session == 0 || (control != "0" && control != "1") { fail .WrongState }
     let trace = BenchViewer { session, control: control == "1" }
     let result: Option<()> = try play_bench(dir, mut trace)

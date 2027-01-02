@@ -3,9 +3,9 @@
 # Supply an unpacked LLVM-MinGW UCRT toolchain and the four source archives.
 set -eu
 : "${LLVM_MINGW:?set LLVM_MINGW to the unpacked LLVM-MinGW directory}"
-: "${RTC_ARCHIVES:?set RTC_ARCHIVES to the directory containing the source archives}"
+: "${STREAMLY_ARCHIVES:?set STREAMLY_ARCHIVES to the directory containing the source archives}"
 root=$(cd "$(dirname "$0")/.." && pwd)
-archives=$(cd "$RTC_ARCHIVES" && pwd)
+archives=$(cd "$STREAMLY_ARCHIVES" && pwd)
 toolchain=$(cd "$LLVM_MINGW" && pwd)
 export PATH="$toolchain/bin:$PATH"
 jobs=${JOBS:-4}

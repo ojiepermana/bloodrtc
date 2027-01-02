@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 test "0037 AC-4 preserve the last live snapshot after taking a frame and disconnecting" {
     let trace = ViewerTrace { session: 9 }

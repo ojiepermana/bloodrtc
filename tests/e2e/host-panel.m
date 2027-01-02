@@ -76,7 +76,7 @@ static void testAvailability(void) {
 
 int main(void) {
     @autoreleasepool {
-        NSString *suite = [@"local.bloodrtc.test." stringByAppendingString:NSUUID.UUID.UUIDString];
+        NSString *suite = [@"local.streamly.test." stringByAppendingString:NSUUID.UUID.UUIDString];
         store = [[NSUserDefaults alloc] initWithSuiteName:suite];
         [NSApplication sharedApplication];
         [NSApp finishLaunching];

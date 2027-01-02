@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 // Zero inherits the gateway display mode or Host video setting. Volume and
 // scroll direction both accept zero, so 255 means "use the Host value".

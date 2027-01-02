@@ -3,7 +3,7 @@
 #import <Security/Security.h>
 #import <CommonCrypto/CommonDigest.h>
 
-static NSString *const trustStore = @"BloodRTCTrustedViewersV1";
+static NSString *const trustStore = @"StreamlyTrustedViewersV1";
 static NSData *verifiedViewer;
 
 static NSData *verifyViewer(NSDictionary *headers, NSString *origin, NSString *challenge, NSData *offer) {
@@ -17,7 +17,7 @@ static NSData *verifyViewer(NSDictionary *headers, NSString *origin, NSString *c
                                  (__bridge id)kSecAttrKeyClass:(__bridge id)kSecAttrKeyClassPublic};
     SecKeyRef publicKey = SecKeyCreateWithData((__bridge CFDataRef)raw,(__bridge CFDictionaryRef)attributes,NULL);
     if (!publicKey) return nil;
-    NSString *prefix = [NSString stringWithFormat:@"BloodRTC viewer v1\n%@\n%@\n",origin,challenge];
+    NSString *prefix = [NSString stringWithFormat:@"Streamly viewer v1\n%@\n%@\n",origin,challenge];
     NSMutableData *message = [[prefix dataUsingEncoding:NSUTF8StringEncoding] mutableCopy];
     [message appendData:offer];
     BOOL valid = SecKeyVerifySignature(publicKey,kSecKeyAlgorithmECDSASignatureMessageX962SHA256,

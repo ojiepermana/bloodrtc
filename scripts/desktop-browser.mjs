@@ -168,7 +168,7 @@ if (cell === 'M1') {
   await page.goto(url)
   await page.click('button')
 } else if (cell === 'M2') {
-  const dir = process.env.RTC_FIREFOX_PROFILE || mkdtempSync(tmpdir() + '/rtc-browser-')
+  const dir = process.env.STREAMLY_FIREFOX_PROFILE || mkdtempSync(tmpdir() + '/rtc-browser-')
   browser = spawn(app+'/Contents/MacOS/firefox',['-no-remote','-profile',dir,url],{stdio:'ignore'})
-  if (!process.env.RTC_FIREFOX_PROFILE) browser.once('exit',()=>rmSync(dir,{recursive:true,force:true}))
+  if (!process.env.STREAMLY_FIREFOX_PROFILE) browser.once('exit',()=>rmSync(dir,{recursive:true,force:true}))
 } else execFileSync('open',['-a',app,url])

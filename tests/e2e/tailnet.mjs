@@ -19,7 +19,7 @@ const recovery = process.argv.includes('--recovery')
 const lan = process.argv.includes('--lan')
 const direct = native && !process.argv.includes('--link')
 const testRR = native && lan && direct && !workspace && !trust && !wake && !recovery
-const dir = realpathSync(mkdtempSync(resolve(tmpdir(), 'rtc-tail-')))
+const dir = realpathSync(mkdtempSync(resolve(tmpdir(), 'sl-tail-')))
 let browser, child
 try {
   for (const name of ['workspace.blood','package.lock','apps','tools','packages/rtc']) {
@@ -62,13 +62,13 @@ try {
   if (testRR) {
     // Signal the Viewer only after VideoToolbox accepts a change. Reject
     // the next 20% cut before it touches the session or the applied value.
-    patch('remote.m', /if \(bps != d->bps && VTSessionSetProperty/, String.raw`if (getenv("RTC_TEST_RR") && bps == 13440000) {
+    patch('remote.m', /if \(bps != d->bps && VTSessionSetProperty/, String.raw`if (getenv("STREAMLY_TEST_RR") && bps == 13440000) {
             fprintf(stderr,"encoder rejected %u, retained %u\n",bps,d->bps);
             fclose(fopen("rr-rejected","w"));
             return 0;
         }
         $&`)
-    patch('remote.m', /d->bps = bps;/, `if (getenv("RTC_TEST_RR") && d->bps != bps)
+    patch('remote.m', /d->bps = bps;/, `if (getenv("STREAMLY_TEST_RR") && d->bps != bps)
             fclose(fopen([NSString stringWithFormat:@"rr-%u",bps].fileSystemRepresentation,"w"));
         $&`)
   }
@@ -91,7 +91,7 @@ try {
   assert.doesNotMatch(readFileSync(host+'native/remote_input.m','utf8'),/CGEventPost/)
   // Two private pasteboards. Neither process may touch the user's clipboard.
   const clipPath = dir+'/apps/desktop/clipboard.h'
-  const clipName = 'rtc-test-'+dir.split('/').pop()
+  const clipName = 'sl-test-'+dir.split('/').pop()
   const clipSource = readFileSync(clipPath,'utf8')
     .replace('NSPasteboard.generalPasteboard','[NSPasteboard pasteboardWithName:viewer ? @"'+clipName+'" : @"'+clipName+'-host"]')
     .replace('clipChange = board.changeCount; // Suppress echo.',String.raw`clipChange = board.changeCount;
@@ -134,7 +134,7 @@ try {
     .replace('if (action == 2 && dropTree)', 'if (action == 2) driveDrop();\n        if (action == 2 && dropTree)')
   assert.doesNotMatch(drop,/NSDownloadsDirectory|\[dropTarget startPromise\]/)
   writeFileSync(dropPath,drop)
-  patch('remote.m',/dropZone\(@"Streamly Host"/,'dropZone(@"RTC synthetic display"')
+  patch('remote.m',/dropZone\(@"Streamly Host"/,'dropZone(@"Streamly synthetic display"')
   const remote = host+'remote.blood'
   writeFileSync(remote,readFileSync(remote,'utf8').replace('app.clipboard = 2',
     'app.clipboard = 2\n                                app.action = .AllowClipboard')
@@ -157,7 +157,7 @@ try {
       '            }'
     ].join('\n')))
   cpSync('tests/e2e/tailnet-driver.blood',host+'main.blood')
-  execFileSync('blood',['build','rtchost.main','-o',dir+'/fixture'],{cwd:dir})
+  execFileSync('blood',['build','streamlyhost.main','-o',dir+'/fixture'],{cwd:dir})
   if (native) {
     if (testRR) {
       // The Host is already linked. Change only the Viewer's outgoing RR,
@@ -165,7 +165,7 @@ try {
       const transport = dir+'/packages/rtc/native/transport.c'
       const reports = readFileSync('tests/e2e/receiver-report.c','utf8').replaceAll('FIXTURE_DIR',dir)
       const source = readFileSync(transport,'utf8')
-        .replace('int32_t brtc_protect_control(',reports+'\nint32_t brtc_protect_control(')
+        .replace('int32_t streamly_rtc_protect_control(',reports+'\nint32_t streamly_rtc_protect_control(')
         .replace('return protect(t, packet, cap, n, 1);','return protect(t, packet, cap, scripted_reports(packet, cap, n), 1);')
       assert.match(source,/scripted_reports\(packet, cap, n\)/)
       writeFileSync(transport,source)
@@ -176,7 +176,7 @@ try {
     const guard = dir+'/apps/desktop/single_instance.h'
     const isolated = readFileSync(guard,'utf8')
       .replace('/Users/Shared/', dir+'/')
-      .replace('@"local.bloodrtc.%s.sock"', '@"'+clipName+'.%s.sock"')
+      .replace('@"local.streamly.%s.sock"', '@"'+clipName+'.%s.sock"')
     assert.ok(isolated.includes(dir+'/') && isolated.includes(clipName+'.%s.sock'))
     writeFileSync(guard,isolated)
     // Keep tests independent of real Keychain identities and the running Host.
@@ -200,7 +200,7 @@ try {
       const local = readFileSync(wol,'utf8')
         .replace('var index = if_nametoindex','let index = if_nametoindex')
         .replace('ip | ~mask','target')
-        .replace('UInt16(9)', 'UInt16(ProcessInfo.processInfo.environment["RTC_UDP_PORT"]!)!')
+        .replace('UInt16(9)', 'UInt16(ProcessInfo.processInfo.environment["STREAMLY_UDP_PORT"]!)!')
         .replace('setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &index, 4) == 0,','')
       assert.doesNotMatch(local,/ip \| ~mask|UInt16\(9\)/)
       writeFileSync(wol,local)
@@ -238,7 +238,7 @@ try {
     for (const script of ['build-viewer-macos.sh','install-macos-icon.sh','publish-macos.swift']) cpSync('scripts/'+script,dir+'/scripts/'+script)
     // This build contains synthetic identities and must remain in the fixture.
     execFileSync('sh',['scripts/build-viewer-macos.sh'],{
-      cwd:dir,stdio:'inherit',env:{...process.env,RTC_BUILD_ONLY:'1',RTC_BUILD_DIR:'.blood'}
+      cwd:dir,stdio:'inherit',env:{...process.env,STREAMLY_BUILD_ONLY:'1',STREAMLY_BUILD_DIR:'.blood'}
     })
     for (const file of ['MacOS/Streamly','Frameworks/ViewerKit.dylib']) {
       assert.doesNotMatch(execFileSync('otool',['-L',dir+'/.blood/Streamly.app/Contents/'+file],{encoding:'utf8'}),/WebKit/)
@@ -251,8 +251,8 @@ try {
   if (recovery) await rebuild(dir, clipName, true)
   if (lan && trust) await rebuild(dir, clipName)
   for (const mode of workspace ? ['silent'] : trust ? ['manual','manualAgain','mainPair','mainResume','pair','historyDeny','historyApproved','other','resume','revoked','pairControl','resumeControl'] : (wake || recovery) ? [] : ['deny','silent','control','observe']) {
-    const env = {...process.env,RTC_BOARD:clipName}
-    if (testRR && mode === 'silent') env.RTC_TEST_RR = dir
+    const env = {...process.env,STREAMLY_BOARD:clipName}
+    if (testRR && mode === 'silent') env.STREAMLY_TEST_RR = dir
     child = spawn('./fixture', [lan ? 'lan' : 'tail',mode,direct ? 'direct' : 'link',retina ? 'retina' : 'main'], {cwd:dir, env, stdio:['ignore','pipe','pipe']})
     let log = ''
     child.stderr.on('data',data => { log += data })
@@ -268,9 +268,9 @@ try {
         assert.equal(response.status,403)
       }
       const run = (scenario,key) => execFileSync(dir+'/.blood/Streamly.app/Contents/MacOS/Streamly',[],{
-        env:{...env,RTC_MODE:scenario,RTC_KEY:key},input:link+'\n',stdio:['pipe','inherit','inherit'],timeout:95000
+        env:{...env,STREAMLY_MODE:scenario,STREAMLY_KEY:key},input:link+'\n',stdio:['pipe','inherit','inherit'],timeout:95000
       })
-      const checkStatus = state => run(state, 'local.bloodrtc.'+dir.split('/').pop())
+      const checkStatus = state => run(state, 'local.streamly.'+dir.split('/').pop())
       if (mode === 'historyDeny') checkStatus('online')
       run(workspace ? 'workspace' : mode,dir+'/test-key')
       assert.equal((await done)[0],0,log)

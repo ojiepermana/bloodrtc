@@ -17,7 +17,7 @@ struct GatewayProfile: Codable {
 
     private var key: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: "local.bloodrtc.viewer.gateway",
+         kSecAttrService as String: "local.streamly.viewer.gateway",
          kSecAttrAccount as String: "\(id)|\(origin)|\(fingerprint)|\(username)"]
     }
 
@@ -345,7 +345,7 @@ final class Gateway {
 
 @MainActor
 final class GatewayDirectory {
-    private let defaultsKey = "BloodRTCGateways"
+    private let defaultsKey = "StreamlyGateways"
     private(set) var entries: [Gateway] = []
     var changed: (() -> Void)?
 

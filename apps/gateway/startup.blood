@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 priv fn lan_address() -> str needs { std.sys.Env, std.sys.Net, Tls } fails { std.sys.IoError } {
     if std.sys.Env.var("LAN_IP") is .Some(ip) { return ip }

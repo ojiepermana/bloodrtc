@@ -10,7 +10,7 @@
 
 static void driveDrop(void) {
     if (!dropTarget.window || dropTree) return;
-    NSString *role = NSProcessInfo.processInfo.environment[@"RTC_MODE"] ? @"viewer" : @"host";
+    NSString *role = NSProcessInfo.processInfo.environment[@"STREAMLY_MODE"] ? @"viewer" : @"host";
     NSPoint location = [dropTarget convertPoint:NSMakePoint(dropTarget.bounds.size.width*.25,
         dropTarget.bounds.size.height*.75) toView:nil];
     if (dropViewer && [NSFileManager.defaultManager removeItemAtPath:@"FIXTURE_DIR/pull" error:NULL]) {

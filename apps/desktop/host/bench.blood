@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 priv extern service Bench {
     fn open() -> u64 = "desktop_bench_open"
@@ -84,9 +84,9 @@ priv fn sample_session(mut session: streamlyrtc.Session, host: u64, until: u64, 
 
 priv fn benchmark(mut session: streamlyrtc.Session, until: u64)
     needs { Bench, streamlyrtc.Rtc, std.sys.Env, std.sys.Stdio } fails { streamlyrtc.RtcError, std.sys.IoError } {
-    let parsed: Option<u64> = try std.num.parse_u64(std.sys.Env.var("RTC_MEASURE_SESSION") ?? "")
+    let parsed: Option<u64> = try std.num.parse_u64(std.sys.Env.var("STREAMLY_MEASURE_SESSION") ?? "")
     let .Some(serial) = parsed else { fail .WrongState }
-    let control = std.sys.Env.var("RTC_BENCH_CONTROL") ?? ""
+    let control = std.sys.Env.var("STREAMLY_BENCH_CONTROL") ?? ""
     if serial == 0 || (control != "0" && control != "1") { fail .WrongState }
     let trace = BenchHost { session: serial }
     let host = Bench.open()

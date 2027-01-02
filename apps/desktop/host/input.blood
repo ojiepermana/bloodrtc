@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 // Message carries no stream ID. Reject a second channel before applying
 // any input on it. Version 1 allows exactly one selection in this example.

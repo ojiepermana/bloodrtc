@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 priv extern service DesktopHost {
     fn instance_start(address: [u8]) -> i32 = "viewer_instance_start"

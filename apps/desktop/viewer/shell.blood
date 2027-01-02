@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 // Viewer.icon uses sRGB (0, 0.59, 0.34). Use a darker shade for text.
 priv const VIEWER_ACCENT: u32 = 0x009657

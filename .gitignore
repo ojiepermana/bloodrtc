@@ -7,7 +7,6 @@
 *.exp
 *.o
 *.obj
-/bloodrtc
 /streamlyrtc
 
 # Graphify: share the graph, reports and portable update metadata.
@@ -19,7 +18,7 @@
 !/graphify-out/.graphify_labels.json
 !/graphify-out/manifest.json
 
-/rtchost
+/streamlyhost
 /gateway
 /gateway-hosts.json
 /gateway-hosts.json.tmp

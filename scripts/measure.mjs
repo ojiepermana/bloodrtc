@@ -204,7 +204,7 @@ try {
       const run = {id:randomUUID(),revision,repeat,config:{...config,profile,networks},session:1,
         started:now(),intervals:[],sender:[],process:[]}
       try {
-        await trial(browser,dir+'/'+revision,run,process.env.RTC_MEASURE_ABORT === '1')
+        await trial(browser,dir+'/'+revision,run,process.env.STREAMLY_MEASURE_ABORT === '1')
         run.status = 'complete'
       } catch (error) {
         run.failure = {phase:run.intervals.at(-1)?.name ?? 'setup',reason:abortReason(error)}
@@ -215,7 +215,7 @@ try {
       run.ended = now()
       console.log(JSON.stringify(run))
       runs.push(run)
-      if (process.env.RTC_MEASURE_ABORT === '1') throw new Error('interrupted trial')
+      if (process.env.STREAMLY_MEASURE_ABORT === '1') throw new Error('interrupted trial')
     }
     console.log(JSON.stringify(compare(runs)))
   }

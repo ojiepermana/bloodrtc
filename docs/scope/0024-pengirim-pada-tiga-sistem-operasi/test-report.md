@@ -9,7 +9,7 @@ macOS 27.3.1 (26C91), Darwin 27.3.0, Apple M4 Pro arm64, blood 0.0.23 (#d1b78d0b
 | `blood check` | 0 | Paket valid |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test` | 0 | 139/139 |
 | `sh scripts/session-test.sh` | 0 | 15/15 |
-| `RTC_REAL_SUSPEND=1 sh scripts/video-test.sh --main10` | 0 | 26/26, PT 110 yuv420p10le 128 × 96 Y=513 |
+| `STREAMLY_REAL_SUSPEND=1 sh scripts/video-test.sh --main10` | 0 | 26/26, PT 110 yuv420p10le 128 × 96 Y=513 |
 | `cc -std=c11 -I.rtc-deps/include -Wall -Wextra -Werror scripts/transport_test.c -L.rtc-deps/lib -lsrtp2 -lssl -lcrypto -lz -o /tmp/rtc24mac.gRN5CbKB/native-test` | 0 | Kompilasi sukses |
 | `/tmp/rtc24mac.gRN5CbKB/native-test` | 0 | 5 PASS |
 | `node --test scripts/platform-evidence.test.mjs` | 0 | 1/1, satu contoh valid dan delapan variasi ditolak |

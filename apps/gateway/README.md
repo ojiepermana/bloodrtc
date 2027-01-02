@@ -60,7 +60,7 @@ Untuk membangun x86_64 dari Linux ARM64 pada Debian, sediakan paket `musl-dev:am
 
 [Build OpenSSL](build-openssl.sh) memakai sumber OpenSSL 3.5.10 yang sama dengan paket RTC dan memeriksa SHA-256 sebelum kompilasi. Jika arsip belum ada di `packages/rtc/.rtc-deps/src/`, skrip akan mengunduhnya. Hasil kompilasi disimpan per arsitektur di `.blood/gateway-musl/`. Bersihkan cache ini setelah mengganti toolchain atau memperbarui header musl.
 
-Skrip membangun `gatewayweb` menjadi WebAssembly, lalu menanamkan Wasm, HTML, JavaScript, shader dan viewer WebRTC ke dalam biner. Jalankan ulang skrip setelah perubahan frontend, viewer atau pembaruan pustaka statis. Perintah `blood build gateway.main` saja melewatkan pengemasan dan pemilihan target musl.
+Skrip membangun `streamlygateweb` menjadi WebAssembly, lalu menanamkan Wasm, HTML, JavaScript, shader dan viewer WebRTC ke dalam biner. Jalankan ulang skrip setelah perubahan frontend, viewer atau pembaruan pustaka statis. Perintah `blood build streamlygate.main` saja melewatkan pengemasan dan pemilihan target musl.
 
 ## Memindahkan ke server
 
@@ -78,28 +78,30 @@ Service menyajikan aset dari memori tanpa ekstraksi ke disk. Server tidak membut
 
 ## Memasang sebagai service systemd
 
+Jika versi lama masih terpasang, hentikan dan nonaktifkan unit lama terlebih dahulu. Cadangkan direktori data dan konfigurasi sebelumnya. Untuk mengimpor akun, sertifikat, dan daftar Host, salin berkas yang tercantum di bawah ke direktori privat tempat Anda menjalankan installer pertama kali. Salin pengaturan service ke `/etc/streamly-gate.env` bila perlu. Installer tidak memindahkan data dari layanan lama. Jika identitas Host berubah, verifikasi perangkat sebelum mendaftarkannya kembali.
+
 Hentikan gateway manual sebelum memasang service agar port bebas. Dari direktori privat tepercaya yang berisi biner dan data lama (jika ada), jalankan perintah berikut.
 
 ```sh
 ./streamly-gate install
 ```
 
-Installer tertanam memerlukan systemd aktif, shell Linux, utilitas GNU standar dan `useradd`. Pengguna biasa akan diminta autentikasi melalui `sudo`. Jika sudo tidak tersedia, jalankan sebagai root. Installer menyalin biner ke `/usr/local/bin/gateway`, memasang `/etc/systemd/system/gateway.service`, mengaktifkan autostart dan langsung menjalankan service sebagai pengguna sistem `rtc-gateway`. Jika proses gagal, systemd mencoba lagi setelah 10 detik.
+Installer tertanam memerlukan systemd aktif, shell Linux, utilitas GNU standar dan `useradd`. Pengguna biasa akan diminta autentikasi melalui `sudo`. Jika sudo tidak tersedia, jalankan sebagai root. Installer menyalin biner ke `/usr/local/bin/streamly-gate`, memasang `/etc/systemd/system/streamly-gate.service`, mengaktifkan autostart dan langsung menjalankan service sebagai pengguna sistem `streamly-gate`. Jika proses gagal, systemd mencoba lagi setelah 10 detik.
 
 Jika belum ada akun, terminal meminta email admin, kata sandi minimal 15 karakter (maksimal 255 byte UTF-8) dan konfirmasi. Kata sandi tidak ditampilkan. Gunakan terminal interaktif, termasuk saat memperbarui service lama yang belum memiliki akun. Installer mempertahankan akun saat dijalankan ulang.
 
-Saat instalasi pertama, installer menyalin `gateway-cert.pem`, `gateway-key.pem`, `gateway-admin`, `gateway-users.json`, `gateway-hosts.json`, `gateway-hosts.json.identity` dan `gateway-hosts.json.preferences` yang tersedia dari direktori kerja ke `/var/lib/rtc-gateway/`. Berkas `gateway-admin` menyimpan email, salt acak dan hasil PBKDF2-HMAC-SHA256 dengan 600.000 iterasi. Simpan cadangan privat. Service menggunakan akun utama dan pengguna yang didaftarkan admin. Service mengabaikan `PASSWORD` serta `gateway-password`. Service tidak akan berjalan jika akun hilang atau rusak.
+Saat instalasi pertama, installer menyalin `gateway-cert.pem`, `gateway-key.pem`, `gateway-admin`, `gateway-users.json`, `gateway-hosts.json`, `gateway-hosts.json.identity` dan `gateway-hosts.json.preferences` yang tersedia dari direktori kerja ke `/var/lib/streamly-gate/`. Berkas `gateway-admin` menyimpan email, salt acak dan hasil PBKDF2-HMAC-SHA256 dengan 600.000 iterasi. Simpan cadangan privat. Service menggunakan akun utama dan pengguna yang didaftarkan admin. Service mengabaikan `PASSWORD` serta `gateway-password`. Service tidak akan berjalan jika akun hilang atau rusak.
 
 Buka URL HTTPS dari log, periksa sidik jari sertifikat dan masuk dengan email dan kata sandi. Sesi browser berakhir setelah delapan jam, login baru dengan akun yang sama, pengaturan ulang kata sandi, restart, atau saat Anda memilih **Keluar**.
 
 ```sh
-systemctl status gateway.service
-sudo journalctl -u gateway.service -n 30
+systemctl status streamly-gate.service
+sudo journalctl -u streamly-gate.service -n 30
 ```
 
-Untuk konfigurasi khusus, tulis satu `NAMA=nilai` per baris di `/etc/rtc-gateway.env` milik root dengan izin `0600`, lalu jalankan `sudo systemctl restart gateway.service`. Service tidak mewarisi variabel terminal. Gunakan jalur yang dapat dibaca akun service di luar direktori home. Service menyimpan data di `/var/lib/rtc-gateway/`.
+Untuk konfigurasi khusus, tulis satu `NAMA=nilai` per baris di `/etc/streamly-gate.env` milik root dengan izin `0600`, lalu jalankan `sudo systemctl restart streamly-gate.service`. Service tidak mewarisi variabel terminal. Gunakan jalur yang dapat dibaca akun service di luar direktori home. Service menyimpan data di `/var/lib/streamly-gate/`.
 
-Untuk memperbarui, jalankan `./streamly-gate install` dari direktori unduhan versi baru. Perintah ini mengganti biner dan unit lalu memulai ulang service tanpa menyalin ulang data. Untuk menghentikan dan menonaktifkan autostart, jalankan `sudo systemctl disable --now gateway.service`.
+Untuk memperbarui, jalankan `./streamly-gate install` dari direktori unduhan versi baru. Perintah ini mengganti biner dan unit lalu memulai ulang service tanpa menyalin ulang data. Untuk menghentikan dan menonaktifkan autostart, jalankan `sudo systemctl disable --now streamly-gate.service`.
 
 ## Menjalankan secara manual
 

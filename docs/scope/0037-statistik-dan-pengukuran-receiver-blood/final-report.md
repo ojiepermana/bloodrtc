@@ -10,4 +10,4 @@ Astra memimpin dari main di `7ac40ea`. Subagen Astra memeriksa desain dan Sol me
 
 Pengukuran memakai IPv4 loopback 120 × 80. Waktu GPU adalah batas atas sesudah pembacaan piksel. Pengamat jendela mengenali perubahan pilihan, bukan nomor frame fisik di panel. Disconnect memakai penutupan lokal. Target 1080p60 menunggu 0038.
 
-Satu commit untuk tugas measure di main tanpa PR. Pengukuran dapat dinonaktifkan dengan menjalankan aplikasi tanpa RTC_MEASURE_SESSION. Untuk memulihkan versi sebelumnya, balikkan commit 0037 dan uji ulang pasangan 0036.
+Satu commit untuk tugas measure di main tanpa PR. Pengukuran dapat dinonaktifkan dengan menjalankan aplikasi tanpa STREAMLY_MEASURE_SESSION. Untuk memulihkan versi sebelumnya, balikkan commit 0037 dan uji ulang pasangan 0036.

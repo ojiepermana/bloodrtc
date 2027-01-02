@@ -1,9 +1,9 @@
-namespace rtchost
+namespace streamlyhost
 
 // Compiled only with synthetic pixels and a recording event sink.
 priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs { Desktop, std.sys.Fs, std.sys.Stdio, PanelHost, ui.WindowHost, streamlyrtc.Rtc }
     fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
-    let window = ui.Window.open(436.0, PANEL_HEIGHT, "RTC synthetic display", .Light, .Standard { min_w_pt: 436.0, min_h_pt: PANEL_HEIGHT })
+    let window = ui.Window.open(436.0, PANEL_HEIGHT, "Streamly synthetic display", .Light, .Standard { min_w_pt: 436.0, min_h_pt: PANEL_HEIGHT })
     defer window.close()
     let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
     defer scene.close()

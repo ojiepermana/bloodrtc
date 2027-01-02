@@ -7,8 +7,8 @@ uint8_t desktop_panel_enabled(void);
 API_AVAILABLE(macos(13.0))
 static SMAppService *standbyService(void) {
     NSBundle *app = NSBundle.mainBundle;
-    if (![app.bundleIdentifier isEqual:@"local.bloodrtc.host"]) return nil;
-    return [SMAppService daemonServiceWithPlistName:@"local.bloodrtc.standby.plist"];
+    if (![app.bundleIdentifier isEqual:@"local.streamly.host"]) return nil;
+    return [SMAppService daemonServiceWithPlistName:@"local.streamly.standby.plist"];
 }
 
 // Read the actual registration state, including changes from System Settings.

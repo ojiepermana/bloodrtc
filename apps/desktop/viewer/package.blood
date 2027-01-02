@@ -1,6 +1,6 @@
 Package {
-    name: "rtcviewer"
-    entry: "rtcviewer.main"
+    name: "streamlyviewer"
+    entry: "streamlyviewer.main"
     deps: [
         Dep { name: "streamlyrtc", allow_ffi: true }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }

@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 @derive(Copy, Eq)
 priv struct Profile {

@@ -14,7 +14,7 @@ struct ViewerIdentity {
     private static func loadOrCreate() -> ViewerIdentity? {
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "local.bloodrtc.viewer",
+            kSecAttrService: "local.streamly.viewer",
             kSecAttrAccount: "signing-p256-v1"
         ]
         var lookup = query
@@ -47,7 +47,7 @@ struct ViewerIdentity {
     func sign(_ request: inout URLRequest, origin: String, challenge: String) -> Bool {
         guard UUID(uuidString: challenge)?.uuidString == challenge,
               let offer = request.httpBody else { return false }
-        let message = Data("BloodRTC viewer v1\n\(origin)\n\(challenge)\n".utf8) + offer
+        let message = Data("Streamly viewer v1\n\(origin)\n\(challenge)\n".utf8) + offer
         guard let proof = try? key.signature(for: message) else { return false }
         request.setValue(challenge, forHTTPHeaderField: "X-Viewer-Challenge")
         request.setValue(publicKey.base64EncodedString(), forHTTPHeaderField: "X-Viewer-Key")

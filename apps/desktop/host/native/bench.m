@@ -247,7 +247,7 @@ void *desktop_bench_open(void) {
             return NULL;
         }
         host->ready = [NSMutableArray array];
-        host->queue = dispatch_queue_create("rtchost.bench", DISPATCH_QUEUE_SERIAL);
+        host->queue = dispatch_queue_create("streamlyhost.bench", DISPATCH_QUEUE_SERIAL);
         window.title = @"Streamly Source";
         [window orderFrontRegardless];
         [window display];

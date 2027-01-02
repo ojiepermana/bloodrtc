@@ -91,7 +91,7 @@ uint32_t gateway_locate(uint32_t lan, const unsigned char *key, size_t len) {
     if (RAND_bytes(q,2)!=1) return 0;
     q[12]=16;
     for (int i=0;i<8;++i) snprintf((char *)q+13+i*2,3,"%02X",digest[i]);
-    const unsigned char suffix[]="\x09_bloodrtc\x04_tcp\x05local\0\0\x21\0\x01";
+    const unsigned char suffix[]="\x09_streamly\x04_tcp\x05local\0\0\x21\0\x01";
     memcpy(q+29,suffix,sizeof suffix-1);
     struct sockaddr_in src={.sin_family=AF_INET,.sin_addr.s_addr=htonl(lan)};
     struct sockaddr_in dest={.sin_family=AF_INET,.sin_port=htons(5353),.sin_addr.s_addr=inet_addr("224.0.0.251")};

@@ -94,7 +94,7 @@ priv fn viewer_process() needs { std.sys.Fs, Rtc, std.sys.Stdio } fails { std.sy
 pub fn main() -> u8 {
     provide { std.sys.Host, Rtc } {
         try {
-            if std.sys.Env.var("RTC_SIDE") == .Some("sender") { sender_process()? }
+            if std.sys.Env.var("STREAMLY_SIDE") == .Some("sender") { sender_process()? }
             else { viewer_process()? }
             0
         } catch {
@@ -104,9 +104,9 @@ pub fn main() -> u8 {
 }
 BLOOD
 blood build streamlyrtc.main -o "$fixture/peer"
-RTC_SIDE=sender ./peer &
+STREAMLY_SIDE=sender ./peer &
 sender=$!
-RTC_SIDE=viewer ./peer &
+STREAMLY_SIDE=viewer ./peer &
 viewer=$!
 wait "$sender"
 sender=

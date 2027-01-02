@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 priv struct Screen {
     slot: ui.ExternalSlot

@@ -105,7 +105,7 @@ build_app() (
     cp package.lock "$build/$app.before"
     isolated blood check
     isolated blood test --frozen
-    isolated blood build "rtc$app.main" --frozen -o "$TMPDIR/$app-bin"
+    isolated blood build "streamly$app.main" --frozen -o "$TMPDIR/$app-bin"
     mv "$TMPDIR/$app-bin" "$build/$app-bin"
     cmp package.lock "$build/$app.before"
     git diff --exit-code -- . ':!package.blood' ':!package.lock'

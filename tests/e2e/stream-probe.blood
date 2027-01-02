@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 // Compiled only in the synthetic test workspace.
 priv fn inspect_stream(mut window: ui.Window, scene: ui.Scene<DesktopAction>, app: Workspace, current: u64,

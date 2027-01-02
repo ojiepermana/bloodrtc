@@ -2,29 +2,29 @@
 // still works on systems without virtual displays.
 #import <AppKit/AppKit.h>
 
-@interface RTCDisplayDescriptor : NSObject
+@interface StreamlyDisplayDescriptor : NSObject
 @property(strong) dispatch_queue_t queue;
 @property(copy) NSString *name;
 @property unsigned int vendorID, productID, serialNum, serialNumber, maxPixelsWide, maxPixelsHigh;
 @property CGSize sizeInMillimeters;
 @property CGPoint redPrimary, greenPrimary, bluePrimary, whitePoint;
 @end
-@interface RTCDisplayMode : NSObject
+@interface StreamlyDisplayMode : NSObject
 - (instancetype)initWithWidth:(unsigned int)width height:(unsigned int)height refreshRate:(double)hz;
 @end
-@interface RTCDisplaySettings : NSObject
+@interface StreamlyDisplaySettings : NSObject
 @property unsigned int hiDPI;
 @property(copy) NSArray *modes;
 @end
-@interface RTCVirtualDisplay : NSObject
-- (instancetype)initWithDescriptor:(RTCDisplayDescriptor *)descriptor;
-- (BOOL)applySettings:(RTCDisplaySettings *)settings;
+@interface StreamlyVirtualDisplay : NSObject
+- (instancetype)initWithDescriptor:(StreamlyDisplayDescriptor *)descriptor;
+- (BOOL)applySettings:(StreamlyDisplaySettings *)settings;
 @property(readonly) CGDirectDisplayID displayID;
 @end
 
-static RTCVirtualDisplay *createVirtualDisplay(void) {
+static StreamlyVirtualDisplay *createVirtualDisplay(void) {
     @try {
-        RTCDisplayDescriptor *desc = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
+        StreamlyDisplayDescriptor *desc = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
         if (!desc) return nil;
         desc.name = @"Streamly Retina";
         desc.queue = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0);
@@ -38,16 +38,16 @@ static RTCVirtualDisplay *createVirtualDisplay(void) {
         desc.greenPrimary = CGPointMake(.30,.60);
         desc.bluePrimary = CGPointMake(.15,.06);
         desc.whitePoint = CGPointMake(.3127,.329);
-        return [(RTCVirtualDisplay *)[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:desc];
+        return [(StreamlyVirtualDisplay *)[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:desc];
     } @catch (NSException *exception) { return nil; }
 }
 
-static BOOL applyRetinaSize(RTCVirtualDisplay *display, CGSize points) {
+static BOOL applyRetinaSize(StreamlyVirtualDisplay *display, CGSize points) {
     @try {
-        RTCDisplayMode *mode = [(RTCDisplayMode *)[NSClassFromString(@"CGVirtualDisplayMode") alloc]
+        StreamlyDisplayMode *mode = [(StreamlyDisplayMode *)[NSClassFromString(@"CGVirtualDisplayMode") alloc]
             initWithWidth:points.width height:points.height refreshRate:60];
         if (!mode) return NO;
-        RTCDisplaySettings *settings = [NSClassFromString(@"CGVirtualDisplaySettings") new];
+        StreamlyDisplaySettings *settings = [NSClassFromString(@"CGVirtualDisplaySettings") new];
         settings.hiDPI = 1;
         settings.modes = @[mode];
         return settings && [display applySettings:settings];

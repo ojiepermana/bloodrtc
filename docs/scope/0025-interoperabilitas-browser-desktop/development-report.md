@@ -16,7 +16,7 @@ node scripts/desktop-browser.mjs M2
 node scripts/desktop-browser.mjs M3
 ```
 
-Firefox memakai aplikasi di /Applications secara bawaan. `FIREFOX_APP` bisa menunjuk Firefox.app resmi lain. `RTC_FIREFOX_PROFILE` opsional menunjuk direktori khusus uji yang sudah dibuat dan dapat digunakan kembali. Jangan gunakan profil pribadi. Tanpa variabel itu, alat membuat dan membersihkan profil sementara. Firefox memakai antarmuka en dengan IPv4 lokal karena kanal tidak terbuka dalam 8 detik pada loopback. Signaling tetap melalui HTTP loopback dengan alamat acak satu kali. Output JSON per sesi memisahkan tawaran, jawaban dan pengamatan tanpa menyimpan SDP.
+Firefox memakai aplikasi di /Applications secara bawaan. `FIREFOX_APP` bisa menunjuk Firefox.app resmi lain. `STREAMLY_FIREFOX_PROFILE` opsional menunjuk direktori khusus uji yang sudah dibuat dan dapat digunakan kembali. Jangan gunakan profil pribadi. Tanpa variabel itu, alat membuat dan membersihkan profil sementara. Firefox memakai antarmuka en dengan IPv4 lokal karena kanal tidak terbuka dalam 8 detik pada loopback. Signaling tetap melalui HTTP loopback dengan alamat acak satu kali. Output JSON per sesi memisahkan tawaran, jawaban dan pengamatan tanpa menyimpan SDP.
 
 ## AC-1 dan AC-3
 

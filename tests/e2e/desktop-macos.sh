@@ -32,8 +32,8 @@ else
     cc -Wall -Werror -fobjc-arc tests/e2e/desktop-access-unit.m -o "$fixture/access-unit" \
         -framework AppKit -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo -framework VideoToolbox
     "$fixture/access-unit"
-    blood build rtchost.main -o "$fixture/host"
-    blood build rtcviewer.main -o "$fixture/viewer"
+    blood build streamlyhost.main -o "$fixture/host"
+    blood build streamlyviewer.main -o "$fixture/viewer"
 fi
 
 for name in host viewer; do
@@ -60,9 +60,9 @@ session() {
     dir=$(mktemp -d "$fixture/sdp.XXXXXX")
     host_fault=$fault
     if [ "$fault" = incompatible ]; then host_fault=; fi
-    RTC_DESKTOP_TEST="$host_fault" "$fixture/host" --desktop "$dir" >"$fixture/applied" 2>&1 &
+    STREAMLY_DESKTOP_TEST="$host_fault" "$fixture/host" --desktop "$dir" >"$fixture/applied" 2>&1 &
     host=$!
-    RTC_VIEWER_TEST="$decoder" "$fixture/viewer" --desktop "$dir" "$number" >"$fixture/result" 2>"$fixture/log" &
+    STREAMLY_VIEWER_TEST="$decoder" "$fixture/viewer" --desktop "$dir" "$number" >"$fixture/result" 2>"$fixture/log" &
     viewer=$!
     if [ -z "$fault" ] || [ "$fault" = late-picture ]; then
         # Sample both live apps and reject any child process.

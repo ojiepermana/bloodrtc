@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/.."
-output=${RTC_BUILD_DIR:-.blood}
+output=${STREAMLY_BUILD_DIR:-.blood}
 # Keep one local Viewer even when a build requests a .blood subdirectory.
 # Release packaging uses a separate output directory outside .blood.
 case "$output" in
@@ -23,17 +23,17 @@ kit="$contents/Frameworks/ViewerKit.dylib"
 swiftc -O -target arm64-apple-macos15.0 -emit-library -module-name ViewerKit \
     -Xlinker -install_name -Xlinker @rpath/ViewerKit.dylib apps/desktop/viewer/mac/*.swift -o "$kit"
 codesign --force --sign - "$kit"
-blood build rtcviewer.main -o "$contents/MacOS/Streamly"
+blood build streamlyviewer.main -o "$contents/MacOS/Streamly"
 cat > "$contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
 <dict>
     <key>CFBundleExecutable</key><string>Streamly</string>
-    <key>CFBundleIdentifier</key><string>local.bloodrtc.viewer</string>
+    <key>CFBundleIdentifier</key><string>local.streamly.viewer</string>
     <key>CFBundleName</key><string>Streamly</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1</string>
-    <key>NSBonjourServices</key><array><string>_bloodrtc._tcp</string></array>
+    <key>NSBonjourServices</key><array><string>_streamly._tcp</string></array>
     <key>LSMultipleInstancesProhibited</key><true/>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSLocalNetworkUsageDescription</key><string>Menghubungkan Viewer ke Streamly Host di jaringan lokal.</string>

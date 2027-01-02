@@ -28,9 +28,9 @@ static int tracked_wait(pthread_cond_t *cond, pthread_mutex_t *mutex) {
 #include <stdint.h>
 static _Thread_local int fault, retry_ms, woke;
 static _Thread_local uint64_t wake_token;
-void brtc_wake(uint64_t);
-void brtc_interrupt_wait(uint64_t token) { wake_token = token; retry_ms = woke = 0; }
-int32_t brtc_wait_result(void) { return woke ? retry_ms : -1; }
+void streamly_rtc_wake(uint64_t);
+void streamly_rtc_interrupt_wait(uint64_t token) { wake_token = token; retry_ms = woke = 0; }
+int32_t streamly_rtc_wait_result(void) { return woke ? retry_ms : -1; }
 static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
     if (wake_token && timeout > 0) {
         if (!retry_ms) {
@@ -40,7 +40,7 @@ static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
             return -1;
         }
         retry_ms = timeout;
-        brtc_wake(wake_token);
+        streamly_rtc_wake(wake_token);
         wake_token = 0;
         int result = poll(fds, count, timeout);
         woke = result == 1 && count == 2 && (fds[1].revents & POLLIN);
@@ -56,8 +56,8 @@ static int fixture_poll(struct pollfd *fds, nfds_t count, int timeout) {
 #include <string.h>
 static _Thread_local uint16_t unreachable;
 static _Thread_local int rejected;
-void brtc_unreachable(uint16_t port) { unreachable = port; }
-int32_t brtc_rejected(void) { return rejected; }
+void streamly_rtc_unreachable(uint16_t port) { unreachable = port; }
+int32_t streamly_rtc_rejected(void) { return rejected; }
 // Present A as 100.64.0.1 only on the restricted socket. Keep both
 // peers on loopback and count every attempted datagram to another path.
 static _Thread_local int routed_fd = -1, forbidden;
@@ -117,56 +117,56 @@ static int fixture_bind(int fd, const struct sockaddr *addr, socklen_t len) {
     }
     return bind(fd, addr, len);
 }
-int32_t brtc_families(void) { return families; }
+int32_t streamly_rtc_families(void) { return families; }
 #define bind fixture_bind
 #define sendto fixture_sendto
 #define recvfrom fixture_recvfrom
 #define poll fixture_poll
 #define pthread_cond_wait tracked_wait
-#define brtc_leave_callback real_leave
-#define brtc_recv real_recv
-#define brtc_identity real_identity
-#define brtc_start real_start
-#define brtc_role real_role
-#define brtc_protect_control real_protect_control
+#define streamly_rtc_leave_callback real_leave
+#define streamly_rtc_recv real_recv
+#define streamly_rtc_identity real_identity
+#define streamly_rtc_start real_start
+#define streamly_rtc_role real_role
+#define streamly_rtc_protect_control real_protect_control
 #include "provider.h"
-#undef brtc_protect_control
+#undef streamly_rtc_protect_control
 #undef bind
 #undef sendto
 #undef recvfrom
-void brtc_route(Transport *t, uint16_t port) { routed_fd = t->fd; peer_a = htons(port); forbidden = 0; }
-void brtc_unroute(void) { routed_fd = -1; }
-int32_t brtc_forbidden(void) { return forbidden; }
+void streamly_rtc_route(Transport *t, uint16_t port) { routed_fd = t->fd; peer_a = htons(port); forbidden = 0; }
+void streamly_rtc_unroute(void) { routed_fd = -1; }
+int32_t streamly_rtc_forbidden(void) { return forbidden; }
 #undef poll
 #undef pthread_cond_wait
-#undef brtc_leave_callback
-#undef brtc_recv
-#undef brtc_role
-#undef brtc_start
-#undef brtc_identity
+#undef streamly_rtc_leave_callback
+#undef streamly_rtc_recv
+#undef streamly_rtc_role
+#undef streamly_rtc_start
+#undef streamly_rtc_identity
 
-void brtc_fault(int32_t value) { fault = value; families = 0; }
-int32_t brtc_protect_control(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
+void streamly_rtc_fault(int32_t value) { fault = value; families = 0; }
+int32_t streamly_rtc_protect_control(Transport *t, uint8_t *packet, size_t cap, int32_t n) {
     if (fault == 12 && n >= 8 && packet[1] == 201) {
         fault = 0;
         return 0;
     }
     return real_protect_control(t, packet, cap, n);
 }
-int32_t brtc_role(Transport *t, int32_t client) {
+int32_t streamly_rtc_role(Transport *t, int32_t client) {
     return fault == 2 ? 0 : real_role(t, client);
 }
-uint64_t brtc_start(Transport *t) {
+uint64_t streamly_rtc_start(Transport *t) {
     return fault == 3 ? 0 : real_start(t);
 }
 
-int32_t brtc_hold(Transport *t);
-int32_t brtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *source, uint32_t ms) {
+int32_t streamly_rtc_hold(Transport *t);
+int32_t streamly_rtc_recv(Transport *t, uint8_t *data, size_t cap, Endpoint *source, uint32_t ms) {
     if (fault == 4) return -1;
     // Reverse the order of two close requests and the permanent poll error.
-    if (fault == 6 && !brtc_hold(t)) abort();
+    if (fault == 6 && !streamly_rtc_hold(t)) abort();
     int32_t result = real_recv(t, data, cap, source, ms);
-    if (fault == 5 && !brtc_hold(t)) abort();
+    if (fault == 5 && !streamly_rtc_hold(t)) abort();
     return result;
 }
 
@@ -174,44 +174,44 @@ static pthread_t callers[2];
 static uint64_t target;
 static void *request_close(void *unused) {
     (void)unused;
-    return brtc_close_wait(target) == 1 ? NULL : &target;
+    return streamly_rtc_close_wait(target) == 1 ? NULL : &target;
 }
-int32_t brtc_hold(Transport *t) {
+int32_t streamly_rtc_hold(Transport *t) {
     target = t->token;
     if (!target) return 0;
     for (int i = 0; i < 2; ++i)
         if (pthread_create(&callers[i], NULL, request_close, NULL)) abort();
-    uint64_t until = brtc_now() + 2000;
-    while (atomic_load(&waiting) != 2 && brtc_now() < until) poll(NULL, 0, 1);
+    uint64_t until = streamly_rtc_now() + 2000;
+    while (atomic_load(&waiting) != 2 && streamly_rtc_now() < until) poll(NULL, 0, 1);
     return atomic_load(&waiting) == 2;
 }
-int32_t brtc_join_callers(void) {
+int32_t streamly_rtc_join_callers(void) {
     for (int i = 0; i < 2; ++i) {
         void *result;
         if (pthread_join(callers[i], &result) || result) return 0;
     }
-    return brtc_close_wait(target) == 1;
+    return streamly_rtc_close_wait(target) == 1;
 }
 
 // Stored Blood functions cannot capture a handle. Request close on the
 // observer thread just before it exits the provider's callback region.
 static _Thread_local int callbacks;
-void brtc_leave_callback(Transport *t) {
-    if (fault == 7 && ++callbacks == 1 && brtc_close_wait(t->token) != 0) abort();
+void streamly_rtc_leave_callback(Transport *t) {
+    if (fault == 7 && ++callbacks == 1 && streamly_rtc_close_wait(t->token) != 0) abort();
     real_leave(t);
 }
-int32_t brtc_callbacks(void) { return callbacks; }
+int32_t streamly_rtc_callbacks(void) { return callbacks; }
 
 static _Thread_local uint16_t failed_port;
-int32_t brtc_identity(Transport *t, uint8_t *digest, size_t cap) {
+int32_t streamly_rtc_identity(Transport *t, uint8_t *digest, size_t cap) {
     if (fault != 1) return real_identity(t, digest, cap);
     fault = 0;
-    failed_port = brtc_port(t);
+    failed_port = streamly_rtc_port(t);
     return 0;
 }
-uint16_t brtc_failed_port(void) { return failed_port; }
+uint16_t streamly_rtc_failed_port(void) { return failed_port; }
 
-int32_t brtc_rebind(uint16_t port) {
+int32_t streamly_rtc_rebind(uint16_t port) {
     if (!port) return 0;
     struct sockaddr_in local = {.sin_family = AF_INET, .sin_port = htons(port)};
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
@@ -235,36 +235,36 @@ static int fixture_verify_cookie(SSL *ssl, const unsigned char *cookie, unsigned
     cookie_verified = len == sizeof(challenge) && CRYPTO_memcmp(cookie, challenge, len) == 0;
     return cookie_verified;
 }
-void brtc_require_cookie(Transport *t) {
+void streamly_rtc_require_cookie(Transport *t) {
     SSL_CTX *ctx = SSL_get_SSL_CTX(t->ssl);
     cookie_verified = 0;
     SSL_CTX_set_cookie_generate_cb(ctx, fixture_generate_cookie);
     SSL_CTX_set_cookie_verify_cb(ctx, fixture_verify_cookie);
     SSL_CTX_set_options(ctx, SSL_OP_COOKIE_EXCHANGE);
 }
-int32_t brtc_cookie_verified(void) { return cookie_verified; }
-int32_t brtc_close_notify(Transport *t) { return SSL_shutdown(t->ssl); }
+int32_t streamly_rtc_cookie_verified(void) { return cookie_verified; }
+int32_t streamly_rtc_close_notify(Transport *t) { return SSL_shutdown(t->ssl); }
 C
 cat >> transport.blood <<'BLOOD'
 
 priv extern service Fixture {
-    fn route(n: Native, port: u16) = "brtc_route"
-    fn unroute() = "brtc_unroute"
-    fn forbidden() -> i32 = "brtc_forbidden"
-    fn require_cookie(n: Native) = "brtc_require_cookie"
-    fn cookie_verified() -> i32 = "brtc_cookie_verified"
-    fn unreachable(port: u16) = "brtc_unreachable"
-    fn rejected() -> i32 = "brtc_rejected"
-    fn callbacks() -> i32 = "brtc_callbacks"
-    fn hold(n: Native) -> i32 = "brtc_hold"
-    fn join_callers() -> i32 = "brtc_join_callers"
-    fn families() -> i32 = "brtc_families"
-    fn interrupt_wait(token: u64) = "brtc_interrupt_wait"
-    fn wait_result() -> i32 = "brtc_wait_result"
-    fn fault(value: i32) = "brtc_fault"
-    fn failed_port() -> u16 = "brtc_failed_port"
-    fn rebind(port: u16) -> i32 = "brtc_rebind"
-    fn close_notify(n: Native) -> i32 = "brtc_close_notify"
+    fn route(n: Native, port: u16) = "streamly_rtc_route"
+    fn unroute() = "streamly_rtc_unroute"
+    fn forbidden() -> i32 = "streamly_rtc_forbidden"
+    fn require_cookie(n: Native) = "streamly_rtc_require_cookie"
+    fn cookie_verified() -> i32 = "streamly_rtc_cookie_verified"
+    fn unreachable(port: u16) = "streamly_rtc_unreachable"
+    fn rejected() -> i32 = "streamly_rtc_rejected"
+    fn callbacks() -> i32 = "streamly_rtc_callbacks"
+    fn hold(n: Native) -> i32 = "streamly_rtc_hold"
+    fn join_callers() -> i32 = "streamly_rtc_join_callers"
+    fn families() -> i32 = "streamly_rtc_families"
+    fn interrupt_wait(token: u64) = "streamly_rtc_interrupt_wait"
+    fn wait_result() -> i32 = "streamly_rtc_wait_result"
+    fn fault(value: i32) = "streamly_rtc_fault"
+    fn failed_port() -> u16 = "streamly_rtc_failed_port"
+    fn rebind(port: u16) -> i32 = "streamly_rtc_rebind"
+    fn close_notify(n: Native) -> i32 = "streamly_rtc_close_notify"
 }
 BLOOD
 cat >> session_tests.blood <<'BLOOD'

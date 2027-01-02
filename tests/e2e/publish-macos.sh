@@ -2,12 +2,12 @@
 # Real Launch Services and AppKit, with a private build tree, home and role.
 set -eu
 umask 077
-unset BLOODRTC_REBUILD_FROM
+unset STREAMLY_REBUILD_FROM
 cd "$(dirname "$0")/../.."
 test "$(uname -s)" = Darwin
 work=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-publish.XXXXXXXX")
 work=$(cd "$work" && pwd -P)
-id="local.bloodrtc.fixture$(uuidgen | tr -d '-' | tr A-F a-f)"
+id="local.streamly.fixture$(uuidgen | tr -d '-' | tr A-F a-f)"
 lock="/Users/Shared/.$id.lock"
 cleanup() {
     if [ -s "$work/report" ]; then
@@ -39,7 +39,7 @@ static NSString *snapshot(pid_t pid) {
     size_t size = confstr(_CS_DARWIN_USER_TEMP_DIR, temporary, sizeof temporary);
     if (!size || size > sizeof temporary) return nil;
     NSString *marker = [[NSString stringWithUTF8String:temporary] stringByAppendingPathComponent:
-        [NSString stringWithFormat:@"local.bloodrtc.rebuild.%d", pid]];
+        [NSString stringWithFormat:@"local.streamly.rebuild.%d", pid]];
     struct stat st;
     if (lstat(marker.fileSystemRepresentation, &st) || !S_ISDIR(st.st_mode) ||
         st.st_uid != geteuid() || (st.st_mode & 0077)) return nil;
@@ -64,7 +64,7 @@ int main(void) {
                     @{@"role":role, @"pid":@(getpid()), @"version":@(version)} options:0 error:nil];
                 if (![data writeToFile:file atomically:YES]) exit(3);
             }];
-        NSString *previous = NSProcessInfo.processInfo.environment[@"BLOODRTC_REBUILD_FROM"];
+        NSString *previous = NSProcessInfo.processInfo.environment[@"STREAMLY_REBUILD_FROM"];
         if (version == 1 && previous) return 4;
         if (version > 1) {
             pid_t from = previous.intValue;
@@ -105,7 +105,7 @@ PLIST
 }
 
 run_publisher() {
-    HOME="$work/home" CFFIXED_USER_HOME="$work/home" RTC_BUILD_ONLY="${2:-0}" ./publish "$source" "$1"
+    HOME="$work/home" CFFIXED_USER_HOME="$work/home" STREAMLY_BUILD_ONLY="${2:-0}" ./publish "$source" "$1"
 }
 
 publish() {
@@ -136,14 +136,14 @@ running 1 "$target" 0
 first=$pid
 publish 2 "$target"
 running 2 "$installed" "$first"
-test ! -e "$(getconf DARWIN_USER_TEMP_DIR)/local.bloodrtc.rebuild.$first"
+test ! -e "$(getconf DARWIN_USER_TEMP_DIR)/local.streamly.rebuild.$first"
 test "$pid" != "$first"
 if kill -0 "$first" 2>/dev/null; then exit 1; fi
 diff -qr "$target" "$installed"
 second=$pid
 publish 3 "$target"
 running 3 "$installed" "$second"
-test ! -e "$(getconf DARWIN_USER_TEMP_DIR)/local.bloodrtc.rebuild.$second"
+test ! -e "$(getconf DARWIN_USER_TEMP_DIR)/local.streamly.rebuild.$second"
 test "$pid" != "$second"
 third=$pid
 

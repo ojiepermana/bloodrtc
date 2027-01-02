@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 test "0030 AC-2 reject a wrong label or any extra channel before applying input" {
     for label in ["other", "input", "mouse"] {

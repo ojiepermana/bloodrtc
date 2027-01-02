@@ -7,9 +7,9 @@ Catatan perubahan Streamly mengikuti format [Keep a Changelog](https://keepachan
 ### Changed
 
 - Viewer kini bernama Streamly, Host menjadi Streamly Host, dan Gateway menjadi Streamly Gate. Repositori pindah ke [ojiepermana/streamly](https://github.com/ojiepermana/streamly).
-- Paket Streamly RTC menggunakan nama `streamlyrtc`. Ganti `bloodrtc` pada deklarasi `Dep`, namespace dan pemanggilan API. Direktori paket tetap `packages/rtc`.
-- Buka `Streamly.app` atau `Streamly Host.app` setelah memperbarui. ID bundle, identitas perangkat, preferensi, dan layanan Bonjour tetap sama. Kiriman baru masuk ke `~/Downloads/Streamly/`.
-- Biner Linux menjadi `streamly-gate`. Jalankan `./streamly-gate install` untuk memperbarui layanan `gateway.service` yang sudah ada.
+- Paket Blood bernama `streamlyrtc`, `streamlyhost`, `streamlyviewer`, `streamlygate`, dan `streamlygateweb`. Gunakan awalan `STREAMLY_` untuk variabel build dan pengujian.
+- ID bundle, penyimpanan, layanan Bonjour, header HTTP, dan tanda tangan penemuan perangkat berubah. [Perbarui semua komponen bersama](README.md#memperbarui-instalasi-lama).
+- Biner Linux dan layanan systemd kini bernama `streamly-gate` dan `streamly-gate.service`. Ikuti [petunjuk pemasangan](apps/gateway/README.md#memasang-sebagai-service-systemd) sebelum menjalankan installer.
 
 ### Added
 

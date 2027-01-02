@@ -23,12 +23,12 @@ static NSData *standbyResponse(NSString *ip, NSData *request, BOOL extraBytes) {
     NSDictionary *headers = requestHeaders(lines);
     BOOL status = !extraBytes && [lines.firstObject isEqual:@"GET / HTTP/1.1"] &&
         [headers[@"host"] isEqual:[ip stringByAppendingString:@":7445"]] &&
-        [headers[@"x-bloodrtc-status"] isEqual:@"1"] && !headers[@"authorization"] &&
+        [headers[@"x-streamly-status"] isEqual:@"1"] && !headers[@"authorization"] &&
         (!headers[@"content-length"] || [headers[@"content-length"] isEqual:@"0"]);
     // Preserve the Viewer's last known name without exposing the machine's
     // name, previous console user's name or any trusted device information.
-    NSString *body = status ? @"{\"service\":\"BloodRTC\",\"name\":\"\",\"state\":\"loggedOut\"}" : @"";
-    NSString *response = [NSString stringWithFormat:@"HTTP/1.1 %@\r\nX-BloodRTC-State: loggedOut\r\n"
+    NSString *body = status ? @"{\"service\":\"Streamly\",\"name\":\"\",\"state\":\"loggedOut\"}" : @"";
+    NSString *response = [NSString stringWithFormat:@"HTTP/1.1 %@\r\nX-Streamly-State: loggedOut\r\n"
         "Content-Type: application/json\r\nContent-Length: %lu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n%@",
         status ? @"200 OK" : @"503 Service Unavailable", (unsigned long)body.length, body];
     return [response dataUsingEncoding:NSASCIIStringEncoding];

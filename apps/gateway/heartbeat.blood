@@ -1,4 +1,4 @@
-namespace gateway
+namespace streamlygate
 
 // The registered address is the stable ACL slot. Only a signed LAN response
 // can move its current destination. Never rewrite staff permissions on DHCP.
@@ -19,14 +19,14 @@ priv fn nonce() -> str needs { Poll } {
 priv fn verified(msg: Message, ip: str, token: str) -> str needs { Poll } {
     let key = msg.headers.get("x-host-key") ?? ""
     let proof = msg.headers.get("x-host-proof") ?? ""
-    let text = "BloodRTC host v1\nhttp://$ip:7445\n$token\n${msg.body}"
+    let text = "Streamly host v1\nhttp://$ip:7445\n$token\n${msg.body}"
     if !token.is_empty() && Poll.verify(key, proof, text) == 1 { return key }
     ""
 }
 
 priv fn probe(ip: str, path: str, token: str) -> Option<Message> needs { Poll } {
     let .Ok(target) = try std.sys.Ipv4Addr.parse(ip) else { return .None }
-    let req = "GET $path HTTP/1.1\r\nHost: $ip:7445\r\nX-Host-Nonce: $token\r\nX-BloodRTC-Routes: 1\r\nX-BloodRTC-Status: 1\r\nX-BloodRTC-Viewer: 1\r\nConnection: close\r\n\r\n"
+    let req = "GET $path HTTP/1.1\r\nHost: $ip:7445\r\nX-Host-Nonce: $token\r\nX-Streamly-Routes: 1\r\nX-Streamly-Status: 1\r\nX-Streamly-Viewer: 1\r\nConnection: close\r\n\r\n"
     let buf = Vec.filled<u8>(16384, 0)
     let n = Poll.probe(target.bits(), req, mut buf).to_u64()
     parse_message(std.text.from_utf8_slice(buf[0..n]) ?? "")
@@ -38,7 +38,7 @@ priv fn check_host(ip: str, expected: str) -> Presence needs { Poll } {
     let .Some(msg) = probe(ip, "/", token) else { return row }
     if msg.first != "HTTP/1.1 200 OK" { return row }
     let .Ok(body) = try std.json.decode<StatusBody>(msg.body) else { return row }
-    if body.service != "BloodRTC" || body.state == "loggedOut" { return row }
+    if body.service != "Streamly" || body.state == "loggedOut" { return row }
     let key = verified(msg, ip, token)
     if !expected.is_empty() && expected != key { row.state = "changed"; return row }
     if !key.is_empty() && tail_address(body.tail) { row.tail = body.tail.clone() }

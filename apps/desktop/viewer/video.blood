@@ -1,4 +1,4 @@
-namespace rtcviewer
+namespace streamlyviewer
 
 // One task owns the receiver. The UI can hold a drawable or wait on Metal
 // without occupying that task. Each session gets its own one-frame mailbox.
@@ -166,7 +166,7 @@ priv fn run_video(args: Vec<str>)
     let desktop = args[0] == "--desktop"
     if args.len() == 2 { video(args[1], 0, if desktop { "desktop" } else { "" })?; return }
     if args.len() != 3 && args.len() != 5 { fail .WrongState }
-    let fault = std.sys.Env.var("RTC_VIEWER_TEST") ?? ""
+    let fault = std.sys.Env.var("STREAMLY_VIEWER_TEST") ?? ""
     let mode = if !desktop { fault } else if fault == "hold" { "desktop-hold" }
         else if fault == "signal" { "desktop-signal" }
         else if fault == "choice" { "desktop-choice" }
@@ -179,7 +179,7 @@ priv fn run_video(args: Vec<str>)
         steps.push((args[i].clone(), n))
         i += 2
     }
-    let id = std.sys.Env.var("RTC_MEASURE_SESSION") ?? "0"
+    let id = std.sys.Env.var("STREAMLY_MEASURE_SESSION") ?? "0"
     let serial = if desktop { std.num.parse_u64(id)? } else { 0u64 }
     if serial != 0 && steps.len() != 1 { fail .WrongState }
     for (dir, n) in steps { video(dir, n, mode, serial)? }

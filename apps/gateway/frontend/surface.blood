@@ -1,4 +1,4 @@
-namespace gatewayweb
+namespace streamlygateweb
 
 // ui.web owns the frame layout. The browser owns one handle until close_surface.
 priv struct Window {

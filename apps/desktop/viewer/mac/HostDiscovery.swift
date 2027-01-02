@@ -7,7 +7,7 @@ import Darwin
 final class HostDiscovery: NSObject, NetServiceDelegate {
     static func addresses(for key: Data) async throws -> [String] {
         let name = SHA256.hash(data: key).prefix(8).map { String(format: "%02X", $0) }.joined()
-        let service = NetService(domain: "local.", type: "_bloodrtc._tcp.", name: name)
+        let service = NetService(domain: "local.", type: "_streamly._tcp.", name: name)
         let delegate = HostDiscovery()
         service.delegate = delegate
         service.resolve(withTimeout: 3)
@@ -58,7 +58,7 @@ final class HostDiscovery: NSObject, NetServiceDelegate {
               let pub = try? P256.Signing.PublicKey(x963Representation: key),
               let proof = http.value(forHTTPHeaderField: "X-Host-Proof").flatMap({ Data(base64Encoded: $0) }),
               let signature = try? P256.Signing.ECDSASignature(derRepresentation: proof) else { return nil }
-        let message = Data("BloodRTC host v1\n\(origin)\n\(nonce)\n".utf8) + body
+        let message = Data("Streamly host v1\n\(origin)\n\(nonce)\n".utf8) + body
         return pub.isValidSignature(signature, for: message) ? key : nil
     }
 }

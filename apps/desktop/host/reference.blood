@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 // Two 3 x 5 digits on a 12 x 8 grid. One baseline access unit per
 // picture, with x264's unregistered SEI removed. No encoder at runtime.

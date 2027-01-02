@@ -15,8 +15,8 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM HUP
-blood build rtchost.main -o "$fixture/host"
-blood build rtcviewer.main -o "$fixture/viewer"
+blood build streamlyhost.main -o "$fixture/host"
+blood build streamlyviewer.main -o "$fixture/viewer"
 if "$fixture/viewer" "$fixture" 256 2>/dev/null || [ -e "$fixture/offer" ]; then
     echo 'Viewer accepted an invalid choice' >&2
     exit 1

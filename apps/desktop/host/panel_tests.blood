@@ -1,4 +1,4 @@
-namespace rtchost
+namespace streamlyhost
 
 test "Host ignores link requests unless ready and prioritizes Remote" {
     let p = Panel {}

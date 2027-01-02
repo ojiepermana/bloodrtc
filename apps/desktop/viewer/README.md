@@ -187,8 +187,8 @@ Untuk mencoba nomor lain, gunakan direktori privat baru untuk satu sesi. Keduany
 
 ```sh
 mkdir -p .blood
-blood build rtchost.main -o .blood/host
-blood build rtcviewer.main -o .blood/viewer
+blood build streamlyhost.main -o .blood/host
+blood build streamlyviewer.main -o .blood/viewer
 dir=$(mktemp -d)
 .blood/host --input "$dir" &
 host=$!
@@ -207,8 +207,8 @@ API ScreenCaptureKit untuk mencari jendela proses sendiri memerlukan macOS 14.4 
 Gunakan macOS arm64 dengan sesi grafis aktif, SDK macOS dan akses tangkapan jendela uji Host. Setelah menyiapkan dependensi native, jalankan contoh ini dari akar workspace. Tunggu penanda putih berpindah di bawah angka 00, lalu klik 17 atau 42 dalam 30 detik. Jendela sumber Host menampilkan pilihan. Tutup Viewer sesudah konfirmasi muncul.
 
 ```sh
-blood build rtchost.main -o .blood/host
-blood build rtcviewer.main -o .blood/viewer
+blood build streamlyhost.main -o .blood/host
+blood build streamlyviewer.main -o .blood/viewer
 dir=$(mktemp -d)
 .blood/host --desktop "$dir" &
 host=$!
@@ -222,7 +222,7 @@ Viewer desktop meminta hasil terbaru dari RTC saat decoder siap. Tugas jaringan 
 
 Jalankan `./tests/e2e/desktop-macos.sh` untuk dua pilihan otomatis dan kasus kegagalan. Bentuk `--desktop DIREKTORI 17` mengirim klik uji melalui antrean peristiwa jendela dengan tenggat sepuluh detik. Setiap sesi membuka direktori privat baru. Skrip memeriksa program arm64, dependensi, proses aktif, isi direktori, serta pemakaian ulang kedua port UDP sesudah sesi berakhir.
 
-Untuk membandingkan pilihan 17 dengan kondisi normal, skrip mengulang sesi otomatis dengan `RTC_VIEWER_TEST=hold`. Viewer menahan pengambilan gambar selama 700 ms sejak pengiriman pilihan. Skrip memeriksa tanda terima selama jeda, penggantian gambar, waktu RTP hasil terbaru dan hasil pertama yang diambil sesudah jeda, lalu piksel pilihan di Metal. Mode ini hanya aktif dengan argumen pilihan otomatis.
+Untuk membandingkan pilihan 17 dengan kondisi normal, skrip mengulang sesi otomatis dengan `STREAMLY_VIEWER_TEST=hold`. Viewer menahan pengambilan gambar selama 700 ms sejak pengiriman pilihan. Skrip memeriksa tanda terima selama jeda, penggantian gambar, waktu RTP hasil terbaru dan hasil pertama yang diambil sesudah jeda, lalu piksel pilihan di Metal. Mode ini hanya aktif dengan argumen pilihan otomatis.
 
 Jalankan `./tests/e2e/desktop-clean-macos.sh` dengan Blood 0.0.23 dan CMake arm64 native di PATH serta akses unduh dependensi. Skrip menyalin sumber ke workspace sementara, menyiapkan HOME dan BLOOD_PKG_CACHE kosong, membatasi PATH ke alat sistem selain Python serta Blood dan CMake, lalu mengambil paket terkunci dan membangun pustaka native. Skrip menjalankan `blood check`, tes tanpa cache putusan dan uji desktop yang sama.
 
@@ -231,8 +231,8 @@ Jalankan `./tests/e2e/desktop-clean-macos.sh` dengan Blood 0.0.23 dan CMake arm6
 Pada macOS arm64 dengan sesi grafis aktif, siapkan dependensi native seperti di atas. Versi pertama Blood UI mengikuti Blood 0.0.23 dalam `package.lock`. Gunakan direktori baru yang privat untuk setiap sesi. Contoh ini menunggu Anda memilih satu tombol dalam 30 detik. Setelah Host mengonfirmasi pilihan dan Viewer memeriksa video, Anda bisa menutup jendela.
 
 ```sh
-blood build rtchost.main -o .blood/host
-blood build rtcviewer.main -o .blood/viewer
+blood build streamlyhost.main -o .blood/host
+blood build streamlyviewer.main -o .blood/viewer
 dir=$(mktemp -d)
 .blood/host --video "$dir" &
 host=$!
@@ -246,7 +246,7 @@ Host mengirim gambar 00 berwarna biru (96 × 64). Pilih 17 atau 42. Latar video 
 
 Satu tugas Blood memiliki RTC dan meneruskan frame melalui antrean berkapasitas satu. Viewer menerima satu SPS, PPS dan IDR per gambar, sampai 64 KiB. Adapter membuat salinan CoreMedia sebelum kembali dari FFI. Tiap gambar memakai sesi dekode VideoToolbox baru agar perubahan SPS dan ukuran langsung berlaku. Pekerja native memegang referensi sendiri sampai dekode selesai. UI mengikat BGRA sebagai tekstur eksternal Metal melalui `PixelBuffer`. Blood UI menahan buffer sampai GPU selesai. Penutupan melepas slot, membatalkan polling dan mengosongkan antrean. Pekerjaan dekode yang masih berjalan hanya memegang data miliknya.
 
-Jalankan `./tests/e2e/viewer-macos.sh` untuk pengujian otomatis. Bentuk `--video DIREKTORI 17 DIREKTORI_LAIN 42` membuka dua sesi berurutan dalam proses Viewer yang sama. Setiap sesi otomatis memiliki tenggat sepuluh detik. Viewer menyuntikkan klik ke tombol melalui antrean peristiwa jendela. Hanya penangan tombol yang mencatat nomor. Skrip menguji kedua urutan gambar dan konfirmasi, kesalahan video, tanda terima yang salah, gambar hilang, serta penutupan sebelum UI mengambil hasil dekode. Jika gambar balasan gagal didekode, Viewer tetap menunggu konfirmasi sampai diterima, jaringan gagal, jendela ditutup atau tenggat tercapai. Sesi itu tetap gagal. `RTC_VIEWER_TEST=slow` menahan tampilan selama 750 ms dan memeriksa konfirmasi selama jeda. `RTC_VIEWER_TEST=close` menutup jendela segera setelah menyerahkan gambar kedua ke decoder.
+Jalankan `./tests/e2e/viewer-macos.sh` untuk pengujian otomatis. Bentuk `--video DIREKTORI 17 DIREKTORI_LAIN 42` membuka dua sesi berurutan dalam proses Viewer yang sama. Setiap sesi otomatis memiliki tenggat sepuluh detik. Viewer menyuntikkan klik ke tombol melalui antrean peristiwa jendela. Hanya penangan tombol yang mencatat nomor. Skrip menguji kedua urutan gambar dan konfirmasi, kesalahan video, tanda terima yang salah, gambar hilang, serta penutupan sebelum UI mengambil hasil dekode. Jika gambar balasan gagal didekode, Viewer tetap menunggu konfirmasi sampai diterima, jaringan gagal, jendela ditutup atau tenggat tercapai. Sesi itu tetap gagal. `STREAMLY_VIEWER_TEST=slow` menahan tampilan selama 750 ms dan memeriksa konfirmasi selama jeda. `STREAMLY_VIEWER_TEST=close` menutup jendela segera setelah menyerahkan gambar kedua ke decoder.
 
 ## Pengukuran desktop
 
@@ -266,7 +266,7 @@ Jika paket berada di subdirektori, tambahkan `path: "packages/rtc"` di dalam `.G
 blood pkg lock
 blood check
 BLOOD_NO_VERDICT_CACHE=1 blood test --frozen
-blood build rtcviewer.main --frozen -o /tmp/rtcviewer
+blood build streamlyviewer.main --frozen -o /tmp/streamlyviewer
 ```
 
-Pada satu Mac, gunakan direktori privat kosong yang sama untuk `/tmp/rtchost --desktop DIR` dan `/tmp/rtcviewer --desktop DIR 17`. Izinkan perekaman layar untuk Host. Hapus direktori seusai sesi. Signaling desktop v1 memakai offer SDP, salinannya dalam request dan answer SDP. Pesan pilihan v1 di kanal input memakai [1, 1, 17] dan balasan [1, 2, 17]. Versi ini terpisah dari versi pustaka RTC dan mode pengukuran. Jika versi tidak cocok, kembalikan manifes serta lock pasangan yang lulus dan ulangi build.
+Pada satu Mac, gunakan direktori privat kosong yang sama untuk `/tmp/streamlyhost --desktop DIR` dan `/tmp/streamlyviewer --desktop DIR 17`. Izinkan perekaman layar untuk Host. Hapus direktori seusai sesi. Signaling desktop v1 memakai offer SDP, salinannya dalam request dan answer SDP. Pesan pilihan v1 di kanal input memakai [1, 1, 17] dan balasan [1, 2, 17]. Versi ini terpisah dari versi pustaka RTC dan mode pengukuran. Jika versi tidak cocok, kembalikan manifes serta lock pasangan yang lulus dan ulangi build.

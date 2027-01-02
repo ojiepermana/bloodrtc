@@ -20,6 +20,12 @@ Tangkapan layar berikut memakai nama perangkat dan alamat jaringan contoh.
 
 **Streamly Host** di kiri dan **Streamly (Viewer)** di kanan. Klik gambar untuk memperbesar.
 
+## Memperbarui instalasi lama
+
+Tutup aplikasi lama di kedua Mac dan nonaktifkan layanan status lama jika pernah diaktifkan. Perbarui Streamly, Streamly Host, dan Streamly Gate bersama. Versi baru memakai Bonjour `_streamly._tcp` dan protokol identitas baru.
+
+Streamly memakai ID `local.streamly.viewer`, Streamly Host memakai `local.streamly.host`, dan layanan status memakai `local.streamly.standby`. Aplikasi tidak membaca preferensi, riwayat, atau entri Keychain dari ID lama. Data lama tetap tersimpan. Atur ulang akses layar dan kontrol jika diminta, tambahkan kembali perangkat dan akun, lalu cocokkan fingerprint sebelum memberi izin otomatis. Untuk Linux, ikuti [panduan pemasangan Streamly Gate](apps/gateway/README.md#memasang-sebagai-service-systemd).
+
 ## Koneksi pertama
 
 Gunakan dua Mac di subnet IPv4 yang sama atau di satu jaringan Tailscale. Siapkan [aplikasi dari kode sumber](#build-development-macos) jika belum terpasang. Untuk mencoba dari browser, Anda hanya perlu memasang Host.
@@ -58,7 +64,7 @@ open "$HOME/Development/apps/Streamly Host.app"
 open "$HOME/Development/apps/Streamly.app"
 ```
 
-Gunakan `RTC_BUILD_ONLY=1` di depan perintah build jika tidak ingin menyalin atau memulai ulang aplikasi. Untuk distribusi, lihat [skrip rilis DMG](scripts/release-macos.sh).
+Gunakan `STREAMLY_BUILD_ONLY=1` di depan perintah build jika tidak ingin menyalin atau memulai ulang aplikasi. Untuk distribusi, lihat [skrip rilis DMG](scripts/release-macos.sh).
 
 ## Streamly Gate untuk Linux
 

@@ -335,7 +335,7 @@ final class Session: NSObject, URLSessionTaskDelegate {
         if let token = link.token {
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         } else {
-            request.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
+            request.setValue("1", forHTTPHeaderField: "X-Streamly-Viewer")
             if let identity = await identity() {
                 let nonce: String?
                 if reconnecting || direct {
@@ -375,7 +375,7 @@ final class Session: NSObject, URLSessionTaskDelegate {
 
     private func checkResponse(_ response: URLResponse) throws {
         guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
-        loginRequired = http.statusCode == 503 && http.value(forHTTPHeaderField: "X-BloodRTC-State") == "loggedOut"
+        loginRequired = http.statusCode == 503 && http.value(forHTTPHeaderField: "X-Streamly-State") == "loggedOut"
         if reconnecting && http.statusCode == 409 { throw Failure.busy }
         guard http.statusCode == 200 else { throw Failure.invalid }
     }
@@ -384,8 +384,8 @@ final class Session: NSObject, URLSessionTaskDelegate {
         let origin = "http://\(ip):7445"
         let proofNonce = UUID().uuidString
         var probe = URLRequest(url: URL(string: origin + "/viewer/challenge")!, timeoutInterval: gateway == nil ? 4 : 1.5)
-        probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
-        if reconnecting { probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Resume") }
+        probe.setValue("1", forHTTPHeaderField: "X-Streamly-Viewer")
+        if reconnecting { probe.setValue("1", forHTTPHeaderField: "X-Streamly-Resume") }
         if hostKey != nil { probe.setValue(proofNonce, forHTTPHeaderField: "X-Host-Nonce") }
         let (data, response) = try await session.data(for: probe)
         if let hostKey, HostDiscovery.verifiedKey(response, origin: origin, nonce: proofNonce, body: data) != hostKey {

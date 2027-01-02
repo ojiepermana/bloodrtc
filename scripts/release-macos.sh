@@ -61,13 +61,13 @@ package_app() {
     local folder="$work/$role" app="$work/$role/$name.app"
     local plist="$app/Contents/Info.plist" dmg="$work/output/Streamly-$role-$version.dmg"
     mkdir "$folder"
-    RTC_BUILD_DIR="$folder" "./scripts/build-$builder-macos.sh"
+    STREAMLY_BUILD_DIR="$folder" "./scripts/build-$builder-macos.sh"
     plutil -replace CFBundleShortVersionString -string "$version" "$plist"
     plutil -replace CFBundleVersion -string "$build" "$plist"
 
     # Sign nested code first. Signing the outer app signs its main executable.
     if [[ $role == Host ]]; then
-        codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/MacOS/rtcstandby"
+        codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/MacOS/StreamlyStandby"
     fi
     codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/$nested"
     codesign --force --options runtime --timestamp --sign "$identity" "$app"
@@ -84,7 +84,7 @@ package_app() {
     codesign --verify --strict "$dmg"
 }
 
-package_app Host "Streamly Host" MacOS/rtcviewer host
+package_app Host "Streamly Host" MacOS/streamlyviewer host
 package_app Viewer "Streamly" Frameworks/ViewerKit.dylib viewer
 
 # Apple checks the nested apps when the outer disk images are submitted.

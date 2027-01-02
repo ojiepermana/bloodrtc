@@ -36,14 +36,14 @@ esac
 revision=$(git rev-parse HEAD)
 if [ -n "$(git status --porcelain)" ]; then revision=$revision+dirty; fi
 machine="$(sysctl -n hw.model)-$(uname -m)-$(sw_vers -productVersion)"
-RTC_MEASURE_SESSION=$(od -An -tu4 -N4 /dev/urandom | tr -d ' ')
-test "$RTC_MEASURE_SESSION" -gt 0
-export RTC_MEASURE_SESSION
-blood build rtchost.main -o "$fixture/host" >&2
-blood build rtcviewer.main -o "$fixture/viewer" >&2
-RTC_DESKTOP_TEST="$desktop" "$fixture/host" --desktop "$fixture/sdp" >"$fixture/producer" 2>/dev/null &
+STREAMLY_MEASURE_SESSION=$(od -An -tu4 -N4 /dev/urandom | tr -d ' ')
+test "$STREAMLY_MEASURE_SESSION" -gt 0
+export STREAMLY_MEASURE_SESSION
+blood build streamlyhost.main -o "$fixture/host" >&2
+blood build streamlyviewer.main -o "$fixture/viewer" >&2
+STREAMLY_DESKTOP_TEST="$desktop" "$fixture/host" --desktop "$fixture/sdp" >"$fixture/producer" 2>/dev/null &
 host=$!
-RTC_VIEWER_TEST="$decoder" "$fixture/viewer" --desktop "$fixture/sdp" 17 >"$fixture/consumer" 2>/dev/null &
+STREAMLY_VIEWER_TEST="$decoder" "$fixture/viewer" --desktop "$fixture/sdp" 17 >"$fixture/consumer" 2>/dev/null &
 viewer=$!
 status=0
 wait "$viewer" || status=1

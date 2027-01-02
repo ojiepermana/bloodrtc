@@ -17,7 +17,7 @@
 @public
     SCStream *stream;
     SCStreamConfiguration *config;
-    RTCVirtualDisplay *virtualDisplay;
+    StreamlyVirtualDisplay *virtualDisplay;
     CGSize requested;
     uint64_t resizeAfter;
     BOOL starting, resizing, started, controlEnabled;
@@ -137,12 +137,12 @@ static NSData *picture(CMSampleBufferRef sample, BOOL *sync) {
             self->config = cfg;
             self->stream = [[SCStream alloc] initWithFilter:filter configuration:cfg delegate:self];
             if (![self->stream addStreamOutput:self type:SCStreamOutputTypeScreen
-                sampleHandlerQueue:dispatch_queue_create("rtc.display",DISPATCH_QUEUE_SERIAL) error:NULL]) {
+                sampleHandlerQueue:dispatch_queue_create("streamly.display",DISPATCH_QUEUE_SERIAL) error:NULL]) {
                 self->stopped = YES;
                 return;
             }
             if (self->sound && ![self->stream addStreamOutput:self type:SCStreamOutputTypeAudio
-                sampleHandlerQueue:dispatch_queue_create("rtc.sound",DISPATCH_QUEUE_SERIAL) error:NULL]) {
+                sampleHandlerQueue:dispatch_queue_create("streamly.sound",DISPATCH_QUEUE_SERIAL) error:NULL]) {
                 self->stopped = YES;
                 return;
             }
