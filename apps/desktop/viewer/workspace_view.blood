@@ -19,7 +19,17 @@ priv struct RecentHost { ip: str, name: str, network: str, status: str, host_key
 priv struct HostMove { host_key: str, previous: str, ip: str }
 
 @derive(std.Json)
+priv struct GatewayHost { id: str, name: str, ip: str, state: str = "", wake: bool = false }
+
+@derive(std.Json)
+priv struct GatewayRow { id: str, name: str, status: str, hosts: Vec<GatewayHost>, collapsed: bool = false, preferences: bool = false }
+
+@derive(std.Json)
 priv struct DesktopState {
+    gateways: Vec<GatewayRow> = []
+    stream_options: StreamOptions = StreamOptions {}
+    sync_enabled: bool = false
+    sync_label: str = ""
     host_key: str = ""
     moves: Vec<HostMove> = []
     selected: str = ""
@@ -233,7 +243,14 @@ impl ui.App<DesktopAction> for Workspace {
             .Disabled => {}
             .Mute => {
                 for i in 0..p.players.len() {
-                    if p.players[i].ip == p.state.selected { p.players[i].muted = !p.players[i].muted }
+                    if p.players[i].ip == p.state.selected {
+                        p.players[i].muted = !p.players[i].muted
+                        if p.state.sync_enabled {
+                            let muted = if p.players[i].muted { 1u8 } else { 0u8 }
+                            p.command = "gateway-option"
+                            p.value = "${p.players[i].id}|5|$muted"
+                        }
+                    }
                 }
             }
             .Preview(name) => {
@@ -347,7 +364,7 @@ impl ui.App<DesktopAction> for Workspace {
                                     else if p.finder && !p.settings && !p.keyboard { "Seret file atau folder antarjendela Finder" }
                                     else if p.keyboard { "Keyboard ke Host   ·   Ctrl+Option+Esc untuk melepas" }
                                     else if p.drop_id != 0 && !p.settings { "Seret file atau folder ke video untuk mengirim ke Host" }
-                                    else if p.state.selected.is_empty() { "Remote Desktop" } else { p.state.selected }, footer_text)
+                                    else if p.state.selected.is_empty() { "Remote Desktop" } else if p.state.selected.starts_with("gw/") { "Gateway" } else { p.state.selected }, footer_text)
                             }
                             v.spacer("spring", .Fill, .Hug)
                             v.label_styled(if p.state.network.is_empty() { "LAN dan Tailscale   ·   BloodRTC" } else { "${p.state.network}   ·   BloodRTC" }, footer_text)
@@ -482,7 +499,9 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         if app.field != 0 {
             for i in 0..app.players.len() {
                 if app.players[i].id != current { continue }
-                if app.players[i].control {
+                if app.state.sync_enabled && (app.players[i].control || app.field == 1) {
+                    feedback.push(("gateway-option", "$current|${app.field}|${app.setting}"))
+                } else if app.players[i].control {
                     let _ = wire.try_send(.Send(current, [8u8, app.field, app.setting]))
                 } else if app.field == 1 { app.players[i].volume = app.setting }
             }
@@ -590,7 +609,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         if count > 0 {
             let .Ok(text) = try std.text.from_utf8_slice(output[0..count.to_u64()]) else { return false }
             let .Ok(state) = try std.json.decode<DesktopState>(text) else { return false }
-            if sent == "directory-quick" || sent == "wake" { directory_connect_result(mut app, state) }
+            if sent == "directory-quick" || sent == "wake" || sent == "gateway-connect" { directory_connect_result(mut app, state) }
             if sent == "quick" && state.error.is_empty() { app.address = "" }
             if !app.directory.local && !app.state.selected.is_empty() && state.selected.is_empty() {
                 app.panel.expanded = true
@@ -685,6 +704,9 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         let first_frame = false
         for i in 0..app.players.len() {
             if app.players[i].id != current || !app.players[i].granted { continue }
+            if app.state.sync_enabled && app.players[i].profile {
+                restore_options(mut app.players[i], app.state.stream_options, wire)
+            }
             let pixels = Player.pixels(app.players[i].handle, if changed { 1 } else { 0 })
             if pixels != 0 && window.bind_external(slot, .PixelBuffer, pixels, true) {
                 app.players[i].width = Decoder.width(pixels).to_f32()
@@ -692,7 +714,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
                 if !app.players[i].playing {
                     first_frame = true
                     app.players[i].playing = true
-                    if !app.directory.local {
+                    if !app.directory.local && !app.players[i].ip.starts_with("gw/") {
                         let ip = app.players[i].ip.clone()
                         remember_connection(mut app, ip)
                         save_wake_address(mut app, i)

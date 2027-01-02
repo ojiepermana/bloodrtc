@@ -6,6 +6,28 @@ Gateway menghubungkan beberapa browser ke [BloodRTC Host](../desktop/host/README
 
 [Dashboard](frontend/dashboard.blood) memakai `ui.App` untuk menangani input dan memvalidasi formulir Host. Sidebar menampilkan nama lengkap dan alamat IP yang diizinkan server. [Surface](frontend/surface.blood) menghubungkannya ke `ui.web`. Browser mengambil `surface.wasm`, adapter browser dari paket Blood dan daftar `/hosts.json` setelah login HTTPS. [Bridge](frontend/bridge.js) meneruskan tindakan dari Wasm ke endpoint yang sama. Memilih Host membuka viewer WebRTC bersama dari aplikasi Host.
 
+## Status dan identitas Host
+
+Gateway memeriksa Host terdaftar melalui TCP 7445 di latar belakang dan menunggu lima detik setelah satu putaran. Dashboard dan [Viewer macOS](../desktop/viewer/README.md#gateway) mengambil status melalui `/status.json` sesuai hak akses. Status dipakai mencakup permintaan yang menunggu persetujuan dan sesi relay serta sesi langsung yang didaftarkan Viewer di Gateway ini.
+
+Daftarkan Host di LAN tepercaya. Gateway menyimpan kunci publik dari pemeriksaan bertanda tangan pertama di `gateway-hosts.json.identity` (atau nama `HOSTS_FILE` dengan akhiran `.identity`). Cadangkan bersama daftar Host. Saat alamat berubah, Gateway mencari layanan Bonjour milik kunci itu melalui mDNS di subnet yang sama dan memverifikasi tanda tangan baru. Alamat pendaftaran tetap menjadi acuan penugasan pengguna. Jika muncul **Identitas berubah**, periksa perangkat sebelum menghapus dan mendaftarkan ulang Host. Host tanpa dukungan tanda tangan hanya bisa dihubungi di alamat terdaftar dengan persetujuan manual.
+
+Pemulihan sesi Viewer memakai challenge baru dan izin Auto-connect yang sudah disetujui Host. Gateway memeriksa hak akses pada setiap permintaan. Setelah upgrade, aktifkan login otomatis hanya pada akun yang memang digunakan oleh Viewer karena login baru mengakhiri sesi akun sebelumnya.
+
+## Koneksi langsung dan Wake on LAN
+
+Viewer macOS memeriksa LAN lalu Tailscale sebelum memakai relay. Host yang diperbarui menyertakan IPv4 Tailscale aktif pada respons status LAN bertanda tangan. Gateway sendiri cukup terhubung ke LAN. Dashboard web tetap memakai relay.
+
+Untuk jalur langsung, Viewer memverifikasi kunci Host dan meminta slot melalui `POST /direct`. Gateway memeriksa akun, penugasan Host dan kunci. Slot ini juga mencegah sesi relay bersamaan. Viewer memperbarui izin lewat `POST /direct/renew` setiap lima detik dan menutup sesi jika pembaruan gagal. Slot dilepas lewat `/stop` atau kedaluwarsa setelah 20 detik tanpa pembaruan. Media langsung tidak melewati Gateway. Host tetap mengatur persetujuan lokal dan Auto-connect.
+
+Setelah memverifikasi Host, Gateway membaca MAC dari tabel ARP di antarmuka LAN dan menyimpannya dalam berkas identitas. Lindungi berkas ini seperti daftar Host. Untuk Host offline yang memiliki MAC, tombol **Bangunkan** di dashboard atau Viewer memanggil `POST /wake` dengan alamat pendaftaran. Gateway memeriksa akses akun dan mengirim satu paket UDP ke port 9 pada alamat broadcast subnet. Jeda antarpermintaan untuk Host yang sama adalah 10 detik. Pastikan jaringan mengizinkan broadcast dan perangkat mendukung bangun melalui jaringan.
+
+## Preferensi Viewer
+
+Gateway menyimpan preferensi per akun dan per alamat pendaftaran Host di `gateway-hosts.json.preferences` (atau `HOSTS_FILE` dengan akhiran `.preferences`). Cadangkan berkas ini bersama daftar Host dan identitasnya. Perubahan alamat melalui mDNS mempertahankan preferensi. Menghapus Host membersihkan pengaturannya untuk semua akun. Menghapus akun membersihkan pengaturan akun itu.
+
+Viewer mengambil `GET /preferences.json` saat login dan saat menyegarkan daftar Host. `POST /preferences` menerima JSON berisi `slot` dan `options` serta memerlukan Origin gateway. Server selalu memakai akun dari sesi dan memeriksa penugasan Host. Nilai layar 0 mengikuti gateway, 1 mengaktifkan Match Screen, dan 2 hingga 5 memilih 1440 × 900, 1280 × 720, 1600 × 900 atau 1920 × 1080. FPS dan bitrate 0 mengikuti Host. Untuk volume dan arah gulir, nilai 255 mengikuti Host.
+
 ## Membangun di Linux
 
 Kedua target menghasilkan biner ELF statis dengan musl, OpenSSL dan seluruh aset web tertanam. Server tujuan tidak perlu memasang glibc, musl, OpenSSL atau pemuat dinamis.
@@ -66,7 +88,7 @@ Installer tertanam memerlukan systemd aktif, shell Linux, utilitas GNU standar d
 
 Jika belum ada akun, terminal meminta email admin, kata sandi minimal 15 karakter (maksimal 255 byte UTF-8) dan konfirmasi. Kata sandi tidak ditampilkan. Gunakan terminal interaktif, termasuk saat memperbarui service lama yang belum memiliki akun. Installer mempertahankan akun saat dijalankan ulang.
 
-Saat instalasi pertama, installer menyalin `gateway-cert.pem`, `gateway-key.pem`, `gateway-admin`, `gateway-users.json` dan `gateway-hosts.json` yang tersedia dari direktori kerja ke `/var/lib/rtc-gateway/`. Berkas `gateway-admin` menyimpan email, salt acak dan hasil PBKDF2-HMAC-SHA256 dengan 600.000 iterasi. Simpan cadangan privat. Service menggunakan akun utama dan pengguna yang didaftarkan admin. Service mengabaikan `PASSWORD` serta `gateway-password`. Service tidak akan berjalan jika akun hilang atau rusak.
+Saat instalasi pertama, installer menyalin `gateway-cert.pem`, `gateway-key.pem`, `gateway-admin`, `gateway-users.json`, `gateway-hosts.json`, `gateway-hosts.json.identity` dan `gateway-hosts.json.preferences` yang tersedia dari direktori kerja ke `/var/lib/rtc-gateway/`. Berkas `gateway-admin` menyimpan email, salt acak dan hasil PBKDF2-HMAC-SHA256 dengan 600.000 iterasi. Simpan cadangan privat. Service menggunakan akun utama dan pengguna yang didaftarkan admin. Service mengabaikan `PASSWORD` serta `gateway-password`. Service tidak akan berjalan jika akun hilang atau rusak.
 
 Buka URL HTTPS dari log, periksa sidik jari sertifikat dan masuk dengan email dan kata sandi. Sesi browser berakhir setelah delapan jam, login baru dengan akun yang sama, pengaturan ulang kata sandi, restart, atau saat Anda memilih **Keluar**.
 

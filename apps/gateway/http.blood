@@ -20,6 +20,12 @@ priv extern service Tls {
 }
 
 priv shareable extern service Poll {
+    fn neighbor(lan: u32, ip: u32, mut mac: [u8]) -> i32 = "gateway_neighbor"
+    fn broadcast(lan: u32, mask: u32, packet: [u8]) -> i32 = "gateway_broadcast"
+    fn nonce(mut bytes: [u8]) -> i32 = "gateway_nonce"
+    fn probe(ip: u32, request: [u8], mut bytes: [u8]) -> u32 = "gateway_probe"
+    fn verify(key: [u8], proof: [u8], message: [u8]) -> i32 = "gateway_verify_host"
+    fn locate(ip: u32, key: [u8]) -> u32 = "gateway_locate"
     fn ready(fd: i32, ms: i32) -> i32 = "gateway_ready"
 }
 
@@ -78,12 +84,26 @@ priv fn binary_response(status: str, body: [u8], kind: str, dashboard: bool) -> 
     bytes
 }
 
-priv fn ask_host(ip: std.sys.Ipv4Addr, offer: str) -> std.os.Fd
+priv fn viewer_headers(msg: Message) -> str {
+    let challenge = msg.headers.get("x-viewer-challenge") ?? ""
+    let key = msg.headers.get("x-viewer-key") ?? ""
+    let signature = msg.headers.get("x-viewer-signature") ?? ""
+    if challenge.len() != 36 || key.len() != 88 || signature.is_empty() || signature.len() > 128 { return "" }
+    for field in [challenge.clone(), key.clone(), signature.clone()] {
+        if field.contains("\r") || field.contains("\n") { return "" }
+    }
+    "X-Viewer-Challenge: $challenge\r\nX-Viewer-Key: $key\r\nX-Viewer-Signature: $signature\r\n"
+}
+
+priv fn ask_host(item: Offer) -> std.os.Fd
     needs { std.sys.Net } fails { std.sys.IoError } {
+    let ip = item.target
+    let offer = item.body
+    let path = if item.resume { "/viewer/resume" } else { "/viewer" }
     let fd = std.sys.Net.connect(.V4 { ip, port: 7445 }, .Some(std.os.Timespec { sec: 4, nsec: 0 }))?
     errdefer std.sys.Net.close_quiet(move fd)
     let host = "${ip.text()}:7445"
-    let request = "POST /viewer HTTP/1.1\r\nHost: $host\r\nOrigin: http://$host\r\nX-BloodRTC-Viewer: 1\r\nContent-Type: application/sdp\r\nContent-Length: ${offer.len()}\r\nConnection: close\r\n\r\n$offer"
+    let request = "POST $path HTTP/1.1\r\nHost: $host\r\nOrigin: http://$host\r\nX-BloodRTC-Viewer: 1\r\nX-Host-Nonce: ${item.token}\r\n${item.proof}Content-Type: application/sdp\r\nContent-Length: ${offer.len()}\r\nConnection: close\r\n\r\n$offer"
     std.sys.Net.send(fd, request)?
     move fd
 }

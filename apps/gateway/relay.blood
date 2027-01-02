@@ -2,6 +2,7 @@ namespace gateway
 
 priv struct Route {
     owner: str = ""
+    direct: bool = false
     expires: u64 = std.u64.MAX
     id: str
     host: std.sys.SocketAddr
@@ -124,7 +125,7 @@ priv fn reserve(mut routes: Vec<Route>, move route: Route) {
 priv fn activate(mut routes: Vec<Route>, id: str, host: std.sys.SocketAddr, username: str, now: u64) -> bool {
     for i in 0..routes.len() {
         if routes[i].id != id || id.is_empty() { continue }
-        if now >= routes[i].expires || !routes[i].username.is_empty() || routes[i].host.ip() != host.ip() { return false }
+        if routes[i].direct || now >= routes[i].expires || !routes[i].username.is_empty() || routes[i].host.ip() != host.ip() { return false }
         for other in routes {
             if other.id.is_empty() { continue }
             if other.browser == routes[i].browser && other.username == username { return false }
@@ -141,7 +142,7 @@ priv fn activate(mut routes: Vec<Route>, id: str, host: std.sys.SocketAddr, user
 priv fn expire(mut routes: Vec<Route>, now: u64) {
     for i in 0..routes.len() {
         if routes[i].id.is_empty() { continue }
-        let timeout = if routes[i].username.is_empty() { 55000000000u64 } else { 30000000000u64 }
+        let timeout = if routes[i].direct { 20000000000u64 } else if routes[i].username.is_empty() { 55000000000u64 } else { 30000000000u64 }
         if now >= routes[i].expires || (now >= routes[i].last && now - routes[i].last >= timeout) {
             routes[i] = inactive()
         }

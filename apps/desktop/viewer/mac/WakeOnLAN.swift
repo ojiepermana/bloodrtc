@@ -13,6 +13,33 @@ enum WakeOnLAN {
     // through a VPN, to an arbitrary routed address or to every interface.
     static func send(to host: HostLink, mac: [UInt8]) -> Bool {
         guard host.network == "LAN", host.token == nil, let packet = packet(mac) else { return false }
+        return withSubnet(host) { index, _, broadcast in
+            var index = index
+            let fd = socket(AF_INET, SOCK_DGRAM, 0)
+            guard fd >= 0 else { return false }
+            defer { close(fd) }
+            var yes: Int32 = 1
+            guard index != 0,
+                  setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &index, 4) == 0,
+                  setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &yes, 4) == 0 else { return false }
+            var destination = sockaddr_in()
+            destination.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+            destination.sin_family = sa_family_t(AF_INET)
+            destination.sin_port = UInt16(9).bigEndian
+            destination.sin_addr.s_addr = broadcast
+            return withUnsafePointer(to: &destination) { ptr in
+                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    sendto(fd, packet, packet.count, 0, $0, socklen_t(ptr.pointee.sin_len))
+                }
+            } == packet.count
+        }
+    }
+
+    static func onLAN(_ host: HostLink, from local: String) -> Bool {
+        withSubnet(host) { _, ip, _ in inet_addr(local) == ip }
+    }
+
+    private static func withSubnet(_ host: HostLink, perform: (UInt32, UInt32, UInt32) -> Bool) -> Bool {
         let target = inet_addr(host.ip)
         var list: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&list) == 0, let list else { return false }
@@ -28,25 +55,8 @@ enum WakeOnLAN {
             let ip = UnsafeRawPointer(address).load(as: sockaddr_in.self).sin_addr.s_addr
             let mask = UnsafeRawPointer(netmask).load(as: sockaddr_in.self).sin_addr.s_addr
             guard mask != 0, (~mask).bigEndian > 1, target & mask == ip & mask else { continue }
-            var index = if_nametoindex(item.ifa_name)
-            let fd = socket(AF_INET, SOCK_DGRAM, 0)
-            guard fd >= 0 else { continue }
-            defer { close(fd) }
-            var yes: Int32 = 1
-            guard index != 0,
-                  setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &index, 4) == 0,
-                  setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &yes, 4) == 0 else { continue }
-            var destination = sockaddr_in()
-            destination.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-            destination.sin_family = sa_family_t(AF_INET)
-            destination.sin_port = UInt16(9).bigEndian
-            destination.sin_addr.s_addr = ip | ~mask
-            let sent = withUnsafePointer(to: &destination) { ptr in
-                ptr.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    sendto(fd, packet, packet.count, 0, $0, socklen_t(ptr.pointee.sin_len))
-                }
-            }
-            if sent == packet.count { return true }
+            guard target != ip, target != (ip | ~mask), target != (ip & mask) else { continue }
+            if perform(if_nametoindex(item.ifa_name), ip, ip | ~mask) { return true }
         }
         return false
     }

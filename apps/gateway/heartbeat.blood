@@ -1,0 +1,127 @@
+namespace gateway
+
+// The registered address is the stable ACL slot. Only a signed LAN response
+// can move its current destination. Never rewrite staff permissions on DHCP.
+@derive(std.Json)
+priv struct Presence { ip: str, key: str = "", state: str = "checking",
+    tail: str = "", mac: Vec<u8> = [], wake: bool = false, smart: bool = false }
+priv struct Fleet { wake_after: Map<str,u64> = Map.new<str,u64>(), rows: Map<str, Presence>, generation: u64 = 0, dirty: bool = false }
+
+@derive(std.Json)
+priv struct StatusBody { service: str, name: str, state: str = "", tail: str = "" }
+
+priv fn nonce() -> str needs { Poll } {
+    let bytes = Vec.filled<u8>(36, 0)
+    if Poll.nonce(mut bytes) != 1 { return "" }
+    std.text.from_utf8(bytes) ?? ""
+}
+
+priv fn verified(msg: Message, ip: str, token: str) -> str needs { Poll } {
+    let key = msg.headers.get("x-host-key") ?? ""
+    let proof = msg.headers.get("x-host-proof") ?? ""
+    let text = "BloodRTC host v1\nhttp://$ip:7445\n$token\n${msg.body}"
+    if !token.is_empty() && Poll.verify(key, proof, text) == 1 { return key }
+    ""
+}
+
+priv fn probe(ip: str, path: str, token: str) -> Option<Message> needs { Poll } {
+    let .Ok(target) = try std.sys.Ipv4Addr.parse(ip) else { return .None }
+    let req = "GET $path HTTP/1.1\r\nHost: $ip:7445\r\nX-Host-Nonce: $token\r\nX-BloodRTC-Routes: 1\r\nX-BloodRTC-Status: 1\r\nX-BloodRTC-Viewer: 1\r\nConnection: close\r\n\r\n"
+    let buf = Vec.filled<u8>(16384, 0)
+    let n = Poll.probe(target.bits(), req, mut buf).to_u64()
+    parse_message(std.text.from_utf8_slice(buf[0..n]) ?? "")
+}
+
+priv fn check_host(ip: str, expected: str) -> Presence needs { Poll } {
+    let row = Presence { ip: ip.clone(), key: expected.clone(), state: "offline" }
+    let token = nonce()
+    let .Some(msg) = probe(ip, "/", token) else { return row }
+    if msg.first != "HTTP/1.1 200 OK" { return row }
+    let .Ok(body) = try std.json.decode<StatusBody>(msg.body) else { return row }
+    if body.service != "BloodRTC" || body.state == "loggedOut" { return row }
+    let key = verified(msg, ip, token)
+    if !expected.is_empty() && expected != key { row.state = "changed"; return row }
+    if !key.is_empty() && tail_address(body.tail) { row.tail = body.tail.clone() }
+    row.key = key
+    row.state = "online"
+    row
+}
+
+priv fn heartbeat(cfg: Config, fleet: std.sync.Mutex<Fleet>) needs { Poll, std.tasks.Tasks } {
+    let lan = std.sys.Ipv4Addr.parse(cfg.lan) ?? std.sys.Ipv4Addr.UNSPECIFIED
+    while !std.tasks.scope_cancelled() {
+        let snapshot = fleet.with { mut f => f.clone() }
+        for slot in snapshot.rows.keys_view() {
+            if std.tasks.scope_cancelled() { return }
+            let .Ok(old) = try snapshot.rows.get(slot) else { continue }
+            let next = check_host(old.ip, old.key)
+            if next.state != "online" && !old.key.is_empty() {
+                let hint = std.sys.Ipv4Addr.from_bits(Poll.locate(lan.bits(), old.key)).text()
+                if hint != old.ip && local(cfg, hint) {
+                    let found = check_host(hint, old.key)
+                    if found.state == "online" { next = move found }
+                }
+            }
+            next.mac = old.mac.clone()
+            if next.state != "online" { next.tail = old.tail.clone() }
+            if next.state == "online" && !next.key.is_empty() {
+                let mac = Vec.filled<u8>(6,0)
+                if (try std.sys.Ipv4Addr.parse(next.ip)) is .Ok(address) &&
+                    Poll.neighbor(lan.bits(), address.bits(), mut mac) == 1 && usable_mac(mac) {
+                    next.mac = move mac
+                }
+            }
+            fleet.with { mut f =>
+                if f.generation == snapshot.generation {
+                    if old.key != next.key || old.ip != next.ip || old.mac != next.mac || old.tail != next.tail { f.dirty = true }
+                    f.rows.insert(slot.clone(), next.clone())
+                }
+            }
+        }
+        for i in 0..20 {
+            if std.tasks.scope_cancelled() { return }
+            let _ = Poll.ready(-1, 250)
+            if (fleet.with { mut f => f.generation != snapshot.generation }) { break }
+        }
+    }
+}
+
+priv fn load_fleet(cfg: Config, hosts: Map<str,str>) -> Fleet
+    needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
+    let file = "${cfg.file}.identity"
+    let saved = if std.sys.Fs.exists(file)? { std.json.decode<Map<str,Presence>>(std.sys.Fs.read_text(file)?)? }
+        else { Map.new<str,Presence>() }
+    let rows = Map.new<str,Presence>()
+    for slot in hosts.keys_view() {
+        let row = saved.get(slot) ?? Presence { ip: slot.clone() }
+        if !local(cfg,row.ip) || (slot != row.ip && row.key.is_empty()) { fail std.Malformed { at: 0 } }
+        row.state = "checking"
+        rows.insert(slot.clone(), row)
+    }
+    Fleet { rows: move rows }
+}
+
+priv fn flush_fleet(cfg: Config, fleet: std.sync.Mutex<Fleet>) needs { std.sys.Fs } fails { std.sys.IoError } {
+    let snapshot = fleet.with { mut f =>
+        if f.dirty { f.dirty = false; Option<Map<str,Presence>>.Some(f.rows.clone()) } else { Option<Map<str,Presence>>.None }
+    }
+    if snapshot is .Some(rows) {
+        std.sys.write_text("${cfg.file}.identity.tmp", std.json.encode(rows))?
+        std.sys.Fs.rename("${cfg.file}.identity.tmp", "${cfg.file}.identity")?
+    }
+}
+
+priv fn availability(rows: Map<str,Presence>, allowed: Map<str,str>, routes: Vec<Route>) -> Map<str,Presence> {
+    let result = Map.new<str,Presence>()
+    for slot in allowed.keys_view() {
+        let .Ok(row) = try rows.get(slot) else { continue }
+        let .Ok(addr) = try std.sys.Ipv4Addr.parse(row.ip) else { continue }
+        let status = row.clone()
+        if busy(routes, addr, "") { status.state = "busy" }
+        status.smart = !row.key.is_empty() && row.state != "changed"
+        status.wake = status.state == "offline" && status.smart && usable_mac(row.mac)
+        status.mac = []
+        result.insert(slot.clone(), status)
+    }
+    result
+}

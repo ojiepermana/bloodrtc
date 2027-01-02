@@ -1,6 +1,10 @@
 namespace gateway
 
 priv struct Offer {
+    expected: str
+    token: str
+    proof: str
+    resume: bool
     owner: str
     expires: u64
     id: str
@@ -28,7 +32,7 @@ priv fn close_pending(move item: Pending) needs { Tls, std.sys.Net } {
     std.sys.Net.close_quiet(move host)
 }
 
-priv fn handle_request(cfg: Config, mut login: Login, mut pending: Vec<Pending>,
+priv fn handle_request(cfg: Config, fleet: std.sync.Mutex<Fleet>, mut login: Login, mut pending: Vec<Pending>,
     session: std.sync.Mutex<Vec<Route>>, move fd: std.os.Fd)
     needs { Assets, Tls, Poll, std.sys.Net, std.sys.Random, std.sys.Fs } {
     let peer = Tls.peer(fd.borrow().raw_fd())
@@ -36,10 +40,10 @@ priv fn handle_request(cfg: Config, mut login: Login, mut pending: Vec<Pending>,
     if client != 0 && peer != 0 {
         if receive(client) is .Some(msg) {
             let approval = Option<Offer>.None
-            let text = dispatch(cfg, mut login, mut approval, msg, std.sys.Ipv4Addr.from_bits(peer), session)
+            let text = dispatch(cfg, fleet, mut login, mut approval, msg, std.sys.Ipv4Addr.from_bits(peer), session)
                 ?? response("500 Internal Server Error", "Periksa berkas gateway.", "text/plain")
             if move approval is .Some(offer) {
-                if (try ask_host(offer.target, offer.body)) is .Ok(host) {
+                if (try ask_host(offer)) is .Ok(host) {
                     session.with { mut routes =>
                         reserve(mut routes, Route { owner: offer.owner.clone(), expires: offer.expires,
                             id: offer.id.clone(), host: .V4 { ip: offer.target, port: 0 },
@@ -75,8 +79,16 @@ priv fn poll_answer(mut item: Pending, session: std.sync.Mutex<Vec<Route>>, port
     if n > 0 && item.bytes.len() <= 81924 {
         let .Ok(raw) = try item.bytes.to_str() else { return false }
         let .Some(msg) = parse_message(raw) else { return false }
+        if item.offer.resume && msg.first == "HTTP/1.1 403 Forbidden" {
+            Tls.write(item.client, denied())
+            return true
+        }
         if msg.first == "HTTP/1.1 200 OK" {
             let ip = item.offer.target
+            if !item.offer.expected.is_empty() && verified(msg, ip.text(), item.offer.token) != item.offer.expected {
+                Tls.write(item.client, denied())
+                return true
+            }
             if rewrite(msg.body, ip.text(), item.offer.advertised, port) is .Some((sdp, remote_port)) {
                 let username = "${ufrag(msg.body)}:${item.offer.remote}"
                 let accepted = session.with { mut routes =>

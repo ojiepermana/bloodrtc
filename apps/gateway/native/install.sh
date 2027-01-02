@@ -67,7 +67,7 @@ create_admin() {
 # Import only on first installation. Never overwrite service state on upgrades.
 if [ ! -e "$unit" ]; then
     stage=$(mktemp -d /var/lib/.rtc-gateway.XXXXXX)
-    for file in gateway-cert.pem gateway-key.pem gateway-admin gateway-users.json gateway-hosts.json; do
+    for file in gateway-cert.pem gateway-key.pem gateway-admin gateway-users.json gateway-hosts.json gateway-hosts.json.identity gateway-hosts.json.preferences; do
         [ ! -L "$file" ] || die "Symlink ditolak: $file"
         if [ -e "$file" ]; then
             [ -f "$file" ] || die "Berkas tidak valid: $file"

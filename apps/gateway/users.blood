@@ -90,9 +90,9 @@ priv fn forget_host(users: Map<str, Account>, ip: str) needs { std.sys.Fs } fail
 
 priv fn user_error(text: str) -> std.bytes.Bytes { response("400 Bad Request", text, "text/plain") }
 
-priv fn manage_users(body: str, actor: str, mut login: Login, mut users: Map<str, Account>,
+priv fn manage_users(cfg: Config, body: str, actor: str, mut login: Login, mut users: Map<str, Account>,
     hosts: Map<str, str>, session: std.sync.Mutex<Vec<Route>>) -> std.bytes.Bytes
-    needs { std.sys.Fs, Tls } fails { std.sys.IoError } {
+    needs { std.sys.Fs, Tls } fails { std.sys.IoError, std.Malformed, std.json.Bad } {
     let email = std.text.ascii_lower_str(field(body, "email"))
     let action = field(body, "action")
     if email == login.primary || email == actor { return denied() }
@@ -102,6 +102,7 @@ priv fn manage_users(body: str, actor: str, mut login: Login, mut users: Map<str
     if action != "create" && !exists { return user_error("Pengguna tidak ditemukan.") }
     let reset = false
     if action == "delete" {
+        forget_preferences(cfg, email, "")?
         let _ = users.remove(email)
         reset = true
     } else {

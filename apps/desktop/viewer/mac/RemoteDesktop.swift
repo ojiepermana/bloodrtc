@@ -3,6 +3,7 @@ import Combine
 
 @MainActor
 private final class DesktopAdapter: NSObject {
+    private let gateways = GatewayDirectory()
     private let history = ConnectionHistory()
     private var observer: AnyCancellable?
     private var checks: [String: Task<Void, Never>] = [:]
@@ -33,6 +34,8 @@ private final class DesktopAdapter: NSObject {
         self.root = root
         super.init()
         settings.changed = { [weak self] in self?.dirty = true }
+        gateways.changed = { [weak self] in self?.dirty = true }
+        gateways.start()
         installMenu()
         if let catalog = try? DirectoryStore().load() { monitorSaved(catalog) }
         // Blood UI delivers left-button events directly. AppKit handles secondary
@@ -114,7 +117,7 @@ private final class DesktopAdapter: NSObject {
             lookups[saved] = Task { [weak self] in
                 while !Task.isCancelled {
                     // The live session already resolves this key during recovery.
-                    let active = self?.sessions.contains { !$0.ended && $0.hostKey == saved.key } ?? true
+                    let active = self?.sessions.contains { !$0.ended && $0.gateway == nil && $0.hostKey == saved.key } ?? true
                     if !active, let ip = await ConnectionHistory.relocated(saved), !Task.isCancelled, let self {
                         self.moves.append(["host_key": saved.key.base64EncodedString(), "previous": saved.ip, "ip": ip])
                         self.history.relocate(saved.ip, to: ip)
@@ -175,7 +178,7 @@ private final class DesktopAdapter: NSObject {
             error = "Fingerprint Viewer belum tersedia. Periksa Keychain."
             return
         }
-        let prior = sessions.first { !$0.ended && $0.hostKey == hostKey }
+        let prior = sessions.first { !$0.ended && $0.gateway == nil && $0.hostKey == hostKey }
         if let prior, prior.playing { display(prior); return }
         if sessions.contains(where: { !$0.ended && $0.ip == link.ip && $0 !== prior }) {
             error = "Alamat IP ini sedang dipakai sesi lain."
@@ -193,14 +196,19 @@ private final class DesktopAdapter: NSObject {
         display(session)
     }
 
-    private func makeSession(_ link: HostLink, expectedKey: Data? = nil, hostKey: Data? = nil, after delay: TimeInterval = 0) -> Session? {
+    private func makeSession(_ link: HostLink, expectedKey: Data? = nil, hostKey: Data? = nil, after delay: TimeInterval = 0, gateway: Gateway? = nil) -> Session? {
         serial += 1
-        guard let session = Session(link, id: serial, expectedKey: expectedKey, hostKey: hostKey) else { return nil }
+        guard let session = Session(link, id: serial, expectedKey: expectedKey, hostKey: hostKey, gateway: gateway) else { return nil }
         session.canMove = { [weak self, weak session] ip in
             self?.sessions.contains { $0 !== session && $0.ip == ip } == false
         }
         session.onChange = { [weak self] in self?.dirty = true }
+        session.onGatewayFailure = { [weak self, weak session] error in
+            guard let self, let session, self.selected === session, let window = self.root.window else { return }
+            self.gateways.showError(error, on: window)
+        }
         if session.reconnecting { session.waitForHost(after: delay) }
+        else if gateway != nil { session.selectGatewayRoute() }
         return session
     }
 
@@ -210,8 +218,8 @@ private final class DesktopAdapter: NSObject {
         guard let index = sessions.firstIndex(where: { $0.id == id && !$0.ended }) else { return }
         let prior = sessions[index]
         let delay = immediately ? 0 : (prior.playing ? 0.5 : prior.retryDelay)
-        guard let target = ViewerRebuild.Target(prior), let link = HostLink(target.ip),
-              let next = makeSession(link, expectedKey: target.publicKey, hostKey: target.hostKey, after: delay) else {
+        guard let target = ViewerRebuild.Target(prior), let link = HostLink(prior.gateway == nil ? target.ip : prior.gatewaySlot),
+              let next = makeSession(link, expectedKey: target.publicKey, hostKey: target.hostKey, after: delay, gateway: prior.gateway) else {
             prior.close()
             return
         }
@@ -223,6 +231,7 @@ private final class DesktopAdapter: NSObject {
 
     func stop() {
         ViewerRebuild.save(sessions, selected: selected)
+        gateways.stop()
         settings.close()
         if let menu = NSApp.mainMenu?.items.first?.submenu {
             for item in menu.items where item.target === self { menu.removeItem(item) }
@@ -277,6 +286,58 @@ private final class DesktopAdapter: NSObject {
                     self.addedDevice = device
                     self.dirty = true
                 }
+            case "gateway-add":
+                if let window = root.window { gateways.add(on: window) }
+            case "gateway-refresh", "gateway-settings", "gateway-toggle":
+                guard let window = root.window, let entry = gateways.entries.first(where: { $0.profile.id == value }) else { break }
+                if command == "gateway-toggle" {
+                    entry.profile.collapsed = !(entry.profile.collapsed ?? false)
+                    gateways.save()
+                    break
+                }
+                if command == "gateway-refresh" { gateways.reload(entry, on: window); break }
+                gateways.settings(entry, on: window) { [weak self] in
+                    guard let self else { return }
+                    for session in self.sessions where session.gateway === entry { self.remove(session) }
+                }
+            case "gateway-option":
+                let parts = value.split(separator: "|")
+                guard parts.count == 3, let id = Int(parts[0]), let field = UInt8(parts[1]),
+                      let setting = UInt8(parts[2]), let session = sessions.first(where: { $0.id == id }),
+                      let gateway = session.gateway else { break }
+                var options = gateway.options(session.gatewaySlot)
+                options.set(field: field, value: setting)
+                gateway.save(options, for: session.gatewaySlot)
+            case "gateway-connect", "gateway-preferences", "gateway-wake":
+                guard let entry = gateways.entries.first(where: { value.hasPrefix("gw/\($0.profile.id)/") }),
+                      let host = entry.hosts.keys.first(where: { entry.key($0) == value }), let link = HostLink(host) else { break }
+                if command == "gateway-wake" {
+                    guard let window = root.window else { break }
+                    Task {
+                        do {
+                            try await entry.wake(host)
+                            let alert = NSAlert()
+                            alert.messageText = "Paket Wake on LAN terkirim"
+                            alert.informativeText = "Tunggu hingga Host online, lalu pilih Host untuk menghubungkan."
+                            _ = await alert.beginSheetModal(for: window)
+                        } catch { self.gateways.showError(error, on: window) }
+                    }
+                    break
+                }
+                if command == "gateway-preferences" {
+                    guard let window = root.window, entry.supportsPreferences else { break }
+                    entry.options(host).edit(name: entry.hosts[host] ?? host, on: window) { [weak entry] options in
+                        entry?.save(options, for: host)
+                    }
+                    break
+                }
+                if let prior = sessions.first(where: { $0.ip == value }) {
+                    if !prior.ended { display(prior); break }
+                    remove(prior)
+                }
+                guard let session = makeSession(link, gateway: entry) else { error = "Rute gateway tidak tersedia."; break }
+                sessions.append(session)
+                display(session)
             case "wake": wake(value)
             case "quick": start(value, source: .quick)
             // Reopen an active session when selecting a saved address.
@@ -298,7 +359,11 @@ private final class DesktopAdapter: NSObject {
                     switch response {
                     case .answer(let answer): session.answer = answer
                     case .retry: self.reconnect(session.id)
-                    case .denied: session.close()
+                    case .denied:
+                        session.close()
+                        if let error = session.gatewayError, let window = self.root.window {
+                            self.gateways.showError(error, on: window)
+                        }
                     }
                     self.dirty = true
                 }
@@ -312,10 +377,22 @@ private final class DesktopAdapter: NSObject {
                 if let session = sessions.first(where: { $0.id == Int(value) && !$0.ended }) {
                     if wakeID == session.id { wakeID = nil }
                     session.playing = true
-                    history.record(session.ip)
+                    if session.gateway == nil { history.record(session.ip) }
                 }
             case "ended": reconnect(Int(value))
             case "match-screen":
+                if let selected, let gateway = selected.gateway {
+                    if gateway.supportsPreferences {
+                        var options = gateway.options(selected.gatewaySlot)
+                        let match = options.display == 0 ? gateway.profile.matchScreen : options.display == 1
+                        options.display = match ? 2 : 1
+                        gateway.save(options, for: selected.gatewaySlot)
+                        break
+                    }
+                    gateway.profile.matchScreen.toggle()
+                    gateways.save()
+                    break
+                }
                 matchScreen.toggle()
                 UserDefaults.standard.set(matchScreen, forKey: "BloodRTCMatchScreen")
             case "fullscreen": root.window?.toggleFullScreen(nil)
@@ -353,11 +430,19 @@ private final class DesktopAdapter: NSObject {
             menuAction = "local-mac"
             localRequested = false
         }
+        let gateway = selected?.gateway
+        let slot = selected?.gatewaySlot ?? ""
+        let synced = gateway?.supportsPreferences == true
+        let options = synced ? gateway?.options(slot) ?? StreamOptions() : StreamOptions()
+        let match = options.display == 0 ? gateway?.profile.matchScreen ?? matchScreen : options.display == 1
         let state: [String: Any] = [
             "immersive": settings.immersive,
-            "match_screen": matchScreen, "screen_w": Int(points.width), "screen_h": Int(points.height),
+            "gateways": gateways.entries.map(\.snapshot),
+            "stream_options": options.snapshot, "sync_enabled": synced,
+            "sync_label": gateway?.syncLabel(slot) ?? "",
+            "match_screen": match, "screen_w": Int(points.width), "screen_h": Int(points.height),
             "waking": wakeID != nil && selected?.id == wakeID,
-            "moves": moves, "host_key": selected?.hostKey?.base64EncodedString() ?? "",
+            "moves": moves, "host_key": selected?.gateway == nil ? selected?.hostKey?.base64EncodedString() ?? "" : "",
             "hide_grid": settings.hideGrid, "reduce_motion": settings.reduceMotion,
             "group_name": savedGroup?.name ?? "",
             "context": context, "menu": menuAction, "target": menuTarget,

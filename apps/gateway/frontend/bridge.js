@@ -50,6 +50,7 @@ export async function bindGateway(wasm, handle, alloc) {
     document.querySelector('#refresh').onclick = () => location.reload()
     if (!hosts.length) document.querySelector('#assigned p').textContent = 'Belum ada host yang diberikan. Hubungi admin untuk meminta akses.'
   }
+  const devices = new Map()
   for (const [ip, name] of hosts) {
     const row = document.querySelector('#row').content.cloneNode(true)
     const label = row.querySelector('span')
@@ -67,12 +68,51 @@ export async function bindGateway(wasm, handle, alloc) {
     open.title = 'Lihat layar ' + name
     open.setAttribute('aria-label', open.title + ' ' + ip)
     open.onclick = () => select(0)
+    const wake = row.querySelector('.wake')
+    wake.title = 'Bangunkan ' + name
+    wake.setAttribute('aria-label', wake.title)
+    wake.onclick = async () => {
+      wake.disabled = true
+      try {
+        const res = await fetch('/wake', {method:'POST', body:new URLSearchParams({ip})})
+        if (!res.ok) throw Error()
+        address.textContent = 'Paket Wake on LAN terkirim'
+      } catch {
+        address.textContent = 'Gagal mengirim Wake on LAN'
+      }
+      setTimeout(() => { wake.disabled = false }, 10000)
+    }
+    devices.set(ip, {open, address, wake})
     const remove = row.querySelector('.remove')
     remove.title = 'Hapus ' + name
     remove.setAttribute('aria-label', remove.title)
     remove.onclick = () => { if (confirm('Hapus ' + name + ' dari daftar host?')) select(1) }
     nav.append(row)
   }
+  const states = {checking:'Memeriksa…', online:'Online', offline:'Offline', busy:'Sedang digunakan', changed:'Identitas berubah'}
+  async function refreshStatus() {
+    if (!document.hidden) {
+      try {
+        const res = await fetch('/status.json', {cache:'no-store'})
+        if (res.status === 401) { location.replace('/'); return }
+        if (!res.ok) throw Error()
+        const rows = await res.json()
+        for (const [slot, {open, address, wake}] of devices) {
+          const row = rows[slot]
+          wake.hidden = !row?.wake
+          if (!wake.disabled || wake.hidden) address.textContent = row ? (row.ip + ' · ' + (states[row.state] || 'Memeriksa…')) : 'Tidak tersedia'
+          open.disabled = !row || row.state === 'changed' || row.state === 'busy'
+        }
+      } catch {
+        for (const [slot, {address, wake}] of devices) {
+          wake.hidden = true
+          address.textContent = slot + ' · Status tidak tersedia'
+        }
+      }
+    }
+    setTimeout(refreshStatus, 5000)
+  }
+  refreshStatus()
   document.querySelector('.add').onclick = () => {
     document.querySelector('#register').scrollIntoView({block:'center'})
     document.querySelector('#surface input')?.focus()

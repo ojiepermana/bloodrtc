@@ -1,0 +1,61 @@
+namespace gateway
+
+priv fn tail_address(value: str) -> bool {
+    let .Ok(ip) = try std.sys.Ipv4Addr.parse(value) else { return false }
+    ip.text() == value && (ip.bits() & 0xffc00000) == 0x64400000
+}
+
+priv fn usable_mac(mac: [u8]) -> bool {
+    if mac.len() != 6 || mac[0] & 1 != 0 { return false }
+    for byte in mac { if byte != 0 { return true } }
+    false
+}
+
+priv fn wake_packet(mac: [u8]) -> Vec<u8> {
+    if !usable_mac(mac) { return [] }
+    let packet = Vec.filled<u8>(6, 255)
+    for i in 0..16 {
+        for byte in mac { packet.push(byte) }
+    }
+    packet
+}
+
+priv fn wake_host(cfg: Config, slot: str, fleet: std.sync.Mutex<Fleet>) -> std.bytes.Bytes needs { Poll } {
+    let now = std.perf.now_ns()
+    let packet = fleet.with { mut f =>
+        let row = f.rows.get(slot) ?? Presence { ip: "" }
+        let until = f.wake_after.get(slot) ?? 0
+        let bytes = Vec.new<u8>()
+        if now >= until && row.state == "offline" && !row.key.is_empty() && usable_mac(row.mac) {
+            bytes = wake_packet(row.mac)
+            f.wake_after.insert(slot.clone(), now + 10000000000)
+        }
+        bytes
+    }
+    if packet.is_empty() { return response("409 Conflict", "Wake on LAN belum tersedia.", "text/plain") }
+    let .Ok(lan) = try std.sys.Ipv4Addr.parse(cfg.lan) else { return invalid() }
+    if Poll.broadcast(lan.bits(), cfg.mask, packet) != 1 { return unavailable() }
+    response("204 No Content", "", "text/plain")
+}
+
+// Direct sessions occupy the same host slot as relays, without accepting UDP
+// on the gateway. Renewal never creates a new slot after a revocation.
+priv fn direct_lease(mut routes: Vec<Route>, requested: Route, renew: bool) -> bool {
+    if requested.id.len() != 32 || requested.last >= requested.expires { return false }
+    expire(mut routes, requested.last)
+    if renew {
+        for i in 0..routes.len() {
+            let r = routes[i]
+            if r.direct && r.id == requested.id && r.owner == requested.owner &&
+                r.host == requested.host && r.browser == requested.browser {
+                routes[i].last = requested.last
+                return true
+            }
+        }
+        return false
+    }
+    let .V4 { ip, .. } = requested.host else { return false }
+    if busy(routes, ip, requested.id) { return false }
+    reserve(mut routes, requested.clone())
+    true
+}

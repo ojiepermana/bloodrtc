@@ -41,7 +41,7 @@ struct ViewerRebuild: Codable {
 
     @MainActor static func save(_ sessions: [Session], selected: Session?) {
         guard let url = snapshot(getpid()) else { return }
-        let targets = sessions.compactMap { Target($0) }
+        let targets = sessions.filter { $0.gateway == nil }.compactMap { Target($0) }
         guard !targets.isEmpty else { return }
         let focus = targets.first { $0.ip == selected?.ip }?.ip
         do {

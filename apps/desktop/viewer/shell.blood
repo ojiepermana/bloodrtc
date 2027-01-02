@@ -13,6 +13,11 @@ priv const STATUS_HEIGHT: f32 = 44.0
 
 // Preview names never enter the connection adapter or the playback list.
 priv fn viewer_name(p: Workspace, ip: str) -> str {
+    for gateway in p.state.gateways {
+        for host in gateway.hosts {
+            if host.id == ip { return "${host.name} · ${gateway.name}" }
+        }
+    }
     if !p.directory.local {
         for device in p.directory.devices {
             if device.ip == ip || device.ip == "$ip:7445" { return device.name.clone() }
@@ -266,7 +271,17 @@ priv fn panel_header(mut v: ui.View<DesktopAction>, panel: DevicePanel, sessions
     v.spacer("gap", .Hug, .Fixed { pt: 12.0 })
 }
 
-priv fn panel_sections(mut v: ui.View<DesktopAction>, panel: DevicePanel, directory: bool) {
+priv fn gateway_status(state: str) -> str {
+    if state == "online" { return "Online" }
+    if state == "offline" { return "Offline" }
+    if state == "busy" { return "Dipakai" }
+    if state == "changed" { return "Identitas berubah" }
+    if state == "checking" { return "Memeriksa…" }
+    if state == "unknown" { return "Tidak diketahui" }
+    ""
+}
+
+priv fn panel_sections(mut v: ui.View<DesktopAction>, panel: DevicePanel, directory: bool, state: DesktopState) {
     let heading = v.style(ui.Style.plain().with_font(ui.Font.sized(17.0, ui.FACE_BOLD)).with_color(tint(0x101216)).with_pad_xy(5.0, 0.0))
     v.text_box("title", "Remote Desktop", .Fill, .Fixed { pt: 34.0 }, heading)
     panel_link(mut v, "all", "Semua Perangkat", "square.grid.2x2", VIEWER_ACCENT, panel.filter == "all", false)
@@ -279,6 +294,52 @@ priv fn panel_sections(mut v: ui.View<DesktopAction>, panel: DevicePanel, direct
     })
     for i in 0..panel.groups.len() {
         panel_link(mut v, "group-$i", panel.groups[i].name, "folder", VIEWER_ACCENT, panel.filter == "group-$i", panel.drop_target is .Group(name) && name == panel.groups[i].name)
+    }
+    panel_rule(mut v, "gateway-rule")
+    v.row("gateways", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }, |mut v| {
+        v.text_box("title", "Gateway", .Fill, .Fill, heading)
+        shell_icon(mut v, "add", "plus", "Tambah Gateway", .Send("gateway-add", ""))
+    })
+    let title = v.style(font_style(15.0, ui.FACE_SEMIBOLD, VIEWER_INK))
+    let detail = v.style(font_style(12.0, ui.FACE_MEDIUM, 0x59667c))
+    let ink = v.style(font_style(15.0, ui.FACE_MEDIUM, 0x101419))
+    for gateway in state.gateways {
+        v.row("gateway-${gateway.id}", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }, |mut v| {
+            v.row("toggle", ui.Box { w: .Fill, h: .Fill, align: .Center, gap: 4.0 }, |mut v| {
+                v.on_click(.Send("gateway-toggle", gateway.id.clone()))
+                v.icon_styled("arrow", if gateway.collapsed { "chevron.right" } else { "chevron.down" },
+                    ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, title)
+                v.text_box("name", gateway.name, .Fill, .Fixed { pt: 22.0 }, title)
+            })
+            shell_icon(mut v, "reload", "arrow.clockwise", "Muat ulang host", .Send("gateway-refresh", gateway.id.clone()))
+            shell_icon(mut v, "settings", "gearshape", "Pengaturan gateway", .Send("gateway-settings", gateway.id.clone()))
+        })
+        if gateway.collapsed { continue }
+        if !gateway.status.is_empty() { v.text_box("status-${gateway.id}", gateway.status, .Fill, .Fixed { pt: 24.0 }, detail) }
+        for host in gateway.hosts {
+            let bg = v.style(ui.Style.plain().with_radius(5.0).with_hover_bg(tint(VIEWER_HOVER))
+                .with_bg(if state.selected == host.id { tint(VIEWER_SELECTION) } else { ui.Color.clear() }))
+            v.row(host.id, ui.Box { h: .Fixed { pt: 44.0 }, style: bg, gap: 10.0, pad: ui.Insets.xy(10.0, 0.0), align: .Center }, |mut v| {
+                let open_host = v.open_row("open", ui.Box { w: .Fill, h: .Fill, gap: 8.0, align: .Center })
+                if host.state != "changed" { v.on_click(.Send("gateway-connect", host.id.clone())) }
+                v.icon_styled("symbol", "desktopcomputer", ui.Size { w: 24.0, h: 24.0 }, ui.IconSpec {}, title)
+                v.col("host", ui.Box { w: .Fill }, |mut v| {
+                    v.text_box("name", host.name, .Fill, .Fixed { pt: 22.0 }, ink)
+                    let label = gateway_status(host.state)
+                    let tone = if host.state == "online" { VIEWER_INK } else if host.state == "busy" { 0x915500 }
+                        else if host.state == "changed" { 0xb13637 } else { 0x59667c }
+                    let caption = v.style(font_style(12.0, ui.FACE_MEDIUM, tone))
+                    v.text_box("ip", if label.is_empty() { host.ip.clone() } else { "${host.ip} · $label" }, .Fill, .Fixed { pt: 18.0 }, caption)
+                })
+                v.end(move open_host)
+                if host.wake {
+                    shell_icon(mut v, "wake", "power", "Bangunkan ${host.name}", .Send("gateway-wake", host.id.clone()))
+                }
+                if gateway.preferences {
+                    shell_icon(mut v, "settings", "slider.horizontal.3", "Pengaturan ${host.name}", .Send("gateway-preferences", host.id.clone()))
+                }
+            })
+        }
     }
     panel_rule(mut v, "sessions-rule")
     let label = if directory { "Sesi Aktif" } else if !panel.search.trim().is_empty() { "Hasil pencarian" }
@@ -384,7 +445,7 @@ priv fn session_rail(mut v: ui.View<DesktopAction>, p: Workspace, open: f32) {
     v.col("sidebar", ui.Box { w: .Fixed { pt: if wide { PANEL_WIDTH } else { RAIL_WIDTH } }, h: .Fill, style: bg, pad, align: .Center }, |mut v| {
         if wide { panel_header(mut v, p.panel, has_sessions(p)) } else { v.spacer("traffic", .Hug, .Fixed { pt: 52.0 }) }
         v.scroll("hosts", ui.Box { h: .Fill }, |mut v| {
-            if wide { panel_sections(mut v, p.panel, directory_visible(p)) }
+            if wide { panel_sections(mut v, p.panel, directory_visible(p), p.state) }
             let preview = !p.preview.is_empty()
             let devices = if directory_visible(p) { p.directory.active.clone() } else if preview { preview_names() } else { p.state.sessions.clone() }
             if wide && !preview && (p.panel.filter == "recent" || p.panel.filter == "all" || p.panel.filter == "favorites" || !p.panel.search.trim().is_empty()) {
@@ -427,7 +488,7 @@ priv fn session_status(mut v: ui.View<DesktopAction>, p: Workspace, available: f
     v.rect("dot", ui.Box { w: .Fixed { pt: 12.0 }, h: .Fixed { pt: 12.0 }, style: dot })
     v.label_styled(status, ink)
     separator(mut v, "protocol")
-    v.label_styled("BloodRTC", ink)
+    v.label_styled(if p.state.selected.starts_with("gw/") { p.state.network.clone() } else { "BloodRTC" }, ink)
     if preview && available >= 784.0 {
         separator(mut v, "signal")
         v.icon_styled("bars", "cellularbars", ui.Size { w: 24.0, h: 24.0 }, ui.IconSpec { weight: 2 }, ink)

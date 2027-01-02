@@ -1,0 +1,39 @@
+namespace rtcviewer
+
+@derive(std.Json, Eq)
+priv struct StreamOptions {
+    display: u8 = 0
+    fps: u8 = 0
+    mbps: u8 = 0
+    volume: u8 = 255
+    reverse: u8 = 255
+    muted: u8 = 0
+}
+
+// Compare with the last applied preference, not the Host's reports. A local
+// change at the Host must not start a feedback loop with the Viewer.
+priv fn option_changes(prior: StreamOptions, next: StreamOptions, control: bool) -> Vec<(u8,u8)> {
+    let changes = Vec.new<(u8,u8)>()
+    if !control { return changes }
+    if next.volume != prior.volume && next.volume <= 100 { changes.push((1, next.volume)) }
+    if next.fps != prior.fps && next.fps >= 30 && next.fps <= 120 { changes.push((2, next.fps)) }
+    if next.mbps != prior.mbps && rates().contains(next.mbps) { changes.push((3, next.mbps)) }
+    if next.reverse != prior.reverse && next.reverse <= 1 { changes.push((4, next.reverse)) }
+    changes
+}
+
+priv fn restore_options(mut s: Playback, next: StreamOptions, wire: std.sync.Channel<Wire>) {
+    if !s.granted || !s.profile || s.ended || s.applied == next { return }
+    if next.muted != s.applied.muted { s.muted = next.muted == 1 }
+    if !s.control && next.volume <= 100 { s.volume = next.volume }
+    for change in option_changes(s.applied, next, s.control) {
+        let (field, value) = change
+        if wire.try_send(.Send(s.id, [8u8,field,value])) is .Err(_) { return }
+        // A full channel can interrupt a multi-field restore.
+        if field == 1 { s.applied.volume = value }
+        if field == 2 { s.applied.fps = value }
+        if field == 3 { s.applied.mbps = value }
+        if field == 4 { s.applied.reverse = value }
+    }
+    s.applied = next.clone()
+}

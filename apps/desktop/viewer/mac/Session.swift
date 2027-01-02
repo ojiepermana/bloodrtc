@@ -58,11 +58,17 @@ func localAddress(for host: String) -> String? {
 // HTTP signaling only. Keep ticket and Keychain operations outside the media path.
 @MainActor
 final class Session: NSObject, URLSessionTaskDelegate {
+    let gateway: Gateway?
+    let gatewaySlot: String
+    private let relayID = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
+    private(set) var gatewayError: Error?
     let id: Int
     private(set) var ip: String
     private(set) var hostKey: Data?
     var canMove: ((String) -> Bool)?
-    let network: String
+    private(set) var network: String
+    private var direct = false
+    private var renewal: Task<Void, Never>?
     // Empty until a trusted reconnect has both a local route and a fresh
     // challenge. No ICE socket or decoder is needed while offline.
     private(set) var local: String
@@ -77,13 +83,18 @@ final class Session: NSObject, URLSessionTaskDelegate {
     private(set) var ended = false
     private(set) var signedOffer = false
     private(set) var loginRequired = false
+    var onGatewayFailure: ((Error) -> Void)?
     var onChange: (() -> Void)?
     private var link: HostLink?
     private var task: Task<Void, Never>?
 
-    init?(_ link: HostLink, id: Int, expectedKey: Data? = nil, hostKey: Data? = nil) {
+    init?(_ link: HostLink, id: Int, expectedKey: Data? = nil, hostKey: Data? = nil, gateway: Gateway? = nil) {
+        self.gateway = gateway
+        self.gatewaySlot = link.ip
         if let expectedKey {
             guard expectedKey.count == 65, link.token == nil else { return nil }
+            local = ""
+        } else if gateway != nil {
             local = ""
         } else {
             guard let route = localAddress(for: link.ip) else { return nil }
@@ -92,12 +103,15 @@ final class Session: NSObject, URLSessionTaskDelegate {
         self.hostKey = hostKey
         self.expectedKey = expectedKey
         self.id = id
-        self.ip = link.ip
-        self.network = link.network
+        self.ip = gateway?.key(link.ip) ?? link.ip
+        self.network = gateway == nil ? link.network : "Gateway"
         self.link = link
     }
 
     func close() {
+        renewal?.cancel()
+        renewal = nil
+        if !ended && (link == nil || direct) { gateway?.stop(relayID) }
         ended = true
         link = nil
         resumeChallenge = nil
@@ -118,13 +132,77 @@ final class Session: NSObject, URLSessionTaskDelegate {
     }
     private enum Failure: Error { case busy, invalid }
 
-    private var origin: String { "http://\(ip):7445" }
+    func selectGatewayRoute() {
+        guard let gateway, !ended, task == nil else { return }
+        task = Task {
+            defer { task = nil; onChange?() }
+            do {
+                try await prepareGateway(gateway, status: gateway.ready(gatewaySlot))
+            } catch {
+                guard !Task.isCancelled else { return }
+                close()
+                onGatewayFailure?(error)
+            }
+        }
+    }
+
+    private func prepareGateway(_ gateway: Gateway, status: Gateway.Presence?) async throws {
+        try Task.checkCancellation()
+        if let status, status.smart == true, let key = Data(base64Encoded: status.key),
+           key.count == 65, await identity() != nil {
+            hostKey = key
+            let session = client()
+            defer { session.invalidateAndCancel() }
+            for (address, kind) in [(status.ip, "LAN"), (status.tail ?? "", "Tailscale")] {
+                try Task.checkCancellation()
+                guard let candidate = HostLink(address), candidate.ip == address, candidate.network == kind,
+                      let route = localAddress(for: address), route != address,
+                      kind == "LAN" ? WakeOnLAN.onLAN(candidate, from: route) : HostLink(route)?.network == kind,
+                      let nonce = try? await challenge(session, at: address) else { continue }
+                try Task.checkCancellation()
+                try await gateway.lease(gatewaySlot, id: relayID, key: key, renew: false)
+                if Task.isCancelled { gateway.stop(relayID); throw CancellationError() }
+                direct = true
+                link = candidate
+                network = kind
+                resumeChallenge = nonce
+                local = route
+                renewLease(gateway, key: key)
+                return
+            }
+        }
+        try Task.checkCancellation()
+        guard let route = localAddress(for: gateway.profile.ip) else { throw GatewayError.unavailable }
+        if reconnecting { resumeChallenge = try await gateway.challenge(gatewaySlot) }
+        try Task.checkCancellation()
+        network = "Relay"
+        local = route
+    }
+
+    private func renewLease(_ gateway: Gateway, key: Data) {
+        renewal = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(5))
+                    guard let self, !ended else { return }
+                    try await gateway.lease(gatewaySlot, id: relayID, key: key, renew: true)
+                } catch {
+                    guard !Task.isCancelled, let self else { return }
+                    close()
+                    onGatewayFailure?(error)
+                    onChange?()
+                    return
+                }
+            }
+        }
+    }
 
     private func identity() async -> ViewerIdentity? {
         await Task.detached { ViewerIdentity.current }.value
     }
 
     private static func transient(_ error: Error) -> Bool {
+        if let failure = error as? GatewayError, [.busy, .unavailable, .expired].contains(failure) { return true }
         if case Failure.busy = error { return true }
         guard let failure = error as? URLError else { return false }
         switch failure.code {
@@ -157,6 +235,15 @@ final class Session: NSObject, URLSessionTaskDelegate {
                 do {
                     if retryDelay > 0 { try await Task.sleep(for: .seconds(retryDelay)) }
                     retryDelay = min(8, max(0.5, 2 * retryDelay))
+                    if let gateway {
+                        if gateway.paused { close(); return }
+                        guard gateway.loaded, gateway.problem.isEmpty else { continue }
+                        guard let status = gateway.presence[gatewaySlot], status.state != "changed",
+                              let hostKey, Data(base64Encoded: status.key) == hostKey else { close(); return }
+                        guard status.state != "busy" else { continue }
+                        try await prepareGateway(gateway, status: status)
+                        return
+                    }
                     if try await prepareRoute(ip, session) { return }
                     if let hostKey, network == "LAN" {
                         for candidate in try await HostDiscovery.addresses(for: hostKey) where candidate != ip {
@@ -202,6 +289,7 @@ final class Session: NSObject, URLSessionTaskDelegate {
             do {
                 result = .answer(try await requestAnswer(sdp, link))
             } catch {
+                if gateway != nil { gatewayError = error }
                 // Never resubmit this SDP. A retry creates a new receiver,
                 // obtains a new challenge and signs a new offer.
                 result = reconnecting && Self.transient(error) ? .retry : .denied
@@ -212,6 +300,29 @@ final class Session: NSObject, URLSessionTaskDelegate {
     }
 
     private func requestAnswer(_ sdp: String, _ link: HostLink) async throws -> String {
+        if let gateway, !direct {
+            let body = Gateway.clean(sdp)
+            var proof = [String:String]()
+            if let status = try await gateway.ready(link.ip), let key = Data(base64Encoded: status.key),
+               key.count == 65, let identity = await identity() {
+                if reconnecting && (expectedKey != identity.publicKey || key != hostKey) { throw GatewayError.denied }
+                let challenge: String?
+                if reconnecting { challenge = resumeChallenge }
+                else { challenge = try await gateway.challenge(link.ip) }
+                let origin = "http://\(status.ip):7445"
+                var request = URLRequest(url: URL(string: origin)!)
+                request.httpBody = Data(body.utf8)
+                guard let challenge, identity.sign(&request, origin: origin, challenge: challenge) else { throw GatewayError.invalid }
+                proof = request.allHTTPHeaderFields ?? [:]
+                signingPublicKey = identity.publicKey
+                signedOffer = true
+                hostKey = key
+                onChange?()
+            }
+            try Task.checkCancellation()
+            return try await gateway.offer(body, host: link.ip, session: relayID, resume: reconnecting, proof: proof)
+        }
+        let origin = "http://\(link.ip):7445"
         let path = reconnecting ? "/viewer/resume" : (link.token == nil ? "/viewer" : "/offer")
         var request = URLRequest(url: URL(string: origin + path)!, timeoutInterval: reconnecting ? 12 : 60)
         request.httpMethod = "POST"
@@ -227,9 +338,9 @@ final class Session: NSObject, URLSessionTaskDelegate {
             request.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
             if let identity = await identity() {
                 let nonce: String?
-                if reconnecting {
-                    guard identity.publicKey == expectedKey else { throw Failure.invalid }
-                    guard localAddress(for: ip) == local else { throw URLError(.networkConnectionLost) }
+                if reconnecting || direct {
+                    guard !reconnecting || identity.publicKey == expectedKey else { throw Failure.invalid }
+                    guard localAddress(for: link.ip) == local else { throw URLError(.networkConnectionLost) }
                     nonce = resumeChallenge
                     resumeChallenge = nil
                 } else {
@@ -242,15 +353,15 @@ final class Session: NSObject, URLSessionTaskDelegate {
                     onChange?()
                 }
             }
-            guard !loginRequired, !reconnecting || signedOffer else { throw Failure.invalid }
+            guard !loginRequired, !(reconnecting || direct) || signedOffer else { throw Failure.invalid }
         }
         try Task.checkCancellation()
         let proofNonce = UUID().uuidString
-        if signedOffer && network == "LAN" { request.setValue(proofNonce, forHTTPHeaderField: "X-Host-Nonce") }
+        if signedOffer && (network == "LAN" || direct) { request.setValue(proofNonce, forHTTPHeaderField: "X-Host-Nonce") }
         NSLog("BloodRTC: requesting remote session")
         let (data, response) = try await session.data(for: request)
         try checkResponse(response)
-        if signedOffer && network == "LAN" {
+        if signedOffer && (network == "LAN" || direct) {
             let verified = HostDiscovery.verifiedKey(response, origin: origin, nonce: proofNonce, body: data)
             if let hostKey, verified != hostKey { throw Failure.invalid }
             hostKey = verified
@@ -272,7 +383,7 @@ final class Session: NSObject, URLSessionTaskDelegate {
     private func challenge(_ session: URLSession, at ip: String) async throws -> String {
         let origin = "http://\(ip):7445"
         let proofNonce = UUID().uuidString
-        var probe = URLRequest(url: URL(string: origin + "/viewer/challenge")!, timeoutInterval: 4)
+        var probe = URLRequest(url: URL(string: origin + "/viewer/challenge")!, timeoutInterval: gateway == nil ? 4 : 1.5)
         probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
         if reconnecting { probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Resume") }
         if hostKey != nil { probe.setValue(proofNonce, forHTTPHeaderField: "X-Host-Nonce") }

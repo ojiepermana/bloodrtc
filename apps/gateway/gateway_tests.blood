@@ -203,3 +203,142 @@ test "gateway expires idle, pending and logged out sessions independently" {
     expire(mut routes, 56000000000)
     assert !busy(routes, a, "")
 }
+
+test "gateway presence follows the verified address but retains the assigned slot" {
+    let rows = Map.new<str,Presence>()
+    let hosts = Map.new<str,str>()
+    let slot = "192.168.1.8"
+    let moved = "192.168.1.25"
+    let other = "192.168.1.9"
+    hosts.insert(slot.clone(), "Studio")
+    hosts.insert(other.clone(), "Private")
+    rows.insert(slot.clone(), Presence { ip: moved.clone(), key: "pinned", state: "online" })
+    rows.insert(other.clone(), Presence { ip: other.clone(), state: "offline" })
+    let staff = Access { role: "staff", hosts: [slot.clone()] }
+    let allowed = visible_hosts(hosts, staff)
+    let route = inactive()
+    route.id = "reserved"
+    route.host = std.sys.SocketAddr.v4(std.sys.Ipv4Addr.parse(moved)?, 5050)
+    let status = availability(rows, allowed, [route])
+    assert !status.contains(other) && !status.contains(moved)
+    let item = status.get(slot)?
+    assert item.state == "busy" && item.ip == moved && item.key == "pinned"
+    provide { std.sys.MemFs } {
+        std.sys.write_text("hosts.json.identity", std.json.encode(rows))?
+        let fleet = load_fleet(sample(), allowed)?
+        let restored = fleet.rows.get(slot)?
+        assert restored.ip == moved && restored.key == "pinned" && restored.state == "checking"
+        assert !fleet.rows.contains(other)
+    }
+}
+
+test "gateway never restores an unsigned move and only forwards complete Viewer proofs" {
+    let rows = Map.new<str,Presence>()
+    let hosts = Map.new<str,str>()
+    hosts.insert("192.168.1.8", "Studio")
+    rows.insert("192.168.1.8", Presence { ip: "192.168.1.25" })
+    provide { std.sys.MemFs } {
+        std.sys.write_text("hosts.json.identity", std.json.encode(rows))?
+        let invalid: Option<Fleet> = try load_fleet(sample(), hosts)
+        assert invalid.is_none()
+    }
+    let headers = Map.new<str,str>()
+    let msg = Message { first: "POST /resume HTTP/1.1", headers, body: "" }
+    assert viewer_headers(msg).is_empty()
+    msg.headers.insert("x-viewer-challenge", "01234567-1234-4123-ABCD-1234567890AB")
+    msg.headers.insert("x-viewer-key", std.enc.base64_str(Vec.filled<u8>(65,4), .Standard))
+    msg.headers.insert("x-viewer-signature", "proof")
+    assert viewer_headers(msg).contains("X-Viewer-Signature: proof\r\n")
+    msg.headers.insert("x-viewer-signature", "proof\r\nBad: 1")
+    assert viewer_headers(msg).is_empty()
+}
+
+test "gateway stream preferences persist by account and registered slot only" {
+    let cfg = sample()
+    let hosts = Map.new<str,str>()
+    let slot = "192.168.1.8"
+    hosts.insert(slot.clone(), "Studio")
+    hosts.insert("192.168.1.9", "Office")
+    let staff = Access { role: "staff", hosts: [slot.clone()] }
+    let prefs = StreamOptions { fps: 60, mbps: 30, volume: 0, reverse: 1, muted: 1, display: 3 }
+    let update = PreferenceUpdate { slot: slot.clone(), options: prefs.clone() }
+    provide { std.sys.MemFs } {
+        let _ = update_preferences(cfg, "alice", hosts, staff, std.json.encode(update))?
+        update.options.fps = 90
+        let _ = update_preferences(cfg, "bob", hosts, all_hosts(), std.json.encode(update))?
+        update.options.fps = 121
+        let _ = update_preferences(cfg, "alice", hosts, staff, std.json.encode(update))?
+        update.options.fps = 50
+        update.slot = "192.168.1.9"
+        let _ = update_preferences(cfg, "alice", hosts, staff, std.json.encode(update))?
+        let saved = load_preferences(cfg)?
+        let rows = visible_preferences(saved, "alice", hosts, all_hosts())
+        assert rows.len() == 1
+        assert std.json.encode(rows.get(slot)?) == std.json.encode(prefs)
+        assert visible_preferences(saved, "bob", hosts, staff).get(slot)?.fps == 90
+        assert visible_preferences(saved, "alice", hosts, Access { role: "staff", hosts: [] }).is_empty()
+        forget_preferences(cfg, "alice", "")?
+        assert !load_preferences(cfg)?.contains("alice")
+        assert load_preferences(cfg)?.contains("bob")
+        forget_preferences(cfg, "", slot)?
+        assert visible_preferences(load_preferences(cfg)?, "bob", hosts, all_hosts()).is_empty()
+    }
+}
+
+test "gateway validates video, display and playback limits" {
+    assert valid_options(StreamOptions {})
+    assert valid_options(StreamOptions { display: 5, fps: 120, mbps: 100, volume: 100, reverse: 0 })
+    assert !valid_options(StreamOptions { display: 6 })
+    assert !valid_options(StreamOptions { fps: 29 })
+    assert !valid_options(StreamOptions { mbps: 8 })
+    assert !valid_options(StreamOptions { volume: 101 })
+    assert !valid_options(StreamOptions { reverse: 2 })
+    assert !valid_options(StreamOptions { muted: 2 })
+}
+
+test "gateway direct lease shares relay exclusion, requires matching owner and ends on revocation" {
+    let ip = std.sys.Ipv4Addr.parse("192.168.1.8")?
+    let lease = Route { owner: "alice", direct: true, id: "0123456789abcdef0123456789abcdef",
+        browser: std.sys.Ipv4Addr.parse("192.168.1.10")?, host: std.sys.SocketAddr.v4(ip,0), username: "", last: 1 }
+    let routes = Vec.new<Route>()
+    assert !direct_lease(mut routes, lease, true)
+    assert direct_lease(mut routes, lease, false)
+    assert !direct_lease(mut routes, lease, false)
+    assert busy(routes, ip, "relay")
+    assert !activate(mut routes, lease.id, std.sys.SocketAddr.v4(ip,5000), "a:b", 2)
+    lease.owner = "bob"
+    assert !direct_lease(mut routes, lease, true)
+    lease.owner = "alice"
+    lease.last = 10000000000
+    assert direct_lease(mut routes, lease, true)
+    expire(mut routes, 21000000000)
+    assert busy(routes, ip, "relay")
+    disconnect_user(mut routes, "alice")
+    assert !direct_lease(mut routes, lease, true)
+    assert direct_lease(mut routes, lease, false)
+    lease.last = 31000000000
+    assert !direct_lease(mut routes, lease, true)
+    assert !busy(routes, ip, "relay")
+}
+
+test "gateway exposes wake availability without exposing MAC and validates direct hints" {
+    let mac: Vec<u8> = [2,3,4,5,6,7]
+    let packet = wake_packet(mac)
+    assert packet.len() == 102
+    for i in 0..6 {
+        assert packet[i] == 255
+        for j in 0..16 { assert packet[6+j*6+i] == mac[i] }
+    }
+    assert wake_packet([1u8,2,3,4,5,6]).is_empty()
+    assert wake_packet([0u8,0,0,0,0,0]).is_empty()
+    assert tail_address("100.64.0.1") && tail_address("100.127.255.255")
+    assert !tail_address("100.128.0.1") && !tail_address("10.0.0.1")
+    let hosts = Map.new<str,str>()
+    let rows = Map.new<str,Presence>()
+    let ip = "192.168.1.8"
+    hosts.insert(ip.clone(), "Office")
+    rows.insert(ip.clone(), Presence { ip: ip.clone(), key: "verified", mac, state: "offline" })
+    let view = availability(rows, hosts, []).get(ip)?
+    assert view.smart && view.wake && view.mac.is_empty()
+    assert rows.get(ip)?.mac.len() == 6
+}

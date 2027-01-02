@@ -98,7 +98,7 @@ priv fn allowed(cfg: Config, origin: str) -> bool {
         (!cfg.public_ip.is_empty() && origin == "https://${cfg.public_ip}:${cfg.port}")
 }
 
-priv fn dispatch(cfg: Config, mut login: Login, mut approval: Option<Offer>, msg: Message, browser: std.sys.Ipv4Addr, session: std.sync.Mutex<Vec<Route>>)
+priv fn dispatch(cfg: Config, fleet: std.sync.Mutex<Fleet>, mut login: Login, mut approval: Option<Offer>, msg: Message, browser: std.sys.Ipv4Addr, session: std.sync.Mutex<Vec<Route>>)
     -> std.bytes.Bytes needs { Assets, Tls, Poll, std.sys.Net, std.sys.Random, std.sys.Fs }
     fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno } {
     let origin = "https://${msg.headers.get("host") ?? ""}"
@@ -126,31 +126,47 @@ priv fn dispatch(cfg: Config, mut login: Login, mut approval: Option<Offer>, msg
         return binary_response("200 OK", data, kind, file == "dashboard.html")
     }
     let hosts = load_hosts(cfg)?
+    if msg.first == "GET /preferences.json HTTP/1.1" {
+        let options = visible_preferences(load_preferences(cfg)?, email, hosts, access)
+        return response("200 OK", std.json.encode(options), "application/json")
+    }
+    if msg.first == "GET /status.json HTTP/1.1" {
+        let rows = fleet.with { mut f => f.rows.clone() }
+        let visible = visible_hosts(hosts, access)
+        let routes = session.with { mut active => active.clone() }
+        return response("200 OK", std.json.encode(availability(rows, visible, routes)), "application/json")
+    }
     if msg.first == "GET /hosts.json HTTP/1.1" {
         return response("200 OK", std.json.encode(visible_hosts(hosts, access)), "application/json")
     }
     if (msg.headers.get("origin") ?? "") != origin { return denied() }
+    if msg.first == "POST /preferences HTTP/1.1" {
+        return update_preferences(cfg, email, hosts, access, msg.body)?
+    }
     if msg.first == "POST /users HTTP/1.1" {
         if !admin { return denied() }
-        return manage_users(msg.body, email, mut login, mut users, hosts, session)?
+        return manage_users(cfg, msg.body, email, mut login, mut users, hosts, session)?
     }
     let id = msg.headers.get("x-session") ?? ""
     if msg.first == "POST /stop HTTP/1.1" {
         session.with { mut routes => stop_route(mut routes, id, email, admin) }
         return response("204 No Content", "", "text/plain")
     }
-    let offer = msg.first == "POST /offer HTTP/1.1"
+    let resume = msg.first == "POST /resume HTTP/1.1"
+    let offer = msg.first == "POST /offer HTTP/1.1" || resume
     let ip = if offer { msg.headers.get("x-host") ?? "" } else { field(msg.body, "ip") }
     if !permits(access, ip) { return denied() }
     if !local(cfg, ip) { return invalid() }
-    let target = std.sys.Ipv4Addr.parse(ip)?
+    let row = fleet.with { mut f => f.rows.get(ip) ?? Presence { ip: ip.clone() } }
+    let target = std.sys.Ipv4Addr.parse(row.ip)?
     if msg.first == "POST /add HTTP/1.1" || msg.first == "POST /remove HTTP/1.1" {
         if !admin { return denied() }
         if msg.first == "POST /add HTTP/1.1" {
             let name = field(msg.body, "name")
             if name.is_empty() || name.len() > 240 { return invalid() }
-            hosts.insert(ip, name)
+            hosts.insert(ip.clone(), name)
         } else {
+            forget_preferences(cfg, "", ip)?
             forget_host(users, ip)?
             let _ = hosts.remove(ip)
             session.with { mut routes =>
@@ -160,11 +176,37 @@ priv fn dispatch(cfg: Config, mut login: Login, mut approval: Option<Offer>, msg
             }
         }
         save(cfg, hosts)?
+        fleet.with { mut f =>
+            f.generation += 1
+            if hosts.contains(ip) { f.rows.insert(ip.clone(), row.clone()) }
+            else { let _ = f.rows.remove(ip); let _ = f.wake_after.remove(ip) }
+            f.dirty = true
+        }
+        flush_fleet(cfg, fleet)?
         return response("303 See Other", "", "text/plain")
     }
     if !hosts.contains(ip) { return response("404 Not Found", "", "text/plain") }
+    if row.state == "changed" { return denied() }
+    if msg.first == "POST /direct HTTP/1.1" || msg.first == "POST /direct/renew HTTP/1.1" {
+        let renew = msg.first == "POST /direct/renew HTTP/1.1"
+        if row.key.is_empty() || (msg.headers.get("x-host-key") ?? "") != row.key { return denied() }
+        let lease = Route { direct: true, owner: email.clone(), expires, id: id.clone(), browser,
+            host: .V4 { ip: target, port: 0 }, username: "", last: std.perf.now_ns() }
+        let ok = session.with { mut routes => direct_lease(mut routes, lease, renew) }
+        if !ok { return response("409 Conflict", "Sesi langsung tidak tersedia.", "text/plain") }
+        return response("204 No Content", "", "text/plain")
+    }
     let occupied = session.with { mut routes => busy(routes, target, id) }
     if occupied { return response("409 Conflict", "Host sedang dipakai.", "text/plain") }
+    if msg.first == "POST /wake HTTP/1.1" { return wake_host(cfg, ip, fleet) }
+    if msg.first == "POST /challenge HTTP/1.1" {
+        if row.key.is_empty() { return unavailable() }
+        let token = nonce()
+        let .Some(reply) = probe(row.ip, "/viewer/challenge", token) else { return unavailable() }
+        if reply.first == "HTTP/1.1 409 Conflict" { return response("409 Conflict", "", "text/plain") }
+        if reply.first != "HTTP/1.1 200 OK" || verified(reply,row.ip,token) != row.key { return unavailable() }
+        return response("200 OK", reply.body, "text/plain")
+    }
     if msg.first == "POST /watch HTTP/1.1" {
         let viewer = std.text.from_utf8(embedded("viewer.html")?)?
         return response("200 OK", screen(viewer, ip, std.enc.hex_str(std.sys.Random.bytes(16)?)), "text/html")
@@ -175,12 +217,16 @@ priv fn dispatch(cfg: Config, mut login: Login, mut approval: Option<Offer>, msg
     let body = clean_offer(msg.body)
     let remote = ufrag(body)
     if remote.is_empty() || body.len() > 65536 { return invalid() }
+    let proof = viewer_headers(msg)
+    if resume && (proof.is_empty() || row.key.is_empty()) { return denied() }
+    let token = nonce()
+    if token.is_empty() { return unavailable() }
     approval = .Some(Offer { owner: email.clone(), expires, id: id.clone(), target, browser,
-        advertised, remote, body })
+        advertised, remote, body, expected: row.key.clone(), token, proof, resume })
     std.bytes.Bytes.new()
 }
 
-priv fn serve(cfg: Config, listener: std.os.Fd, session: std.sync.Mutex<Vec<Route>>)
+priv fn serve(cfg: Config, fleet: std.sync.Mutex<Fleet>, listener: std.os.Fd, session: std.sync.Mutex<Vec<Route>>)
     needs { Assets, Tls, Poll, std.sys.Net, std.sys.Random, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError } {
     let buffer = Vec.filled<u8>(255, 0)
     let count = Tls.primary(mut buffer).to_u64()
@@ -195,10 +241,12 @@ priv fn serve(cfg: Config, listener: std.os.Fd, session: std.sync.Mutex<Vec<Rout
     while true {
         if !pending.is_empty() {
             progress(mut pending, session, cfg.port)
-            if Poll.ready(listener.borrow().raw_fd(), 25) == 0 { continue }
+
         }
+        flush_fleet(cfg, fleet)?
+        if Poll.ready(listener.borrow().raw_fd(), if pending.is_empty() { 500 } else { 25 }) == 0 { continue }
         let fd = std.sys.Net.accept(listener)?
-        handle_request(cfg, mut login, mut pending, session, move fd)
+        handle_request(cfg, fleet, mut login, mut pending, session, move fd)
     }
 }
 
@@ -275,7 +323,8 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno
         let cfg = Config { lan, mask, port: port.to_u16(), public_ip,
             origin, auth,
             file: std.sys.Env.var("HOSTS_FILE") ?? "gateway-hosts.json" }
-        let _ = load_hosts(cfg)?
+        let fleet = std.sync.Mutex.new(load_fleet(cfg, load_hosts(cfg)?)?)
+        defer { let _ = std.sync.Mutex.into_inner(move fleet) }
         let addr = std.sys.SocketAddr.v4(ip, cfg.port)
         let tcp = std.sys.Net.listen(addr, std.sys.ListenOptions {})?
         defer std.sys.Net.close_quiet(move tcp)
@@ -291,7 +340,9 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno
         std.sys.Stdio.write_out("Gateway aktif di https://${cfg.lan}:$port\n")?
         scope {
             let worker = fork { relay(udp, session) }
-            let result = try serve(cfg, tcp, session)
+            let watcher = fork { heartbeat(cfg, fleet) }
+            let result = try serve(cfg, fleet, tcp, session)
+            std.tasks.Task.cancel(move watcher)
             std.tasks.Task.cancel(move worker)
             if result is .Err(e) { fail e }
         }

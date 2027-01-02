@@ -15,6 +15,28 @@ open ".blood/Remote Desktop.app"
 4. Klik layar untuk mengetik. Buka **Pengaturan** untuk mengubah FPS, bitrate, arah gulir dan volume. Host menyimpan perubahan dalam mode kontrol. Dalam mode lihat saja, volume hanya berlaku lokal. Aktifkan **System audio** di Host sebelum sesi bila perlu.
 5. Gunakan panel kiri untuk berpindah sesi atau **Putuskan** untuk berhenti. Setiap Host melayani satu sesi. Setelah memilih **Putuskan**, klik IP di **Riwayat** untuk memulai sesi baru.
 
+### Gateway
+
+Klik **+** di samping **Gateway**, lalu masukkan nama, IPv4, port HTTPS (bawaan 8443), akun dan kata sandi. Untuk sertifikat mandiri, cocokkan dan salin sidik jari SHA-256 dari terminal server. Viewer menyimpan kata sandi di Keychain dan memuat daftar Host sesuai akses akun. Login baru mengakhiri sesi lain dengan akun yang sama.
+
+Klik nama gateway untuk melipat daftar. Viewer mengingat pilihan ini. Gunakan tombol muat ulang untuk masuk secara manual jika login otomatis dinonaktifkan. Roda gigi membuka **Match Screen**, **Edit Gateway…** dan opsi hapus. Saat mengedit, kata sandi boleh kosong jika alamat, port, sertifikat dan akun tetap sama. Mengganti koneksi menutup sesi gateway tersebut setelah login baru berhasil.
+
+Pilih Host dari daftar. **Dipakai** berarti ada permintaan atau sesi aktif melalui gateway. Untuk pemulihan otomatis, gunakan [Gateway Linux](../../gateway/README.md) yang mendukung identitas Host, cocokkan fingerprint Viewer dan izinkan Auto-connect di Host. Jika jaringan terputus setelah video tampil, biarkan tab tetap terbuka. Viewer mencoba lagi dengan jeda bertahap hingga delapan detik. Menutup tab, penghentian eksplisit oleh Host, perubahan identitas atau pencabutan izin menghentikan pemulihan.
+
+#### Pemilihan jalur dan Wake on LAN
+
+Saat membuka Host melalui Gateway, Viewer mencoba LAN di subnet yang sama, lalu Tailscale jika Host mengumumkan alamatnya. Jika keduanya tidak dapat diverifikasi sebelum permintaan akses, Viewer memakai relay Gateway. Jalur terpilih muncul di bilah status. Perbarui Host untuk dukungan Tailscale ini. Gateway lama tetap menggunakan relay. Persetujuan Host tetap berlaku dan Viewer memerlukan koneksi ke Gateway selama sesi langsung.
+
+Jika ikon daya muncul di samping Host offline, klik untuk mengirim Wake on LAN lewat Gateway. Tunggu status **Online**, lalu pilih Host. Pengiriman paket tidak menjamin perangkat bangun. Host harus pernah terverifikasi di LAN Gateway dan mendukung bangun melalui jaringan.
+
+### Preferensi per Host
+
+Klik ikon penggeser di samping nama Host di sidebar atau **Preferensi Host…** di Pengaturan stream. Pilih Match Screen atau resolusi tetap (1280 × 720, 1440 × 900, 1600 × 900, 1920 × 1080), FPS, bitrate, volume, bisukan audio dan arah gulir. Klik **Simpan**. Pilihan **Ikuti gateway** memakai Match Screen lokal dari roda gigi gateway. **Pulihkan bawaan** mengembalikan pilihan layar ke gateway dan pilihan stream ke Host untuk sesi berikutnya.
+
+Perubahan selama sesi juga dikirim ke gateway secara otomatis. Tunggu sampai pesan penyimpanan hilang sebelum menutup aplikasi. Jika koneksi putus, Viewer mencoba mengirim ulang selama aplikasi terbuka. Setelah login dengan akun yang sama di Viewer lain, preferensi akan dimuat kembali. Login tersebut menutup sesi akun sebelumnya.
+
+Resolusi hanya berlaku di Virtual Retina. Host tetap menentukan izin kontrol dan ketersediaan audio. Dalam mode hanya lihat, volume dan bisu berlaku di Viewer. Dalam mode kontrol, FPS, bitrate, volume dan arah gulir memakai mekanisme pengaturan Host yang juga menyimpan perubahan di Mac Host. Bitrate adalah batas atas untuk penyesuaian otomatis.
+
 ### Satu Viewer per Mac
 
 Viewer tetap satu aplikasi meski dibuka dari salinan lain atau build development. Satu Viewer bisa mengelola beberapa sesi Host. Jika Viewer sudah berjalan di akun yang sama, perintah berikut meneruskan IP atau nama perangkat tersimpan ke jendela tersebut. Bila perangkat sudah terhubung, Viewer memilih sesi yang ada.

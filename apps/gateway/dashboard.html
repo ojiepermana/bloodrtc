@@ -25,6 +25,8 @@
   .open svg { color:#3475ce; width:22px; height:22px }
   .open span { min-width:0; overflow-wrap:anywhere; font-weight:570; white-space:pre-wrap }
   .open small { display:block; font-size:12px; font-weight:400; color:#56687f; margin-top:4px }
+  .wake { color:#105cbd; padding:7px }
+  .wake:disabled { opacity:.5; cursor:wait }
   .remove { color:#65768b; padding:7px; display:flex }
   .remove:hover { color:#aa2424; background:#ffe8e8 }
   .remove svg { width:16px; height:16px }
@@ -96,6 +98,7 @@
   <template id="row">
     <div class="host">
       <button class="open"><svg><use href="#monitor"/></svg><span></span></button>
+      <button class="wake" hidden><svg viewBox="0 0 24 24"><path d="M12 3v9M7 6a9 9 0 1 0 10 0"/></svg></button>
       <button class="remove"><svg viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
     </div>
   </template>

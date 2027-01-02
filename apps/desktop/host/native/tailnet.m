@@ -233,8 +233,10 @@ static BOOL parse(TailRequest *c) {
     NSString *ticket = c.route.ticket;
     if (![headers[@"host"] isEqual:[origin substringFromIndex:7]]) return NO;
     NSString *nonce = headers[@"x-host-nonce"];
-    if (nonce && !c.route.tail && [[[NSUUID alloc] initWithUUIDString:nonce].UUIDString isEqual:nonce])
+    if (nonce && [[[NSUUID alloc] initWithUUIDString:nonce].UUIDString isEqual:nonce]) {
+        loadHostIdentity();
         c.hostNonce = nonce;
+    }
     // A route belongs to one offer only. Consuming any offer retires
     // all challenges when the signaling directory is replaced.
     if ([lines.firstObject isEqual:@"GET /viewer/challenge HTTP/1.1"] &&
@@ -254,8 +256,15 @@ static BOOL parse(TailRequest *c) {
         // A status check never creates an offer or consumes a browser ticket.
         if ([headers[@"x-bloodrtc-status"] isEqual:@"1"]) {
             NSString *name = CFBridgingRelease(SCDynamicStoreCopyComputerName(NULL, NULL));
-            NSData *body = [NSJSONSerialization dataWithJSONObject:@{@"service":@"BloodRTC", @"name":name ?: @"Mac"}
-                options:0 error:nil];
+            NSMutableDictionary *status = [@{@"service":@"BloodRTC", @"name":name ?: @"Mac"} mutableCopy];
+            // Advertise only a listening, verified Tailscale interface to LAN
+            // heartbeat requests. The address is covered by the Host proof.
+            if (c.hostNonce && !c.route.tail && [headers[@"x-bloodrtc-routes"] isEqual:@"1"]) {
+                for (ShareRoute *r in routes) {
+                    if (r.tail && r.fd >= 0 && [r.ip isEqual:tailIPString]) status[@"tail"] = r.ip;
+                }
+            }
+            NSData *body = [NSJSONSerialization dataWithJSONObject:status options:0 error:nil];
             respond(c, @"200 OK", @"application/json", body);
         } else {
             respond(c, @"200 OK", @"text/html; charset=utf-8", [NSData dataWithBytes:page length:sizeof page]);

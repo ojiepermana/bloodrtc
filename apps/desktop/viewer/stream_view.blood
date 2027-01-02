@@ -30,6 +30,7 @@ priv struct Playback {
     virtual: bool = false
     sound: bool = false
     muted: bool = false
+    applied: StreamOptions = StreamOptions {}
     audible: bool = true
     profile: bool = false
     volume: u8 = 75
@@ -176,16 +177,31 @@ priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, se
                 else { "Menunggu jaringan atau Host siap…" }, ink)
             v.label_styled("Tutup tab untuk membatalkan.", ink)
         }
+        else if s.waiting && s.ip.starts_with("gw/") {
+            v.label_styled("Memilih jalur koneksi…", ink)
+        }
         else if settings {
             let title = v.style(font_style(19.0, ui.FACE_BOLD, 0x192638))
             v.col("profile", ui.Box { w: .Fixed { pt: 470.0 }, gap: 14.0 }, |mut v| {
-                v.label_styled("Pengaturan stream", title)
+                if state.sync_enabled {
+                    v.row("options", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }, |mut v| {
+                        v.text_box("title", "Pengaturan stream", .Fill, .Fill, title)
+                        v.button_box("edit", "Preferensi Host…", .Fixed { pt: 146.0 }, .Fill, action,
+                            .Send("gateway-preferences", s.ip.clone()))
+                    })
+                } else { v.label_styled("Pengaturan stream", title) }
                 if s.control {
                     let mode = immersive_label(state.immersive)
                     v.button_box("immersive", "Immersive Mode · $mode…", .Fill, .Fixed { pt: 34.0 }, action, .AppSettings)
                 }
                 if s.virtual {
-                    v.button_box("match-screen", if state.match_screen { "Match Screen · Aktif" } else { "Match Screen · Nonaktif" },
+                    let mode = if state.match_screen { "Aktif" }
+                        else if !state.sync_enabled { "Nonaktif" }
+                        else if state.stream_options.display == 3 { "Nonaktif · 1280 × 720" }
+                        else if state.stream_options.display == 4 { "Nonaktif · 1600 × 900" }
+                        else if state.stream_options.display == 5 { "Nonaktif · 1920 × 1080" }
+                        else { "Nonaktif · 1440 × 900" }
+                    v.button_box("match-screen", "Match Screen · $mode",
                         .Fill, .Fixed { pt: 36.0 }, action, .Send("match-screen",""))
                 } else {
                     v.label_styled("Match Screen tersedia pada Virtual Retina.", ink)
@@ -197,10 +213,10 @@ priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, se
                 let label = if s.reverse == 1 { "Arah gulir · Terbalik" } else { "Arah gulir · Normal" }
                 if s.control {
                     v.button_box("scroll", label, .Fill, .Fixed { pt: 36.0 }, action, .Set(4, 1-s.reverse))
-                    v.label_styled("Pengaturan stream disimpan di Host. Immersive Mode disimpan di Viewer.", ink)
+                    v.label_styled(if state.sync_label.is_empty() { "Pengaturan stream disimpan di Host. Immersive Mode disimpan di Viewer." } else { state.sync_label }, ink)
                 } else {
                     v.label_styled(label, ink)
-                    v.label_styled("Hanya lihat. Perubahan volume berlaku di Viewer.", ink)
+                    v.label_styled(if state.sync_label.is_empty() { "Hanya lihat. Perubahan volume berlaku di Viewer." } else { state.sync_label }, ink)
                 }
             })
         } else if s.playing {
@@ -229,7 +245,12 @@ priv struct Resize { w: u32 = 0, h: u32 = 0, due: u64 = 0 }
 // Host applies Retina scaling exactly once. In full screen the toolbar
 // and sidebar must not shrink the requested desktop.
 priv fn match_dimensions(rect: ui.Rect, state: DesktopState) -> (u32, u32) {
-    if !state.match_screen { return (1440u32, 900u32) }
+    if !state.match_screen {
+        if state.stream_options.display == 3 { return (1280u32, 720u32) }
+        if state.stream_options.display == 4 { return (1600u32, 900u32) }
+        if state.stream_options.display == 5 { return (1920u32, 1080u32) }
+        return (1440u32, 900u32)
+    }
     if state.screen_w > 0 && state.screen_h > 0 { return (state.screen_w, state.screen_h) }
     if rect.w < 1.0 || rect.h < 1.0 { return (0u32, 0u32) }
     // macOS can reject narrow HiDPI modes. Keep the stage aspect ratio
