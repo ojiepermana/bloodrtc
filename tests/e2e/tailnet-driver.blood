@@ -81,6 +81,7 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
                 if mode == "rebuildPair" && PanelHost.build_restart() == 1 { return }
                 fail .WrongState
             }
+            if mode == "silent" { std.sys.write_text("panel-bps", "${app.encoder_bps}")? }
             if mode == "recovery" && app.action != .Stop { fail .WrongState }
             if pairing && PanelHost.trust_count() != 1 { fail .WrongState }
             if mode == "manual" && (PanelHost.trust_count() != 1 || PanelHost.trust_grant() != 0) { fail .WrongState }

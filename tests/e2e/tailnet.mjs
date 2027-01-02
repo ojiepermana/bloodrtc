@@ -18,6 +18,7 @@ const wake = process.argv.includes('--wake')
 const recovery = process.argv.includes('--recovery')
 const lan = process.argv.includes('--lan')
 const direct = native && !process.argv.includes('--link')
+const testRR = native && lan && direct && !workspace && !trust && !wake && !recovery
 const dir = realpathSync(mkdtempSync(resolve(tmpdir(), 'rtc-tail-')))
 let browser, child
 try {
@@ -56,8 +57,21 @@ try {
   patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess[^]*?\n}/,'    return control ? 2 : 1;\n}')
   patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess.*return NULL;/,'')
   // Report only settings actually accepted by the real VideoToolbox encoder.
-  if (!native) patch('remote.m', /d->bps = bps;/, String.raw`if (d->bps != bps) fprintf(stderr,"encoder target %u\n",bps);
+  if (!native || testRR) patch('remote.m', /d->bps = bps;/, String.raw`if (d->bps != bps) fprintf(stderr,"encoder target %u\n",bps);
         $&`)
+  if (testRR) {
+    // Signal the Viewer only after VideoToolbox accepts a change. Reject
+    // the next 20% cut before it touches the session or the applied value.
+    patch('remote.m', /if \(bps != d->bps && VTSessionSetProperty/, String.raw`if (getenv("RTC_TEST_RR") && bps == 13440000) {
+            fprintf(stderr,"encoder rejected %u, retained %u\n",bps,d->bps);
+            fclose(fopen("rr-rejected","w"));
+            return 0;
+        }
+        $&`)
+    patch('remote.m', /d->bps = bps;/, `if (getenv("RTC_TEST_RR") && d->bps != bps)
+            fclose(fopen([NSString stringWithFormat:@"rr-%u",bps].fileSystemRepresentation,"w"));
+        $&`)
+  }
   // Supply inter frames as well as the initial IDR for the native decoder.
   if (native) patch('remote.m', /if \(refresh\) d->force = YES;/, 'd->fresh = YES; if (refresh) d->force = YES;')
   // Simulate the console only in the synthetic Host. Its working directory
@@ -145,6 +159,17 @@ try {
   cpSync('tests/e2e/tailnet-driver.blood',host+'main.blood')
   execFileSync('blood',['build','rtchost.main','-o',dir+'/fixture'],{cwd:dir})
   if (native) {
+    if (testRR) {
+      // The Host is already linked. Change only the Viewer's outgoing RR,
+      // before normal SRTCP protection and UDP transmission.
+      const transport = dir+'/packages/rtc/native/transport.c'
+      const reports = readFileSync('tests/e2e/receiver-report.c','utf8').replaceAll('FIXTURE_DIR',dir)
+      const source = readFileSync(transport,'utf8')
+        .replace('int32_t brtc_protect_control(',reports+'\nint32_t brtc_protect_control(')
+        .replace('return protect(t, packet, cap, n, 1);','return protect(t, packet, cap, scripted_reports(packet, cap, n), 1);')
+      assert.match(source,/scripted_reports\(packet, cap, n\)/)
+      writeFileSync(transport,source)
+    }
     const mac = dir+'/apps/desktop/viewer/mac/'
     // Give the synthetic Viewer its own lock and inbox. Its secondary launch
     // must never send a test address to the user's real running Viewer.
@@ -226,7 +251,9 @@ try {
   if (recovery) await rebuild(dir, clipName, true)
   if (lan && trust) await rebuild(dir, clipName)
   for (const mode of workspace ? ['silent'] : trust ? ['manual','manualAgain','mainPair','mainResume','pair','historyDeny','historyApproved','other','resume','revoked','pairControl','resumeControl'] : (wake || recovery) ? [] : ['deny','silent','control','observe']) {
-    child = spawn('./fixture', [lan ? 'lan' : 'tail',mode,direct ? 'direct' : 'link',retina ? 'retina' : 'main'], {cwd:dir, stdio:['ignore','pipe','pipe']})
+    const env = {...process.env,RTC_BOARD:clipName}
+    if (testRR && mode === 'silent') env.RTC_TEST_RR = dir
+    child = spawn('./fixture', [lan ? 'lan' : 'tail',mode,direct ? 'direct' : 'link',retina ? 'retina' : 'main'], {cwd:dir, env, stdio:['ignore','pipe','pipe']})
     let log = ''
     child.stderr.on('data',data => { log += data })
     const done = once(child, 'close')
@@ -241,12 +268,21 @@ try {
         assert.equal(response.status,403)
       }
       const run = (scenario,key) => execFileSync(dir+'/.blood/Remote Desktop.app/Contents/MacOS/RemoteDesktop',[],{
-        env:{...process.env,RTC_MODE:scenario,RTC_KEY:key,RTC_BOARD:clipName},input:link+'\n',stdio:['pipe','inherit','inherit'],timeout:95000
+        env:{...env,RTC_MODE:scenario,RTC_KEY:key},input:link+'\n',stdio:['pipe','inherit','inherit'],timeout:95000
       })
       const checkStatus = state => run(state, 'local.bloodrtc.'+dir.split('/').pop())
       if (mode === 'historyDeny') checkStatus('online')
       run(workspace ? 'workspace' : mode,dir+'/test-key')
       assert.equal((await done)[0],0,log)
+      if (testRR && mode === 'silent') {
+        // 6,0 reduces 20 Mbps once. Two further clean reports complete the
+        // streak of three, then the encoder rejects the next loss response.
+        assert.deepEqual(log.match(/encoder (?:target|rejected) .*/g),[
+          'encoder target 16000000','encoder target 16800000','encoder rejected 13440000, retained 16800000'
+        ])
+        assert.equal(readFileSync(dir+'/panel-bps','utf8'),'16800000')
+        console.log('PASS native RR burst, recovery and rejected encoder target')
+      }
       if (mode === 'historyDeny') checkStatus('offline')
       assert.equal(log.match(/clipboard received/g)?.length ?? 0,mode === 'control' ? 1 : 0)
       if (mode === 'control' || mode.endsWith('Control')) {

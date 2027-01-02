@@ -215,6 +215,10 @@ extension DesktopAdapter {
                     mode == "control" ? "1,1,75,30,20,0" :
                     mode.hasSuffix("Control") ? "1,0,75,30,20,0" : "0,0,75,30,20,0"), profile)
                 precondition(rendered)
+                if let dir = ProcessInfo.processInfo.environment["RTC_TEST_RR"] {
+                    for _ in 0..<32 where !FileManager.default.fileExists(atPath:dir+"/rr-rejected") { await pause() }
+                    await pause()
+                }
                 if scenario == "pair" {
                     let stage = dimensions
                     func waitForSize(_ suffix: String) async {
