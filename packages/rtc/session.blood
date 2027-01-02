@@ -137,6 +137,10 @@ pub linear struct Session {
     priv keyframes_queued: u64 = 0
     priv sr_attempts: u64 = 0
     priv rr_received: u64 = 0
+    priv video_rr_highest: Option<u32> = .None
+    priv video_loss_fraction: u8 = 0
+    priv video_rr_losses: Vec<u8> = []
+    priv twcc_reports: u64 = 0
     priv pli_count: u64 = 0
     priv fir_count: u64 = 0
     priv last_fir: Map<u32, u8> = Map.new<u32, u8>()
@@ -236,6 +240,10 @@ pub struct SessionStats {
     keyframes_queued: u64
     sr_attempts: u64
     rr_received: u64
+    // Latest advancing video RR. Loss is the raw fraction in units of 1/256.
+    video_rr_highest: Option<u32> = .None
+    video_loss_fraction: u8 = 0
+    twcc_reports: u64 = 0
     pli_count: u64
     fir_count: u64
     nack_count: u64
@@ -254,6 +262,12 @@ priv fn session_rtt(s: Session) -> Option<f64> {
     if s.rr_rtt_ms.is_some() { return s.rr_rtt_ms }
     if s.ice.confirmed { return .Some(s.ice.rtt_ms.to_f64()) }
     .None
+}
+
+/// Fraction lost (units of 1/256) for each advancing video RR block in the
+/// last poll, in wire order. The next poll clears this single datagram batch.
+pub fn video_rr_losses(s: Session) -> [u8] {
+    s.video_rr_losses.view_of()
 }
 
 /// Snapshot at the last I/O step. Negotiated media is available after a
@@ -279,6 +293,8 @@ pub fn stats(s: Session) -> SessionStats needs { Rtc } fails { RtcError } {
         sctp_connected, datachannel_open: sctp_connected && s.channel.is_some(),
         frames_queued: s.frames_queued, keyframes_queued: s.keyframes_queued,
         sr_attempts: s.sr_attempts, rr_received: s.rr_received,
+        video_rr_highest: s.video_rr_highest, video_loss_fraction: s.video_loss_fraction,
+        twcc_reports: s.twcc_reports,
         pli_count: s.pli_count, fir_count: s.fir_count, nack_count: s.rtx.nack_count,
         slab_drops: s.pacer.slab_drops,
         target_bitrate_bps: bitrate, available_outgoing_bitrate_bps: bitrate,
@@ -519,6 +535,7 @@ priv fn receive_dtls(mut s: Session) needs { Rtc } fails { DisconnectReason } {
 }
 
 priv fn step(mut s: Session, wait_ms: u32, handle: (mut Session, Event) -> ()) -> Option<Event> needs { Rtc } fails { DisconnectReason } {
+    s.video_rr_losses.clear()
     let start = Rtc.now()
     deadlines(s, start)?
     let source = Endpoint {}

@@ -91,12 +91,14 @@ Kartu **Stream Settings** berada di halaman utama Host, tepat di bawah kartu kon
 | System audio | Off / On, hanya dari Host sebelum sesi | Off |
 | Volume viewer | Slider 0–100%, langkah 1% | 75% |
 | Frame rate | Slider 30–120 fps, langkah 1 fps | 30 fps |
-| Video | Target 5, 10, 20, 30, 50 atau 100 Mbps | 20 Mbps |
+| Video | Batas target 5, 10, 20, 30, 50 atau 100 Mbps | 20 Mbps |
 | Scrolling | Standard atau Reverse | Standard |
 
 **System audio** membagikan suara aplikasi Mac melalui Opus mono 48 kHz. Mikrofon tidak digunakan. Periksa pilihan ini sebelum menyetujui koneksi. Untuk menghentikan transmisi suara, hentikan sesi dan matikan **System audio** sebelum menyambung lagi. Sakelar **Audio playback** hanya mengatur pemutaran di browser. Volume sistem Mac tidak berubah. Jika browser memblokir pemutaran, klik **Play sound**.
 
-FPS adalah batas maksimum dan bitrate adalah target. Hasil aktual mengikuti laju penyegaran layar, perubahan gambar, kinerja encoder, dan kapasitas jaringan. Di browser, lepaskan slider untuk menyimpan nilainya di Host.
+**Video bitrate** membatasi target encoder. Saat berbagi layar, **Target** menunjukkan bitrate yang diterapkan ke encoder dan **Sent** menunjukkan rata-rata video terkirim selama sekitar satu detik, termasuk pengiriman ulang. Keduanya dalam Mbps. Layar diam bisa menghasilkan angka kirim yang jauh lebih rendah.
+
+Host [menyesuaikan bitrate](../../../docs/scope/0040-bitrate-adaptif-host-macos.md) mengikuti laporan kedatangan paket (TWCC) atau kehilangan paket dari Viewer macOS (RTCP RR). Tanpa laporan baru, target tidak berubah otomatis. Penyesuaian ini tidak menimpa profil tersimpan. FPS tetap merupakan batas maksimum. Di browser, lepaskan slider untuk menyimpan pilihan di Host.
 
 Dalam mode **View only**, perubahan volume bersifat lokal dan tidak tersimpan di Host. Opsi lain hanya bisa dibaca. Pengaturan ini juga berlaku untuk aplikasi [Remote Desktop](../viewer/README.md). Di **Koneksi Cepat**, masukkan IP Host atau tautan sekali pakai. Demo loopback tetap terpisah.
 

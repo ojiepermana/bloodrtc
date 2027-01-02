@@ -259,7 +259,17 @@ impl ui.App<Action> for Panel {
                 gap(mut v, "card-gap", 12.0)
                 v.col("profile", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fixed { pt: 228.0 }, style: card,
                     pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
-                    v.label_styled("Stream Settings", local)
+                    v.row("stream-heading", ui.Box { align: .Center }, |mut v| {
+                        v.label_styled("Stream Settings", local)
+                        if p.phase is .Sharing && p.encoder_bps > 0 {
+                            v.spacer("spring", .Fill, .Hug)
+                            let tenths = (p.encoder_bps + 50000) / 100000
+                            let label = "Target ${tenths / 10}.${tenths % 10}"
+                            if p.sent_tenths is .Some(sent) { label.push(" · Sent ${sent / 10}.${sent % 10}") }
+                            label.push(" Mbps")
+                            v.label_styled(label, note)
+                        }
+                    })
                     gap(mut v, "heading-gap", 6.0)
                     sound_row(mut v, p)
                     range_row(mut v, "Volume", 1, p.profile.volume, "%")

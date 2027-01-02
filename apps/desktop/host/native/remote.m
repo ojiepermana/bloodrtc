@@ -31,7 +31,8 @@
     uint64_t nextNs, last;
     RemoteInput *input;
     SystemSound *sound;
-    uint8_t fps, mbps;
+    uint8_t fps;
+    uint32_t bps;
 }
 @end
 
@@ -188,7 +189,7 @@ static BOOL prepareEncoder(DisplaySession *d) {
         (__bridge id)kVTCompressionPropertyKey_RealTime:@YES,
         (__bridge id)kVTCompressionPropertyKey_AllowFrameReordering:@NO,
         (__bridge id)kVTCompressionPropertyKey_ProfileLevel:(__bridge id)kVTProfileLevel_H264_Baseline_AutoLevel,
-        (__bridge id)kVTCompressionPropertyKey_AverageBitRate:@(d->mbps * 1000000),
+        (__bridge id)kVTCompressionPropertyKey_AverageBitRate:@(d->bps),
         (__bridge id)kVTCompressionPropertyKey_ExpectedFrameRate:@(d->fps),
         (__bridge id)kVTCompressionPropertyKey_MaxKeyFrameInterval:@60
     };
@@ -211,7 +212,7 @@ void *desktop_remote_open(uint8_t control, uint8_t audio, uint8_t useVirtual) {
             if (!d->sound) return NULL;
         }
         d->fps = 30;
-        d->mbps = 20;
+        d->bps = 20000000;
         d->controlEnabled = control;
         if (useVirtual) {
             d->virtualDisplay = createVirtualDisplay();
@@ -248,18 +249,22 @@ void *desktop_remote_open(uint8_t control, uint8_t audio, uint8_t useVirtual) {
     }
 }
 
-uint8_t desktop_remote_video(void *ptr, uint8_t fps, uint8_t mbps) {
+uint8_t desktop_remote_video(void *ptr, uint8_t fps, uint32_t bps) {
     @autoreleasepool {
         DisplaySession *d = (__bridge DisplaySession *)ptr;
-        if (fps < 30 || fps > 120 || !mbps || mbps > 100) return 0;
+        if (fps < 30 || fps > 120 || !bps || bps > 100000000) return 0;
         if (fps != d->fps) {
             if (VTSessionSetProperty(d->encoder,kVTCompressionPropertyKey_ExpectedFrameRate,
                 (__bridge CFNumberRef)@(fps))) return 0;
             d->nextNs = 0;
         }
-        if (mbps != d->mbps && VTSessionSetProperty(d->encoder,kVTCompressionPropertyKey_AverageBitRate,
-            (__bridge CFNumberRef)@(mbps * 1000000))) return 0;
-        d->mbps = mbps;
+        if (bps != d->bps && VTSessionSetProperty(d->encoder,kVTCompressionPropertyKey_AverageBitRate,
+            (__bridge CFNumberRef)@(bps))) {
+            if (fps != d->fps) VTSessionSetProperty(d->encoder,kVTCompressionPropertyKey_ExpectedFrameRate,
+                (__bridge CFNumberRef)@(d->fps));
+            return 0;
+        }
+        d->bps = bps;
         d->fps = fps;
         return 1;
     }

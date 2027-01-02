@@ -62,6 +62,7 @@ test "0012 AC-3 reject incomplete deltas atomically across wrap and correct late
             assert s.bwe.received == 0 && s.bwe.missing == 0 && s.bwe.last_ref.is_none()
             assert s.bwe.acked_bytes == 0 && stats(s)?.target_bitrate_bps == 4000000
         }
+        assert stats(s)?.twcc_reports == 0
         let mixed = arrival_report(65534, 4, 0xffffff, 0xd8c0, [200u8, 255, 252])
         let _ = twcc_feedback(mut s, mixed, 1010000)
         assert s.bwe.received == 3 && s.bwe.missing == 1 && s.bwe.acked_bytes == 304
@@ -74,6 +75,7 @@ test "0012 AC-3 reject incomplete deltas atomically across wrap and correct late
         for _ in 0..2 {
             let _ = twcc_feedback(mut s, late, 1030000)
             let _ = twcc_feedback(mut s, mixed, 1040000)
+            assert stats(s)?.twcc_reports == 2
             assert s.bwe.received == 4 && s.bwe.missing == 0 && s.bwe.acked_bytes == 406
             assert s.bwe.ref_us == anchor + 64000 && stats(s)?.target_bitrate_bps == target
         }

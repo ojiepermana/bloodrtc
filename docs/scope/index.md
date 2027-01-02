@@ -70,6 +70,10 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0038 | [Validasi desktop native 1080p60](0038-validasi-desktop-native-1080p60.md) | 13. Validasi dan pemisahan | done |
 | 0039 | [Uji pemisahan RTC, Host dan Viewer](0039-uji-pemisahan-rtc-host-dan-viewer.md) | 13. Validasi dan pemisahan | done |
 
+## Pengembangan aplikasi setelah rilis pertama
+
+[0040. Bitrate adaptif Host macOS](0040-bitrate-adaptif-host-macos.md) · in-progress · Umpan balik jaringan, target encoder dan pengukuran laju kirim.
+
 ## Ringkasan per area
 
 **[Sesi dan transport](0001-demo-header-rtp-dan-jeda-pemutaran.md)** · 0001 sampai 0006 · 1 existing, 5 done

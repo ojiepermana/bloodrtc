@@ -55,6 +55,9 @@ try {
   patch('remote.m',/- \(void\)start \{[^]*?(?=- \(void\)encode:)/,readFileSync('tests/e2e/tailnet.m','utf8'))
   patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess[^]*?\n}/,'    return control ? 2 : 1;\n}')
   patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess.*return NULL;/,'')
+  // Report only settings actually accepted by the real VideoToolbox encoder.
+  if (!native) patch('remote.m', /d->bps = bps;/, String.raw`if (d->bps != bps) fprintf(stderr,"encoder target %u\n",bps);
+        $&`)
   // Supply inter frames as well as the initial IDR for the native decoder.
   if (native) patch('remote.m', /if \(refresh\) d->force = YES;/, 'd->fresh = YES; if (refresh) d->force = YES;')
   // Simulate the console only in the synthetic Host. Its working directory
@@ -303,6 +306,18 @@ try {
       assert.ok(await page.isDisabled('#volume'))
       assert.deepEqual(await readSettings(),['75%','30 fps','20 Mbps','0'])
       assert.ok(await page.isDisabled('#playback'))
+      // Chromium sends transport feedback. The untouched 20 Mbps profile
+      // must remain visible when the encoder adopts a lower start rate.
+      await page.waitForFunction(() => pc.getReceivers().some(r =>
+        r.getParameters().headerExtensions?.some(e => e.uri.includes('transport-wide-cc'))))
+      const deadline = Date.now() + 5000
+      while (!log.includes('encoder target') && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+      const applied = Number(log.match(/encoder target (\d+)/)?.[1])
+      assert.ok(applied >= 1000000 && applied < 20000000, log)
+      assert.equal(await page.textContent('#bitrateValue'),'20 Mbps')
+      console.log('PASS adaptive VideoToolbox target',applied,'bps')
       await page.click('#stop')
       assert.equal((await done)[0],0,log)
       await page.close()

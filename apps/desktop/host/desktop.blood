@@ -5,7 +5,7 @@ priv extern service Desktop {
     fn drop_zone(x: f32, y: f32, width: f32, height: f32) = "desktop_drop_zone"
     fn clipboard(action: u8, input: [u8], mut output: [u8]) -> u64 = "desktop_clipboard"
     fn access(control: u8) -> i32 = "desktop_remote_access"
-    fn remote_video(host: u64, fps: u8, mbps: u8) -> u8 = "desktop_remote_video"
+    fn remote_video(host: u64, fps: u8, bps: u32) -> u8 = "desktop_remote_video"
     fn remote_audio(host: u64, mut bytes: [u8]) -> i32 = "desktop_remote_audio"
     fn remote_size(host: u64, width: u32, height: u32) = "desktop_remote_size"
     fn remote_open(control: u8, sound: u8, virtual_display: u8) -> u64 = "desktop_remote_open"

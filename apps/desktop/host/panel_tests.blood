@@ -293,3 +293,75 @@ test "Host settings fit at minimum size and expose per-Viewer removal" {
     assert scene.rect_of(power) is .None
     assert scene.rect_of(root.child("footer").child("remember")) is .Some(_)
 }
+
+test "0040 native receiver loss reduces encoder rate once and clean reports recover under the preset" {
+    let feedback = EncoderFeedback {}
+    let cap = 50000000u32
+    let rate = encoder_rate(mut feedback, cap, cap, 0, 4000000)
+    assert rate == cap
+    receiver_loss(mut feedback, rate, cap, 6)
+    rate = encoder_rate(mut feedback, rate, cap, 0, 4000000)
+    assert rate == 40000000
+    assert encoder_rate(mut feedback, rate, cap, 0, 4000000) == rate
+    for _ in 0..9 {
+        receiver_loss(mut feedback, rate, cap, 20)
+        rate = encoder_rate(mut feedback, rate, cap, 0, 4000000)
+    }
+    assert rate < 10000000
+    let low = rate
+    for _ in 0..2 {
+        receiver_loss(mut feedback, rate, cap, 0)
+        rate = encoder_rate(mut feedback, rate, cap, 0, 4000000)
+        assert rate == low
+    }
+    receiver_loss(mut feedback, rate, cap, 0)
+    rate = encoder_rate(mut feedback, rate, cap, 0, 4000000)
+    assert rate == low + low / 20
+    for _ in 0..106 {
+        receiver_loss(mut feedback, rate, cap, 1)
+        rate = encoder_rate(mut feedback, rate, cap, 0, 4000000)
+    }
+    assert rate == cap
+    receiver_loss(mut feedback, 1000000, cap, 255)
+    assert encoder_rate(mut feedback, 1000000, cap, 0, 4000000) == 1000000
+}
+
+test "0040 a loss followed by a clean RR between samples reduces rate and restarts recovery" {
+    let feedback = EncoderFeedback {}
+    let cap = 50000000u32
+    receiver_loss(mut feedback, cap, cap, 2)
+    receiver_loss(mut feedback, cap, cap, 0)
+    assert encoder_rate(mut feedback, cap, cap, 0, cap) == cap
+    receiver_loss(mut feedback, cap, cap, 6)
+    receiver_loss(mut feedback, cap, cap, 0)
+    let rate = encoder_rate(mut feedback, cap, cap, 0, cap)
+    assert rate == 40000000
+    receiver_loss(mut feedback, rate, cap, 2)
+    assert encoder_rate(mut feedback, rate, cap, 0, cap) == rate
+    receiver_loss(mut feedback, rate, cap, 1)
+    assert encoder_rate(mut feedback, rate, cap, 0, cap) == 42000000
+}
+
+test "0040 apply every report in order and discard a rejected target at the next sample" {
+    let feedback = EncoderFeedback {}
+    let cap = 5000000u32
+    for loss in [6u8, 6, 0, 0, 5, 0, 0, 2, 2] {
+        receiver_loss(mut feedback, cap, cap, loss)
+    }
+    assert encoder_rate(mut feedback, cap, cap, 0, cap) == 3700000
+    assert encoder_rate(mut feedback, cap, cap, 0, cap) == cap
+}
+
+test "0040 use fresh TWCC estimates and never let the encoder exceed a reduced preset" {
+    let feedback = EncoderFeedback {}
+    let cap = 50000000u32
+    receiver_loss(mut feedback, cap, cap, 50)
+    let rate = encoder_rate(mut feedback, cap, cap, 1, 9750000)
+    assert rate == 9750000
+    assert encoder_rate(mut feedback, rate, cap, 1, 40000000) == rate
+    receiver_loss(mut feedback, rate, cap, 50)
+    assert encoder_rate(mut feedback, rate, cap, 1, 40000000) == rate
+    assert encoder_rate(mut feedback, rate, cap, 2, 100000000) == cap
+    assert encoder_rate(mut feedback, cap, 5000000, 2, cap) == 5000000
+    assert encoder_rate(mut feedback, cap, cap, 3, 300000) == 1000000
+}

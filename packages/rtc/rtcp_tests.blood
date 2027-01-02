@@ -266,3 +266,48 @@ test "0009 AC-3 BUG-001 new FIR requester after a full compound history" {
         assert stats(s)?.fir_count == 2
     }
 }
+
+test "0040 publish interval loss only for advancing video RR including wrap before first SR" {
+    provide { Rtc } {
+        let s = feedback_session()?
+        defer release(move s)
+        let other = rr_block(s.audio_ssrc, 0, 0)
+        let _ = control_feedback(mut s, other, 0, 0)
+        assert stats(s)?.video_rr_highest.is_none() && video_rr_losses(s).is_empty()
+        let rr = rr_block(s.ssrc, 0, 0)
+        rr.put_u32_be(16, 0xfffffffe)
+        rr[12] = 9
+        let _ = control_feedback(mut s, rr, 1, 0)
+        assert stats(s)?.video_loss_fraction == 9
+        rr[12] = 0
+        let _ = control_feedback(mut s, rr, 2, 0)
+        rr.put_u32_be(16, 0xfffffffd)
+        let _ = control_feedback(mut s, rr, 3, 0)
+        assert stats(s)?.video_loss_fraction == 9
+        rr.put_u32_be(16, 2)
+        let _ = control_feedback(mut s, rr, 4, 0)
+        assert stats(s)?.video_loss_fraction == 0 && stats(s)?.video_rr_highest == .Some(2)
+        assert video_rr_losses(s).len() == 2
+        assert video_rr_losses(s)[0] == 9 && video_rr_losses(s)[1] == 0
+        assert stats(s)?.rtt_ms.is_none()
+    }
+}
+
+test "0040 a poll exposes every advancing video RR block in order for one turn" {
+    provide { Rtc } {
+        let s = feedback_session()?
+        defer release(move s)
+        let pair = rr_block(s.ssrc, 0, 0)
+        pair[12] = 6
+        pair.put_u32_be(16, 10)
+        let second = rr_block(s.ssrc, 0, 0)
+        second.put_u32_be(16, 11)
+        for byte in second { pair.push(byte) }
+        let _ = control_feedback(mut s, pair, 0, 0)
+        assert video_rr_losses(s).len() == 2
+        assert video_rr_losses(s)[0] == 6 && video_rr_losses(s)[1] == 0
+        let _ = poll(mut s, 0)?
+        assert video_rr_losses(s).is_empty()
+        assert stats(s)?.video_rr_highest == .Some(11)
+    }
+}

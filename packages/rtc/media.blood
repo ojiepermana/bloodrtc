@@ -195,6 +195,15 @@ priv fn receiver_blocks(mut s: Session, packet: [u8], arrival: u32) -> bool {
     for i in 0..count {
         let at = 8 + 24 * i
         if std.bytes.load_u32_be(packet, at) != s.ssrc { continue }
+        // Loss is usable even before the receiver has seen our first SR.
+        let highest = std.bytes.load_u32_be(packet, at + 8)
+        let previous = s.video_rr_highest ?? highest
+        let advance = (4294967296 + highest.to_u64() - previous.to_u64()).to_u32()
+        if s.video_rr_highest.is_none() || (advance > 0 && advance < 0x80000000) {
+            s.video_rr_highest = .Some(highest)
+            s.video_loss_fraction = packet[at + 4]
+            s.video_rr_losses.push(packet[at + 4])
+        }
         let lsr = std.bytes.load_u32_be(packet, at + 16)
         if lsr == 0 || !s.video_lsr.contains(lsr) { continue }
         let delay = std.bytes.load_u32_be(packet, at + 20)

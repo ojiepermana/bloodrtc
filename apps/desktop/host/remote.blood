@@ -16,6 +16,41 @@ priv fn notify_remote_end(mut session: bloodrtc.Session, opened: bool, restartin
     }
 }
 
+priv struct EncoderFeedback {
+    reports: u64 = 0
+    received_rr: bool = false
+    pending: Option<u32> = .None
+    clean: u8 = 0
+}
+
+// Fold reports in arrival order between encoder updates. A later clean
+// report must never hide an earlier loss in the same sample interval.
+priv fn receiver_loss(mut feedback: EncoderFeedback, current: u32, cap: u32, loss: u8) {
+    if feedback.reports > 0 { return }
+    feedback.received_rr = true
+    let rate = std.num.min(feedback.pending ?? current, cap)
+    if loss > 2 {
+        feedback.clean = 0
+        if loss >= 6 { feedback.pending = .Some(std.num.max(1000000u32, rate * 4 / 5)) }
+    } else if feedback.clean < 2 {
+        feedback.clean += 1
+    } else {
+        feedback.pending = .Some(std.num.min(cap, rate + std.num.max(250000u32, rate / 20)))
+    }
+}
+
+priv fn encoder_rate(mut feedback: EncoderFeedback, current: u32, cap: u32,
+    reports: u64, target: u32) -> u32 {
+    let pending = std.mem.replace(mut feedback.pending, .None)
+    if reports != feedback.reports {
+        feedback.reports = reports
+        feedback.clean = 0
+        return std.num.clamp(target, 1000000, cap)
+    }
+    // Once TWCC starts, hold the last applied rate until a fresh estimate.
+    std.num.min(pending ?? current, cap)
+}
+
 // One approved viewer owns both video and the ordered input channel.
 // Keep the session on the panel thread so Off and app quit revoke it directly.
 priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Action>, mut events: [ui.engine.HostEvent]) -> bool
@@ -44,7 +79,12 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
     let host = Desktop.remote_open(app.control, sound, if app.virtual_display { 1 } else { 0 })
     if host == 0 { fail .NotReady }
     defer Desktop.remote_close(host)
-    if Desktop.remote_video(host, app.profile.fps, app.profile.mbps) == 0 { fail .NotReady }
+    if Desktop.remote_video(host, app.profile.fps, target) == 0 { fail .NotReady }
+    app.encoder_bps = target
+    let feedback = EncoderFeedback {}
+    let sample_at = 0u64
+    let sent_at = 0u64
+    let sent_bytes = 0u64
     let frame = Vec.filled<u8>(2097152, 0)
     let clip = Vec.filled<u8>(65541, 0)
     defer { let _ = Desktop.clipboard(0, [], mut clip) }
@@ -194,20 +234,54 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
             }
         }
         if app.profile != prior {
-            if Desktop.remote_video(host, app.profile.fps, app.profile.mbps) == 0 {
+            let cap = app.profile.mbps.to_u32() * 1000000
+            let rate = if prior.mbps != app.profile.mbps && feedback.reports == 0 && !feedback.received_rr {
+                cap
+            } else { std.num.min(app.encoder_bps, cap) }
+            if Desktop.remote_video(host, app.profile.fps, rate) == 0 {
                 app.profile = prior
                 app.error = "Could not apply video settings."
             } else {
+                app.encoder_bps = rate
                 save_profile(app.profile)
                 if prior.mbps != app.profile.mbps {
-                    let rate = app.profile.mbps.to_u32() * 1000000
-                    bloodrtc.set_bitrate_limits(mut session, rate * 3 / 4, rate)?
+                    if feedback.pending is .Some(next_rate) {
+                        feedback.pending = .Some(std.num.min(next_rate, cap))
+                    }
+                    let floor = if feedback.reports > 0 { 1000000u32 } else { cap * 3 / 4 }
+                    bloodrtc.set_bitrate_limits(mut session, floor, cap)?
                     refresh = true
                 }
             }
             scene.invalidate()
         }
         if !opened { continue }
+        let cap = app.profile.mbps.to_u32() * 1000000
+        for loss in bloodrtc.video_rr_losses(session) {
+            receiver_loss(mut feedback, app.encoder_bps, cap, loss)
+        }
+        if now >= sample_at {
+            sample_at = now + 250
+            let stats = bloodrtc.stats(session)?
+            if sent_at == 0 || now - sent_at >= 1000 {
+                if sent_at > 0 {
+                    // bytes * 8 / elapsed_ms / 100 = tenths of a megabit/s.
+                    let kbps = (stats.video_bytes_sent - sent_bytes) * 8 / (now - sent_at)
+                    app.sent_tenths = .Some((kbps + 50) / 100)
+                    scene.invalidate()
+                }
+                sent_at = now
+                sent_bytes = stats.video_bytes_sent
+            }
+            if feedback.reports == 0 && stats.twcc_reports > 0 {
+                bloodrtc.set_bitrate_limits(mut session, 1000000, cap)?
+            }
+            let rate = encoder_rate(mut feedback, app.encoder_bps, cap, stats.twcc_reports, stats.target_bitrate_bps)
+            if rate != app.encoder_bps && Desktop.remote_video(host, app.profile.fps, rate) == 1 {
+                app.encoder_bps = rate
+                scene.invalidate()
+            }
+        }
         if app.drops {
             if scene.rect_of(ui.Id.root().child("host").child("session")) is .Some(area) {
                 Desktop.drop_zone(area.x, area.y, area.w, area.h)

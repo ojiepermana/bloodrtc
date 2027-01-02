@@ -46,6 +46,8 @@ priv enum Action { None, Toggle, SwitchDisplay, Remember, Settings, Availability
 
 priv struct Panel {
     profile: Profile = Profile {}
+    encoder_bps: u32 = 0
+    sent_tenths: Option<u64> = .None
     tray: bool = false
     phase: Phase = .Off
     action: Action = .None
@@ -332,6 +334,8 @@ priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHo
         }
         if app.phase is .Sharing {
             let result: Option<bool> = try run_remote(mut app, mut window, mut scene, mut events)
+            app.encoder_bps = 0
+            app.sent_tenths = .None
             match result {
                 .Some(keep) => {
                     if !keep { return true }
