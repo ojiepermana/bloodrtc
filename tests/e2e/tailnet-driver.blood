@@ -8,10 +8,11 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
     let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
     defer scene.close()
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
-    let pairing = mode == "pair" || mode == "pairControl"
-    let resuming = mode == "resume" || mode == "resumeControl"
-    if pairing { PanelHost.trust_forget() }
-    if pairing || mode == "silent" || mode == "control" { save_profile(Profile {}) }
+    let pairing = mode == "pair" || mode == "pairControl" || mode == "mainPair" || mode == "rebuildPair"
+    let main_resume = mode == "mainResume" || mode == "rebuildResume" || mode == "recovery"
+    let resuming = mode == "resume" || mode == "resumeControl" || mode == "historyApproved" || main_resume
+    if pairing || mode == "manual" { PanelHost.trust_forget() }
+    if pairing || mode == "manual" || mode == "silent" || mode == "control" { save_profile(Profile {}) }
     let app = Panel { profile: load_profile() }
     defer PanelHost.stop()
     prepare_panel(mut app)
@@ -21,7 +22,9 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
         if load_profile().sound != 1 { fail .WrongState }
     }
     let sent = false
+    let await_viewer_rebuild = mode == "rebuildResume"
     let end = bloodrtc.Rtc.now() + 15000
+    if mode == "recovery" { end = bloodrtc.Rtc.now() + 45000 }
     while window.poll_inputs(20, mut events, mut scene, mut app, ui.OutlineText {}) {
         if bloodrtc.Rtc.now() >= end { fail .NotReady }
         if update_panel(mut app, window, bloodrtc.Rtc.now()) { scene.invalidate() }
@@ -47,13 +50,14 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
         if app.phase is .Pending {
             if app.peer.is_empty() { fail .WrongState }
             if resuming { fail .WrongState }
-            if mode == "historyDeny" || mode == "historyApproved" {
+            if mode == "historyDeny" {
                 if !app.viewer_code.is_empty() || PanelHost.trust_count() != 1 { fail .WrongState }
             }
-            if mode == "other" || mode == "revoked" {
+            if mode == "manualAgain" && PanelHost.trust_count() != 1 { fail .WrongState }
+            if mode == "other" || mode == "revoked" || mode == "manual" || mode == "manualAgain" {
                 if app.viewer_code.is_empty() { fail .WrongState }
             }
-            if mode == "deny" || mode == "historyDeny" || mode == "other" || mode == "revoked" {
+            if mode == "deny" || mode == "historyDeny" || mode == "manualAgain" || mode == "other" || mode == "revoked" {
                 app.action = .Deny
                 let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
                 if app.phase != .Ready || PanelHost.offer() != 0 { fail .WrongState }
@@ -61,20 +65,34 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
             }
             if pairing {
                 let commands = ui.Cmds.new<Action>()
-                app.on(Action.SwitchDisplay, mut commands)
+                if mode != "mainPair" && mode != "rebuildPair" { app.on(Action.SwitchDisplay, mut commands) }
                 app.on(Action.Remember, mut commands)
                 if !app.remember { fail .WrongState }
             } else { app.virtual_display = args_virtual && mode == "silent" }
-            app.action = if mode == "pair" || mode == "historyApproved" || mode == "observe" || mode == "silent" { .Observe } else { .Allow }
+            app.action = if mode == "pair" || mode == "manual" || mode == "mainPair" || mode == "rebuildPair" || mode == "observe" || mode == "silent" { .Observe } else { .Allow }
         }
         if app.phase is .Sharing {
             if resuming {
-                let expected = if mode == "resume" { 0u8 } else { 1u8 }
-                if app.grant != 1 + 2 * expected || app.control != expected || !app.virtual_display { fail .WrongState }
+                let control = if mode == "resumeControl" { 1u8 } else { 0u8 }
+                let display = if main_resume { 8u8 } else { 1u8 }
+                if app.grant != display + 2 * control || app.control != control || app.virtual_display != (display == 1) { fail .WrongState }
             } else if app.grant != 0 { fail .WrongState }
-            if !run_remote(mut app, mut window, mut scene, mut events)? { fail .WrongState }
+            if !run_remote(mut app, mut window, mut scene, mut events)? {
+                if mode == "rebuildPair" && PanelHost.build_restart() == 1 { return }
+                fail .WrongState
+            }
+            if mode == "recovery" && app.action != .Stop { fail .WrongState }
             if pairing && PanelHost.trust_count() != 1 { fail .WrongState }
-            if resuming { PanelHost.trust_forget() }
+            if mode == "manual" && (PanelHost.trust_count() != 1 || PanelHost.trust_grant() != 0) { fail .WrongState }
+            if await_viewer_rebuild {
+                // Keep this Host process running while only the Viewer restarts.
+                await_viewer_rebuild = false
+                prepare_panel(mut app)
+                app.action = .None
+                end = bloodrtc.Rtc.now() + 15000
+                continue
+            }
+            if resuming && mode != "historyApproved" { PanelHost.trust_forget() }
             return
         }
     }

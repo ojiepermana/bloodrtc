@@ -1,6 +1,6 @@
 # Hasil 0015 · Pembukaan dan pemilihan kanal
 
-[Scope 0015](../0015-pembukaan-dan-pemilihan-kanal.md) selesai pada tingkat Beta. [Aplikasi](../../../README.md#memilih-kanal-balasan) dapat membedakan transport yang siap mengirim video, asosiasi pesan yang terhubung dan kanal yang siap menerima balasan.
+[Scope 0015](../0015-pembukaan-dan-pemilihan-kanal.md) selesai pada tingkat Beta. [Aplikasi](../../panduan-rtc.md#memilih-kanal-balasan) dapat membedakan transport yang siap mengirim video, asosiasi pesan yang terhubung dan kanal yang siap menerima balasan.
 
 | Kriteria | Hasil |
 | --- | --- |

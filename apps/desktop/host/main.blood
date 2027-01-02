@@ -92,6 +92,12 @@ pub fn main() -> u8 {
         try {
             let args = std.os.args()
             if args.is_empty() {
+                let instance = PanelHost.instance_start()
+                if instance == 0 { return 0 }
+                if instance < 0 {
+                    std.sys.Stdio.eprintln("Cannot start BloodRTC Host. Check whether another account is running it.")
+                    return 1
+                }
                 if !show_panel() { fail bloodrtc.RtcError.NotReady }
             } else if args.len() == 1 && args[0] == "--browser" {
                 let input = std.json.decode<Offer>(line()?)?

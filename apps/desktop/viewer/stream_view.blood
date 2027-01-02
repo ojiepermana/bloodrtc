@@ -12,6 +12,8 @@ priv struct Playback {
     id: u64
     ip: str
     handle: u64
+    waiting: bool = false
+    wake_mac: Vec<u8> = []
     thumbnail: u32 = 0
     granted: bool = false
     control: bool = false
@@ -146,7 +148,16 @@ priv fn session_toolbar(mut v: ui.View<DesktopAction>, s: Playback, name: str, s
     })
 }
 
-priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, settings: bool, open: f32) {
+priv fn immersive_label(mode: u8) -> str {
+    match mode {
+        1 => "Keyboard",
+        2 => "Mouse",
+        3 => "Keyboard dan Mouse",
+        _ => "Nonaktif"
+    }
+}
+
+priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, settings: bool, open: f32, state: DesktopState) {
     session_toolbar(mut v, s, name, settings, open, false)
     let ink = v.style(font_style(13.0, ui.FACE_MEDIUM, 0x334055))
     let action = v.style(font_style(13.0, ui.FACE_SEMIBOLD, VIEWER_INK).with_radius(7.0)
@@ -155,11 +166,30 @@ priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, se
     let h = v.height() - TOOLBAR_HEIGHT - STATUS_HEIGHT
     let bg = v.style(ui.Style.plain().with_bg(tint(if s.playing && !s.ended && !settings { 0x101521 } else { 0xffffff })))
     v.col("stage", ui.Box { h: .Fill, align: .Center, justify: .Center, style: bg, gap: 14.0 }, |mut v| {
-        if s.ended { v.label_styled("Sesi berakhir atau Host tidak tersedia.", ink) }
+        if s.ended {
+            v.label_styled(if state.login_required { "Masuk ke akun macOS di Host, lalu hubungkan lagi." }
+                else if state.reconnecting { "Gagal terhubung kembali. Periksa Host dan izin otomatis, lalu hubungkan lagi." }
+                else { "Sesi berakhir atau Host tidak tersedia." }, ink)
+        }
+        else if state.reconnecting && s.waiting {
+            v.label_styled(if state.waking { "Paket Wake on LAN terkirim. Menunggu Host siap…" }
+                else { "Menunggu jaringan atau Host siap…" }, ink)
+            v.label_styled("Tutup tab untuk membatalkan.", ink)
+        }
         else if settings {
             let title = v.style(font_style(19.0, ui.FACE_BOLD, 0x192638))
             v.col("profile", ui.Box { w: .Fixed { pt: 470.0 }, gap: 14.0 }, |mut v| {
                 v.label_styled("Pengaturan stream", title)
+                if s.control {
+                    let mode = immersive_label(state.immersive)
+                    v.button_box("immersive", "Immersive Mode · $mode…", .Fill, .Fixed { pt: 34.0 }, action, .AppSettings)
+                }
+                if s.virtual {
+                    v.button_box("match-screen", if state.match_screen { "Match Screen · Aktif" } else { "Match Screen · Nonaktif" },
+                        .Fill, .Fixed { pt: 36.0 }, action, .Send("match-screen",""))
+                } else {
+                    v.label_styled("Match Screen tersedia pada Virtual Retina.", ink)
+                }
                 stream_slider(mut v, 2, "Frame rate", s.fps, " FPS", s.control)
                 stream_slider(mut v, 3, "Bitrate", s.mbps, " Mbps", s.control)
                 if s.sound && s.audible { stream_slider(mut v, 1, "Volume", s.volume, "%", true) }
@@ -167,7 +197,7 @@ priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, se
                 let label = if s.reverse == 1 { "Arah gulir · Terbalik" } else { "Arah gulir · Normal" }
                 if s.control {
                     v.button_box("scroll", label, .Fill, .Fixed { pt: 36.0 }, action, .Set(4, 1-s.reverse))
-                    v.label_styled("Perubahan disimpan di Host.", ink)
+                    v.label_styled("Pengaturan stream disimpan di Host. Immersive Mode disimpan di Viewer.", ink)
                 } else {
                     v.label_styled(label, ink)
                     v.label_styled("Hanya lihat. Perubahan volume berlaku di Viewer.", ink)
@@ -178,7 +208,15 @@ priv fn stream_content(mut v: ui.View<DesktopAction>, s: Playback, name: str, se
             if ui.ExternalSlot.new(1) is .Some(slot) {
                 v.image("stream", ui.Size { w: s.width*scale, h: s.height*scale }, ui.ImageId.external(slot))
             }
-        } else { v.label_styled(if s.granted { "Menunggu video…" } else { "Menunggu persetujuan Host…" }, ink) }
+        } else {
+            v.label_styled(if s.granted { "Menunggu video…" }
+                else if state.reconnecting { "Menghubungkan kembali ke Host…" }
+                else { "Menunggu persetujuan Host…" }, ink)
+            if !s.granted && !state.reconnecting && state.signed_offer && !state.code.is_empty() {
+                v.label_styled("Cocokkan fingerprint ini sebelum menyimpan izin di Host.", ink)
+                v.button_box("code", state.code, .Fixed { pt: 200.0 }, .Fixed { pt: 32.0 }, action, .CopyCode)
+            }
+        }
     })
 }
 
@@ -188,17 +226,26 @@ priv fn screen_id() -> ui.Id {
 
 priv struct Resize { w: u32 = 0, h: u32 = 0, due: u64 = 0 }
 
-priv fn sync_size(mut size: Resize, id: u64, rect: ui.Rect, wire: std.sync.Channel<Wire>) needs { bloodrtc.Rtc } {
+// Host applies Retina scaling exactly once. In full screen the toolbar
+// and sidebar must not shrink the requested desktop.
+priv fn match_dimensions(rect: ui.Rect, state: DesktopState) -> (u32, u32) {
+    if !state.match_screen { return (1440u32, 900u32) }
+    if state.screen_w > 0 && state.screen_h > 0 { return (state.screen_w, state.screen_h) }
+    if rect.w < 1.0 || rect.h < 1.0 { return (0u32, 0u32) }
+    // macOS can reject narrow HiDPI modes. Keep the stage aspect ratio
+    // when enlarging a small window to the minimum usable desktop.
+    let scale = std.num.max(1.0, std.num.max(960.0/rect.w, 640.0/rect.h))
+    ((rect.w*scale+0.5).to_u32(), (rect.h*scale+0.5).to_u32())
+}
+
+priv fn sync_size(mut size: Resize, id: u64, rect: ui.Rect, state: DesktopState, wire: std.sync.Channel<Wire>) needs { bloodrtc.Rtc } {
     let now = bloodrtc.Rtc.now()
-    // A narrow window can be smaller than a usable macOS Retina mode.
-    // Scale the resulting video into the stage instead of stalling the Host.
-    let w = std.num.max(960u32, rect.w.to_u32())
-    let h = std.num.max(640u32, rect.h.to_u32())
+    let (w, h) = match_dimensions(rect, state)
+    if w == 0 || h == 0 || w > 16384 || h > 16384 { return }
     if size.w != w || size.h != h {
         size = Resize { w, h, due: now+400 }
     } else if size.due != 0 && now >= size.due {
-        let _ = wire.try_send(.Send(id, word_packet(9, size.w, size.h)))
-        size.due = 0
+        if wire.try_send(.Send(id, word_packet(9, size.w, size.h))) is .Ok(_) { size.due = 0 }
     }
 }
 
@@ -213,27 +260,30 @@ priv fn end_playback(mut s: Playback) needs { Player } {
 priv fn sync_players(mut app: Workspace, wire: std.sync.Channel<Wire>) needs { Player } {
     let remaining: Vec<Playback> = []
     for peer in app.state.peers {
-        let found = false
+        let kept = Playback { id: peer.id, ip: peer.ip.clone(), handle: 0, waiting: true }
         for prior in app.players {
-            if prior.id != peer.id { continue }
-            found = true
-            let kept = prior.clone()
-            if peer.ended && !prior.ended {
-                end_playback(mut kept)
-                let _ = wire.try_send(.Stop(peer.id))
-            }
-            remaining.push(move kept)
-            if !peer.answer.is_empty() { let _ = wire.try_send(.Answer(peer.id, peer.answer.clone())) }
+            if prior.id == peer.id { kept = prior.clone(); break }
         }
-        if !found {
+        if peer.ended && !kept.ended {
+            end_playback(mut kept)
+            if !kept.waiting { let _ = wire.try_send(.Stop(peer.id)) }
+        }
+        // A waiting tab has no receiver. Start it once when the route is ready.
+        if kept.waiting && !kept.ended && !peer.local.is_empty() {
+            kept.ip = peer.ip.clone()
+            kept.waiting = false
+            kept.handle = Player.open()
             let _ = wire.try_send(.Start(peer.id, peer.local.clone()))
-            remaining.push(Playback { id: peer.id, ip: peer.ip.clone(), handle: Player.open() })
         }
+        if !kept.waiting && !kept.ended && !peer.answer.is_empty() {
+            let _ = wire.try_send(.Answer(peer.id, peer.answer.clone()))
+        }
+        remaining.push(move kept)
     }
     for prior in app.players {
         let keep = false
         for s in remaining { if s.id == prior.id { keep = true } }
-        if !keep {
+        if !keep && !prior.waiting && !prior.ended {
             let _ = wire.try_send(.Stop(prior.id))
             if prior.handle != 0 { Player.close(prior.handle) }
         }
@@ -243,12 +293,21 @@ priv fn sync_players(mut app: Workspace, wire: std.sync.Channel<Wire>) needs { P
 
 priv fn playback_event(mut app: Workspace, event: Media, mut feedback: Vec<(str,str)>) -> bool needs { Player } {
     for i in 0..app.players.len() {
-        if app.players[i].ended { continue }
+        if app.players[i].ended || app.players[i].waiting { continue }
         let active = app.players[i].id
         match event {
             .Offer(id, text) => { if active == id { feedback.push(("offer","$id|$text")) } }
             .Data(id, data) => {
-                if active == id { receive_settings(mut app.players[i], data); return true }
+                if active != id { continue }
+                if data.len() == 8 && data[0] == 28 && data[1] == 4 && app.players[i].granted {
+                    app.players[i].wake_mac = data[2..8].to_vec()
+                    if app.players[i].playing { save_wake_address(mut app, i) }
+                } else if data.len() == 2 && data[0] == 28 && app.players[i].granted {
+                    if data[1] == 1 { feedback.push(("remembered","$id")) }
+                    if data[1] == 2 { feedback.push(("restarting","$id")) }
+                    if data[1] == 3 { feedback.push(("stopped","$id")) }
+                } else { receive_settings(mut app.players[i], data) }
+                return true
             }
             .Video(id, frame) => {
                 if active == id { Player.video(app.players[i].handle, frame.data) }

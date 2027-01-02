@@ -29,7 +29,10 @@ for package in packages/rtc apps/desktop/host apps/desktop/viewer; do
 done
 mkdir -p "$build/src/packages/rtc/scripts" "$build/src/tests/e2e"
 cp packages/rtc/scripts/prepare-rtc.sh "$build/src/packages/rtc/scripts/"
-cp tests/e2e/desktop-macos.sh tests/e2e/host-panel.m tests/e2e/desktop-access-unit.m tests/e2e/rebind.c "$build/src/tests/e2e/"
+cp apps/desktop/*.h "$build/src/apps/desktop/"
+mkdir -p "$build/src/apps/icons"
+cp apps/icons/Host.png apps/icons/Viewer.png "$build/src/apps/icons/"
+cp tests/e2e/desktop-macos.sh tests/e2e/host-panel.m tests/e2e/single-instance.m tests/e2e/viewer-trust.m tests/e2e/host-standby.m tests/e2e/desktop-access-unit.m tests/e2e/rebind.c "$build/src/tests/e2e/"
 cd "$build/src"
 env -i HOME="$build/home" BLOOD_PKG_CACHE="$build/pkg" TMPDIR="$build/tmp" PATH="$build/tools" /bin/sh -eu <<'CLEAN'
 test ! -e packages/rtc/.rtc-deps

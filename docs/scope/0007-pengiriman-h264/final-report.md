@@ -1,6 +1,6 @@
 # Hasil 0007 · Pengiriman H.264
 
-**AC-1 sampai AC-4 lulus.** [Scope](../0007-pengiriman-h264.md) selesai pada tingkat Beta dan [spesifikasi](../../specs/0007-pengiriman-h264.md) diterima. [Cara mengirim gambar](../../../README.md#mengirim-h264) mencakup pilihan codec, format dan umur buffer.
+**AC-1 sampai AC-4 lulus.** [Scope](../0007-pengiriman-h264.md) selesai pada tingkat Beta dan [spesifikasi](../../specs/0007-pengiriman-h264.md) diterima. [Cara mengirim gambar](../../panduan-rtc.md#mengirim-h264) mencakup pilihan codec, format dan umur buffer.
 
 | Kriteria | Hasil |
 | --- | --- |

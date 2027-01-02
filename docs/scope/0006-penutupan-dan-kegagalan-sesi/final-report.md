@@ -1,6 +1,6 @@
 # Hasil scope 0006 · Penutupan dan kegagalan sesi
 
-**AC-1 sampai AC-4 lulus pada 27 Desember 2026.** [Scope](../0006-penutupan-dan-kegagalan-sesi.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0006-penutupan-dan-kegagalan-sesi.md) berstatus Accepted. Lihat [cara menutup sesi](../../../README.md#menutup-sesi) untuk membedakan permintaan penutupan dari pelepasan port.
+**AC-1 sampai AC-4 lulus pada 27 Desember 2026.** [Scope](../0006-penutupan-dan-kegagalan-sesi.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0006-penutupan-dan-kegagalan-sesi.md) berstatus Accepted. Lihat [cara menutup sesi](../../panduan-rtc.md#menutup-sesi) untuk membedakan permintaan penutupan dari pelepasan port.
 
 | Kriteria | Perilaku yang diperiksa | Hasil |
 | --- | --- | --- |

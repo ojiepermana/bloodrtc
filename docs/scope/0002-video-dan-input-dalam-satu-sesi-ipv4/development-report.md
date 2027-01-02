@@ -16,7 +16,7 @@ Selama pengerjaan, aktivitas lain menggabungkan graf dan petunjuk proyek dari `1
 
 ## Bukti runtime
 
-Jalankan [langkah penyiapan](../../../README.md#menjalankan-sesi-ipv4) lalu `node scripts/browser-ipv4.mjs`. Proses keluar dengan kode 0 untuk 12 skenario dalam percobaan `f3f3756e-8a4b-4251-8db1-8a89b877c4bd`. Sepuluh skenario langsung mengulang lima kondisi di loopback dan LAN. Dua skenario loopback tambahan memakai perantara UDP lokal.
+Jalankan [langkah penyiapan](../../panduan-rtc.md#menjalankan-sesi-ipv4) lalu `node scripts/browser-ipv4.mjs`. Proses keluar dengan kode 0 untuk 12 skenario dalam percobaan `f3f3756e-8a4b-4251-8db1-8a89b877c4bd`. Sepuluh skenario langsung mengulang lima kondisi di loopback dan LAN. Dua skenario loopback tambahan memakai perantara UDP lokal.
 
 | AC | Harapan dan pemeriksaan | Pengamatan |
 | --- | --- | --- |

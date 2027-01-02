@@ -22,7 +22,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 xcrun actool --output-format human-readable-text --compile "$tmp" --platform macosx --target-device mac \
     --minimum-deployment-target 15.0 --app-icon "$role" \
-    --output-partial-info-plist "$tmp/partial.plist" "apps/icons/$role.icon"
+    --output-partial-info-plist "$tmp/partial.plist" "$PWD/apps/icons/$role.icon"
 test -s "$tmp/Assets.car"
 test -s "$tmp/$role.icns"
 cp "$tmp/Assets.car" "$tmp/$role.icns" "$resources/"

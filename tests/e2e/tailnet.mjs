@@ -1,5 +1,6 @@
 import {execFileSync, spawn} from 'node:child_process'
 import {once} from 'node:events'
+import {rebuild} from './rebuild.mjs'
 import {createInterface} from 'node:readline'
 import {createRequire} from 'node:module'
 import {realpathSync, mkdtempSync, rmSync, cpSync, readFileSync, writeFileSync} from 'node:fs'
@@ -13,6 +14,9 @@ const workspace = process.argv.includes('--workspace')
 const native = workspace || process.argv.includes('--viewer')
 const retina = process.argv.includes('--retina')
 const trust = process.argv.includes('--trust')
+const wake = process.argv.includes('--wake')
+const recovery = process.argv.includes('--recovery')
+const lan = process.argv.includes('--lan')
 const direct = native && !process.argv.includes('--link')
 const dir = realpathSync(mkdtempSync(resolve(tmpdir(), 'rtc-tail-')))
 let browser, child
@@ -30,7 +34,10 @@ try {
   if (workspace && (!direct || trust)) throw Error('--workspace requires direct IP without --trust')
   if (retina && native) throw Error('--retina uses the browser fixture')
   if (trust && !direct) throw Error('--trust requires --viewer and direct IP')
+  if (wake && (!lan || !direct || workspace || trust || recovery)) throw Error('--wake requires --viewer --lan alone')
+  if (recovery && (!lan || !direct || workspace)) throw Error('--recovery requires --viewer --lan and direct IP')
   const port = retina || native ? '17445' : '7445'
+  patch('host_identity.h', /NSURL \*base = .*;/, 'NSURL *base = [NSURL fileURLWithPath:@"'+dir+'"];')
   if (port !== '7445') patch('tailnet.m', /7445/g, port)
   // The synthetic host approves automatically. Restrict it to the test Mac.
   patch('tailnet.m', /if \(!allowed \|\| !configure/, 'if (peer.sin_addr.s_addr != inet_addr(route.ip.UTF8String) || !allowed || !configure')
@@ -50,10 +57,17 @@ try {
   patch('remote.m',/    if \(!CGPreflightScreenCaptureAccess.*return NULL;/,'')
   // Supply inter frames as well as the initial IDR for the native decoder.
   if (native) patch('remote.m', /if \(refresh\) d->force = YES;/, 'd->fresh = YES; if (refresh) d->force = YES;')
-  // Simulate an active console only in the synthetic host, which has
-  // neither screen capture nor system input.
-  patch('remote.m', /CFBridgingRelease\(CGSessionCopyCurrentDictionary\(\)\)/,
-    '@{(__bridge NSString *)kCGSessionOnConsoleKey:@YES}')
+  // Simulate the console only in the synthetic Host. Its working directory
+  // is private to this run. Neither the display nor the real login state changes.
+  patch('availability.h', /CFBridgingRelease\(CGSessionCopyCurrentDictionary\(\)\)/,
+    '@{(__bridge NSString *)kCGSessionOnConsoleKey:@YES, @"CGSSessionScreenIsLocked":@(access("locked", F_OK) == 0)}')
+  if (recovery) {
+    // Report an actual busy challenge response before simulating an unlock.
+    patch('tailnet.m', /respond\(c, @"409 Conflict", @"text\/plain", nil\);/,
+      '$&\n            if (access("locked", F_OK) == 0) { puts("locked"); fflush(stdout); }')
+    patch('tray.m', /uint64_t action = tray.action;/,
+      'if (access("stop-share", F_OK) == 0) return StopSharing;\n    $&')
+  }
   // No SCStream in this fixture. Regenerate the test pattern at the new size.
   patch('remote.m',/    \[d->stream updateConfiguration:[^]*?    }\];/, '    d->resizing = NO; d->force = YES; [d start];')
   assert.doesNotMatch(readFileSync(host+'native/remote.m','utf8'),/SCShareableContent|CGRequest/)
@@ -129,20 +143,58 @@ try {
   execFileSync('blood',['build','rtchost.main','-o',dir+'/fixture'],{cwd:dir})
   if (native) {
     const mac = dir+'/apps/desktop/viewer/mac/'
+    // Give the synthetic Viewer its own lock and inbox. Its secondary launch
+    // must never send a test address to the user's real running Viewer.
+    const guard = dir+'/apps/desktop/single_instance.h'
+    const isolated = readFileSync(guard,'utf8')
+      .replace('/Users/Shared/', dir+'/')
+      .replace('@"local.bloodrtc.%s.sock"', '@"'+clipName+'.%s.sock"')
+    assert.ok(isolated.includes(dir+'/') && isolated.includes(clipName+'.%s.sock'))
+    writeFileSync(guard,isolated)
     // Keep tests independent of real Keychain identities and the running Host.
     const swift = readFileSync(mac+'Session.swift','utf8')
+      .replace('let fd = socket(AF_INET', 'if host == "10.255.254.253" { return nil }\n    let fd = socket(AF_INET')
       .replace(':7445/#',':'+port+'/#')
-      .replace('link.ip):7445','link.ip):'+port)
+      .replaceAll('http://\\(ip):7445','http://\\(ip):'+port)
       .replace('ViewerIdentity.current',workspace ? 'Optional<ViewerIdentity>.none' : 'ViewerIdentity.testIdentity')
+    assert.ok(swift.includes('http://\\(ip):'+port+'"'))
+    assert.doesNotMatch(swift,/http:\/\/.*:7445|ViewerIdentity\.current/)
     writeFileSync(mac+'Session.swift',swift)
     const history = mac+'ConnectionHistory.swift'
-    writeFileSync(history,readFileSync(history,'utf8').replace('host.ip):7445','host.ip):'+port))
+    const checks = readFileSync(history,'utf8').replace('host.ip):7445','host.ip):'+port)
+    assert.doesNotMatch(checks,/http:\/\/.*:7445/)
+    writeFileSync(history,checks)
+    const directory = mac+'DirectoryStore.swift'
+    writeFileSync(directory,readFileSync(directory,'utf8').replace(/let support = try FileManager[^]*?create: true\)/, 'let support = URL(fileURLWithPath:"'+dir+'")'))
+    if (wake) {
+      // Only the test process receives the UDP packet. Never broadcast in CI.
+      const wol = mac+'WakeOnLAN.swift'
+      const local = readFileSync(wol,'utf8')
+        .replace('var index = if_nametoindex','let index = if_nametoindex')
+        .replace('ip | ~mask','target')
+        .replace('UInt16(9)', 'UInt16(ProcessInfo.processInfo.environment["RTC_UDP_PORT"]!)!')
+        .replace('setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &index, 4) == 0,','')
+      assert.doesNotMatch(local,/ip \| ~mask|UInt16\(9\)/)
+      writeFileSync(wol,local)
+    }
+    // Exercise the lock state without requiring foreground focus or moving the user's mouse.
+    const nativeInput = mac+'../native/workspace.m'
+    const input = readFileSync(nativeInput,'utf8')
+      .replace(/uint8_t viewer_input_active\(void\) \{[^]*?\n}/, 'uint8_t viewer_input_active(void) { return 1; }')
+      .replace(/(uint8_t viewer_confine_pointer\([^)]*\)) \{[^]*?\n}/, '$1 { return width >= 2 && height >= 2; }')
+    assert.doesNotMatch(input,/CGWarpMouseCursorPosition/)
+    writeFileSync(nativeInput,input)
     const adapter = mac+'RemoteDesktop.swift'
     const source = readFileSync(adapter,'utf8')
-      .replace('ViewerIdentity.current','Optional<ViewerIdentity>.none')
+      // Drive a scaled laptop display without changing the physical screen or preferences.
+      .replace(/private var matchScreen = .*/, 'private var matchScreen = true\n    var testScreen: NSSize?')
+      .replace(/let points = (window\?\.styleMask.*)/, 'let points = testScreen ?? ($1)')
+      .replace(/UserDefaults.standard.set\(matchScreen,.*/, '')
+      .replace('ViewerIdentity.current',wake ? 'ViewerIdentity.testIdentity' : 'Optional<ViewerIdentity>.none')
+      .replace('ViewerSettings()', 'ViewerSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)')
       .replace('ConnectionHistory()', 'ConnectionHistory(defaults: UserDefaults(suiteName: UUID().uuidString)!)')
       .replace('observer = history', 'Task { await self.exercise() }\n        observer = history')
-      .replace('private var dirty', 'var dropState = 0, transfer = 0, profile = "", dimensions = "", changed = 0.0, audio = false, rendered = false, resized = false, wheel = false, positions = [String:CGPoint]()\n    private var dirty')
+      .replace('private var dirty', 'var lockState = 0, dropState = 0, transfer = 0, toolbarButton = "", profile = "", dimensions = "", changed = 0.0, audio = false, rendered = false, renderedID = 0, resized = false, wheel = false, positions = [String:CGPoint]()\n    private var dirty')
       .replace('guard let data = desktop.update', 'if let result = desktop.inspect(action, value) { return result }\n    guard let data = desktop.update')
     writeFileSync(adapter,source+'\n'+readFileSync('tests/e2e/workspace.swift','utf8').replaceAll(':7445/#',':'+port+'/#'))
     writeFileSync(history,readFileSync(history,'utf8').replace('private let defaults','let defaults'))
@@ -150,13 +202,16 @@ try {
     const view = mac+'../workspace_view.blood'
     writeFileSync(view,readFileSync(view,'utf8')
       .replace('let capture = Controls', 'let verified = false\n    let capture = Controls')
-      .replace('if !(kind is .Idle)', 'inspect_stream(mut window, scene, app, current, kind, mut verified)\n        if !(kind is .Idle)'))
+      .replace('if !(kind is .Idle)', 'if changed { verified = false }\n        inspect_stream(mut window, scene, app, current, kind, mut verified)\n        if !(kind is .Idle)'))
     const player = mac+'../stream_view.blood'
     writeFileSync(player,readFileSync(player,'utf8')
       .replace('-> bool needs { Player }', '-> bool needs { Player, DesktopHost }')
       .replace(/(app.players\[i\].audible = Player.audio.*)/,'$1\n                    if app.players[i].audible { let tmp = [0u8]; let _ = DesktopHost.update(std.bytes.of_str("audio"), [], mut tmp) }'))
-    cpSync('scripts/build-viewer-macos.sh',dir+'/scripts/build-viewer-macos.sh')
-    execFileSync('sh',['scripts/build-viewer-macos.sh'],{cwd:dir})
+    for (const script of ['build-viewer-macos.sh','install-macos-icon.sh','publish-macos.swift']) cpSync('scripts/'+script,dir+'/scripts/'+script)
+    // This build contains synthetic identities and must remain in the fixture.
+    execFileSync('sh',['scripts/build-viewer-macos.sh'],{
+      cwd:dir,stdio:'inherit',env:{...process.env,RTC_BUILD_ONLY:'1',RTC_BUILD_DIR:'.blood'}
+    })
     for (const file of ['MacOS/RemoteDesktop','Frameworks/ViewerKit.dylib']) {
       assert.doesNotMatch(execFileSync('otool',['-L',dir+'/.blood/Remote Desktop.app/Contents/'+file],{encoding:'utf8'}),/WebKit/)
     }
@@ -164,8 +219,10 @@ try {
     const {chromium} = createRequire(import.meta.url)(resolve(tools, 'node_modules/playwright'))
     browser = await chromium.launch({channel:'chromium'})
   }
-  const lan = process.argv.includes('--lan')
-  for (const mode of workspace ? ['silent'] : trust ? ['pair','historyDeny','historyApproved','other','resume','revoked','pairControl','resumeControl'] : ['deny','silent','control','observe']) {
+  if (wake) await rebuild(dir, clipName, false, true)
+  if (recovery) await rebuild(dir, clipName, true)
+  if (lan && trust) await rebuild(dir, clipName)
+  for (const mode of workspace ? ['silent'] : trust ? ['manual','manualAgain','mainPair','mainResume','pair','historyDeny','historyApproved','other','resume','revoked','pairControl','resumeControl'] : (wake || recovery) ? [] : ['deny','silent','control','observe']) {
     child = spawn('./fixture', [lan ? 'lan' : 'tail',mode,direct ? 'direct' : 'link',retina ? 'retina' : 'main'], {cwd:dir, stdio:['ignore','pipe','pipe']})
     let log = ''
     child.stderr.on('data',data => { log += data })
@@ -191,6 +248,7 @@ try {
       assert.equal(log.match(/clipboard received/g)?.length ?? 0,mode === 'control' ? 1 : 0)
       if (mode === 'control' || mode.endsWith('Control')) {
         assert.match(log,/event 3 key [\s\S]*event 4 key [\s\S]*event 1 key [\s\S]*event 2 key /)
+        if (mode === 'control') assert.match(log,/command 43\b/)
         assert.deepEqual(log.match(/command (?:8|9|48)\b/g),["command 48","command 8","command 9","command 48"])
         assert.match(log,/command 8\s+event 11 key 8[\s\S]*command 9\s+event 11 key 9[\s\S]*command 48\s+event 11 key 48/)
         if (mode === 'control') assert.match(log,/event 1 key [\s\S]*event 6 key [\s\S]*event 10 key 53\nevent 11 key 53\nevent 2 key /)

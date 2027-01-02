@@ -20,6 +20,7 @@ private final class StatusClient: NSObject, URLSessionTaskDelegate {
 enum HostStatus: String {
     case checking = "Memeriksa…"
     case online = "Online"
+    case loggedOut = "Perlu login"
     case offline = "Offline"
 }
 
@@ -52,19 +53,21 @@ final class ConnectionHistory: ObservableObject {
     func refresh(_ host: HostLink) async {
         let ip = host.ip
         guard entries.contains(where: { $0.ip == ip }) else { return }
-        let result = try? await Self.fetchName(host)
+        let result = try? await Self.fetchStatus(host)
         guard !Task.isCancelled, entries.contains(where: { $0.ip == ip }) else { return }
-        let status: HostStatus = result == nil ? .offline : .online
+        let status = result?.status ?? .offline
         if status != statuses[ip] { statuses[ip] = status }
-        if let result, !result.isEmpty, result != names[ip] {
-            names[ip] = result
+        if let name = result?.name, !name.isEmpty, name != names[ip] {
+            names[ip] = name
             defaults.set(names, forKey: Self.namesKey)
         }
     }
 
     // Older Hosts return the bundled HTML instead of a name.
-    private nonisolated static func fetchName(_ host: HostLink) async throws -> String {
+    private nonisolated static func fetchStatus(_ host: HostLink, expectedKey: Data? = nil) async throws -> (status: HostStatus, name: String) {
         var request = URLRequest(url: URL(string: "http://\(host.ip):7445/")!, timeoutInterval: 3)
+        let nonce = UUID().uuidString
+        if expectedKey != nil { request.setValue(nonce, forHTTPHeaderField: "X-Host-Nonce") }
         request.setValue("1", forHTTPHeaderField: "X-BloodRTC-Status")
         let (bytes, response) = try await StatusClient.session.bytes(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
@@ -73,16 +76,42 @@ final class ConnectionHistory: ObservableObject {
             guard data.count < 32768 else { throw URLError(.dataLengthExceedsMaximum) }
             data.append(byte)
         }
+        if let expectedKey {
+            guard let origin = request.url?.absoluteString.dropLast(),
+                  HostDiscovery.verifiedKey(response, origin: String(origin), nonce: nonce, body: data) == expectedKey
+            else { throw URLError(.badServerResponse) }
+        }
         if response.mimeType == "text/html",
            data.prefix(512).range(of: Data("<title>BloodRTC · Remote Desktop</title>".utf8)) != nil {
-            return ""
+            return (.online, "")
         }
-        struct StatusReply: Decodable { let service: String; let name: String }
+        struct StatusReply: Decodable { let service: String; let name: String; let state: String? }
         let reply = try JSONDecoder().decode(StatusReply.self, from: data)
         guard reply.service == "BloodRTC" else { throw URLError(.badServerResponse) }
+        if reply.state == "loggedOut" { return (.loggedOut, "") }
         let clean = reply.name.components(separatedBy: .controlCharacters.union(.newlines))
             .joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(clean.prefix(128))
+        return (.online, String(clean.prefix(128)))
+    }
+
+    // No SDP, Viewer identity or permission request is sent by this lookup.
+    static func relocated(_ saved: SavedAddress) async -> String? {
+        guard let addresses = try? await HostDiscovery.addresses(for: saved.key) else { return nil }
+        let ordered = addresses.contains(saved.ip) ? [saved.ip] + addresses.filter { $0 != saved.ip } : addresses
+        for ip in ordered {
+            if Task.isCancelled { return nil }
+            guard let host = HostLink(ip), let result = try? await fetchStatus(host, expectedKey: saved.key),
+                  result.status == .online else { continue }
+            return ip == saved.ip ? nil : ip
+        }
+        return nil
+    }
+
+    func relocate(_ old: String, to ip: String) {
+        guard entries.contains(where: { $0.ip == old }), let host = HostLink(ip) else { return }
+        names[ip] = names[old]
+        statuses[ip] = .online
+        save(entries.filter { $0.ip != ip }.map { $0.ip == old ? host : $0 })
     }
 
     // Rebuild from the bare address so a one-use ticket never enters history.

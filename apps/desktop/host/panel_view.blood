@@ -74,7 +74,16 @@ impl ui.App<Action> for Panel {
     fn on(mut p: Panel, msg: Action, mut _cmds: ui.Cmds<Action>) {
         if msg is .Toggle { p.action = msg; return }
         if p.action is .Toggle { return }
-        if msg is .Forget && p.trusted_count > 0 && p.phase != .Pending {
+        if p.phase != .Pending && p.phase != .Sharing {
+            if msg is .Settings { p.action = msg; return }
+            if p.settings && msg is .RemoveViewer(index) && index < p.viewers.len() { p.action = msg; return }
+            if p.settings && msg is .Availability(field) && (field < 3 || (field == 3 &&
+                (p.phase != .Off || p.availability.standby == 1 || p.availability.standby == 2))) {
+                p.action = msg
+                return
+            }
+        }
+        if msg is .Forget && p.viewer_count > 0 && (p.settings || p.phase is .Sharing) && p.phase != .Pending {
             p.action = msg
             return
         }
@@ -102,7 +111,7 @@ impl ui.App<Action> for Panel {
             p.virtual_display = !p.virtual_display
             return
         }
-        if p.phase is .Pending && msg is .Remember && p.virtual_display && !p.viewer_code.is_empty() {
+        if p.phase is .Pending && msg is .Remember && !p.viewer_code.is_empty() {
             p.remember = !p.remember
             return
         }
@@ -143,11 +152,19 @@ impl ui.App<Action> for Panel {
                 v.spacer("end", .Fixed { pt: 12.0 }, .Hug)
             })
             v.row("header", ui.Box { w: .Fixed { pt: 386.0 }, h: .Fixed { pt: 71.0 }, align: .Center }, |mut v| {
-                v.label_styled("Share This Mac", heading)
+                v.label_styled(if p.settings { "Host Settings" } else { "Share This Mac" }, heading)
                 v.spacer("space", .Fill, .Hug)
                 v.label_styled(status, state)
+                if p.phase != .Pending && p.phase != .Sharing {
+                    let settings = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x2344b5).with_bg(ink(0xe2e8ff)).with_radius(8.0))
+                    v.spacer("space-settings", .Fixed { pt: 12.0 }, .Hug)
+                    v.button_box("settings", if p.settings { "Done" } else { "Settings" },
+                        .Fixed { pt: 82.0 }, .Fixed { pt: 30.0 }, settings, .Settings)
+                }
             })
-            if p.phase is .Pending || p.phase is .Sharing {
+            if p.settings {
+                host_settings(mut v, p)
+            } else if p.phase is .Pending || p.phase is .Sharing {
                 let primary = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0xffffff).with_bg(ink(0x435fe5)).with_radius(9.0))
                 let danger = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0xb04040).with_bg(ink(0xffeded)).with_radius(9.0))
                 v.col("session", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card, pad: ui.Insets.xy(18.0, 10.0), gap: 6.0 }, |mut v| {
@@ -157,8 +174,9 @@ impl ui.App<Action> for Panel {
                             else { "Main display · Switch to Virtual Retina" }, .Fill, .Fixed { pt: 30.0 }, primary, .SwitchDisplay)
                         v.label_styled(if p.profile.sound == 1 { "Share this display and system audio?" }
                             else { "Share this display without audio?" }, detail)
-                        v.label_styled(if p.remember { "Future sessions will use the permission you choose below." }
-                            else { "Allow control lets this device use your mouse and keyboard." }, note)
+                        v.label_styled(if p.remember { "Allow future sessions on this display without asking." }
+                            else if !p.viewer_code.is_empty() { "Match the fingerprint before enabling auto-connect." }
+                            else { "Allow control gives access to your mouse and keyboard." }, note)
                         v.row("actions", ui.Box { h: .Fixed { pt: 36.0 }, gap: 8.0 }, |mut v| {
                             v.button_box("deny", "Deny", .Fixed { pt: 72.0 }, .Fill, danger, .Deny)
                             v.button_box("observe", "View only", .Fixed { pt: 106.0 }, .Fill, local, .Observe)
@@ -237,35 +255,37 @@ impl ui.App<Action> for Panel {
                     }
                 })
             }
-            gap(mut v, "card-gap", 12.0)
-            v.col("profile", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fixed { pt: 228.0 }, style: card,
-                pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
-                v.label_styled("Stream Settings", local)
-                gap(mut v, "heading-gap", 6.0)
-                sound_row(mut v, p)
-                range_row(mut v, "Volume", 1, p.profile.volume, "%")
-                range_row(mut v, "Frame rate", 2, p.profile.fps, " fps")
-                range_row(mut v, "Video bitrate", 3, p.profile.mbps, " Mbps")
-                v.row("scroll", ui.Box { h: .Fixed { pt: SETTING_HEIGHT }, align: .Center }, |mut v| {
-                    v.label_styled("Scrolling", remote)
-                    v.spacer("spring", .Fill, .Hug)
-                    ui.kit.segments(mut v, "direction", ["Standard","Reverse"], p.profile.reverse.to_u64(),
-                        CONTROL_WIDTH, .Light, |i| Action.Set(4, i.to_u8()))
+            if !p.settings {
+                gap(mut v, "card-gap", 12.0)
+                v.col("profile", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fixed { pt: 228.0 }, style: card,
+                    pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
+                    v.label_styled("Stream Settings", local)
+                    gap(mut v, "heading-gap", 6.0)
+                    sound_row(mut v, p)
+                    range_row(mut v, "Volume", 1, p.profile.volume, "%")
+                    range_row(mut v, "Frame rate", 2, p.profile.fps, " fps")
+                    range_row(mut v, "Video bitrate", 3, p.profile.mbps, " Mbps")
+                    v.row("scroll", ui.Box { h: .Fixed { pt: SETTING_HEIGHT }, align: .Center }, |mut v| {
+                        v.label_styled("Scrolling", remote)
+                        v.spacer("spring", .Fill, .Hug)
+                        ui.kit.segments(mut v, "direction", ["Standard","Reverse"], p.profile.reverse.to_u64(),
+                            CONTROL_WIDTH, .Light, |i| Action.Set(4, i.to_u8()))
+                    })
                 })
-            })
+            }
             v.row("footer", ui.Box { w: .Hug, h: .Fixed { pt: 48.0 }, align: .Center, gap: 6.0 }, |mut v| {
-                if p.phase is .Pending && p.virtual_display && !p.viewer_code.is_empty() {
+                if p.phase is .Pending && !p.viewer_code.is_empty() {
                     let code = p.viewer_code
                     let trust = v.style(type_style(13.0, ui.FACE_SEMIBOLD, 0x2344b5).with_bg(ink(0xe2e8ff)).with_radius(8.0))
                     v.button_box("remember", if p.remember { "✓ Auto-connect enabled · $code" }
                         else { "Trust $code for auto-connect" }, .Fixed { pt: 374.0 }, .Fixed { pt: 32.0 }, trust, .Remember)
-                } else if p.trusted_count > 0 && p.phase != .Pending && (p.error.is_empty() || p.phase is .Off) {
+                } else if p.viewer_count > 0 && p.phase is .Sharing && p.error.is_empty() {
                     let revoke = v.style(type_style(12.0, ui.FACE_SEMIBOLD, 0xb04040).with_bg(ink(0xffeded)).with_radius(8.0))
-                    v.button_box("forget", if p.phase is .Sharing { "Disconnect and forget all trusted Viewers" }
-                        else { "Forget all trusted Viewers (${p.trusted_count})" }, .Fixed { pt: 330.0 }, .Fixed { pt: 30.0 }, revoke, .Forget)
+                    v.button_box("forget", "Disconnect and forget all Viewers", .Fixed { pt: 330.0 }, .Fixed { pt: 30.0 }, revoke, .Forget)
                 } else {
                     v.icon_styled("shield", "lock.shield", ui.Size { w: 16.0, h: 16.0 }, ui.IconSpec {}, note)
                     v.label_styled(if !p.error.is_empty() { p.error }
+                        else if p.settings { "Screen access requires a signed-in, unlocked Mac." }
                         else if p.phase is .Pending { "Only approve a device you trust. Expires in 45 seconds." }
                         else if p.phase is .Sharing { "Turn Remote off at any time to disconnect." }
                         else { "New Viewers require approval on this Mac." }, note)

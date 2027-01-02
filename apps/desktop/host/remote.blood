@@ -1,5 +1,21 @@
 namespace rtchost
 
+// A local Stop must survive packet loss. Only a development restart keeps
+// recovery enabled. Network errors and sleep never go through this path.
+priv fn notify_remote_end(mut session: bloodrtc.Session, opened: bool, restarting: bool)
+    needs { bloodrtc.Rtc, PanelHost } {
+    if !restarting { PanelHost.trust_pause() }
+    if !opened || (restarting && PanelHost.trust_grant() == 0) { return }
+    let notice = if restarting { 2u8 } else { 3u8 }
+    if (try bloodrtc.send_binary(mut session, [28u8,notice])) is .Err(_) { return }
+    // Drain the ordered channel without processing any further remote input.
+    let until = bloodrtc.Rtc.now() + 400
+    while bloodrtc.Rtc.now() < until {
+        let .Ok(event) = try bloodrtc.poll(mut session, 4) else { break }
+        if event is .Some(.Disconnected(_)) { break }
+    }
+}
+
 // One approved viewer owns both video and the ordered input channel.
 // Keep the session on the panel thread so Off and app quit revoke it directly.
 priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Action>, mut events: [ui.engine.HostEvent]) -> bool
@@ -46,11 +62,11 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
     let deadline = bloodrtc.Rtc.now() + 15000
     let video_deadline = deadline
     while poll_panel(mut window, 0, mut events, mut scene, mut app) {
-        if app.action is .Forget {
-            PanelHost.trust_forget()
+        if app.action is .Stop || app.action is .Toggle || app.action is .Forget {
+            notify_remote_end(mut session, opened, false)
+            if app.action is .Forget { PanelHost.trust_forget() }
             return true
         }
-        if app.action is .Stop || app.action is .Toggle { return true }
         if app.action is .Drop(action) {
             app.action = .None
             if app.drops {
@@ -83,6 +99,7 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
         let now = bloodrtc.Rtc.now()
         if now >= deadline || now >= video_deadline { fail .NotReady }
         if now >= next {
+            if PanelHost.refresh() == 1 { return true }
             if PanelHost.tail_poll() < 0 { fail .NoAddress }
             next = now + 100
         }
@@ -93,14 +110,25 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
                 .ChannelOpened(label) => {
                     if opened || label != "input" { fail .WrongState }
                     opened = true
-                    if app.remember && app.virtual_display && !app.viewer_code.is_empty() {
-                        if PanelHost.trust_remember(app.control, sound) == 0 { app.error = "Could not save Viewer access." }
-                        app.trusted_count = PanelHost.trust_count()
+                    // Record verified connections only after the channel opens.
+                    // Reconnecting with audio off must not alter an existing grant.
+                    if app.grant == 0 && !app.viewer_code.is_empty() {
+                        let retina = if app.virtual_display { 1u8 } else { 0u8 }
+                        let remember = if app.remember { 1u8 } else { 0u8 }
+                        if PanelHost.trust_record(retina, app.control, sound, remember) == 0 { app.error = "Could not save Viewer access." }
+                        app.viewer_count = PanelHost.trust_count()
                         scene.invalidate()
                     }
+                    PanelHost.trust_active()
                     deadline = now + 12000
                     video_deadline = deadline
                     bloodrtc.send_binary(mut session, [6u8, app.control])?
+                    // Only the Host knows whether the verified key has a reusable grant.
+                    if PanelHost.trust_grant() != 0 {
+                        bloodrtc.send_binary(mut session, [28u8,1])?
+                        let wake = Vec.filled<u8>(8, 0)
+                        if PanelHost.wake_address(mut wake) == 1 { bloodrtc.send_binary(mut session, wake)? }
+                    }
                     if app.control == 1 { bloodrtc.send_binary(mut session, [10u8])? } // UTF-8 input supported
                     if app.control == 1 {
                         bloodrtc.send_binary(mut session, [11u8,1])? // text
@@ -240,5 +268,6 @@ priv fn run_remote(mut app: Panel, mut window: ui.Window, mut scene: ui.Scene<Ac
             .Err(reason) => { fail reason }
         }
     }
+    notify_remote_end(mut session, opened, PanelHost.build_restart() == 1)
     false
 }

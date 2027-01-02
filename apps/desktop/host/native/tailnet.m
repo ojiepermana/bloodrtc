@@ -1,11 +1,8 @@
 #import "tailnet.h"
 #import "viewer_trust.h"
-#include <arpa/inet.h>
-#include <fcntl.h>
-#include <ifaddrs.h>
-#include <net/if.h>
-#include <unistd.h>
-#import <SystemConfiguration/SystemConfiguration.h>
+#import "lan.h"
+#import <net/if_dl.h>
+#import "host_identity.h"
 
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wc23-extensions"
@@ -48,7 +45,7 @@ static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
 @interface TailRequest : NSObject
 @property ShareRoute *route;
 @property int fd;
-@property NSString *peer;
+@property NSString *peer, *hostNonce;
 @property double expires;
 @property NSMutableData *input;
 @property NSData *reply;
@@ -65,6 +62,7 @@ void tail_stop(void) {
     probe = nil;
     output = nil;
     clients = nil;
+    advertiseHost(NO, 0);
     routes = nil;
     verifiedViewer = nil;
     selected = nil;
@@ -76,13 +74,30 @@ void tail_stop(void) {
 
 NSString *tail_address(void) { return selected.ip; }
 
-static BOOL tailIP(struct in_addr ip) {
-    return (ntohl(ip.s_addr) & 0xffc00000u) == 0x64400000u;
+// Only share the active adapter over the verified, granted RTC channel.
+uint8_t desktop_wake_address(uint8_t *dst, size_t capacity) {
+    if (!selected || selected.tail || capacity < 8 || !desktop_trust_grant()) return 0;
+    struct ifaddrs *list = NULL;
+    if (getifaddrs(&list)) return 0;
+    uint8_t ok = 0;
+    for (struct ifaddrs *it = list; it; it = it->ifa_next) {
+        if (!it->ifa_addr || it->ifa_addr->sa_family != AF_LINK) continue;
+        struct sockaddr_dl *link = (struct sockaddr_dl *)it->ifa_addr;
+        if (link->sdl_index != selected.index || link->sdl_alen != 6) continue;
+        const uint8_t *mac = (const uint8_t *)LLADDR(link);
+        if ((mac[0] & 1) || !memcmp(mac, (uint8_t[6]){0}, 6)) break;
+        dst[0] = 28;
+        dst[1] = 4;
+        memcpy(dst + 2, mac, 6);
+        ok = 1;
+        break;
+    }
+    freeifaddrs(list);
+    return ok;
 }
 
-static BOOL localIP(struct in_addr ip) {
-    uint32_t n = ntohl(ip.s_addr);
-    return (n >> 24) == 10 || (n >> 20) == 0xac1 || (n >> 16) == 0xc0a8;
+static BOOL tailIP(struct in_addr ip) {
+    return (ntohl(ip.s_addr) & 0xffc00000u) == 0x64400000u;
 }
 
 // Check the Tailscale client independently of the local network list.
@@ -125,39 +140,12 @@ static void checkTailnet(void) {
     }
 }
 
-static NSDictionary *physicalPorts(void) {
-    NSMutableDictionary *ports = [NSMutableDictionary dictionary];
-    NSArray *interfaces = CFBridgingRelease(SCNetworkInterfaceCopyAll());
-    for (id item in interfaces) {
-        SCNetworkInterfaceRef iface = (__bridge SCNetworkInterfaceRef)item;
-        NSString *name = (__bridge NSString *)SCNetworkInterfaceGetBSDName(iface);
-        NSString *type = (__bridge NSString *)SCNetworkInterfaceGetInterfaceType(iface);
-        if (!name) continue;
-        if ([type isEqual:(__bridge NSString *)kSCNetworkInterfaceTypeIEEE80211]) ports[name] = @"Wi-Fi";
-        else if ([type isEqual:(__bridge NSString *)kSCNetworkInterfaceTypeEthernet]) ports[name] = @"Ethernet";
-    }
-    return ports;
-}
-
 static BOOL listenOnRoute(ShareRoute *route);
 
 static void discover(void) {
     refreshAt = now() + 2;
-    NSDictionary *ports = physicalPorts();
     NSMutableArray *found = [NSMutableArray array];
-    struct ifaddrs *list = NULL;
-    if (getifaddrs(&list)) return;
-    for (struct ifaddrs *it = list; it; it = it->ifa_next) {
-        if (!it->ifa_addr || it->ifa_addr->sa_family != AF_INET || !(it->ifa_flags & IFF_UP)) continue;
-        struct in_addr addr = ((struct sockaddr_in *)it->ifa_addr)->sin_addr;
-        NSString *ip = [NSString stringWithUTF8String:inet_ntoa(addr)];
-        NSString *name = [NSString stringWithUTF8String:it->ifa_name];
-        BOOL tail = [name hasPrefix:@"utun"] && [ip isEqual:tailIPString];
-        if (!tail && (!ports[name] || !localIP(addr) || !it->ifa_netmask)) continue;
-        unsigned index = if_nametoindex(it->ifa_name);
-        if (!index) continue;
-        uint32_t mask = tail ? 0 : ((struct sockaddr_in *)it->ifa_netmask)->sin_addr.s_addr;
-        if (!tail && !mask) continue;
+    if (!visitAddresses(tailIPString, ^(NSString *ip, NSString *label, unsigned index, uint32_t mask, BOOL tail) {
         ShareRoute *route = nil;
         for (ShareRoute *old in routes) {
             if (old.index == index && old.mask == mask && [old.ip isEqual:ip]) { route = old; break; }
@@ -169,12 +157,14 @@ static void discover(void) {
             route.index = index;
             route.mask = mask;
             route.tail = tail;
-            route.label = tail ? @"Tailscale" : ports[name];
+            route.label = label;
             route.origin = [NSString stringWithFormat:@"http://%@:7445", ip];
         }
         if (listenOnRoute(route)) [found addObject:route];
-    }
-    freeifaddrs(list);
+    })) return;
+    BOOL lan = NO;
+    for (ShareRoute *route in found) if (!route.tail) lan = YES;
+    advertiseHost(lan, 7445);
     routes = [found sortedArrayUsingComparator:^NSComparisonResult(ShareRoute *a, ShareRoute *b) {
         if (a.tail != b.tail) return a.tail ? NSOrderedDescending : NSOrderedAscending;
         return [a.ip compare:b.ip options:NSNumericSearch];
@@ -190,28 +180,12 @@ NSString *networkRows(void) {
     return [rows componentsJoinedByString:@"\n"];
 }
 
-static BOOL configure(int fd) {
-    int yes = 1;
-    return fd >= 0 && !fcntl(fd, F_SETFD, FD_CLOEXEC) && !fcntl(fd, F_SETFL, O_NONBLOCK)
-        && !setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
-}
-
 // Remote listens on each eligible interface. Only copying a browser link
 // issues a token for /offer. Native requests use a separate approval path.
 static BOOL listenOnRoute(ShareRoute *route) {
     if (route.fd >= 0) return YES;
-    struct sockaddr_in local = {.sin_len=sizeof local, .sin_family=AF_INET, .sin_port=htons(7445)};
-    if (inet_pton(AF_INET,route.ip.UTF8String,&local.sin_addr) != 1) return NO;
-    unsigned index = route.index;
-    int fd = socket(AF_INET,SOCK_STREAM,0), yes = 1;
-    if (!configure(fd) || setsockopt(fd,IPPROTO_IP,IP_BOUND_IF,&index,sizeof index)
-        || setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&yes,sizeof yes)
-        || bind(fd,(struct sockaddr *)&local,sizeof local) || listen(fd,8)) {
-        if (fd >= 0) close(fd);
-        return NO;
-    }
-    route.fd = fd;
-    return YES;
+    route.fd = listenOnAddress(route.ip, route.index, 7445);
+    return route.fd >= 0;
 }
 
 NSString *networkLink(uint64_t key) {
@@ -236,7 +210,8 @@ static void respond(TailRequest *c, NSString *status, NSString *type, NSData *bo
     NSString *head = [NSString stringWithFormat:@"HTTP/1.1 %@\r\nContent-Type: %@\r\nContent-Length: %lu\r\n"
         "Cache-Control: no-store\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff\r\n"
         "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; media-src blob:; img-src data:; frame-ancestors 'none'\r\n"
-        "Connection: close\r\n\r\n", status, type, (unsigned long)body.length];
+        "%@Connection: close\r\n\r\n", status, type, (unsigned long)body.length,
+        hostProof(c.route.origin, c.hostNonce, body)];
     NSMutableData *data = [[head dataUsingEncoding:NSASCIIStringEncoding] mutableCopy];
     if (body) [data appendData:body];
     c.reply = data;
@@ -252,23 +227,22 @@ static BOOL parse(TailRequest *c) {
     if (end.location > 8192) return NO;
     NSString *head = [[NSString alloc] initWithBytes:c.input.bytes length:end.location encoding:NSASCIIStringEncoding];
     NSArray *lines = [head componentsSeparatedByString:@"\r\n"];
-    if (!lines.count) return NO;
-    NSMutableDictionary *headers = [NSMutableDictionary dictionary];
-    for (NSUInteger i=1; i<lines.count; i++) {
-        NSString *line = lines[i];
-        NSRange colon = [line rangeOfString:@":"];
-        if (colon.location == NSNotFound || !colon.location) return NO;
-        NSString *key = [line substringToIndex:colon.location].lowercaseString;
-        if (headers[key] || [key isEqual:@"transfer-encoding"]) return NO;
-        headers[key] = [[line substringFromIndex:colon.location+1] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-    }
+    NSDictionary *headers = requestHeaders(lines);
+    if (!headers) return NO;
     NSString *origin = c.route.origin;
     NSString *ticket = c.route.ticket;
     if (![headers[@"host"] isEqual:[origin substringFromIndex:7]]) return NO;
+    NSString *nonce = headers[@"x-host-nonce"];
+    if (nonce && !c.route.tail && [[[NSUUID alloc] initWithUUIDString:nonce].UUIDString isEqual:nonce])
+        c.hostNonce = nonce;
     // A route belongs to one offer only. Consuming any offer retires
     // all challenges when the signaling directory is replaced.
-    if (!selected && [lines.firstObject isEqual:@"GET /viewer/challenge HTTP/1.1"] &&
+    if ([lines.firstObject isEqual:@"GET /viewer/challenge HTTP/1.1"] &&
         [headers[@"x-bloodrtc-viewer"] isEqual:@"1"]) {
+        if (selected || ([headers[@"x-bloodrtc-resume"] isEqual:@"1"] && !hostConsoleReady())) {
+            respond(c, @"409 Conflict", @"text/plain", nil);
+            return YES;
+        }
         if (!c.route.challenge || now() >= c.route.challengeExpiry) {
             c.route.challenge = NSUUID.UUID.UUIDString;
             c.route.challengeExpiry = now() + 60;
@@ -292,9 +266,10 @@ static BOOL parse(TailRequest *c) {
         [headers[@"authorization"] isEqual:[@"Bearer " stringByAppendingString:ticket]];
     // This marker selects the native protocol. Only a signed offer can
     // identify a returning viewer. Unsigned clients need local approval.
-    BOOL direct = [lines.firstObject isEqual:@"POST /viewer HTTP/1.1"] &&
+    BOOL resume = [lines.firstObject isEqual:@"POST /viewer/resume HTTP/1.1"];
+    BOOL direct = (resume || [lines.firstObject isEqual:@"POST /viewer HTTP/1.1"]) &&
         [headers[@"x-bloodrtc-viewer"] isEqual:@"1"] && !headers[@"authorization"];
-    if (selected || (!browser && !direct) ||
+    if ((selected && !resume) || (!browser && !direct) ||
         ![headers[@"origin"] isEqual:origin] || ![headers[@"content-type"] isEqual:@"application/sdp"]) {
         respond(c, @"403 Forbidden", @"text/plain", nil);
         return YES;
@@ -305,11 +280,25 @@ static BOOL parse(TailRequest *c) {
     NSUInteger offset = NSMaxRange(end);
     if (c.input.length < offset + n) return YES;
     if (c.input.length != offset + n || memcmp((const char *)c.input.bytes+offset,"v=0\r\n",5)) return NO;
+    if (selected) {
+        respond(c, @"409 Conflict", @"text/plain", nil);
+        return YES;
+    }
     NSData *offer = [c.input subdataWithRange:NSMakeRange(offset,n)];
+    NSData *viewer = direct && now() < c.route.challengeExpiry
+        ? verifyViewer(headers, origin, c.route.challenge, offer) : nil;
+    // A recovery may only reuse an existing grant. Reject before publishing
+    // the offer so a failed resume never opens the manual approval panel.
+    if (resume && !viewerGrant(viewer, YES)) {
+        respond(c, @"403 Forbidden", @"text/plain", nil);
+        return YES;
+    }
+    if (resume && !hostConsoleReady()) {
+        respond(c, @"409 Conflict", @"text/plain", nil);
+        return YES;
+    }
     if (![offer writeToURL:[directory URLByAppendingPathComponent:@"offer"] options:NSDataWritingAtomic error:nil]) return NO;
-    verifiedViewer = nil;
-    if (direct && now() < c.route.challengeExpiry)
-        verifiedViewer = verifyViewer(headers,origin,c.route.challenge,offer);
+    verifiedViewer = viewer;
     selected = c.route;
     requester = c.peer;
     c.waiting = YES;
@@ -352,7 +341,7 @@ static void acceptRequest(ShareRoute *route) {
     int fd = accept(route.fd, (struct sockaddr *)&peer, &size);
     if (fd < 0) return;
     BOOL allowed = route.tail ? tailIP(peer.sin_addr) :
-        localIP(peer.sin_addr) && ((peer.sin_addr.s_addr ^ inet_addr(route.ip.UTF8String)) & route.mask) == 0;
+        sameLAN(peer.sin_addr, route.ip, route.mask);
     if (!allowed || !configure(fd)) { close(fd); return; }
     TailRequest *c = [TailRequest new];
     c.route = route;

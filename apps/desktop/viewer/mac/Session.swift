@@ -59,29 +59,48 @@ func localAddress(for host: String) -> String? {
 @MainActor
 final class Session: NSObject, URLSessionTaskDelegate {
     let id: Int
-    let ip: String
+    private(set) var ip: String
+    private(set) var hostKey: Data?
+    var canMove: ((String) -> Bool)?
     let network: String
-    let local: String
+    // Empty until a trusted reconnect has both a local route and a fresh
+    // challenge. No ICE socket or decoder is needed while offline.
+    private(set) var local: String
+    var reconnecting: Bool { expectedKey != nil }
+    private(set) var retryDelay: TimeInterval = 0
+    private var resumeChallenge: String?
+    let expectedKey: Data?
+    private(set) var signingPublicKey: Data?
+    var remembered = false
     var answer = ""
     var playing = false
     private(set) var ended = false
-    private let source: ConnectionSource
+    private(set) var signedOffer = false
+    private(set) var loginRequired = false
+    var onChange: (() -> Void)?
     private var link: HostLink?
-    private var task: URLSessionDataTask?
+    private var task: Task<Void, Never>?
 
-    init?(_ link: HostLink, source: ConnectionSource, id: Int) {
-        guard let local = localAddress(for: link.ip) else { return nil }
-        self.local = local
+    init?(_ link: HostLink, id: Int, expectedKey: Data? = nil, hostKey: Data? = nil) {
+        if let expectedKey {
+            guard expectedKey.count == 65, link.token == nil else { return nil }
+            local = ""
+        } else {
+            guard let route = localAddress(for: link.ip) else { return nil }
+            local = route
+        }
+        self.hostKey = hostKey
+        self.expectedKey = expectedKey
         self.id = id
         self.ip = link.ip
         self.network = link.network
         self.link = link
-        self.source = source
     }
 
     func close() {
         ended = true
         link = nil
+        resumeChallenge = nil
         task?.cancel()
         task = nil
     }
@@ -92,84 +111,179 @@ final class Session: NSObject, URLSessionTaskDelegate {
         completionHandler(nil)
     }
 
-    func exchange(_ sdp: String, replyHandler: @escaping (String?) -> Void) {
-        guard let link, sdp.hasPrefix("v=0\r\n"), sdp.utf8.count <= 65536 else { replyHandler(nil); return }
+    enum Reply {
+        case answer(String)
+        case retry
+        case denied
+    }
+    private enum Failure: Error { case busy, invalid }
+
+    private var origin: String { "http://\(ip):7445" }
+
+    private func identity() async -> ViewerIdentity? {
+        await Task.detached { ViewerIdentity.current }.value
+    }
+
+    private static func transient(_ error: Error) -> Bool {
+        if case Failure.busy = error { return true }
+        guard let failure = error as? URLError else { return false }
+        switch failure.code {
+        case .cannotConnectToHost, .timedOut, .networkConnectionLost, .notConnectedToInternet,
+             .cannotFindHost, .dnsLookupFailed:
+            return true
+        default: return false
+        }
+    }
+
+    private func client() -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForResource = reconnecting ? 25 : 65
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        return URLSession(configuration: config, delegate: self, delegateQueue: .main)
+    }
+
+    // Keep only a cancellable readiness probe alive during sleep or outages.
+    // The backoff also spans attempts that failed after the Host answered.
+    func waitForHost(after delay: TimeInterval) {
+        guard let expectedKey, !ended, task == nil, local.isEmpty else { return }
+        retryDelay = delay
+        task = Task {
+            defer { task = nil; onChange?() }
+            guard await identity()?.publicKey == expectedKey else { close(); return }
+            let session = client()
+            defer { session.invalidateAndCancel() }
+            while !Task.isCancelled {
+                do {
+                    if retryDelay > 0 { try await Task.sleep(for: .seconds(retryDelay)) }
+                    retryDelay = min(8, max(0.5, 2 * retryDelay))
+                    if try await prepareRoute(ip, session) { return }
+                    if let hostKey, network == "LAN" {
+                        for candidate in try await HostDiscovery.addresses(for: hostKey) where candidate != ip {
+                            if try await prepareRoute(candidate, session) { return }
+                        }
+                    }
+                } catch {
+                    if Task.isCancelled { return }
+                    if !Self.transient(error) { close(); return }
+                }
+            }
+        }
+    }
+
+    private func prepareRoute(_ address: String, _ session: URLSession) async throws -> Bool {
+        try Task.checkCancellation()
+        guard let candidate = HostLink(address), localAddress(for: address) != nil,
+              canMove?(address) != false else { return false }
+        do {
+            let nonce = try await challenge(session, at: address)
+            try Task.checkCancellation()
+            guard let route = localAddress(for: address), route != "0.0.0.0",
+                  canMove?(address) != false else { return false }
+            ip = address
+            link = candidate
+            local = route
+            resumeChallenge = nonce
+            return true
+        } catch {
+            if Self.transient(error) || (hostKey != nil && error is URLError) { return false }
+            throw error
+        }
+    }
+
+    func exchange(_ sdp: String, replyHandler: @escaping (Reply) -> Void) {
+        guard let link, !local.isEmpty, task == nil, sdp.hasPrefix("v=0\r\n"), sdp.utf8.count <= 65536 else {
+            replyHandler(.denied)
+            return
+        }
         self.link = nil
-        let origin = "http://\(link.ip):7445"
-        let path = link.token == nil ? "/viewer" : "/offer"
-        var request = URLRequest(url: URL(string: origin + path)!, timeoutInterval: 60)
+        task = Task {
+            let result: Reply
+            do {
+                result = .answer(try await requestAnswer(sdp, link))
+            } catch {
+                // Never resubmit this SDP. A retry creates a new receiver,
+                // obtains a new challenge and signs a new offer.
+                result = reconnecting && Self.transient(error) ? .retry : .denied
+            }
+            task = nil
+            if !ended { replyHandler(result) }
+        }
+    }
+
+    private func requestAnswer(_ sdp: String, _ link: HostLink) async throws -> String {
+        let path = reconnecting ? "/viewer/resume" : (link.token == nil ? "/viewer" : "/offer")
+        var request = URLRequest(url: URL(string: origin + path)!, timeoutInterval: reconnecting ? 12 : 60)
         request.httpMethod = "POST"
         request.setValue(origin, forHTTPHeaderField: "Origin")
+        request.setValue("application/sdp", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data(sdp.utf8)
+        let session = client()
+        defer { session.invalidateAndCancel() }
+
         if let token = link.token {
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         } else {
             request.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
-        }
-        request.setValue("application/sdp", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data(sdp.utf8)
-        let session = URLSession(configuration: .ephemeral, delegate: self, delegateQueue: .main)
-        // History always requests local approval, even on a paired Mac.
-        if source == .quick, link.token == nil {
-            let unsigned = request
-            Task {
-                let identity = await Task.detached { ViewerIdentity.current }.value
-                guard !ended else {
-                    session.invalidateAndCancel()
-                    replyHandler(nil)
-                    return
+            if let identity = await identity() {
+                let nonce: String?
+                if reconnecting {
+                    guard identity.publicKey == expectedKey else { throw Failure.invalid }
+                    guard localAddress(for: ip) == local else { throw URLError(.networkConnectionLost) }
+                    nonce = resumeChallenge
+                    resumeChallenge = nil
+                } else {
+                    // Only a user-initiated request can fall back to local approval.
+                    nonce = try? await challenge(session, at: ip)
                 }
-                guard let identity else {
-                    submit(unsigned, link, session, replyHandler)
-                    return
+                if let nonce, identity.sign(&request, origin: origin, challenge: nonce) {
+                    signingPublicKey = identity.publicKey
+                    signedOffer = true
+                    onChange?()
                 }
-                challenge(identity, origin, unsigned, link, session, replyHandler)
             }
-        } else {
-            submit(request, link, session, replyHandler)
+            guard !loginRequired, !reconnecting || signedOffer else { throw Failure.invalid }
         }
+        try Task.checkCancellation()
+        let proofNonce = UUID().uuidString
+        if signedOffer && network == "LAN" { request.setValue(proofNonce, forHTTPHeaderField: "X-Host-Nonce") }
+        NSLog("BloodRTC: requesting remote session")
+        let (data, response) = try await session.data(for: request)
+        try checkResponse(response)
+        if signedOffer && network == "LAN" {
+            let verified = HostDiscovery.verifiedKey(response, origin: origin, nonce: proofNonce, body: data)
+            if let hostKey, verified != hostKey { throw Failure.invalid }
+            hostKey = verified
+        }
+        guard data.count <= 65536, let answer = String(data: data, encoding: .utf8),
+              answer.hasPrefix("v=0\r\n"), answer.split(separator: "\r\n").contains(where: {
+                  $0.hasPrefix("o=- ") && $0.hasSuffix(" IN IP4 \(link.ip)")
+              }) else { throw Failure.invalid }
+        return answer
     }
 
-    private func challenge(_ identity: ViewerIdentity, _ origin: String, _ unsigned: URLRequest,
-                           _ link: HostLink, _ session: URLSession,
-                           _ replyHandler: @escaping (String?) -> Void) {
+    private func checkResponse(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse else { throw Failure.invalid }
+        loginRequired = http.statusCode == 503 && http.value(forHTTPHeaderField: "X-BloodRTC-State") == "loggedOut"
+        if reconnecting && http.statusCode == 409 { throw Failure.busy }
+        guard http.statusCode == 200 else { throw Failure.invalid }
+    }
+
+    private func challenge(_ session: URLSession, at ip: String) async throws -> String {
+        let origin = "http://\(ip):7445"
+        let proofNonce = UUID().uuidString
         var probe = URLRequest(url: URL(string: origin + "/viewer/challenge")!, timeoutInterval: 4)
         probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Viewer")
-        task = session.dataTask(with: probe) { data, response, _ in
-            MainActor.assumeIsolated {
-                guard !self.ended else {
-                    session.invalidateAndCancel()
-                    replyHandler(nil)
-                    return
-                }
-                var signed = unsigned
-                if (response as? HTTPURLResponse)?.statusCode == 200, let data, data.count == 36,
-                   let nonce = String(data: data, encoding: .ascii) {
-                    identity.sign(&signed, origin: origin, challenge: nonce)
-                }
-                self.submit(signed, link, session, replyHandler)
-            }
+        if reconnecting { probe.setValue("1", forHTTPHeaderField: "X-BloodRTC-Resume") }
+        if hostKey != nil { probe.setValue(proofNonce, forHTTPHeaderField: "X-Host-Nonce") }
+        let (data, response) = try await session.data(for: probe)
+        if let hostKey, HostDiscovery.verifiedKey(response, origin: origin, nonce: proofNonce, body: data) != hostKey {
+            // A different device may now own the old IP.
+            throw Failure.busy
         }
-        task?.resume()
-    }
-
-    private func submit(_ request: URLRequest, _ link: HostLink, _ session: URLSession,
-                        _ replyHandler: @escaping (String?) -> Void) {
-        task = session.dataTask(with: request) { data, response, error in
-            guard error == nil, (response as? HTTPURLResponse)?.statusCode == 200,
-                  let data, data.count <= 65536, let answer = String(data: data, encoding: .utf8),
-                  answer.hasPrefix("v=0\r\n") else {
-                replyHandler(nil)
-                return
-            }
-            MainActor.assumeIsolated {
-                guard !self.ended else { replyHandler(nil); return }
-                guard answer.split(separator: "\r\n").contains(where: {
-                    $0.hasPrefix("o=- ") && $0.hasSuffix(" IN IP4 \(link.ip)")
-                }) else { replyHandler(nil); return }
-                replyHandler(answer)
-            }
-        }
-        task?.resume()
-        session.finishTasksAndInvalidate()
+        try checkResponse(response)
+        guard data.count == 36, let nonce = String(data: data, encoding: .ascii),
+              UUID(uuidString: nonce)?.uuidString == nonce else { throw Failure.invalid }
+        return nonce
     }
 }

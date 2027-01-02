@@ -1,9 +1,24 @@
 namespace rtchost
 
 priv extern service PanelHost {
-    fn trust_count() -> u8 = "desktop_trust_count"
+    fn instance_start() -> i32 = "desktop_instance_start"
+    fn instance_reopen() -> u8 = "desktop_instance_reopen"
+    fn build_restart() -> u8 = "desktop_build_restart"
+    fn wake_address(mut dst: [u8]) -> u8 = "desktop_wake_address"
+    fn trust_count() -> u64 = "desktop_trust_count"
     fn trust_grant() -> u8 = "desktop_trust_grant"
-    fn trust_remember(control: u8, audio: u8) -> u8 = "desktop_trust_remember"
+    fn trust_pause() = "desktop_trust_pause"
+    fn trust_active() = "desktop_trust_active"
+    fn trust_record(retina: u8, control: u8, audio: u8, remember: u8) -> u8 = "desktop_trust_record"
+    fn trust_rows(mut dst: [u8]) -> u64 = "desktop_trust_rows"
+    fn trust_remove(key: [u8]) = "desktop_trust_remove"
+    fn availability_start(enabled: u8) = "desktop_availability_start"
+    fn availability_stop() = "desktop_availability_stop"
+    fn refresh() -> u8 = "desktop_availability_refresh"
+    fn availability_status(field: u8) -> u8 = "desktop_availability_status"
+    fn availability_action(field: u8) -> u8 = "desktop_availability_action"
+    fn standby_status() -> u8 = "desktop_standby_status"
+    fn standby_action() -> u8 = "desktop_standby_action"
     fn trust_forget() = "desktop_trust_forget"
     fn tray_install() -> u8 = "desktop_tray_install"
     fn tray_status(status: u8) = "desktop_tray_status"
@@ -16,7 +31,7 @@ priv extern service PanelHost {
     fn load_profile(mut bytes: [u8]) = "desktop_panel_load_profile"
     fn save_profile(bytes: [u8]) = "desktop_panel_save_profile"
     fn enabled() -> u8 = "desktop_panel_enabled"
-    fn save(enabled: u8) = "desktop_panel_save"
+    fn save(enabled: u8) -> u8 = "desktop_panel_save"
     fn prepare() -> u8 = "desktop_panel_prepare"
     fn stop() = "desktop_panel_stop"
     fn text(command: u8, mut dst: [u8]) -> u64 = "desktop_panel_text"
@@ -27,7 +42,7 @@ priv extern service PanelHost {
 priv enum Phase { Off, Offline, Ready, Pending, Sharing }
 
 @derive(Copy, Eq)
-priv enum Action { None, Toggle, SwitchDisplay, Remember, Forget, CopyLink(u64), Set(u8, u8), Allow, Observe, Deny, Stop, AllowClipboard, StopClipboard, CancelTransfer, Drop(u8) }
+priv enum Action { None, Toggle, SwitchDisplay, Remember, Settings, Availability(u8), RemoveViewer(u64), Forget, CopyLink(u64), Set(u8, u8), Allow, Observe, Deny, Stop, AllowClipboard, StopClipboard, CancelTransfer, Drop(u8) }
 
 priv struct Panel {
     profile: Profile = Profile {}
@@ -39,7 +54,11 @@ priv struct Panel {
     virtual_display: bool = false
     viewer_code: str = ""
     remember: bool = false
-    trusted_count: u8 = 0
+    viewer_count: u64 = 0
+    viewers: Vec<ViewerRecord> = []
+    settings: bool = false
+    availability: Availability = Availability {}
+    check_settings_at: u64 = 0
     grant: u8 = 0
     control: u8 = 0
     drops: bool = false
@@ -89,7 +108,7 @@ priv fn prepare_panel(mut p: Panel, message: str = "") needs { PanelHost } {
     p.viewer_code = ""
     p.remember = false
     p.grant = 0
-    p.trusted_count = PanelHost.trust_count()
+    p.viewer_count = PanelHost.trust_count()
     p.control = 0
     p.clipboard = 0
     p.audio_active = false
@@ -113,12 +132,12 @@ priv fn copy_link(window: ui.Window, key: u64) -> bool needs { PanelHost, ui.Win
     window.clipboard_write(url)
 }
 
-// A stored grant can only reconnect to a virtual display. It never
-// authorizes the physical monitor, even when virtual setup fails.
+// A stored grant must select exactly one display. Never substitute the
+// physical monitor if Virtual Retina fails, or elevate a view-only session.
 priv fn resume_viewer(mut p: Panel, grant: u8) -> bool {
-    if p.phase != .Ready || p.viewer_code.is_empty() || grant > 7 || (grant & 1) == 0 { return false }
+    if p.phase != .Ready || p.viewer_code.is_empty() || !valid_access(grant) { return false }
     p.grant = grant
-    p.virtual_display = true
+    p.virtual_display = (grant & 1) != 0
     p.control = (grant >> 1) & 1
     p.phase = .Sharing
     true
@@ -128,10 +147,33 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
     let action = p.action
     p.action = .None
     let changed = false
-    if action is .Forget {
-        PanelHost.trust_forget()
-        p.trusted_count = PanelHost.trust_count()
-        return true
+    if action is .Settings {
+        p.settings = !p.settings
+        if p.settings { load_viewers(mut p); p.check_settings_at = 0 }
+        changed = true
+    }
+    if p.settings {
+        if action is .Forget {
+            PanelHost.trust_forget()
+            load_viewers(mut p)
+            return true
+        }
+        if action is .RemoveViewer(index) && index < p.viewers.len() {
+            PanelHost.trust_remove(std.bytes.of_str(p.viewers[index].key))
+            load_viewers(mut p)
+            return true
+        }
+        if action is .Availability(field) {
+            let ok = if field == 3 { PanelHost.standby_action() } else { PanelHost.availability_action(field) }
+            p.error = if ok == 1 { "" } else { "Change failed. Check macOS settings and approval." }
+            p.check_settings_at = 0
+            changed = true
+        }
+        if now >= p.check_settings_at {
+            let state = read_availability()
+            if p.availability != state { p.availability = state; changed = true }
+            p.check_settings_at = now + 1000
+        }
     }
     if action is .Set(field, value) {
         if edit_profile(mut p.profile, field, value, true) {
@@ -141,20 +183,27 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
     }
     if action is .Toggle {
         if p.phase is .Off {
-            PanelHost.save(1)
+            let _ = PanelHost.save(1)
             prepare_panel(mut p)
         } else {
-            PanelHost.save(0)
+            let stopped = PanelHost.save(0)
             PanelHost.stop()
             p.phase = .Off
             p.rows = ""
             p.networks = []
             p.copied = 0
-            p.error = ""
+            p.error = if stopped == 1 { "" } else { "Disable logout status in macOS Login Items." }
         }
+        p.check_settings_at = 0
         return true
     }
-    if p.phase is .Off || p.phase is .Offline { return changed }
+    if p.phase is .Off { return changed }
+    // Retire stale offers, challenges and one-time links on wake or user switch.
+    if PanelHost.refresh() == 1 {
+        prepare_panel(mut p)
+        return true
+    }
+    if p.phase is .Offline { return changed }
     if PanelHost.tail_poll() < 0 {
         prepare_panel(mut p, "Network disconnected. Reconnect to try again.")
         return true
@@ -187,6 +236,7 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
             }
         } else { return changed }
     } else if PanelHost.offer() == 1 {
+        p.settings = false
         p.peer = panel_text(5)
         p.viewer_code = panel_text(6)
         p.error = ""
@@ -221,7 +271,7 @@ priv fn poll_panel(mut window: ui.Window, wait: u64, mut events: [ui.engine.Host
     let n = window.poll_window(wait, mut events, mut scene, ui.OutlineText {})
     // Tags 1–5 are commands. Network rows carry their stable key plus 16.
     let command = PanelHost.tray_action()
-    let reopen = command == 1
+    let reopen = command == 1 || PanelHost.instance_reopen() == 1
     if command == 4 { return false }
     if command == 2 { app.action = .Toggle }
     if app.action != .Toggle {
@@ -254,10 +304,13 @@ priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHo
     defer window.close()
     let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
     defer scene.close()
-    let app = Panel { profile: load_profile(), trusted_count: PanelHost.trust_count(), tray: PanelHost.tray_install() == 1 }
+    let app = Panel { profile: load_profile(), viewer_count: PanelHost.trust_count(), tray: PanelHost.tray_install() == 1 }
     defer PanelHost.tray_remove()
     defer PanelHost.stop()
-    if PanelHost.enabled() == 1 { prepare_panel(mut app) }
+    let enabled = PanelHost.enabled()
+    PanelHost.availability_start(enabled)
+    defer PanelHost.availability_stop()
+    if enabled == 1 { prepare_panel(mut app) }
     let events = Vec.filled<ui.engine.HostEvent>(32, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let next = 0u64
     let displayed = app.phase

@@ -1,21 +1,39 @@
 namespace rtcviewer
 
 priv extern service DesktopHost {
+    fn instance_start(address: [u8]) -> i32 = "viewer_instance_start"
+    fn instance_launch(mut packet: [u8]) -> u64 = "viewer_instance_launch"
     fn drop(action: u8, input: [u8], mut output: [u8]) -> u64 = "viewer_drop"
     fn drop_zone(x: f32, y: f32, width: f32, height: f32) = "viewer_drop_zone"
     fn clipboard(action: u8, input: [u8], mut output: [u8]) -> u64 = "viewer_clipboard"
-    fn keyboard(active: u8) = "viewer_keyboard"
+    fn input_active() -> u8 = "viewer_input_active"
+    fn confine_pointer(x: f32, y: f32, w: f32, h: f32) -> u8 = "viewer_confine_pointer"
+    fn keyboard(active: u8, locked: u8) = "viewer_keyboard"
     fn update(command: [u8], value: [u8], mut output: [u8]) -> i64 = "viewer_workspace"
 }
 
 @derive(std.Json)
-priv struct RecentHost { ip: str, name: str, network: str, status: str }
+priv struct RecentHost { ip: str, name: str, network: str, status: str, host_key: str = "", wake_mac: Vec<u8> = [] }
+
+@derive(std.Json)
+priv struct HostMove { host_key: str, previous: str, ip: str }
 
 @derive(std.Json)
 priv struct DesktopState {
+    host_key: str = ""
+    moves: Vec<HostMove> = []
     selected: str = ""
     network: str = ""
     code: str = ""
+    loading_code: bool = false
+    signed_offer: bool = false
+    reconnecting: bool = false
+    waking: bool = false
+    immersive: u8 = 0
+    match_screen: bool = true
+    screen_w: u32 = 0
+    screen_h: u32 = 0
+    login_required: bool = false
     error: str = ""
     buttons: Vec<AuxButton> = []
     peers: Vec<Peer> = []
@@ -45,6 +63,7 @@ priv struct Workspace {
     drop_id: u64 = 0
     drop_status: u64 = 0
     keyboard: bool = false
+    locked: u8 = 0
     preedit: str = ""
     field: u8 = 0
     setting: u8 = 0
@@ -86,6 +105,19 @@ priv fn recent_item(mut v: ui.View<DesktopAction>, host: RecentHost, compact: bo
     })
 }
 
+priv fn viewer_fingerprint(mut v: ui.View<DesktopAction>, state: DesktopState) {
+    let note = v.style(font_style(12.0, ui.FACE_MEDIUM, 0x52655d))
+    let code = v.style(font_style(13.0, ui.FACE_MONO, VIEWER_INK).with_hover_bg(tint(VIEWER_HOVER)).with_radius(6.0))
+    v.col("identity", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, justify: .Center }, |mut v| {
+        v.label_styled("Fingerprint Viewer", note)
+        if state.code.is_empty() {
+            v.label_styled(if state.loading_code { "Membaca Keychain…" } else { "Keychain tidak tersedia" }, note)
+        } else {
+            v.button_box("code", state.code, .Fill, .Fixed { pt: 22.0 }, code, .CopyCode)
+        }
+    })
+}
+
 priv fn navigation(mut v: ui.View<DesktopAction>, p: Workspace) {
     let bg = v.style(ui.Style.plain().with_bg(tint(VIEWER_SURFACE)))
     let normal = font_style(13.0, ui.FACE_MEDIUM, 0x203048).with_radius(8.0).with_hover_bg(tint(VIEWER_HOVER))
@@ -93,7 +125,6 @@ priv fn navigation(mut v: ui.View<DesktopAction>, p: Workspace) {
     let active = v.style(normal.with_bg(tint(VIEWER_SELECTION)))
     let note = v.style(font_style(12.0, ui.FACE_MEDIUM, 0x606e80))
     let glyph = v.style(font_style(15.0, ui.FACE_MEDIUM, VIEWER_INK))
-    let code = v.style(font_style(12.0, ui.FACE_MONO, 0x37435a).with_hover_bg(tint(VIEWER_HOVER)).with_radius(6.0))
     v.col("sidebar", ui.Box { w: .Fixed { pt: if p.compact { 72.0 } else { 220.0 } }, h: .Fill,
         pad: ui.Insets.xy(10.0, 12.0), gap: 7.0, style: bg }, |mut v| {
         v.row("home", ui.Box { h: .Fixed { pt: 38.0 }, style: if p.state.selected.is_empty() { active } else { idle },
@@ -102,12 +133,7 @@ priv fn navigation(mut v: ui.View<DesktopAction>, p: Workspace) {
             v.icon_styled("plus", "plus.circle", ui.Size { w: 17.0, h: 17.0 }, ui.IconSpec {}, glyph)
             if !p.compact { v.label_styled("Koneksi Cepat", idle) }
         })
-        if !p.compact && p.state.code.is_empty() {
-            v.button_box("identity", "Tampilkan kode Viewer", .Fill, .Fixed { pt: 28.0 }, idle, .Send("code", ""))
-        } else if !p.compact {
-            v.label_styled("Kode Viewer", note)
-            v.button_box("code", p.state.code, .Fill, .Fixed { pt: 24.0 }, code, .CopyCode)
-        }
+        if !p.compact { viewer_fingerprint(mut v, p.state) }
         v.scroll("hosts", ui.Box { h: .Fill }, |mut v| {
             if !p.compact && !p.state.sessions.is_empty() { v.label_styled("Sesi", note) }
             for ip in p.state.sessions {
@@ -165,8 +191,8 @@ priv fn quick_connect(mut v: ui.View<DesktopAction>, p: Workspace) {
             let warning = v.style(font_style(13.0, ui.FACE_MEDIUM, 0xb13637))
             v.label_styled(p.state.error, warning)
         }
-        v.label_styled("Sesi dari riwayat selalu memerlukan persetujuan Host.", note)
-        v.label_styled("Akses otomatis Virtual Retina hanya berlaku lewat Koneksi Cepat.", note)
+        v.label_styled("Koneksi lewat IP dan riwayat memakai izin tersimpan di Host.", note)
+        v.label_styled("Tautan sekali pakai selalu memerlukan persetujuan Host.", note)
     })
 }
 
@@ -180,7 +206,7 @@ impl ui.App<DesktopAction> for Workspace {
             }
             .DeviceAddress(text) => { p.directory.address = text.clone(); p.directory.error = "" }
             .SubmitDevice => { directory_submit(mut p) }
-            .OpenDevice(name) => { open_sample(mut p, name) }
+            .OpenDevice(name) => { connect_saved_device(mut p, name) }
             .DirectoryHome => {
                 p.directory.local = false
                 p.preview = ""
@@ -266,7 +292,7 @@ impl ui.App<DesktopAction> for Workspace {
             if home { v.row("title", ui.Box { h: .Fixed { pt: TOOLBAR_HEIGHT }, align: .Center, style: bar, gap: 12.0 }, |mut v| {
                 v.spacer("traffic", .Fixed { pt: RAIL_WIDTH }, .Hug)
                 v.label_styled("Remote Desktop", heading)
-                if p.directory.local { v.button_box("back", "Kembali ke pratinjau", .Fixed { pt: 180.0 }, .Fill, heading, .DirectoryHome) }
+                if p.directory.local { v.button_box("back", "Kembali ke perangkat", .Fixed { pt: 180.0 }, .Fill, heading, .DirectoryHome) }
             }) }
             v.row("body", ui.Box { h: .Fill }, |mut v| {
                 if home { navigation(mut v, p) } else { session_rail(mut v, p, open) }
@@ -280,7 +306,9 @@ impl ui.App<DesktopAction> for Workspace {
                         }
                         else {
                             for s in p.players {
-                                if s.ip == p.state.selected { stream_content(mut v, s, viewer_name(p, s.ip), p.settings, open) }
+                                if s.ip == p.state.selected {
+                                    stream_content(mut v, s, viewer_name(p, s.ip), p.settings, open, p.state)
+                                }
                             }
                         }
                     })
@@ -288,6 +316,10 @@ impl ui.App<DesktopAction> for Workspace {
                         let phase = p.drop_status % 256
                         let value = p.drop_status / 256
                         if directory { directory_status(mut v, p.directory) }
+                        else if p.locked != 0 && phase == 0 && p.preedit.is_empty() {
+                            let label = immersive_label(p.locked)
+                            v.text_box("input-lock", "$label ke Host   ·   Ctrl+Option+Esc untuk melepas", .Fill, .Fixed { pt: 24.0 }, footer_text)
+                        }
                         else if !home && phase == 0 && p.preedit.is_empty() && !pending && !p.keyboard {
                             session_status(mut v, p, available)
                         } else {
@@ -329,7 +361,7 @@ impl ui.App<DesktopAction> for Workspace {
     }
 }
 
-priv fn show_workspace() -> bool needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder,
+priv fn show_workspace(address: str) -> bool needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder,
     std.sys.Stdio, bloodrtc.Rtc, std.sys.Clock, std.tasks.Tasks } {
     let wire = std.sync.Channel.new<Wire>(0)
     defer std.sync.Channel.release(move wire)
@@ -337,7 +369,7 @@ priv fn show_workspace() -> bool needs { DesktopHost, ui.WindowHost, ui.MacUnsaf
     defer std.sync.Channel.release(move media)
     scope {
         let worker = fork { stream_worker(wire, media) }
-        let result = workspace_loop(wire, media)
+        let result = workspace_loop(wire, media, address)
         wire.close()
         media.close()
         std.tasks.Task.join_ok(move worker)
@@ -345,7 +377,7 @@ priv fn show_workspace() -> bool needs { DesktopHost, ui.WindowHost, ui.MacUnsaf
     }
 }
 
-priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Media>) -> bool
+priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Media>, address: str) -> bool
     needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder, std.sys.Stdio, bloodrtc.Rtc } {
     let window = ui.Window.open(1280.0, 800.0, "Remote Desktop", .Light, .Standard { unified_toolbar: true, min_w_pt: 900.0, min_h_pt: 600.0 })
     if !window.is_open() { return false }
@@ -356,15 +388,27 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
     defer { let _ = DesktopHost.update(std.bytes.of_str("stop"), [], mut output) }
     let events = Vec.filled<ui.engine.HostEvent>(64, ui.engine.HostEvent { kind: 0, mods: 0, a: 0, b: 0, t_ns: 0 })
     let app = launch_workspace()
+    let loaded = load_directory(mut app, mut output)
+    app.directory.load_failed = !loaded
+    if !address.is_empty() {
+        app.directory.address = address.clone()
+        directory_submit(mut app)
+    }
+    defer {
+        if app.directory.save_failed { app.panel.directory_dirty = true }
+        save_directory(mut app, mut output)
+    }
     let .Some(slot) = ui.ExternalSlot.new(1) else { return false }
     defer {
         window.clear_external(slot)
         close_players(app)
     }
+    let launch = Vec.filled<u8>(1025, 0)
     let capture = Controls {}
+    let arm = false
     let ime = false
     let buffer = Vec.filled<u8>(1024, 0)
-    defer DesktopHost.keyboard(0)
+    defer DesktopHost.keyboard(0, 0)
     let clip = Vec.filled<u8>(65541, 0)
     defer { let _ = DesktopHost.clipboard(0, [], mut clip) }
     defer { let _ = DesktopHost.drop(0, [], mut clip) }
@@ -376,7 +420,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
     let thumb_due = 0u64
     while true {
         let wait = 50u64
-        for s in app.players { if !s.ended { wait = 5 } }
+        for s in app.players { if !s.ended && !s.waiting { wait = 5 } }
         let n = window.poll_window(wait, mut events, mut scene, ui.OutlineText {})
         // Queue a fresh local copy before the corresponding Cmd+V on the ordered input channel.
         if clip_active {
@@ -515,15 +559,30 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
                 }
             }
         }
+        // Consume relaunches only after pending UI and media commands. Use the
+        // same directory lookup and endpoint validation as a cold launch.
+        if app.command.is_empty() && feedback.is_empty() {
+            let bytes = DesktopHost.instance_launch(mut launch)
+            if bytes > 0 {
+                window.set_visible(true)
+                if bytes > 1 && (try std.text.from_utf8_slice(launch[1..bytes])) is .Ok(endpoint) {
+                    app.directory.address = move endpoint
+                    directory_submit(mut app)
+                }
+                scene.invalidate()
+            }
+        }
         if app.command.is_empty() && !feedback.is_empty() {
             let (action, value) = feedback[0]
             app.command = action.clone()
             app.value = value.clone()
             let _ = try feedback.remove(0)
         }
-        let menu_command = ""
-        let menu = ""
-        let count = DesktopHost.update(std.bytes.of_str(app.command), std.bytes.of_str(app.value), mut output)
+        // Consume only the outgoing command. Menu replies can enqueue a connection.
+        let sent = app.command.clone()
+        let count = DesktopHost.update(std.bytes.of_str(sent), std.bytes.of_str(app.value), mut output)
+        app.command = ""
+        app.value = ""
         if count < 0 {
             std.sys.Stdio.eprintln("Cannot load ViewerKit. Build Remote Desktop.app with scripts/build-viewer-macos.sh.")
             return false
@@ -531,8 +590,18 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         if count > 0 {
             let .Ok(text) = try std.text.from_utf8_slice(output[0..count.to_u64()]) else { return false }
             let .Ok(state) = try std.json.decode<DesktopState>(text) else { return false }
-            if app.command == "quick" && state.error.is_empty() { app.address = "" }
+            if sent == "directory-quick" || sent == "wake" { directory_connect_result(mut app, state) }
+            if sent == "quick" && state.error.is_empty() { app.address = "" }
+            if !app.directory.local && !app.state.selected.is_empty() && state.selected.is_empty() {
+                app.panel.expanded = true
+                app.panel.filter = "all"
+                app.panel.search = ""
+            }
             for device in state.added { add_preview_device(mut app, device) }
+            for change in state.moves { move_saved_host(mut app, change) }
+            if state.selected.is_empty() && !app.directory.local {
+                refresh_device_status(mut app.directory, state.recent)
+            }
             if state.menu == "local-mac" && directory_visible(app) {
                 app.directory.local = true
                 app.preview = ""
@@ -541,15 +610,19 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
             else if state.menu == "save-group" { save_group(mut app, state.target, state.group_name) }
             else if state.menu == "delete-group" { delete_group(mut app.panel, state.target) }
             else if !state.menu.is_empty() { device_menu_action(mut app, state.menu, state.target) }
-            if state.context.len() == 2 {
+            if app.command.is_empty() && state.context.len() == 2 {
                 let x = state.context[0].to_f32()/16.0
                 let y = state.context[1].to_f32()/16.0
-                menu = group_menu_at(scene, app.panel, x, y)
-                if !menu.is_empty() { menu_command = "group-menu" }
+                let menu = group_menu_at(scene, app.panel, x, y)
+                if !menu.is_empty() { app.command = "group-menu"; app.value = move menu }
                 else {
                     menu = device_menu_at(scene, app, x, y)
-                    if !menu.is_empty() { menu_command = "device-menu" }
+                    if !menu.is_empty() { app.command = "device-menu"; app.value = move menu }
                 }
+            }
+            if app.state.immersive != state.immersive {
+                release_input(mut capture, current, wire)
+                arm = true
             }
             app.state = move state
             if !app.settings && !app.state.buttons.is_empty() &&
@@ -573,12 +646,17 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
             }
             scene.invalidate()
         }
-        app.command = move menu_command
-        app.value = move menu
+        if app.panel.directory_dirty && !app.directory.load_failed {
+            save_directory(mut app, mut output)
+            scene.invalidate()
+        }
         let next = 0u64
         for s in app.players { if s.ip == app.state.selected && !s.ended { next = s.id } }
         let changed = next != current
-        if changed || app.settings { release_input(mut capture, current, wire) }
+        if changed || app.settings {
+            release_input(mut capture, current, wire)
+            arm = true
+        }
         let sharing = false
         for i in 0..app.players.len() {
             if app.players[i].id != current { continue }
@@ -604,6 +682,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
             current = next
             scene.invalidate()
         }
+        let first_frame = false
         for i in 0..app.players.len() {
             if app.players[i].id != current || !app.players[i].granted { continue }
             let pixels = Player.pixels(app.players[i].handle, if changed { 1 } else { 0 })
@@ -611,13 +690,19 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
                 app.players[i].width = Decoder.width(pixels).to_f32()
                 app.players[i].height = Decoder.height(pixels).to_f32()
                 if !app.players[i].playing {
+                    first_frame = true
                     app.players[i].playing = true
+                    if !app.directory.local {
+                        let ip = app.players[i].ip.clone()
+                        remember_connection(mut app, ip)
+                        save_wake_address(mut app, i)
+                    }
                     feedback.push(("playing", "$current"))
                 }
                 scene.invalidate()
             }
             if app.players[i].virtual && !app.settings && scene.rect_of(screen_id().child("stage")) is .Some(area) {
-                sync_size(mut size, current, area, wire)
+                sync_size(mut size, current, area, app.state, wire)
             }
         }
         if changed || (!app.state.selected.is_empty() && app.players.len() > 1 && bloodrtc.Rtc.now() >= thumb_due) {
@@ -666,9 +751,30 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
                 scene.invalidate()
             }
         }
-        if app.keyboard != capture.focus {
+        // Arm once on a new session or preference change. Escape and blur
+        // release until the user clicks the stream again.
+        let ready = false
+        if current != 0 && !app.settings && app.state.immersive != 0 && DesktopHost.input_active() == 1 {
+            for s in app.players {
+                if s.id == current && s.playing && s.control && !s.ended &&
+                    scene.rect_of(screen_id().child("stage").child("stream")) is .Some(rect) {
+                    ready = true
+                    capture.requested = app.state.immersive
+                    if arm {
+                        lock_input(mut capture, s, app.state.immersive)
+                        arm = false
+                    }
+                    if capture.locked & 2 != 0 && DesktopHost.confine_pointer(rect.x, rect.y, rect.w, rect.h) == 0 {
+                        release_input(mut capture, current, wire)
+                    }
+                }
+            }
+        }
+        if !ready && (capture.locked != 0 || capture.requested != 0) { release_input(mut capture, current, wire) }
+        if app.locked != capture.locked || app.keyboard != capture.focus {
+            app.locked = capture.locked
             app.keyboard = capture.focus
-            DesktopHost.keyboard(if app.keyboard { 1 } else { 0 })
+            DesktopHost.keyboard(if app.keyboard { 1 } else { 0 }, app.locked & 1)
             app.preedit = ""
             scene.invalidate()
         }
@@ -682,6 +788,9 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         if !(kind is .Idle) || window.has_pending_submit() {
             let active = scene.wants_frame_now()
             let _ = window.present(mut scene, kind, active)
+            if first_frame && scene.rect_of(screen_id().child("stage").child("stream")) is .Some(rect) {
+                std.sys.Stdio.eprintln("BloodRTC: first video frame in viewer ${rect.w.to_u32()} x ${rect.h.to_u32()}")
+            }
         }
         if ime {
             let _ = window.set_ime_cursor(ui.ImeCursor { x: capture.x, y: capture.y, w: 1.0, h: 18.0,

@@ -1,6 +1,6 @@
 # Hasil scope 0005 · Identitas peer dan proteksi transport
 
-**Lulus AC-1 sampai AC-4 pada 27 Desember 2026.** [Scope 0005](../0005-identitas-peer-dan-proteksi-transport.md) selesai pada tingkat GA dan [spesifikasi](../../specs/0005-identitas-peer-dan-proteksi-transport.md) berstatus `Accepted`. Panduan [aktivasi transport](../../../README.md#mengaktifkan-transport-terlindungi) menjelaskan tanggung jawab aplikasi atas signaling, kapan mengirim media, penanganan kegagalan dan arti penghitung. Perubahan tercatat di [Unreleased](../../../CHANGELOG.md#unreleased).
+**Lulus AC-1 sampai AC-4 pada 27 Desember 2026.** [Scope 0005](../0005-identitas-peer-dan-proteksi-transport.md) selesai pada tingkat GA dan [spesifikasi](../../specs/0005-identitas-peer-dan-proteksi-transport.md) berstatus `Accepted`. Panduan [aktivasi transport](../../panduan-rtc.md#mengaktifkan-transport-terlindungi) menjelaskan tanggung jawab aplikasi atas signaling, kapan mengirim media, penanganan kegagalan dan arti penghitung. Perubahan tercatat di [Unreleased](../../../CHANGELOG.md#unreleased).
 
 ## Hasil pada satu sesi IPv4
 
@@ -8,9 +8,9 @@ Reviewer memeriksa `d61ca07`. Tester menjalankan `708db0e` yang menambahkan cata
 
 | Kriteria | Hasil yang diperlukan | Hasil pengamatan | Bukti dan kode keluar |
 | --- | --- | --- | --- |
-| AC-1 | Kedua peran pulih dari urutan fragmen dan kehilangan pesan | Pertukaran pulih, satu `Connected`, dua gambar dan balasan input. Pertukaran kedaluwarsa berakhir sekali. | Chromium, dua soket dan [uji native](../../../scripts/transport_test.c), 0 |
+| AC-1 | Kedua peran pulih dari urutan fragmen dan kehilangan pesan | Pertukaran pulih, satu `Connected`, dua gambar dan balasan input. Pertukaran kedaluwarsa berakhir sekali. | Chromium, dua soket dan [uji native](../../../packages/rtc/scripts/transport_test.c), 0 |
 | AC-2 | Identitas dan kedua konteks wajib siap | Sidik salah atau sertifikat absen menghasilkan `IdentityMismatch`. Ketidakcocokan profil atau kegagalan konteks kedua memberi `Protection`. Koneksi dan muatan aplikasi tetap tertahan. | Chromium, native dan [simulasi penyedia](development-report.md), 0 |
-| AC-3 | Media dan laporan terlindungi, SCTP di dalam DTLS | Tiap peran menerima dua frame H.264, 50 paket Opus, laporan kedua sumber dan balasan kanal. Peer memeriksa SR, CNAME dan penghitung. | Chromium, vektor native dan [tes Blood](../../../transport_tests.blood), 0 |
+| AC-3 | Media dan laporan terlindungi, SCTP di dalam DTLS | Tiap peran menerima dua frame H.264, 50 paket Opus, laporan kedua sumber dan balasan kanal. Peer memeriksa SR, CNAME dan penghitung. | Chromium, vektor native dan [tes Blood](../../../packages/rtc/transport_tests.blood), 0 |
 | AC-4 | Kontrol yang tidak sah tidak mengubah sesi | Laporan dari alamat lain, rusak, berulang dan terlalu lama tidak menambah RR. Batas umur 63 dan 64 serta 16 sumber diperiksa. RR sah berikutnya tetap dihitung. | Dua soket, uji native dan [regresi gabungan](bugs/BUG-001.md), 0 |
 
 Kedua mode lulus 60 tes Blood serta 26 skenario Chromium per mode. Lima kelompok uji C, pemeriksaan Blood, lint, sintaks C dengan peringatan sebagai galat dan sintaks Node lulus. Semua perintah penerimaan keluar dengan kode 0.

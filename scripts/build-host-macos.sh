@@ -22,6 +22,15 @@ bin="$app/Contents/MacOS"
 mkdir -p "$bin"
 blood build rtchost.main -o "$bin/rtchost"
 blood build rtcviewer.main -o "$bin/rtcviewer"
+# Packaged but never installed by the build. Only an explicit Host setting
+# requests registration and macOS still requires administrator approval.
+native=apps/desktop/host/native
+daemons="$app/Contents/Library/LaunchDaemons"
+mkdir -p "$daemons"
+cp "$native/local.bloodrtc.standby.plist" "$daemons/"
+cc -Wall -Werror -O2 -fobjc-arc "$native/standby.m" -framework Foundation \
+    -framework SystemConfiguration -o "$bin/rtcstandby"
+codesign --force --sign - "$bin/rtcstandby"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0">
@@ -31,6 +40,9 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>BloodRTC Host</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Mengumumkan Host untuk koneksi ulang Viewer di jaringan lokal.</string>
+    <key>NSBonjourServices</key><array><string>_bloodrtc._tcp</string></array>
+    <key>LSMultipleInstancesProhibited</key><true/>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
@@ -38,16 +50,5 @@ PLIST
 ./scripts/install-macos-icon.sh Host "$app"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-# Swap on the same volume. The exit trap then removes the previous bundle.
-swift - "$app" "$target" <<'SWIFT'
-import Darwin
-let source = CommandLine.arguments[1]
-let target = CommandLine.arguments[2]
-if renamex_np(source, target, UInt32(RENAME_EXCL)) != 0 {
-    guard errno == EEXIST, renamex_np(source, target, UInt32(RENAME_SWAP)) == 0 else {
-        perror("Cannot publish BloodRTC Host.app")
-        exit(1)
-    }
-}
-SWIFT
+swift scripts/publish-macos.swift "$app" "$target"
 printf '%s\n' "$target"

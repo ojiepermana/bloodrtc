@@ -2,7 +2,7 @@
 
 **Pengembangan dan verifikasi lulus pada 27 Desember 2026.** Tugas `ice` di `main` menggunakan [rancangan yang sudah dicentang](../0004-pemilihan-peer-dan-persetujuan-ice.md) dan [empat kriteria penerimaan](../../specs/0004-pemilihan-peer-dan-persetujuan-ice.md). Basis Git `09f98d6`.
 
-Subagent Developer GPT-6.3 Astra (high) mengerjakan [ICE](../../../ice.blood) dan [sesi](../../../session.blood) pada `dc63375`. Leader GPT-6.3 Astra (ultra) menulis [tes Blood](../../../ice_tests.blood), [probe](../../../probe.blood) dan [skenario Chromium](../../../scripts/browser-ipv4.mjs) pada `70e31d6`. Metadata model diperiksa di Codex. Pengerjaan kode memakai tugas terkoordinasi dengan panduan logika `develop`. Penulisan tes dan pemeriksaan perilaku berjalan di thread utama.
+Subagent Developer GPT-6.3 Astra (high) mengerjakan [ICE](../../../packages/rtc/ice.blood) dan [sesi](../../../packages/rtc/session.blood) pada `dc63375`. Leader GPT-6.3 Astra (ultra) menulis [tes Blood](../../../packages/rtc/ice_tests.blood), [probe](../../../tools/probes/probe.blood) dan [skenario Chromium](../../../scripts/browser-ipv4.mjs) pada `70e31d6`. Metadata model diperiksa di Codex. Pengerjaan kode memakai tugas terkoordinasi dengan panduan logika `develop`. Penulisan tes dan pemeriksaan perilaku berjalan di thread utama.
 
 ## Bukti perilaku
 
@@ -15,7 +15,7 @@ Subagent Developer GPT-6.3 Astra (high) mengerjakan [ICE](../../../ice.blood) da
 
 ## Cara mengulang
 
-Semua perintah berikut berakhir dengan kode 0. Gunakan [lingkungan uji lokal](../../../README.md#menjalankan-sesi-ipv4) dengan dependensi native yang sudah disiapkan.
+Semua perintah berikut berakhir dengan kode 0. Gunakan [lingkungan uji lokal](../../panduan-rtc.md#menjalankan-sesi-ipv4) dengan dependensi native yang sudah disiapkan.
 
 | Perintah | Hasil |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Hasil 0012 · Estimasi bandwidth dan batas bitrate
 
-[Scope 0012](../0012-estimasi-bandwidth-dan-batas-bitrate.md) selesai pada tingkat Beta. [Panduan encoder](../../../README.md#menyesuaikan-bitrate-encoder) menjelaskan batas, callback dan statistik.
+[Scope 0012](../0012-estimasi-bandwidth-dan-batas-bitrate.md) selesai pada tingkat Beta. [Panduan encoder](../../panduan-rtc.md#menyesuaikan-bitrate-encoder) menjelaskan batas, callback dan statistik.
 
 | Kriteria | Hasil |
 | --- | --- |

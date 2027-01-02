@@ -90,7 +90,11 @@ priv fn printable_key(scalar: i32) -> str {
 @derive(std.Json)
 priv struct AuxButton { id: u64, x: i32, y: i32, mask: u8, phase: u8, time: u64 }
 
+// Bit 0 locks the keyboard, bit 1 confines the pointer. A release
+// clears the lock without changing the preference in Viewer settings.
 priv struct Controls {
+    requested: u8 = 0
+    locked: u8 = 0
     focus: bool = false
     over: bool = false
     buttons: u8 = 0
@@ -139,20 +143,28 @@ priv fn wheel_axis(delta: i32, reverse: u8) -> u32 {
 }
 
 priv fn release_input(mut c: Controls, id: u64, wire: std.sync.Channel<Wire>) {
-    if c.focus { let _ = wire.try_send(.Send(id, [4u8])) }
+    if c.focus || c.locked != 0 || c.buttons != 0 { let _ = wire.try_send(.Send(id, [4u8])) }
     c = Controls {}
+}
+
+priv fn lock_input(mut c: Controls, s: Playback, mode: u8) {
+    if !s.control || !s.playing || s.ended || mode == 0 || mode > 3 { return }
+    c.locked = mode
+    c.focus = mode & 1 != 0
+    if mode & 2 != 0 { c.over = true }
 }
 
 priv fn remote_pointer(mut c: Controls, s: Playback, rect: ui.Rect, x: f32, y: f32,
     mask: u8, down: bool, up: bool, now: u64, wire: std.sync.Channel<Wire>) -> bool {
     if !s.control || !s.playing || s.ended || rect.w <= 0.0 || rect.h <= 0.0 { return false }
-    c.over = x >= rect.x && y >= rect.y && x < rect.x+rect.w && y < rect.y+rect.h
+    c.over = c.locked & 2 != 0 || x >= rect.x && y >= rect.y && x < rect.x+rect.w && y < rect.y+rect.h
     if !c.over && c.buttons == 0 {
-        if down { release_input(mut c, s.id, wire) }
+        if down && c.locked == 0 { release_input(mut c, s.id, wire) }
         return false
     }
     if down {
-        c.focus = true
+        if c.locked == 0 { lock_input(mut c, s, c.requested) }
+        c.focus = c.locked != 2
         c.buttons = c.buttons | mask
         c.clicks = if mask == c.last_button && now >= c.last && now-c.last < 450000000 && c.clicks < 3 &&
             x-c.x < 5.0 && c.x-x < 5.0 && y-c.y < 5.0 && c.y-y < 5.0 { c.clicks+1 } else { 1 }
@@ -168,7 +180,7 @@ priv fn remote_pointer(mut c: Controls, s: Playback, rect: ui.Rect, x: f32, y: f
     bytes.push(c.buttons)
     bytes.push(if down { c.clicks } else { 0 })
     let _ = wire.try_send(.Send(s.id, move bytes))
-    down || up || c.buttons != 0
+    down || up || c.buttons != 0 || c.locked & 2 != 0
 }
 
 priv fn route_remote(mut c: Controls, s: Playback, rect: ui.Rect, ev: ui.engine.HostEvent,
@@ -184,12 +196,12 @@ priv fn route_remote(mut c: Controls, s: Playback, rect: ui.Rect, ev: ui.engine.
         let _ = wire.try_send(.Send(s.id, word_packet(2, wheel_axis(ev.a,s.reverse), wheel_axis(ev.b,s.reverse))))
         return true
     }
+    if (c.focus || c.locked != 0) && k == ui.engine.EV_KEY && ev.b == 53 && ev.mods & 12 == 12 {
+        release_input(mut c, s.id, wire)
+        return true
+    }
     if !c.focus { return false }
     if k == ui.engine.EV_MODS || k == ui.engine.EV_KEY || k == ui.engine.EV_KEY_UP || k == ui.engine.EV_TEXT {
-        if k == ui.engine.EV_KEY && ev.b == 53 && ev.mods & 12 == 12 {
-            release_input(mut c, s.id, wire)
-            return true
-        }
         let names = ["MetaLeft","ShiftLeft","AltLeft","ControlLeft"]
         for i in 0..4 {
             let bit = 1u32 << i.to_u32()

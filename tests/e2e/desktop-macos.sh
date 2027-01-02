@@ -21,8 +21,14 @@ if [ "$#" = 2 ]; then
     cp "$2" "$fixture/viewer"
 else
     test "$#" = 0
-    cc -Wall -Werror -fobjc-arc tests/e2e/host-panel.m apps/desktop/host/native/tailnet.m -framework Security -framework SystemConfiguration -framework AppKit -o "$fixture/host-panel"
+    cc -Wall -Werror -fobjc-arc tests/e2e/host-panel.m apps/desktop/host/native/tailnet.m -framework Security -framework ServiceManagement -framework SystemConfiguration -framework AppKit -o "$fixture/host-panel"
     "$fixture/host-panel"
+    cc -Wall -Werror -fobjc-arc tests/e2e/single-instance.m -framework AppKit -o "$fixture/single-instance"
+    "$fixture/single-instance"
+    cc -Wall -Werror -fobjc-arc tests/e2e/viewer-trust.m -framework Security -framework Foundation -framework SystemConfiguration -o "$fixture/viewer-trust"
+    "$fixture/viewer-trust"
+    cc -Wall -Werror -fobjc-arc tests/e2e/host-standby.m -framework Foundation -framework SystemConfiguration -framework ServiceManagement -o "$fixture/host-standby"
+    "$fixture/host-standby"
     cc -Wall -Werror -fobjc-arc tests/e2e/desktop-access-unit.m -o "$fixture/access-unit" \
         -framework AppKit -framework ScreenCaptureKit -framework CoreMedia -framework CoreVideo -framework VideoToolbox
     "$fixture/access-unit"

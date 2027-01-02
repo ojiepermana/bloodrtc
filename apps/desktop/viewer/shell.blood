@@ -13,6 +13,11 @@ priv const STATUS_HEIGHT: f32 = 44.0
 
 // Preview names never enter the connection adapter or the playback list.
 priv fn viewer_name(p: Workspace, ip: str) -> str {
+    if !p.directory.local {
+        for device in p.directory.devices {
+            if device.ip == ip || device.ip == "$ip:7445" { return device.name.clone() }
+        }
+    }
     for host in p.state.recent {
         if host.ip == ip && !host.name.is_empty() { return host.name.clone() }
     }
@@ -131,6 +136,7 @@ priv fn preview_names() -> Vec<str> { ["PC Kantor", "Mac Studio", "Laptop Rumah"
 
 priv const PANEL_WIDTH: f32 = 256.0
 
+@derive(std.Json)
 priv struct DeviceGroup {
     name: str
     members: Vec<str>
@@ -139,6 +145,7 @@ priv struct DeviceGroup {
 priv enum DeviceDrop { None, Favorites, Group(str) }
 
 priv struct DevicePanel {
+    directory_dirty: bool = false
     expanded: bool = false
     drop_target: DeviceDrop = .None
     search: str = ""
@@ -189,11 +196,16 @@ priv fn save_group(mut p: Workspace, original: str, name: str) {
         let member = if p.preview.is_empty() { p.state.selected.clone() } else { p.preview.clone() }
         let members: Vec<str> = []
         if !member.is_empty() { members.push(member.clone()) }
+        p.panel.directory_dirty = true
         p.panel.groups.push(DeviceGroup { name: name.clone(), members })
         return
     }
     for i in 0..p.panel.groups.len() {
-        if p.panel.groups[i].name == original { p.panel.groups[i].name = name.clone(); return }
+        if p.panel.groups[i].name == original {
+            p.panel.groups[i].name = name.clone()
+            p.panel.directory_dirty = true
+            return
+        }
     }
 }
 
@@ -205,6 +217,7 @@ priv fn delete_group(mut panel: DevicePanel, name: str) {
             if panel.filter == "group-$j" { panel.filter = "group-${j-1}"; break }
         }
         let _ = try panel.groups.remove(i)
+        panel.directory_dirty = true
         return
     }
 }
@@ -330,7 +343,9 @@ priv fn session_rows(mut v: ui.View<DesktopAction>, p: Workspace, devices: Vec<s
         v.col("rows", ui.Box { h: .Fill, gap: if wide { 3.0 } else { 18.0 } }, |mut v| {
             for i in visible {
                 let id = devices[i]
-                let name = if preview { id.clone() } else { viewer_name(p, id) }
+                // Recent IPs appended below the sample sessions are real endpoints.
+                let recent = directory_visible(p) && p.preview.is_empty() && !p.directory.active.contains(id)
+                let name = if preview && !recent { id.clone() } else { viewer_name(p, id) }
                 let art = i
                 if directory_visible(p) {
                     for j in 0..p.directory.devices.len() {
@@ -338,7 +353,8 @@ priv fn session_rows(mut v: ui.View<DesktopAction>, p: Workspace, devices: Vec<s
                     }
                 }
                 let (image, size) = session_image(p, id)
-                let action = if preview { DesktopAction.Preview(id.clone()) }
+                let action = if recent { DesktopAction.Send("directory-quick", id.clone()) }
+                    else if preview { DesktopAction.Preview(id.clone()) }
                     else if p.state.sessions.contains(id) { DesktopAction.Send("select", id.clone()) }
                     else { DesktopAction.Send("history", id.clone()) }
                 if star {
@@ -381,6 +397,7 @@ priv fn session_rail(mut v: ui.View<DesktopAction>, p: Workspace, open: f32) {
         })
         v.row("bottom", ui.Box { h: .Fixed { pt: 40.0 }, align: .Center, justify: if wide { .Start } else { .Center } }, |mut v| {
             shell_icon(mut v, "settings", "gearshape", "Pengaturan", .AppSettings)
+            if wide { viewer_fingerprint(mut v, p.state) }
         })
     })
     v.end(move drawer)
@@ -397,6 +414,8 @@ priv fn session_status(mut v: ui.View<DesktopAction>, p: Workspace, available: f
         if !s.ended { count += 1 }
         if s.ip == p.state.selected {
             if s.ended { status = "Sesi berakhir" }
+            else if s.waiting { status = "Menunggu jaringan" }
+            else if p.state.reconnecting && !s.granted { status = "Menghubungkan" }
             else if s.playing {
                 status = if s.control { "Terhubung" } else { "Hanya lihat" }
                 size = "${s.width.to_u32()} × ${s.height.to_u32()}"

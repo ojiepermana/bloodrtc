@@ -1,6 +1,6 @@
 # Hasil 0016 · Pesan teks dan biner
 
-[Scope 0016](../0016-pesan-teks-dan-biner.md) selesai pada tingkat Beta. Aplikasi dapat [mengirim teks dan biner](../../../README.md#mengirim-teks-dan-biner), termasuk pesan kosong. Sukses berarti salinan masuk antrean sesi. Aplikasi perlu terus menjalankan `poll`.
+[Scope 0016](../0016-pesan-teks-dan-biner.md) selesai pada tingkat Beta. Aplikasi dapat [mengirim teks dan biner](../../panduan-rtc.md#mengirim-teks-dan-biner), termasuk pesan kosong. Sukses berarti salinan masuk antrean sesi. Aplikasi perlu terus menjalankan `poll`.
 
 | Kriteria | Bukti |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 **Lulus, AC-1 sampai AC-4.** Tim melanjutkan [pekerjaan sebelumnya](resume-report.md) di `main` dari `a105503`. Kode ada di `9c3611b` dan tes di `e8a03fd`. Rancangan tetap sesuai [spesifikasi tunggal 0005](../../specs/0005-identitas-peer-dan-proteksi-transport.md). Daftar verifikasi berikut menjaga tautan spesifikasi tetap utuh.
 
-Subagent Developer pertama dan kedua menggunakan GPT-6.3 Astra (high). Codex mengonfirmasi penugasan melalui metadata sesi. Pekerjaan implementasi terkoordinasi mengikuti panduan logika `develop`. Leader Astra menulis tes, mengintegrasikan draf Chromium, menjalankan verifikasi aplikasi dan menyusun [panduan integrasi](../../../README.md#mengaktifkan-transport-terlindungi). Tidak ada perubahan dependensi, penyedia, skema atau kode acuan.
+Subagent Developer pertama dan kedua menggunakan GPT-6.3 Astra (high). Codex mengonfirmasi penugasan melalui metadata sesi. Pekerjaan implementasi terkoordinasi mengikuti panduan logika `develop`. Leader Astra menulis tes, mengintegrasikan draf Chromium, menjalankan verifikasi aplikasi dan menyusun [panduan integrasi](../../panduan-rtc.md#mengaktifkan-transport-terlindungi). Tidak ada perubahan dependensi, penyedia, skema atau kode acuan.
 
 ## Bukti runtime
 

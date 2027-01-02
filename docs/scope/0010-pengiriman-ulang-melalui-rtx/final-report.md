@@ -1,6 +1,6 @@
 # Hasil 0010 · Pengiriman ulang melalui RTX
 
-[Scope 0010](../0010-pengiriman-ulang-melalui-rtx.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0010-pengiriman-ulang-melalui-rtx.md) diterima. [Panduan aplikasi](../../../README.md#memulihkan-paket-video-dengan-rtx) menjelaskan negosiasi, pemulihan dan hitungan sukses.
+[Scope 0010](../0010-pengiriman-ulang-melalui-rtx.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0010-pengiriman-ulang-melalui-rtx.md) diterima. [Panduan aplikasi](../../panduan-rtc.md#memulihkan-paket-video-dengan-rtx) menjelaskan negosiasi, pemulihan dan hitungan sukses.
 
 | Kriteria | Bukti penerimaan |
 | --- | --- |

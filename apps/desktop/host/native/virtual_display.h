@@ -54,11 +54,12 @@ static BOOL applyRetinaSize(RTCVirtualDisplay *display, CGSize points) {
     } @catch (NSException *exception) { return NO; }
 }
 
-// Fit either orientation in a 4K frame. Keep logical dimensions usable
+// Keep the 4K pixel budget without cropping taller Retina aspect ratios.
+// Keep logical dimensions usable
 // for macOS even when the viewer is minimized or unusually narrow.
 static CGSize viewerPoints(uint32_t w, uint32_t h) {
     if (!w || !h || w > 16384 || h > 16384) return CGSizeZero;
-    double scale = MIN(1920.0/MAX(w,h),1080.0/MIN(w,h));
+    double scale = MIN(1920.0/MAX(w,h),sqrt((1920.0*1080.0)/((double)w*h)));
     scale = MIN(scale,MAX(1.0,MAX(640.0/w,480.0/h)));
-    return CGSizeMake(MAX(640,round(w*scale)),MAX(480,round(h*scale)));
+    return CGSizeMake(MAX(640,floor(w*scale)),MAX(480,floor(h*scale)));
 }

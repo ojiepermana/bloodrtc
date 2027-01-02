@@ -18,7 +18,7 @@ Aplikasi dapat memilih mode `tailscale_only` sebelum negosiasi. Cakupannya melip
 * [x] Tinjau secara independen · `/check review Pembatasan alamat Tailscale`
 * [x] Dokumentasikan · `/document Pembatasan alamat Tailscale`
 
-[Panduan aplikasi](../../README.md#membatasi-alamat-peer) · [Verifikasi](0020-pembatasan-alamat-tailscale/development-report.md) · [Ulasan](0020-pembatasan-alamat-tailscale/review-report.md) · [Pengujian](0020-pembatasan-alamat-tailscale/test-report.md)
+[Panduan aplikasi](../panduan-rtc.md#membatasi-alamat-peer) · [Verifikasi](0020-pembatasan-alamat-tailscale/development-report.md) · [Ulasan](0020-pembatasan-alamat-tailscale/review-report.md) · [Pengujian](0020-pembatasan-alamat-tailscale/test-report.md)
 
 [Spesifikasi 0020](../specs/0020-pembatasan-alamat-tailscale.md)
 

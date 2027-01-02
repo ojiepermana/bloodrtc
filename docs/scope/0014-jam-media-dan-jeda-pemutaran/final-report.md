@@ -1,6 +1,6 @@
 # Hasil 0014 · Jam media dan jeda pemutaran
 
-[Scope 0014](../0014-jam-media-dan-jeda-pemutaran.md) selesai pada tingkat Beta. Aplikasi dapat menetapkan [jam tangkap bersama](../../../README.md#menyamakan-jam-audio-dan-video) setelah negosiasi sampai antrean menerima media pertama. Tanpa acuan yang bisa dipakai, tiap pengirim memproyeksikan waktu dari paket terakhir yang berhasil dikirim.
+[Scope 0014](../0014-jam-media-dan-jeda-pemutaran.md) selesai pada tingkat Beta. Aplikasi dapat menetapkan [jam tangkap bersama](../../panduan-rtc.md#menyamakan-jam-audio-dan-video) setelah negosiasi sampai antrean menerima media pertama. Tanpa acuan yang bisa dipakai, tiap pengirim memproyeksikan waktu dari paket terakhir yang berhasil dikirim.
 
 | Kriteria | Bukti penerimaan |
 | --- | --- |

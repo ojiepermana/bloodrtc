@@ -1,6 +1,6 @@
 # Hasil 0017 · Pemulihan dan urutan pesan
 
-[Scope 0017](../0017-pemulihan-dan-urutan-pesan.md) selesai pada tingkat Beta. [Aplikasi](../../../README.md#pemulihan-dan-urutan-pesan) tetap menjalankan `poll` untuk mengirim dan menerima konfirmasi. Urutan berlaku per kanal selama asosiasi hidup. Penutupan dapat membatalkan pesan yang masih tertunda.
+[Scope 0017](../0017-pemulihan-dan-urutan-pesan.md) selesai pada tingkat Beta. [Aplikasi](../../panduan-rtc.md#pemulihan-dan-urutan-pesan) tetap menjalankan `poll` untuk mengirim dan menerima konfirmasi. Urutan berlaku per kanal selama asosiasi hidup. Penutupan dapat membatalkan pesan yang masih tertunda.
 
 | Kriteria | Hasil pengujian |
 | --- | --- |

@@ -2,7 +2,7 @@
 
 [Scope GA](../0020-pembatasan-alamat-tailscale.md) selesai. [Rancangan](resume-report.md) diadopsi. Developer Sol 6.2 medium menerapkan filter dan Astra 6.3 medium menulis tes. [Verifikasi](development-report.md), [ulasan Terra 6.1 high](review-report.md) dan [pengujian Sol 6.2 medium](test-report.md) lulus pada sumber yang sama. Tidak ada temuan terbuka.
 
-AC-1 dan AC-2 mencakup batas prefiks, kuota, pemilihan tujuan dan pembekuan pengaturan. AC-3 terbukti dengan nol upaya kirim ke B, video tetap ke A dan satu ConsentExpired. AC-4 mempertahankan alamat lokal dan penolakan sidik yang salah. Tes memakai penerjemahan alamat lokal di penyedia UDP uji. Rentang IPv4 juga digunakan di luar Tailscale. Lihat [panduan aplikasi](../../../README.md#membatasi-alamat-peer).
+AC-1 dan AC-2 mencakup batas prefiks, kuota, pemilihan tujuan dan pembekuan pengaturan. AC-3 terbukti dengan nol upaya kirim ke B, video tetap ke A dan satu ConsentExpired. AC-4 mempertahankan alamat lokal dan penolakan sidik yang salah. Tes memakai penerjemahan alamat lokal di penyedia UDP uji. Rentang IPv4 juga digunakan di luar Tailscale. Lihat [panduan aplikasi](../../panduan-rtc.md#membatasi-alamat-peer).
 
 Main pada 668e100 lulus 130 tes Blood, 12 tes sesi, 19 tes video dan 6 sesi Chromium. Perubahan sesudahnya terbatas pada laporan, status dan graf. Pengguna meminta push langsung ke origin/main tanpa PR. Untuk membatalkan fitur, nonaktifkan opsi sebelum negosiasi atau buat sesi baru. Untuk membatalkan perubahan repositori, balikkan commit scope dari yang terakhir, jalankan tes dan perbarui graf.
 

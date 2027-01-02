@@ -4,6 +4,7 @@ import SystemConfiguration
 extension ViewerIdentity {
     static var testIdentity: ViewerIdentity? {
         let url = URL(fileURLWithPath: ProcessInfo.processInfo.environment["RTC_KEY"]!)
+        if ProcessInfo.processInfo.environment["RTC_MODE"] == "historyDeny" { return nil }
         if ProcessInfo.processInfo.environment["RTC_MODE"] == "other" { return ViewerIdentity(key: .init()) }
         if let bytes = try? Data(contentsOf: url) {
             return try? ViewerIdentity(key: P256.Signing.PrivateKey(rawRepresentation: bytes))
@@ -19,11 +20,14 @@ extension ViewerIdentity {
 extension DesktopAdapter {
     func inspect(_ action: String, _ value: String) -> Int? {
         switch action {
+        case "lock": lockState = Int(value)!
         case "drop": dropState = Int(value)!
         case "transfer": transfer = Int(value)!
         case "probe":
             profile = value
             if wheel { wheel = false; return 1 }
+        case "toolbar":
+            if toolbarButton == value { toolbarButton = ""; return 1 }
         case "point":
             let p = value.components(separatedBy: ",")
             positions[p[0]] = CGPoint(x: Int(p[1])!, y: Int(p[2])!)
@@ -32,10 +36,13 @@ extension DesktopAdapter {
                 dimensions = value
                 changed = ProcessInfo.processInfo.systemUptime
                 let p = value.split(separator:",").map { Int($0)! }
-                resized = p[2] == 2*max(960,p[0]) && p[3] == 2*max(640,p[1]) && p[2] != 2880
+                let scale = max(1,960/Double(p[0]),640/Double(p[1]))
+                resized = p[2] == 2*Int((scale*Double(p[0])).rounded()) && p[3] == 2*Int((scale*Double(p[1])).rounded()) && p[2] != 2880
                 print("Virtual Retina stage and pixels", dimensions)
             }
-        case "rendered": rendered = true
+        case "rendered":
+            rendered = true
+            renderedID = selected?.id ?? 0
         case "audio": audio = true
         default: return nil
         }
@@ -46,7 +53,67 @@ extension DesktopAdapter {
         let scenario = ProcessInfo.processInfo.environment["RTC_MODE"]!
         guard let window = root.window, let address = readLine(), let link = HostLink(address) else { exit(2) }
         let ip = link.ip
-        let mode = ["historyDeny":"deny", "historyApproved":"silent", "pair":"silent", "resume":"silent", "other":"deny", "revoked":"deny"][scenario] ?? scenario
+        if scenario == "savedIdle" {
+            for _ in 0..<75 {
+                try? await Task.sleep(for: .milliseconds(100))
+                precondition(sessions.isEmpty && selected == nil)
+                if let data = try? DirectoryStore().load(), SavedAddress.bindings(in: data).contains(where: { $0.ip == ip }) { exit(0) }
+            }
+            exit(28)
+        }
+        let recovery = scenario == "recovery"
+        if scenario == "wake" {
+            for _ in 0..<30 where viewerKey == nil { try? await Task.sleep(for: .milliseconds(100)) }
+            precondition(sessions.isEmpty)
+            wake(ip)
+            precondition(selected?.reconnecting == true)
+            dirty = true
+        }
+        if scenario == "rebuildPair" || scenario == "rebuildResume" || scenario == "wake" || recovery {
+            // Only the initial pairing is initiated by the test. Every later
+            // stream must appear automatically and render a fresh frame.
+            if scenario != "rebuildResume" && scenario != "wake" {
+                start(ip, source: .quick)
+                dirty = true
+            }
+            var last = 0
+            var originalKey: Data?
+            var retrying = false
+            for _ in 0..<(recovery ? 950 : 360) {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard let active = selected, active.id != last else { continue }
+                if recovery && last != 0 && !retrying && active.reconnecting && !active.playing && !active.ended {
+                    precondition(active.expectedKey == originalKey && active.ip == ip)
+                    retrying = true
+                    FileHandle.standardOutput.write(Data("retrying\n".utf8))
+                }
+                guard active.playing, active.remembered, active.signedOffer, !active.ended,
+                      renderedID == active.id, !profile.isEmpty, let key = active.signingPublicKey else { continue }
+                precondition(sessions.count == 1 && active.ip == ip && profile.hasPrefix("0,0,"))
+                precondition(active.reconnecting == (scenario == "rebuildResume" || scenario == "wake" || last != 0))
+                if let originalKey { precondition(key == originalKey) }
+                else { originalKey = key }
+                last = active.id
+                FileHandle.standardOutput.write(Data("playing \(last)\n".utf8))
+                if recovery && retrying {
+                    // The driver now selects Stop Sharing. A retry must not
+                    // replace the ended session even though the grant remains.
+                    for _ in 0..<40 where !active.ended { try? await Task.sleep(for: .milliseconds(100)) }
+                    precondition(active.ended)
+                    try? await Task.sleep(for: .seconds(3))
+                    precondition(sessions.count == 1 && selected === active && active.ended)
+                    exit(0)
+                }
+                if scenario == "rebuildResume" || scenario == "wake" {
+                    toolbarButton = "close"
+                    for _ in 0..<20 where !sessions.isEmpty { try? await Task.sleep(for: .milliseconds(100)) }
+                    precondition(sessions.isEmpty)
+                    exit(0)
+                }
+            }
+            exit(19)
+        }
+        let mode = ["manual":"silent", "manualAgain":"deny", "mainPair":"silent", "mainResume":"silent", "historyDeny":"deny", "historyApproved":"silent", "pair":"silent", "resume":"silent", "other":"deny", "revoked":"deny"][scenario] ?? scenario
         if scenario == "online" || scenario == "offline" {
             let suite = ProcessInfo.processInfo.environment["RTC_KEY"]!
             let defaults = UserDefaults(suiteName: suite)!
@@ -99,7 +166,7 @@ extension DesktopAdapter {
         // On a single Mac, macOS can move the Viewer onto the synthetic
         // display as it changes mode. Start at the minimum window size to
         // avoid a resize feedback loop between the two test processes.
-        let virtual = scenario.hasPrefix("pair") || scenario.hasPrefix("resume")
+        let virtual = scenario == "historyApproved" || scenario.hasPrefix("pair") || scenario.hasPrefix("resume")
         if virtual {
             window.setContentSize(NSSize(width:900, height:600))
             await pause()
@@ -117,6 +184,16 @@ extension DesktopAdapter {
             }
             await pause()
             click(cx+190, root.bounds.height/2+34)
+        } else if scenario == "mainResume" {
+            // A second command-line launch must hand the IP to this running
+            // Viewer. Only this process has the fixture and can verify video.
+            let duplicate = Process()
+            duplicate.executableURL = Bundle.main.executableURL!
+            duplicate.arguments = ["--connect", address]
+            duplicate.standardInput = FileHandle.nullDevice
+            try! duplicate.run()
+            for _ in 0..<16 where duplicate.isRunning { await pause() }
+            precondition(!duplicate.isRunning && duplicate.terminationStatus == 0)
         } else {
             start(address, source: fromHistory ? .history : .quick)
             dirty = true
@@ -131,10 +208,33 @@ extension DesktopAdapter {
                 if !session.playing { continue }
                 if virtual && (!resized || ProcessInfo.processInfo.systemUptime - changed < 1.2) { continue }
                 await pause()
+                let reusable = ["mainPair", "mainResume", "pair", "resume", "historyApproved",
+                                "pairControl", "resumeControl"].contains(scenario)
+                precondition((ViewerRebuild.Target(session) != nil) == reusable)
                 precondition(profile == (mode == "observe" ? "0,1,37,60,30,1" :
                     mode == "control" ? "1,1,75,30,20,0" :
                     mode.hasSuffix("Control") ? "1,0,75,30,20,0" : "0,0,75,30,20,0"), profile)
                 precondition(rendered)
+                if scenario == "pair" {
+                    let stage = dimensions
+                    func waitForSize(_ suffix: String) async {
+                        for _ in 0..<32 {
+                            if dimensions.hasSuffix(suffix) { return }
+                            await pause()
+                        }
+                        fatalError("Expected \(suffix), saw \(dimensions)")
+                    }
+                    testScreen = NSSize(width:1710,height:1107)
+                    await waitForSize(",3420,2214")
+                    _ = update("match-screen", value:"")
+                    dirty = true
+                    await waitForSize(",2880,1800")
+                    testScreen = nil
+                    _ = update("match-screen", value:"")
+                    dirty = true
+                    await waitForSize(stage)
+                    print("PASS Match Screen full-screen, fixed and windowed Retina video")
+                }
                 if mode == "control" || mode == "observe" { precondition(audio) }
                 if mode == "control" {
                     // Drag transfers work without enabling clipboard sharing.
@@ -227,7 +327,7 @@ extension DesktopAdapter {
                         precondition((try! Data(contentsOf:received.appendingPathComponent("blob"))) == bytes)
                         precondition((try! Data(contentsOf:item.appendingPathComponent("empty.txt"))).isEmpty)
                     }
-                    click(root.bounds.width-285, 60)
+                    toolbarButton = "settings"
                     await pause()
                     // Clipboards are private to this test. Copy a multi-packet UTF-8 message.
                     let board = NSPasteboard(name: .init(ProcessInfo.processInfo.environment["RTC_BOARD"]!))
@@ -236,8 +336,9 @@ extension DesktopAdapter {
                         board.clearContents()
                         precondition(board.setString(value, forType:.string))
                     }
+                    NSLog("Testing clipboard consent")
                     copy("before consent")
-                    click(350,60)
+                    toolbarButton = "clipboard"
                     await pause()
                     copy(String(repeating:"x",count:65537))
                     await pause()
@@ -328,7 +429,7 @@ extension DesktopAdapter {
                     board.clearContents()
                     precondition(board.writeObjects([tree as NSURL]))
                     await waitFor { (1001...1099).contains(self.transfer) }
-                    click(350,60)
+                    toolbarButton = "cancel"
                     await waitFor { self.transfer == 4 }
                     await pause()
                     precondition(hostBoard.changeCount == prior)
@@ -358,7 +459,7 @@ extension DesktopAdapter {
                         try! FileManager.default.removeItem(at:dir)
                     }
                     await pause()
-                    click(350,60)
+                    toolbarButton = "clipboard"
                     await pause()
                     copy("after stop")
                     await pause()
@@ -370,7 +471,7 @@ extension DesktopAdapter {
                         await pause()
                     }
                     precondition(profile == "1,1,37,60,30,1", profile)
-                    click(root.bounds.width-285, 60)
+                    toolbarButton = "settings"
                     await pause()
                 }
                 if scenario == "workspace" {
@@ -387,8 +488,42 @@ extension DesktopAdapter {
                 click(cx,root.bounds.height/2, right:true)
                 await pause()
                 if mode == "control" || mode.hasSuffix("Control") {
-                    click(root.bounds.width-390, 60) // Cmd+Tab toolbar action
+                    toolbarButton = "switch"
                     await pause()
+                }
+                if mode == "control" {
+                    let stack = settings.window!.contentView!.subviews.first as! NSStackView
+                    let modes = stack.arrangedSubviews.compactMap { $0 as? NSPopUpButton }.first!
+                    for index in [1, 2, 3, 0] {
+                        modes.selectItem(at: index)
+                        precondition(modes.sendAction(modes.action, to: modes.target))
+                        await pause()
+                        precondition(lockState == index, "Immersive mode \(index) got \(lockState)")
+                        if index == 0 { break }
+                        if index == 1 {
+                            NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero,
+                                modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime,
+                                windowNumber: window.windowNumber, context: nil, characters: ",",
+                                charactersIgnoringModifiers: ",", isARepeat: false, keyCode: 43)!, atStart: false)
+                            await pause()
+                            if settings.window?.isVisible != false {
+                                NSLog("Command-comma opened local settings while locked")
+                                exit(31)
+                            }
+                        }
+                        NSApp.postEvent(NSEvent.keyEvent(with: .keyDown, location: .zero,
+                            modifierFlags: [.control, .option], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, characters: "\u{1b}",
+                            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!, atStart: false)
+                        await pause()
+                        let menu = NSApp.mainMenu!.items.first!.submenu!
+                        precondition(menu.item(withTitle: "Settings…")?.keyEquivalent == ",")
+                        precondition(lockState == 0, "Escape did not release mode \(index)")
+                        click(cx,root.bounds.height/2)
+                        await pause()
+                        precondition(lockState == index, "Click did not restore mode \(index)")
+                    }
+                    print("PASS immersive keyboard, mouse, combined, escape and recapture")
                 }
                 click(cx,root.bounds.height/2)
                 await pause()
@@ -416,9 +551,13 @@ extension DesktopAdapter {
                 await pause()
                 wheel = true
                 await pause()
-                click(root.bounds.width-55,60)
-                await pause()
-                guard sessions.isEmpty else { exit(8) }
+                toolbarButton = "close"
+                for _ in 0..<8 where !sessions.isEmpty { await pause() }
+                guard sessions.isEmpty else {
+                    print("Toolbar did not close the session", toolbarButton, scenario)
+                    exit(8)
+                }
+                precondition(ViewerRebuild.Target(session) == nil)
             }
             let expected = fromHistory ? (mode == "deny" ? ["10.1.2.3",ip] : [ip,"10.1.2.3"]) :
                 (mode == "deny" ? [] : [ip])

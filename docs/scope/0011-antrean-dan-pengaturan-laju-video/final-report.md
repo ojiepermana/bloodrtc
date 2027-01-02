@@ -1,6 +1,6 @@
 # Hasil 0011 · Antrean dan pengaturan laju video
 
-[Scope 0011](../0011-antrean-dan-pengaturan-laju-video.md) selesai pada tingkat Beta. [Panduan aplikasi](../../../README.md#mengatur-antrean-dan-laju-video) menjelaskan MTU, penolakan satu frame dan pemulihan.
+[Scope 0011](../0011-antrean-dan-pengaturan-laju-video.md) selesai pada tingkat Beta. [Panduan aplikasi](../../panduan-rtc.md#mengatur-antrean-dan-laju-video) menjelaskan MTU, penolakan satu frame dan pemulihan.
 
 | Kriteria | Bukti penerimaan |
 | --- | --- |

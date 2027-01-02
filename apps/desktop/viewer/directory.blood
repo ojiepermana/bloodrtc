@@ -2,6 +2,8 @@ namespace rtcviewer
 
 // Offline UI data stays separate from the adapter's connection history.
 priv struct Directory {
+    load_failed: bool = false
+    save_failed: bool = false
     devices: Vec<RecentHost> = []
     active: Vec<str> = []
     history: Vec<str> = []
@@ -10,12 +12,87 @@ priv struct Directory {
     error: str = ""
 }
 
+// Only the catalog survives a restart. Favorites are stored in grid order.
+@derive(std.Json)
+priv struct SavedDevice {
+    wake_mac: Vec<u8> = []
+    host_key: str = ""
+    name: str
+    ip: str
+    network: str
+}
+
+@derive(std.Json)
+priv struct SavedDirectory {
+    version: u64
+    devices: Vec<SavedDevice>
+    groups: Vec<DeviceGroup>
+    favorites: Vec<str>
+}
+
+priv fn encode_directory(p: Workspace) -> str {
+    let devices: Vec<SavedDevice> = []
+    for d in p.directory.devices {
+        devices.push(SavedDevice { wake_mac: d.wake_mac.clone(), host_key: d.host_key.clone(), name: d.name.clone(), ip: d.ip.clone(), network: d.network.clone() })
+    }
+    std.json.encode(SavedDirectory { version: 1, devices, groups: p.panel.groups.clone(), favorites: p.panel.favorites.clone() })
+}
+
+priv fn restore_directory(mut p: Workspace, text: str) -> bool {
+    let .Ok(saved) = try std.json.decode<SavedDirectory>(text) else { return false }
+    if saved.version != 1 { return false }
+    let devices: Vec<RecentHost> = []
+    for d in saved.devices {
+        devices.push(RecentHost { wake_mac: d.wake_mac.clone(), host_key: d.host_key.clone(), name: d.name.clone(), ip: d.ip.clone(), network: d.network.clone(), status: "Tersimpan" })
+    }
+    p.directory.devices = move devices
+    p.panel.groups = saved.groups.clone()
+    p.panel.favorites = saved.favorites.clone()
+    p.panel.directory_dirty = false
+    true
+}
+
+priv fn load_directory(mut p: Workspace, mut buffer: Vec<u8>) -> bool needs { DesktopHost } {
+    let count = DesktopHost.update(std.bytes.of_str("load-directory"), [], mut buffer)
+    if count == 0 { return true }
+    if count > 0 && count.to_u64() > buffer.len() {
+        buffer = Vec.filled<u8>(count.to_u64(), 0)
+        count = DesktopHost.update(std.bytes.of_str("load-directory"), [], mut buffer)
+    }
+    if count <= 0 || count.to_u64() > buffer.len() { return false }
+    let .Ok(text) = try std.text.from_utf8_slice(buffer[0..count.to_u64()]) else { return false }
+    restore_directory(mut p, text)
+}
+
+priv fn save_directory(mut p: Workspace, mut buffer: Vec<u8>) needs { DesktopHost } {
+    // Never replace an unreadable or newer file with an empty catalog.
+    if !p.panel.directory_dirty || p.directory.load_failed { return }
+    let json = encode_directory(p)
+    p.directory.save_failed = DesktopHost.update(std.bytes.of_str("save-directory"), std.bytes.of_str(json), mut buffer) != 0
+    p.panel.directory_dirty = false
+}
+
 priv fn launch_workspace() -> Workspace {
     Workspace { panel: DevicePanel { expanded: true, filter: "all" }, directory: Directory { local: false } }
 }
 
 priv fn directory_visible(p: Workspace) -> bool {
     !p.directory.local && p.state.selected.is_empty()
+}
+
+// Only endpoints already in native connection history receive status probes.
+// The live status is never included in the saved device catalog.
+priv fn refresh_device_status(mut directory: Directory, recent: Vec<RecentHost>) {
+    for i in 0..directory.devices.len() {
+        let status = "Tersimpan"
+        for host in recent {
+            if directory.devices[i].ip == host.ip || directory.devices[i].ip == "${host.ip}:7445" {
+                status = host.status.clone()
+                break
+            }
+        }
+        if directory.devices[i].status != status { directory.devices[i].status = move status }
+    }
 }
 
 priv fn open_sample(mut p: Workspace, name: str) {
@@ -87,18 +164,20 @@ priv fn update_membership(mut p: Workspace, old: str, next: str) {
 }
 
 priv fn toggle_favorite(mut panel: DevicePanel, name: str) {
+    panel.directory_dirty = true
     if panel.favorites.contains(name) { replace_member(mut panel.favorites, name, "") }
     else { panel.favorites.push(name.clone()) }
 }
 
 priv fn device_menu_action(mut p: Workspace, action: str, name: str) {
+    if action == "connect" { connect_saved_device(mut p, name); return }
     for i in 0..p.directory.devices.len() {
         if p.directory.devices[i].name != name { continue }
-        if action == "connect" { open_sample(mut p, name) }
         if action == "favorite" { toggle_favorite(mut p.panel, name) }
         if action == "delete" {
             update_membership(mut p, name, "")
             let _ = try p.directory.devices.remove(i)
+            p.panel.directory_dirty = true
         }
         return
     }
@@ -215,10 +294,12 @@ priv fn track_device_drag(scene: ui.Scene<DesktopAction>, mut p: Workspace, ev: 
 
 priv fn finish_device_drag(mut p: Workspace) {
     if p.drag.active && p.drag.slot is .Some(to) {
+        p.panel.directory_dirty = true
         reorder_favorites(mut p.panel.favorites, p.drag.name, to)
     } else if p.drag.active && p.panel.drop_target is .Favorites {
-        if !p.panel.favorites.contains(p.drag.name) { p.panel.favorites.push(p.drag.name.clone()) }
+        if !p.panel.favorites.contains(p.drag.name) { toggle_favorite(mut p.panel, p.drag.name) }
     } else if p.drag.active && p.panel.drop_target is .Group(target) {
+        p.panel.directory_dirty = true
         for i in 0..p.panel.groups.len() {
             if p.panel.groups[i].name == target {
                 if !p.panel.groups[i].members.contains(p.drag.name) { p.panel.groups[i].members.push(p.drag.name.clone()) }
@@ -246,7 +327,7 @@ priv fn device_drag_hint(mut v: ui.View<DesktopAction>, drag: DeviceDrag) {
 // The native popup reserves index zero for "Tanpa grup".
 priv fn add_preview_device(mut p: Workspace, device: AddedDevice) {
     let ip = if device.port == 7445 { device.ip.clone() } else { "${device.ip}:${device.port}" }
-    let row = RecentHost { name: device.name.clone(), ip, status: "Pratinjau", network: device.network.clone() }
+    let row = RecentHost { name: device.name.clone(), ip, status: "Tersimpan", network: device.network.clone() }
     if device.original.is_empty() {
         p.directory.devices.push(move row)
         p.panel.filter = "all"
@@ -256,8 +337,13 @@ priv fn add_preview_device(mut p: Workspace, device: AddedDevice) {
         while index < p.directory.devices.len() && p.directory.devices[index].name != device.original { index += 1 }
         if index == p.directory.devices.len() { return }
         update_membership(mut p, device.original, device.name)
+        if p.directory.devices[index].ip == row.ip {
+            row.wake_mac = p.directory.devices[index].wake_mac.clone()
+            row.host_key = p.directory.devices[index].host_key.clone()
+        }
         p.directory.devices[index] = move row
     }
+    p.panel.directory_dirty = true
     if device.group > 0 && device.group <= p.panel.groups.len() {
         p.panel.groups[device.group-1].members.push(device.name.clone())
     }
@@ -265,21 +351,110 @@ priv fn add_preview_device(mut p: Workspace, device: AddedDevice) {
     p.directory.error = ""
 }
 
-priv fn directory_submit(mut p: Workspace) {
-    let ip = p.directory.address.trim().clone()
-    if ip.is_empty() || ip.contains("://") || ip.contains(" ") {
-        p.directory.error = "Masukkan IP atau nama Host."
+priv fn connect_endpoint(mut p: Workspace, endpoint: str) {
+    if endpoint.is_empty() || endpoint.contains("://") {
+        p.directory.error = "Masukkan IPv4 LAN, IPv4 Tailscale, atau nama perangkat tersimpan."
         return
     }
-    for device in p.directory.devices {
-        if device.ip == ip || device.name == ip {
-            let target = device.name.clone()
-            open_sample(mut p, target)
-            return
+    if endpoint.contains(":") && !endpoint.ends_with(":7445") {
+        p.directory.error = "Koneksi BloodRTC hanya mendukung port 7445."
+        return
+    }
+    p.directory.error = ""
+    p.command = "directory-quick"
+    p.value = endpoint.clone()
+}
+
+priv fn saved_endpoint(d: Directory, name: str) -> Option<str> {
+    for device in d.devices {
+        if device.name == name { return .Some(device.ip.clone()) }
+    }
+    .None
+}
+
+priv fn connect_saved_device(mut p: Workspace, name: str) {
+    let .Some(endpoint) = saved_endpoint(p.directory, name) else {
+        p.directory.error = "Perangkat tidak ditemukan."
+        return
+    }
+    connect_endpoint(mut p, endpoint)
+}
+
+priv fn directory_submit(mut p: Workspace) {
+    let address = p.directory.address.trim().clone()
+    let endpoint = saved_endpoint(p.directory, address) ?? address
+    connect_endpoint(mut p, endpoint)
+}
+
+// The adapter validates the endpoint and returns the canonical IPv4 address.
+priv fn directory_connect_result(mut p: Workspace, state: DesktopState) {
+    if state.selected.is_empty() {
+        p.directory.error = state.error.clone()
+        return
+    }
+    p.directory.address = ""
+    p.directory.error = ""
+    p.panel.search = ""
+    p.panel.filter = ""
+    p.panel.expanded = false
+    p.preview = ""
+}
+
+// Apply only a verified move for the same binding. A user may have edited
+// or removed a device while Bonjour and the signed status check were running.
+priv fn move_saved_host(mut p: Workspace, change: HostMove) {
+    if change.host_key.is_empty() || change.ip.is_empty() || change.previous == change.ip { return }
+    for i in 0..p.directory.devices.len() {
+        let d = p.directory.devices[i].clone()
+        if d.host_key != change.host_key { continue }
+        if d.ip != change.previous && d.ip != "${change.previous}:7445" { continue }
+        p.directory.devices[i].ip = if d.ip.ends_with(":7445") { "${change.ip}:7445" } else { change.ip.clone() }
+        p.panel.directory_dirty = true
+    }
+}
+
+priv fn save_wake_address(mut p: Workspace, index: u64) {
+    let s = p.players[index].clone()
+    if !s.playing || s.ip != p.state.selected || p.state.host_key.is_empty() || s.wake_mac.len() != 6 { return }
+    for i in 0..p.directory.devices.len() {
+        if p.directory.devices[i].host_key == p.state.host_key && p.directory.devices[i].wake_mac != s.wake_mac {
+            p.directory.devices[i].wake_mac = s.wake_mac.clone()
+            p.panel.directory_dirty = true
         }
     }
-    p.directory.devices.push(RecentHost { name: ip.clone(), ip: ip.clone(), status: "Pratinjau", network: "—" })
-    open_sample(mut p, ip)
+}
+
+priv fn remember_connection(mut p: Workspace, ip: str) {
+    let key = p.state.host_key.clone()
+    let name = ip.clone()
+    let found = false
+    if !key.is_empty() {
+        for d in p.directory.devices {
+            if d.host_key == key { name = d.name.clone(); found = true; break }
+        }
+    }
+    for i in 0..p.directory.devices.len() {
+        let d = p.directory.devices[i].clone()
+        if !key.is_empty() && d.host_key == key {
+            if d.ip != ip && d.ip != "$ip:7445" {
+                p.directory.devices[i].ip = if d.ip.ends_with(":7445") { "$ip:7445" } else { ip.clone() }
+                p.panel.directory_dirty = true
+            }
+        } else if d.ip == ip || d.ip == "$ip:7445" {
+            if !found { name = d.name.clone(); found = true }
+            if d.host_key.is_empty() && !key.is_empty() {
+                p.directory.devices[i].host_key = key.clone()
+                p.panel.directory_dirty = true
+            }
+        }
+    }
+    if !found {
+        for device in p.directory.devices { if device.name == ip { return } }
+        p.directory.devices.push(RecentHost { host_key: key, name: name.clone(), ip: ip.clone(), status: "Tersimpan", network: p.state.network.clone() })
+        p.panel.directory_dirty = true
+    }
+    replace_member(mut p.directory.history, name, "")
+    p.directory.history.push(move name)
 }
 
 priv fn directory_title(panel: DevicePanel) -> str {
@@ -330,7 +505,7 @@ priv fn directory_connect(mut v: ui.View<DesktopAction>, d: Directory) {
 }
 
 priv fn directory_dot(mut v: ui.View<DesktopAction>, status: str) {
-    let color = if status == "Online" { VIEWER_ACCENT } else { 0x98a8a1 }
+    let color = if status == "Online" { VIEWER_ACCENT } else if status == "Perlu login" { 0xb36c04 } else { 0x98a8a1 }
     let dot = v.style(ui.Style.plain().with_bg(tint(color)).with_radius(5.0))
     v.rect("dot", ui.Box { w: .Fixed { pt: 9.0 }, h: .Fixed { pt: 9.0 }, style: dot })
 }
@@ -405,7 +580,10 @@ priv fn directory_table(mut v: ui.View<DesktopAction>, p: Workspace, width: f32)
     let row = v.style(ui.Style.plain().with_hover_bg(tint(VIEWER_SURFACE)).with_radius(5.0))
     let star = v.style(font_style(14.0, ui.FACE_MEDIUM, 0xdf9000))
     let line = v.style(ui.Style.plain().with_bg(tint(0xe5ede9)))
-    let network = width >= 690.0
+    let wide = width >= 610.0
+    let wake_width = if wide { 112.0 } else { 36.0 }
+    let wake = v.style(font_style(12.0, ui.FACE_SEMIBOLD, VIEWER_ACCENT).with_radius(6.0).with_hover_bg(tint(VIEWER_SURFACE)))
+    let network = width >= 764.0
     let ip_width: f32 = if network { 188.0 } else { 142.0 }
     let title = directory_title(p.panel)
     v.spacer("table-gap", .Hug, .Fixed { pt: 24.0 })
@@ -416,7 +594,7 @@ priv fn directory_table(mut v: ui.View<DesktopAction>, p: Workspace, width: f32)
         v.text_box("ip", "Alamat IP", .Fixed { pt: ip_width }, .Fixed { pt: 20.0 }, label)
         if network { v.text_box("network", "Jaringan", .Fixed { pt: 120.0 }, .Fixed { pt: 20.0 }, label) }
         v.text_box("status", "Status", .Fixed { pt: 106.0 }, .Fixed { pt: 20.0 }, label)
-        v.spacer("actions", .Fixed { pt: 68.0 }, .Hug)
+        v.spacer("actions", .Fixed { pt: 68.0+wake_width }, .Hug)
     })
     let order: Vec<u64> = []
     if p.panel.filter == "recent" && p.panel.search.trim().is_empty() {
@@ -451,6 +629,13 @@ priv fn directory_table(mut v: ui.View<DesktopAction>, p: Workspace, width: f32)
                     v.label_styled(d.status, value)
                 })
             })
+            if d.network == "LAN" {
+                if wide {
+                    v.button_box("wake", "Wake on LAN", .Fixed { pt: wake_width }, .Fixed { pt: 30.0 }, wake, .Send("wake", d.name.clone()))
+                } else {
+                    shell_icon(mut v, "wake", "power", "Wake on LAN", .Send("wake", d.name.clone()))
+                }
+            } else { v.spacer("no-wake", .Fixed { pt: wake_width }, .Hug) }
             v.row("favorite", ui.Box { w: .Fixed { pt: 32.0 }, h: .Fixed { pt: 32.0 }, align: .Center, justify: .Center }, |mut v| {
                 v.on_click(.Favorite(d.name.clone()))
                 v.describe(0u8, if favorite { "Hapus dari favorit" } else { "Tambah ke favorit" })
@@ -487,5 +672,8 @@ priv fn directory_status(mut v: ui.View<DesktopAction>, d: Directory) {
     separator(mut v, "sessions")
     v.label_styled("${d.active.len()} sesi aktif", ink)
     v.spacer("stretch", .Fill, .Hug)
-    v.label_styled("Pratinjau", ink)
+    if d.load_failed || d.save_failed {
+        let warning = v.style(font_style(13.0, ui.FACE_MEDIUM, 0xb13637))
+        v.label_styled(if d.load_failed { "Data lokal gagal dimuat. Perubahan tidak disimpan." } else { "Perubahan belum tersimpan." }, warning)
+    } else { v.label_styled("BloodRTC", ink) }
 }

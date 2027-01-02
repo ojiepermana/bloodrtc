@@ -1,6 +1,6 @@
 # Hasil 0009 · Laporan RTCP dan permintaan keyframe
 
-[Scope 0009](../0009-laporan-rtcp-dan-permintaan-keyframe.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0009-laporan-rtcp-dan-permintaan-keyframe.md) diterima. [Panduan aplikasi](../../../README.md#membaca-laporan-rtcp-dan-meminta-keyframe) menjelaskan statistik dan tanggung jawab encoder.
+[Scope 0009](../0009-laporan-rtcp-dan-permintaan-keyframe.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0009-laporan-rtcp-dan-permintaan-keyframe.md) diterima. [Panduan aplikasi](../../panduan-rtc.md#membaca-laporan-rtcp-dan-meminta-keyframe) menjelaskan statistik dan tanggung jawab encoder.
 
 | Kriteria | Bukti |
 | --- | --- |

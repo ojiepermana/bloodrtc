@@ -6,6 +6,7 @@ priv fn inspect_stream(mut window: ui.Window, scene: ui.Scene<DesktopAction>, ap
     let output = [0u8]
     for s in app.players {
         if s.id != current || !s.playing || !s.profile { continue }
+        let _ = DesktopHost.update(std.bytes.of_str("lock"), std.bytes.of_str("${app.locked}"), mut output)
         if s.virtual && scene.rect_of(screen_id().child("stage")) is .Some(area) {
             let w = area.w.to_u32()
             let h = area.h.to_u32()
@@ -14,6 +15,18 @@ priv fn inspect_stream(mut window: ui.Window, scene: ui.Scene<DesktopAction>, ap
         }
         let _ = DesktopHost.update(std.bytes.of_str("transfer"), std.bytes.of_str("${s.transfer}"), mut output)
         let _ = DesktopHost.update(std.bytes.of_str("drop"), std.bytes.of_str("${app.drop_status % 256}"), mut output)
+        // The unified macOS title bar can consume synthetic AppKit clicks.
+        // Drive its actual controls through the Blood window event queue.
+        for button in ["close","switch","settings","clipboard","cancel"] {
+            if scene.rect_of(screen_id().child("toolbar").child(button)) is .Some(r) &&
+                DesktopHost.update(std.bytes.of_str("toolbar"), std.bytes.of_str(button), mut output) == 1 {
+                let x = ((r.x+r.w/2.0)*16.0).to_i32()
+                let y = ((r.y+r.h/2.0)*16.0).to_i32()
+                let _ = window.post_event(ui.engine.EV_MOVE, 0, x, y)
+                let _ = window.post_event(ui.engine.EV_DOWN, 0, x, y)
+                let _ = window.post_event(ui.engine.EV_UP, 0, x, y)
+            }
+        }
         for button in ["accept","cancel"] {
             if scene.rect_of(ui.key("workspace").child("body").child("content").child("footer").child(button)) is .Some(r) {
                 let point = "$button,${(r.x+r.w/2.0).to_u32()},${(r.y+r.h/2.0).to_u32()}"

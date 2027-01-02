@@ -2,7 +2,7 @@
 
 [Scope 0004](../0004-pemilihan-peer-dan-persetujuan-ice.md) **done** · [Spesifikasi 0004](../../specs/0004-pemilihan-peer-dan-persetujuan-ice.md) **Accepted** · 27 Desember 2026
 
-Sesi dapat memilih jalur IPv4 sebelum browser menominasikannya. Untuk mulai mengirim video, aplikasi tetap menunggu `Connected`. Untuk membalas pesan, tunggu `ChannelOpened("input")`. [Panduan pemakaian](../../../README.md#memantau-persetujuan-ice) menjelaskan cara membaca status dan menerima pemberitahuan terakhir.
+Sesi dapat memilih jalur IPv4 sebelum browser menominasikannya. Untuk mulai mengirim video, aplikasi tetap menunggu `Connected`. Untuk membalas pesan, tunggu `ChannelOpened("input")`. [Panduan pemakaian](../../panduan-rtc.md#memantau-persetujuan-ice) menjelaskan cara membaca status dan menerima pemberitahuan terakhir.
 
 ## Kriteria penerimaan
 

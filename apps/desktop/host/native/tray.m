@@ -99,6 +99,32 @@ enum { ShowHost = 1, ToggleRemote, StopSharing, QuitHost, DenyRequest, LinkBase 
 
 static HostTray *tray;
 
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wc23-extensions"
+static const unsigned char trayPNG[] = {
+#embed "../../../icons/HostTray.png"
+};
+#pragma clang diagnostic pop
+
+static NSImage *hostTrayImage(uint8_t status, NSString *state) {
+    NSData *data = [NSData dataWithBytesNoCopy:(void *)trayPNG length:sizeof trayPNG freeWhenDone:NO];
+    NSImage *mark = [[NSImage alloc] initWithData:data];
+    NSImage *icon = [NSImage imageWithSize:NSMakeSize(22,18) flipped:NO drawingHandler:^BOOL(NSRect bounds) {
+        [mark drawInRect:NSMakeRect(0,1.5,22,15) fromRect:NSZeroRect operation:NSCompositingOperationSourceOver
+                fraction:status == 0 || status == 4 ? 0.5 : 1.0];
+        if (status == 2 || status == 3) {
+            [[NSColor blackColor] setFill];
+            NSBezierPath *badge = status == 2 ? [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(18,14,4,4)]
+                                             : [NSBezierPath bezierPathWithRect:NSMakeRect(18,14,4,4)];
+            [badge fill];
+        }
+        return YES;
+    }];
+    icon.template = YES;
+    icon.accessibilityDescription = state;
+    return icon;
+}
+
 uint8_t desktop_tray_install(void) {
     @autoreleasepool {
         tray = [HostTray new];
@@ -117,19 +143,18 @@ uint8_t desktop_tray_install(void) {
 
 void desktop_tray_status(uint8_t status) {
     @autoreleasepool {
-        NSString *symbol = @"desktopcomputer";
         NSString *state = @"Ready";
         switch (status) {
-            case 0: symbol = @"power"; state = @"Remote off"; break;
-            case 2: symbol = @"bell.badge"; state = @"Access requested"; break;
-            case 3: symbol = @"rectangle.on.rectangle"; state = @"Sharing screen"; break;
-            case 4: symbol = @"exclamationmark.triangle"; state = @"Offline"; break;
+            case 0: state = @"Remote off"; break;
+            case 2: state = @"Access requested"; break;
+            case 3: state = @"Sharing screen"; break;
+            case 4: state = @"Offline"; break;
         }
         [tray.menu close];
         tray.status = status;
         tray.state = state;
         NSStatusBarButton *button = tray.item.button;
-        button.image = [NSImage imageWithSystemSymbolName:symbol accessibilityDescription:state];
+        button.image = hostTrayImage(status, state);
         button.title = button.image ? @"" : @"B";
         button.toolTip = [NSString stringWithFormat:@"BloodRTC Host — %@", state];
     }

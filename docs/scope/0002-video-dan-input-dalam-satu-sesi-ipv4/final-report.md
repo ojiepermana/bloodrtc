@@ -2,7 +2,7 @@
 
 [Scope](../0002-video-dan-input-dalam-satu-sesi-ipv4.md) **done** · [Spec](../../specs/0002-video-dan-input-dalam-satu-sesi-ipv4.md) **Accepted** · Tugas `ipv4` · 26 Desember 2026
 
-Aplikasi Blood menjawab tawaran browser, mengirim H.264 dan menanggapi pesan teks pada kanal `input` melalui satu port UDP. Kelima kriteria lulus. Versi yang disetujui Sol adalah `96f461a`. Tester memeriksa `0d0123a`, yang hanya menambahkan hasil ulasan. [Panduan lokal](../../../README.md#menjalankan-sesi-ipv4) mencakup penyiapan, contoh API dan cara mengulangi pengujian.
+Aplikasi Blood menjawab tawaran browser, mengirim H.264 dan menanggapi pesan teks pada kanal `input` melalui satu port UDP. Kelima kriteria lulus. Versi yang disetujui Sol adalah `96f461a`. Tester memeriksa `0d0123a`, yang hanya menambahkan hasil ulasan. [Panduan lokal](../../panduan-rtc.md#menjalankan-sesi-ipv4) mencakup penyiapan, contoh API dan cara mengulangi pengujian.
 
 ## Hasil yang dapat diperiksa
 

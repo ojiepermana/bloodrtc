@@ -6,14 +6,19 @@ private final class DesktopAdapter: NSObject {
     private let history = ConnectionHistory()
     private var observer: AnyCancellable?
     private var checks: [String: Task<Void, Never>] = [:]
+    private var lookups: [SavedAddress: Task<Void, Never>] = [:]
+    private var moves: [[String: String]] = []
     private let root: NSView
     private var serial = 0
+    private var wakeID: Int?
+    private var fullScreenPoints = NSSize.zero
+    private var matchScreen = UserDefaults.standard.object(forKey: "BloodRTCMatchScreen") as? Bool ?? true
     private var sessions: [Session] = []
     private var selected: Session?
     private var dirty = true
     private var error = ""
-    private var code = ""
-    private var loading = false
+    private var code: String?
+    private var viewerKey: Data?
     private let settings = ViewerSettings()
     private var localRequested = false
     private var mouseMonitor: Any?
@@ -29,6 +34,7 @@ private final class DesktopAdapter: NSObject {
         super.init()
         settings.changed = { [weak self] in self?.dirty = true }
         installMenu()
+        if let catalog = try? DirectoryStore().load() { monitorSaved(catalog) }
         // Blood UI delivers left-button events directly. AppKit handles secondary
         // and middle buttons separately. Forward only events on this window.
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [
@@ -54,6 +60,22 @@ private final class DesktopAdapter: NSObject {
             return event
         }
         observer = history.objectWillChange.sink { [weak self] in self?.dirty = true }
+        if let rebuild = ViewerRebuild.take() {
+            for target in rebuild.targets where !sessions.contains(where: { $0.ip == target.ip }) {
+                guard let link = HostLink(target.ip), link.ip == target.ip,
+                      let session = makeSession(link, expectedKey: target.publicKey, hostKey: target.hostKey) else { continue }
+                sessions.append(session)
+                if target.ip == rebuild.selected { display(session) }
+            }
+        }
+        // Initialize the same process-wide identity used by direct offers,
+        // without blocking the UI while macOS unlocks the Keychain.
+        Task { [weak self] in
+            let result = await Task.detached { ViewerIdentity.current }.value
+            self?.viewerKey = result?.publicKey
+            self?.code = result?.code ?? ""
+            self?.dirty = true
+        }
     }
 
     private func installMenu() {
@@ -85,6 +107,25 @@ private final class DesktopAdapter: NSObject {
         root.window?.makeKeyAndOrderFront(nil)
     }
 
+    func monitorSaved(_ catalog: Data) {
+        let bindings = SavedAddress.bindings(in: catalog)
+        for old in lookups.keys where !bindings.contains(old) { lookups.removeValue(forKey: old)?.cancel() }
+        for saved in bindings where lookups[saved] == nil {
+            lookups[saved] = Task { [weak self] in
+                while !Task.isCancelled {
+                    // The live session already resolves this key during recovery.
+                    let active = self?.sessions.contains { !$0.ended && $0.hostKey == saved.key } ?? true
+                    if !active, let ip = await ConnectionHistory.relocated(saved), !Task.isCancelled, let self {
+                        self.moves.append(["host_key": saved.key.base64EncodedString(), "previous": saved.ip, "ip": ip])
+                        self.history.relocate(saved.ip, to: ip)
+                        self.dirty = true
+                    }
+                    try? await Task.sleep(for: .seconds(15))
+                }
+            }
+        }
+    }
+
     private func monitor() {
         let ips = Set(history.entries.map(\.ip))
         for ip in checks.keys where !ips.contains(ip) { checks.removeValue(forKey: ip)?.cancel() }
@@ -108,31 +149,16 @@ private final class DesktopAdapter: NSObject {
         sessions.removeAll { $0 === session }
     }
 
-    private func loadCode() {
-        guard !loading && code.isEmpty else { return }
-        loading = true
-        Task { [weak self] in
-            let result = await Task.detached { ViewerIdentity.current?.code }.value
-            guard let self else { return }
-            self.code = result ?? ""
-            self.loading = false
-            self.dirty = true
-            if result == nil { self.error = "Keychain tidak tersedia. Gunakan persetujuan manual." }
-        }
-    }
-
     private func start(_ address: String, source: ConnectionSource) {
         guard let link = HostLink(address) else {
             error = "Masukkan IPv4 LAN, IPv4 Tailscale, atau tautan lengkap dari Host."
             return
         }
-        if source == .quick && link.token == nil { loadCode() }
         if let prior = sessions.first(where: { $0.ip == link.ip }) {
             if source == .history && !prior.ended { display(prior); return }
             remove(prior)
         }
-        serial += 1
-        guard let session = Session(link, source: source, id: serial) else {
+        guard let session = makeSession(link) else {
             error = "Rute jaringan tidak tersedia."
             return
         }
@@ -140,12 +166,69 @@ private final class DesktopAdapter: NSObject {
         display(session)
     }
 
+    private func wake(_ name: String) {
+        guard let (link, hostKey, mac) = SavedAddress.wakeTarget(named: name) else {
+            error = "Hubungkan lewat LAN sekali dengan Auto-connect untuk menyimpan alamat MAC Host."
+            return
+        }
+        guard let viewerKey else {
+            error = "Fingerprint Viewer belum tersedia. Periksa Keychain."
+            return
+        }
+        let prior = sessions.first { !$0.ended && $0.hostKey == hostKey }
+        if let prior, prior.playing { display(prior); return }
+        if sessions.contains(where: { !$0.ended && $0.ip == link.ip && $0 !== prior }) {
+            error = "Alamat IP ini sedang dipakai sesi lain."
+            return
+        }
+        guard WakeOnLAN.send(to: link, mac: mac) else {
+            error = "Paket Wake on LAN gagal dikirim. Pastikan kedua Mac berada di LAN yang sama."
+            return
+        }
+        if let prior { wakeID = prior.id; display(prior); return }
+        if let old = sessions.first(where: { $0.ip == link.ip && $0.ended }) { remove(old) }
+        guard let session = makeSession(link, expectedKey: viewerKey, hostKey: hostKey) else { return }
+        wakeID = session.id
+        sessions.append(session)
+        display(session)
+    }
+
+    private func makeSession(_ link: HostLink, expectedKey: Data? = nil, hostKey: Data? = nil, after delay: TimeInterval = 0) -> Session? {
+        serial += 1
+        guard let session = Session(link, id: serial, expectedKey: expectedKey, hostKey: hostKey) else { return nil }
+        session.canMove = { [weak self, weak session] ip in
+            self?.sessions.contains { $0 !== session && $0.ip == ip } == false
+        }
+        session.onChange = { [weak self] in self?.dirty = true }
+        if session.reconnecting { session.waitForHost(after: delay) }
+        return session
+    }
+
+    // Only a previously playing, signed and remembered session (or its
+    // interrupted recovery) may reconnect. Never infer intent from history.
+    private func reconnect(_ id: Int?, immediately: Bool = false) {
+        guard let index = sessions.firstIndex(where: { $0.id == id && !$0.ended }) else { return }
+        let prior = sessions[index]
+        let delay = immediately ? 0 : (prior.playing ? 0.5 : prior.retryDelay)
+        guard let target = ViewerRebuild.Target(prior), let link = HostLink(target.ip),
+              let next = makeSession(link, expectedKey: target.publicKey, hostKey: target.hostKey, after: delay) else {
+            prior.close()
+            return
+        }
+        prior.close()
+        if wakeID == prior.id { wakeID = next.id }
+        sessions[index] = next
+        if selected === prior { display(next) }
+    }
+
     func stop() {
+        ViewerRebuild.save(sessions, selected: selected)
         settings.close()
         if let menu = NSApp.mainMenu?.items.first?.submenu {
             for item in menu.items where item.target === self { menu.removeItem(item) }
         }
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        for task in lookups.values { task.cancel() }
         for task in checks.values { task.cancel() }
         for session in sessions { remove(session) }
     }
@@ -194,9 +277,10 @@ private final class DesktopAdapter: NSObject {
                     self.addedDevice = device
                     self.dirty = true
                 }
-            case "code": loadCode()
+            case "wake": wake(value)
             case "quick": start(value, source: .quick)
-            case "history": start(value, source: .history)
+            // Reopen an active session when selecting a saved address.
+            case "directory-quick", "history": start(value, source: .history)
             case "home": display(nil)
             case "select": display(sessions.first { $0.ip == value })
             case "close":
@@ -211,18 +295,40 @@ private final class DesktopAdapter: NSObject {
                 guard parts.count == 2, let session = sessions.first(where: { $0.id == Int(parts[0]) }) else { break }
                 session.exchange(String(parts[1])) { [weak self, weak session] response in
                     guard let self, let session, !session.ended else { return }
-                    if let response { session.answer = response } else { session.close() }
+                    switch response {
+                    case .answer(let answer): session.answer = answer
+                    case .retry: self.reconnect(session.id)
+                    case .denied: session.close()
+                    }
                     self.dirty = true
                 }
+            case "remembered":
+                if let session = sessions.first(where: { $0.id == Int(value) && !$0.ended && $0.signedOffer }) {
+                    session.remembered = true
+                }
+            case "restarting": reconnect(Int(value), immediately: true)
+            case "stopped": sessions.first { $0.id == Int(value) }?.close()
             case "playing":
                 if let session = sessions.first(where: { $0.id == Int(value) && !$0.ended }) {
+                    if wakeID == session.id { wakeID = nil }
                     session.playing = true
                     history.record(session.ip)
                 }
-            case "ended": sessions.first { $0.id == Int(value) }?.close()
+            case "ended": reconnect(Int(value))
+            case "match-screen":
+                matchScreen.toggle()
+                UserDefaults.standard.set(matchScreen, forKey: "BloodRTCMatchScreen")
             case "fullscreen": root.window?.toggleFullScreen(nil)
             default: break
             }
+        }
+        // Follow the screen containing this window, including changes of
+        // display or scaled mode while full screen. Send logical points once.
+        let window = root.window
+        let points = window?.styleMask.contains(.fullScreen) == true ? window?.screen?.frame.size ?? .zero : .zero
+        if points != fullScreenPoints {
+            fullScreenPoints = points
+            dirty = true
         }
         guard dirty else { return nil }
         dirty = false
@@ -248,14 +354,22 @@ private final class DesktopAdapter: NSObject {
             localRequested = false
         }
         let state: [String: Any] = [
+            "immersive": settings.immersive,
+            "match_screen": matchScreen, "screen_w": Int(points.width), "screen_h": Int(points.height),
+            "waking": wakeID != nil && selected?.id == wakeID,
+            "moves": moves, "host_key": selected?.hostKey?.base64EncodedString() ?? "",
             "hide_grid": settings.hideGrid, "reduce_motion": settings.reduceMotion,
             "group_name": savedGroup?.name ?? "",
             "context": context, "menu": menuAction, "target": menuTarget,
             "peers": peers, "buttons": buttons, "added": addedDevice.map { [$0] } ?? [],
             "recent": rows, "sessions": sessions.map(\.ip), "selected": selected?.ip ?? "",
-            "network": selected?.network ?? "", "code": code, "error": error
+            "network": selected?.network ?? "", "code": code ?? "", "error": error,
+            "loading_code": code == nil, "signed_offer": selected?.signedOffer ?? false,
+            "reconnecting": selected.map { $0.reconnecting && !$0.playing } ?? false,
+            "login_required": selected?.loginRequired ?? false
         ]
         let data = try? JSONSerialization.data(withJSONObject: state)
+        moves.removeAll()
         savedGroup = nil
         addedDevice = nil
         buttons.removeAll(keepingCapacity: true)
@@ -272,6 +386,25 @@ public func desktopUpdate(_ command: UnsafePointer<UInt8>?, _ count: Int,
                           _ input: UnsafePointer<UInt8>?, _ size: Int,
                           _ output: UnsafeMutablePointer<UInt8>, _ capacity: Int) -> Int {
     let action = String(decoding: UnsafeBufferPointer(start: command, count: count), as: UTF8.self)
+    // Directory data travels separately from the live session snapshots.
+    if action == "load-directory" || action == "save-directory" {
+        do {
+            let store = try DirectoryStore()
+            if action == "save-directory" {
+                guard let input, size > 0 else { return -1 }
+                let catalog = Data(bytes: input, count: size)
+                try store.save(catalog)
+                desktop?.monitorSaved(catalog)
+                return 0
+            }
+            guard let data = try store.load() else { return 0 }
+            if data.count <= capacity { data.copyBytes(to: output, count: data.count) }
+            return data.count
+        } catch {
+            NSLog("Remote Desktop directory: %@", error.localizedDescription)
+            return -1
+        }
+    }
     if action == "stop" {
         desktop?.stop()
         desktop = nil

@@ -6,6 +6,7 @@
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <VideoToolbox/VideoToolbox.h>
 #import "remote_input.h"
+#import "tailnet.h"
 #import "sound.h"
 #import "virtual_display.h"
 #include <arpa/inet.h>
@@ -202,11 +203,8 @@ static BOOL prepareEncoder(DisplaySession *d) {
 void *desktop_remote_open(uint8_t control, uint8_t audio, uint8_t useVirtual) {
     @autoreleasepool {
         if (!CGPreflightScreenCaptureAccess() || (control && !CGPreflightPostEventAccess())) return NULL;
-        // An unattended reconnect must not start a new capture behind
-        // the lock screen or in an inactive user session.
-        NSDictionary *console = CFBridgingRelease(CGSessionCopyCurrentDictionary());
-        if (![console[(__bridge NSString *)kCGSessionOnConsoleKey] boolValue] ||
-            [console[@"CGSSessionScreenIsLocked"] boolValue]) return NULL;
+        // Recheck at capture time even if the console was active at signaling.
+        if (!hostConsoleReady()) return NULL;
         DisplaySession *d = [DisplaySession new];
         if (audio) {
             d->sound = [SystemSound new];

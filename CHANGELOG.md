@@ -35,5 +35,5 @@ Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachan
 ### Changed
 
 * Selama menunggu izin balik ICE, sesi dapat menjawab pengulangan pesan terakhir DTLS tanpa membuka kanal data lebih awal.
-* Sesi menerbitkan `Connected` setelah izin ICE aktif, sertifikat peer cocok dengan sidik SDP dan kedua arah proteksi siap. Lihat [panduan integrasi](README.md#mengaktifkan-transport-terlindungi).
+* Sesi menerbitkan `Connected` setelah izin ICE aktif, sertifikat peer cocok dengan sidik SDP dan kedua arah proteksi siap. Lihat [panduan integrasi](docs/panduan-rtc.md#mengaktifkan-transport-terlindungi).
 * Sesi mengirim laporan terlindungi untuk tiap sumber video dan audio. Laporan kontrol yang rusak, berulang, terlalu lama atau berasal dari alamat yang belum berhak tidak menambah statistik penerimaan ([0005](docs/specs/0005-identitas-peer-dan-proteksi-transport.md)).

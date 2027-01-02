@@ -134,7 +134,7 @@ test "Virtual display requires a pending request and cannot switch while sharing
     assert p.virtual_display
 }
 
-test "Remembering a Viewer needs a verified identity and Virtual Retina" {
+test "Remembering a verified Viewer is opt-in and scoped to the selected display" {
     let cmds = ui.Cmds.new<Action>()
     let p = Panel { phase: .Pending }
     p.on(Action.SwitchDisplay, mut cmds)
@@ -146,14 +146,16 @@ test "Remembering a Viewer needs a verified identity and Virtual Retina" {
     p.on(Action.SwitchDisplay, mut cmds)
     assert !p.remember && !p.virtual_display
     p.on(Action.Remember, mut cmds)
-    assert !p.remember
+    assert p.remember
+    p.on(Action.SwitchDisplay, mut cmds)
+    assert !p.remember && p.virtual_display
 }
 
 test "Trusted reconnect restores only the approved virtual display permissions" {
     let p = Panel { phase: .Ready }
     assert !resume_viewer(mut p, 3)
     p.viewer_code = "ABCD"
-    for bits in [0u8,2,4,6,8,255] { assert !resume_viewer(mut p, bits) }
+    for bits in [0u8,2,4,6,9,11,13,15,16,255] { assert !resume_viewer(mut p, bits) }
     for bits in [1u8,3,5,7] {
         p.phase = .Ready
         assert resume_viewer(mut p, bits)
@@ -211,4 +213,83 @@ test "File drop controls require a selected control session and never override S
     p.on(Action.Stop, mut cmds)
     p.on(Action.Drop(5), mut cmds)
     assert p.action == .Stop
+}
+
+
+test "Main display auto-connect restores only explicit access and never clipboard" {
+    for bits in [8u8,10,12,14] {
+        let p = Panel { phase: .Ready, viewer_code: "1234567890ABCD12" }
+        assert resume_viewer(mut p, bits)
+        assert p.phase == .Sharing && !p.virtual_display && p.grant == bits
+        assert (p.control == 1) == (bits == 10 || bits == 14)
+        assert p.clipboard == 0 && !p.remember
+    }
+}
+
+test "Host settings and individual revocation are local to an idle Host" {
+    let cmds = ui.Cmds.new<Action>()
+    let key = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    let viewers = parse_viewers("$key|A123456789ABCDEF|10|0\n$key|B123456789ABCDEF|5|1\n$key|0000000000000000|9|1\nbad")
+    assert viewers.len() == 2 && !viewers[0].automatic && viewers[0].access == 10
+    assert viewers[1].code == "B123456789ABCDEF" && viewers[1].automatic && viewers[1].access == 5
+    let p = Panel { phase: .Ready, viewers, viewer_count: 2 }
+    p.on(Action.Availability(1), mut cmds)
+    assert p.action == .None
+    p.on(Action.Settings, mut cmds)
+    assert p.action == .Settings
+    p.settings = true
+    p.action = .None
+    p.on(Action.RemoveViewer(2), mut cmds)
+    assert p.action == .None
+    p.on(Action.RemoveViewer(0), mut cmds)
+    assert p.action == .RemoveViewer(0)
+    p.phase = .Off
+    p.action = .None
+    p.on(Action.Availability(3), mut cmds)
+    assert p.action == .None
+    p.on(Action.Availability(0), mut cmds)
+    assert p.action == .Availability(0)
+    for phase in [Phase.Pending, Phase.Sharing] {
+        p.phase = phase
+        p.action = .None
+        p.on(Action.Settings, mut cmds)
+        p.on(Action.Availability(2), mut cmds)
+        p.on(Action.RemoveViewer(1), mut cmds)
+        assert p.action == .None
+    }
+}
+
+test "Host settings fit at minimum size and expose per-Viewer removal" {
+    let app = Panel {
+        phase: .Ready, settings: true, viewer_count: 1,
+        availability: Availability { awake: 1, login: 2, wake: 2, standby: 0 },
+        viewers: [ViewerRecord { key: "one", code: "0123456789ABCDEF", access: 14, automatic: true }]
+    }
+    let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let root = ui.key("host")
+    let power = root.child("power")
+    for label in ["Keep awake while Remote is on", "Open Host at login", "Wake on LAN", "Show LAN status after logout"] {
+        let .Some(button) = scene.rect_of(power.child(label).child("change")) else { assert false; return }
+        assert button.w >= 100.0 && button.x + button.w <= 436.0 && button.y + button.h < PANEL_HEIGHT
+    }
+    let row = root.child("viewers").child("records").child("0")
+    let .Some(remove) = scene.rect_of(row.child("remove")) else { assert false; return }
+    assert remove.x + remove.w <= 436.0 && remove.y + remove.h < PANEL_HEIGHT - 48.0
+    let x = remove.x + remove.w / 2.0
+    let y = remove.y + remove.h / 2.0
+    scene.input(mut app, .Move { x, y })
+    scene.input(mut app, .Down { x, y })
+    scene.input(mut app, .Up { x, y })
+    assert app.action == .RemoveViewer(0)
+    app.settings = false
+    app.phase = .Pending
+    app.viewer_code = "0123456789ABCDEF"
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(power) is .None
+    assert scene.rect_of(root.child("footer").child("remember")) is .Some(_)
 }

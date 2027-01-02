@@ -1,0 +1,127 @@
+namespace rtchost
+
+@derive(Copy, Eq)
+priv struct Availability {
+    awake: u8 = 0
+    login: u8 = 3
+    wake: u8 = 3
+    standby: u8 = 3
+}
+
+priv fn read_availability() -> Availability needs { PanelHost } {
+    Availability {
+        awake: PanelHost.availability_status(0), login: PanelHost.availability_status(1),
+        wake: PanelHost.availability_status(2), standby: PanelHost.standby_status()
+    }
+}
+
+priv struct ViewerRecord {
+    key: str
+    code: str
+    access: u8
+    automatic: bool
+}
+
+priv fn valid_access(bits: u8) -> bool {
+    bits <= 14 && ((bits & 9) == 1 || (bits & 9) == 8)
+}
+
+priv fn parse_viewers(rows: str) -> Vec<ViewerRecord> {
+    let viewers = Vec.new<ViewerRecord>()
+    for row in rows.lines() {
+        let fields = row.split("|")
+        if fields.len() != 4 || fields[0].len() != 88 || fields[1].len() != 16 { continue }
+        let mask: Option<u64> = try std.num.parse_u64(fields[2])
+        let .Some(bits) = mask else { continue }
+        if bits > 14 || !valid_access(bits.to_u8()) || (fields[3] != "0" && fields[3] != "1") { continue }
+        viewers.push(ViewerRecord {
+            key: fields[0].clone(), code: fields[1].clone(), access: bits.to_u8(), automatic: fields[3] == "1"
+        })
+    }
+    viewers
+}
+
+priv fn load_viewers(mut p: Panel) needs { PanelHost } {
+    p.viewer_count = PanelHost.trust_count()
+    p.viewers = []
+    if p.viewer_count == 0 { return }
+    // 88 base64 characters, a 16-digit fingerprint, mask and approval mode.
+    let buf = Vec.filled<u8>(p.viewer_count * 112, 0)
+    let n = PanelHost.trust_rows(mut buf)
+    if (try std.text.from_utf8_slice(buf[0..n])) is .Ok(rows) { p.viewers = parse_viewers(rows) }
+}
+
+priv fn availability_row(mut v: ui.View<Action>, name: str, field: u8, state: u8, enabled: bool) {
+    let label = v.style(type_style(13.0, ui.FACE_MEDIUM, 0x222636))
+    let choice = if state == 3 { "Unavailable" }
+        else if !enabled { "Remote off" }
+        else if state == 2 && field == 1 { "Approve…" }
+        else if state == 2 && field == 2 { "Mixed…" }
+        else if state == 2 { "Cancel request" }
+        else if state == 1 { "On" } else { "Off" }
+    v.row(name, ui.Box { h: .Fixed { pt: 37.0 }, align: .Center }, |mut v| {
+        v.label_styled(name, label)
+        v.spacer("spring", .Fill, .Hug)
+        if state == 3 || !enabled {
+            let dim = v.style(type_style(12.0, ui.FACE_REGULAR, 0x606879))
+            v.label_styled(choice, dim)
+        } else {
+            let active = state == 1
+            let button = v.style(type_style(12.0, ui.FACE_SEMIBOLD, if active { 0x10754c } else { 0x2344b5 })
+                .with_bg(ink(if active { 0xe2f6ed } else { 0xeaf0ff })).with_radius(8.0))
+            v.button_box("change", choice, .Fixed { pt: 110.0 }, .Fixed { pt: 28.0 }, button, .Availability(field))
+        }
+    })
+}
+
+priv fn host_settings(mut v: ui.View<Action>, p: Panel) {
+    let card = v.style(ui.Style.plain().with_bg(ink(0xffffff)).with_radius(18.0))
+    let title = v.style(type_style(14.0, ui.FACE_SEMIBOLD, 0x222636))
+    let note = v.style(type_style(12.0, ui.FACE_REGULAR, 0x606879))
+    let code = v.style(type_style(13.0, ui.FACE_MONO, 0x222636))
+    let revoke = v.style(type_style(12.0, ui.FACE_SEMIBOLD, 0xb04040).with_bg(ink(0xffeded)).with_radius(8.0))
+    v.col("power", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fixed { pt: 198.0 }, style: card,
+        pad: ui.Insets.xy(18.0, 12.0) }, |mut v| {
+        v.label_styled("Availability", title)
+        gap(mut v, "space", 5.0)
+        availability_row(mut v, "Keep awake while Remote is on", 0, p.availability.awake, true)
+        availability_row(mut v, "Open Host at login", 1, p.availability.login, true)
+        availability_row(mut v, "Wake on LAN", 2, p.availability.wake, true)
+        availability_row(mut v, "Show LAN status after logout", 3, p.availability.standby,
+            p.phase != .Off || p.availability.standby == 1 || p.availability.standby == 2)
+    })
+    gap(mut v, "card-gap", 12.0)
+    v.col("viewers", ui.Box { w: .Fixed { pt: 392.0 }, h: .Fill, style: card,
+        pad: ui.Insets.xy(18.0, 12.0), gap: 5.0 }, |mut v| {
+        v.row("title", ui.Box { h: .Fixed { pt: 30.0 }, align: .Center }, |mut v| {
+            v.label_styled("Viewer fingerprints (${p.viewers.len()})", title)
+            v.spacer("spring", .Fill, .Hug)
+            if p.viewer_count > 0 {
+                v.button_box("all", "Forget all", .Fixed { pt: 85.0 }, .Fixed { pt: 28.0 }, revoke, .Forget)
+            }
+        })
+        if p.viewers.is_empty() {
+            v.label_styled("Verified Viewers appear here after connecting.", note)
+        } else {
+            v.scroll("records", ui.Box { h: .Fill }, |mut v| {
+                for i in 0..p.viewers.len() {
+                    let entry = p.viewers[i]
+                    let display = if (entry.access & 1) != 0 { "Virtual Retina" } else { "Main display" }
+                    let control = if (entry.access & 2) != 0 { "Control" } else { "View only" }
+                    let audio = if (entry.access & 4) != 0 { "Audio" } else { "No audio" }
+                    let mode = if entry.automatic { "Auto-connect" } else { "Ask each time" }
+                    v.row("$i", ui.Box { h: .Fixed { pt: 56.0 }, align: .Center }, |mut v| {
+                        v.col("details", ui.Box { w: .Fill, h: .Hug, gap: 4.0 }, |mut v| {
+                            v.row("identity", ui.Box { h: .Hug, gap: 10.0, align: .Center }, |mut v| {
+                                v.label_styled(entry.code, code)
+                                v.label_styled(mode, note)
+                            })
+                            v.label_styled("$display · $control · $audio", note)
+                        })
+                        v.button_box("remove", "Forget", .Fixed { pt: 72.0 }, .Fixed { pt: 28.0 }, revoke, .RemoveViewer(i))
+                    })
+                }
+            })
+        }
+    })
+}

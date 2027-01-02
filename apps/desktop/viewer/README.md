@@ -10,16 +10,69 @@ open ".blood/Remote Desktop.app"
 ```
 
 1. Di [BloodRTC Host](../host/README.md), aktifkan **Remote**. Lihat IPv4 Wi-Fi atau Ethernet pada subnet yang sama, atau IPv4 Tailscale di tailnet yang sama. Gunakan jaringan tepercaya karena signaling memakai HTTP tanpa TLS.
-2. Di **Koneksi Cepat**, ketik IP Host (misalnya `192.168.1.10` atau `100.64.0.5`), lalu klik **Hubungkan**. Izinkan akses jaringan lokal bila diminta. Port `:7445` boleh disertakan. Koneksi langsung memerlukan Host versi ini. Tautan lengkap sekali pakai dari Host lama tetap didukung.
-3. Di Host, periksa IP peminta dan pilih **Allow control** atau **View only** dalam 45 detik. Host memerlukan izin perekaman layar dan izin Accessibility untuk kontrol.
+2. Di **Koneksi Cepat**, ketik IP Host (misalnya `192.168.1.10` atau `100.64.0.5`) atau nama perangkat tersimpan, lalu klik **Hubungkan**. Izinkan akses jaringan lokal bila diminta. Port `:7445` boleh disertakan. Untuk tautan sekali pakai, pilih **Di Mac Saya** di menu aplikasi lalu tempel tautan ke **Koneksi Cepat**.
+3. Saat Host meminta persetujuan, periksa IP serta fingerprint peminta dan pilih **Allow control** atau **View only** dalam 45 detik. Host memerlukan izin perekaman layar dan izin Accessibility untuk kontrol.
 4. Klik layar untuk mengetik. Buka **Pengaturan** untuk mengubah FPS, bitrate, arah gulir dan volume. Host menyimpan perubahan dalam mode kontrol. Dalam mode lihat saja, volume hanya berlaku lokal. Aktifkan **System audio** di Host sebelum sesi bila perlu.
-5. Gunakan panel kiri untuk berpindah sesi atau **Putuskan** untuk berhenti. Setiap Host melayani satu sesi. Untuk menyambung kembali, klik IP di **Riwayat**.
+5. Gunakan panel kiri untuk berpindah sesi atau **Putuskan** untuk berhenti. Setiap Host melayani satu sesi. Setelah memilih **Putuskan**, klik IP di **Riwayat** untuk memulai sesi baru.
 
-Viewer menyimpan 20 IP LAN dan Tailscale terakhir yang berhasil memutar video, diurutkan dari yang terbaru. Riwayat tersimpan di preferensi lokal macOS tanpa token tautan. Klik **×** di samping perangkat pada bagian **Riwayat** untuk menghapus satu alamat. Jika sesi masih berjalan, klik IP untuk kembali ke sesi itu.
+### Satu Viewer per Mac
 
-Sidebar menampilkan nama komputer macOS, IP, jenis jaringan dan status. Viewer memeriksa layanan BloodRTC pada setiap IP di riwayat saat baris muncul dan setiap 15 detik setelah pemeriksaan sebelumnya selesai. **Online** berarti Host menjawab, meskipun mungkin sedang melayani sesi lain. **Offline** berarti layanan tidak terjangkau, misalnya saat Remote dimatikan. Nama terakhir tetap tersimpan sampai perangkat dihapus dari riwayat. Host lama yang belum mengirim nama ditampilkan sebagai **BloodRTC Host** jika namanya belum pernah tersimpan.
+Viewer tetap satu aplikasi meski dibuka dari salinan lain atau build development. Satu Viewer bisa mengelola beberapa sesi Host. Jika Viewer sudah berjalan di akun yang sama, perintah berikut meneruskan IP atau nama perangkat tersimpan ke jendela tersebut. Bila perangkat sudah terhubung, Viewer memilih sesi yang ada.
 
-Setiap **sesi baru dari riwayat** memerlukan persetujuan Host, termasuk untuk Viewer tepercaya. Untuk memakai izin otomatis Virtual Retina, masukkan IP lewat **Koneksi Cepat**. Anda dapat [menyimpan izin di Host](../host/README.md#akses-otomatis-untuk-viewer-tepercaya). Klik **Tampilkan kode Viewer** untuk membaca identitas dari Keychain. Cocokkan **Kode Viewer** di panel kiri dengan kode pada tombol **Trust** di Host sebelum memberi izin. Koneksi berikutnya lewat Koneksi Cepat memakai izin tersimpan. Jika Keychain tidak tersedia atau kunci berubah, persetujuan lokal diperlukan lagi.
+```sh
+".blood/Remote Desktop.app/Contents/MacOS/RemoteDesktop" --connect 192.168.1.10
+```
+
+`./scripts/build-viewer-macos.sh` otomatis memulai ulang Viewer yang sedang berjalan setelah [build development](../../../README.md#build-development-macos) berhasil. Host tetap berjalan. Jika Viewer sudah ditutup, skrip membiarkannya tertutup. Permintaan koneksi tidak diteruskan ke akun macOS lain.
+
+### Menyambung kembali secara otomatis
+
+Jika jaringan terputus atau Mac Host tidur, biarkan tab sesi terbuka. Untuk sesi IP yang sudah menampilkan video dengan izin **Auto-connect**, Viewer mencoba lagi tanpa batas waktu, dimulai dari IP terakhir. Jeda antarpercobaan bertambah hingga 8 detik. Jika Mac meminta Anda membuka kunci setelah bangun, Viewer menunggu sampai desktop siap. Pilih **Putuskan** atau tutup tab untuk membatalkan.
+
+Pada sesi LAN dengan kedua aplikasi terbaru, Viewer memeriksa kunci publik Host dari jawaban bertanda tangan dan meneruskannya saat restart build. Jika IP lama tidak merespons atau identitasnya berbeda, Viewer mencari fingerprint Host melalui Bonjour di jaringan lokal. Viewer memeriksa tanda tangan baru dengan seluruh kunci publik sebelum mengirim permintaan sesi ke IP baru. Setelah video kembali, alamat baru muncul di tab dan riwayat. Gunakan jaringan tepercaya saat pertama kali terhubung.
+
+Viewer memeriksa rute jaringan dan menandatangani permintaan baru dengan kunci yang sama dari Keychain. Host memeriksa ulang kunci publik dan menentukan layar, kontrol dan audio dari izin yang tersimpan. Clipboard tetap memerlukan persetujuan per sesi. Jika Bonjour diblokir saat IP berubah, IP Tailscale berubah, identitas tidak tersedia, atau izin dicabut, sambungkan secara manual. Sesi dengan tautan sekali pakai, izin **Ask each time**, sesi yang sudah berakhir dan entri riwayat lain tidak dibuka otomatis.
+
+Pemulihan yang sama berlaku ketika skrip build memulai ulang Host atau Viewer. Saat Viewer dimulai ulang oleh skrip, daftar IP sesi aktif dan sesi yang sedang menunggu, pilihan tab dan kunci publik diteruskan lewat berkas sementara sekali pakai di akun macOS ini.
+
+### Fingerprint Viewer dan izin tersimpan
+
+Saat dibuka, Remote Desktop membaca kunci P-256 dari Keychain akun macOS. Jika belum ada, Viewer membuat dan menyimpannya di Mac ini. **Fingerprint Viewer** di bagian bawah panel kiri menampilkan 16 karakter awal SHA-256 kunci publik. Klik untuk menyalinnya. Saat Viewer menandatangani permintaan, kode juga muncul di layar tunggu. Kunci privat tetap di Mac Viewer.
+
+Cocokkan semua karakter dengan kode pada tombol **Trust** sebelum [mengizinkan akses otomatis di Host](../host/README.md#akses-otomatis-untuk-viewer-tepercaya). Koneksi IP dari **Koneksi Cepat**, perangkat tersimpan, favorit, dan riwayat memakai identitas yang sama. Host memeriksa tanda tangan untuk setiap permintaan. Hanya izin otomatis yang telah disetujui di Host yang berlaku untuk sesi selanjutnya. Jika kunci berubah atau Keychain tidak tersedia, Host meminta persetujuan lagi. Setelah Keychain tersedia, buka ulang Viewer. Tautan sekali pakai selalu membutuhkan persetujuan lokal.
+
+### Match Screen
+
+Gunakan **Virtual Retina** saat menyetujui sesi di Host. Buka **Pengaturan stream** di Viewer untuk mengubah **Match Screen**. Pilihan ini aktif secara bawaan dan diingat di Mac Viewer. Perubahan ukuran berlaku setelah menutup pengaturan dan ukuran jendela stabil selama 400 ms.
+
+- Dalam layar penuh, Host mengikuti resolusi logis layar yang menampilkan Viewer. Sidebar dan toolbar tidak mengurangi ukuran yang diminta. Contohnya, layar 1710 × 1107 poin menghasilkan video Retina 3420 × 2214 piksel.
+- Dalam jendela biasa, Host mengikuti ukuran area video. Untuk jendela kecil, Viewer menjaga rasio dan memperbesar permintaan sampai minimal 960 × 640 poin.
+- Saat **Match Screen** nonaktif, layar virtual memakai 1440 × 900 poin. Mode **Main display** selalu mempertahankan resolusi monitor fisik Host.
+
+Host menerapkan skala Retina 2× satu kali. Untuk ukuran besar, Host menyesuaikan resolusi agar sisi panjang maksimal 3840 piksel dan jumlah piksel tidak melebihi 4K UHD.
+
+### Wake on LAN
+
+1. Di Host, aktifkan **Remote** dan [**Wake on LAN**](../host/README.md#sleep-login-dan-wake-on-lan). Biarkan aplikasi Host berjalan saat Mac tidur.
+2. Dengan kedua aplikasi terbaru, hubungkan lewat IP LAN sekali dan pilih **Trust … for auto-connect** di Host. Tunggu sampai video tampil. Viewer menyimpan alamat MAC adaptor LAN yang dipakai sesi bersama kunci publik Host. Ulangi langkah ini jika mengganti adaptor atau alamat MAC.
+3. Saat Mac tidur, pilih **Wake on LAN** di baris perangkat tersimpan. Di jendela sempit, gunakan ikon daya. Viewer mengirim satu paket UDP ke alamat broadcast subnet lokal pada port 9. Kedua Mac harus berada di LAN yang sama. Tombol ini tidak tersedia untuk Tailscale.
+4. Viewer menunggu Host siap, memeriksa fingerprint, lalu menyambung dengan izin yang masih berlaku. Jika layar terkunci, buka kunci di Host. Pilih **Putuskan** untuk membatalkan penantian. Jika Host sebelumnya memilih **Stop Sharing**, mulai sesi secara manual.
+
+Status paket terkirim hanya menunjukkan keberhasilan pengiriman lokal. Dukungan bangun bergantung pada Mac, adaptor, sumber daya, dan jaringan. Saat IP Host berubah setelah bangun, Viewer dapat menemukan kembali Host melalui Bonjour.
+
+### Pembaruan IP perangkat tersimpan
+
+Setelah video pertama tampil melalui koneksi IP LAN yang ditandatangani, Viewer menyimpan kunci publik Host bersama perangkat di `directory.json`. Perangkat lama yang belum memiliki kunci perlu dihubungkan sekali dari daftar perangkat. Gunakan alamat yang benar di jaringan tepercaya.
+
+Selama Viewer terbuka, termasuk ketika tidak ada tab sesi, Viewer mencari Host melalui Bonjour saat aplikasi dibuka dan sekitar setiap 15 detik. Jika Host pindah alamat, Viewer memeriksa tanda tangan respons status dengan kunci lengkap sebelum memperbarui IP. Nama, grup dan favorit tetap tersimpan. Pemeriksaan ini tidak meminta akses desktop. Jika Host tidur, Remote mati atau Bonjour tidak tersedia, alamat terakhir tetap disimpan. Menghapus perangkat menghentikan pencarian untuk perangkat itu. Mengedit IP secara manual melepaskan kaitan dengan kunci sebelumnya.
+
+### Riwayat dan status Host
+
+Viewer menyimpan 20 IP LAN dan Tailscale terakhir yang berhasil memutar video, diurutkan dari yang terbaru. Riwayat tersimpan di preferensi lokal macOS tanpa token tautan. Untuk menghapus satu alamat, pilih **Di Mac Saya** lalu klik **×** di samping perangkat pada bagian **Riwayat**. Untuk mencabut izin, gunakan panel Host.
+
+Viewer memeriksa layanan BloodRTC pada setiap IP di riwayat lalu mengulanginya setiap 15 detik. **Online** berarti Host menjawab, meskipun mungkin sedang melayani sesi lain. **Perlu login** berarti layanan siaga LAN melaporkan bahwa pengguna telah keluar. Masuk ke akun macOS di Host lalu hubungkan lagi. **Offline** berarti layanan tidak terjangkau, misalnya saat Remote dimatikan. Nama terakhir tetap tersimpan sampai perangkat dihapus dari riwayat.
+
+### Pemakaian
 
 Host dan Viewer memakai paket `ui` dari Blood. [Antarmuka Viewer](workspace_view.blood) mengatur jendela, Koneksi Cepat, riwayat dan pemilihan sesi. Klik **Ciutkan panel** di bawah sidebar untuk memperluas area video. Klik ikon yang sama untuk menampilkan kembali nama perangkat.
 
@@ -27,7 +80,18 @@ Host dan Viewer memakai paket `ui` dari Blood. [Antarmuka Viewer](workspace_view
 
 [VideoToolbox](native/playback.m) mendekode H.264 ke pixel buffer Metal. [Blood UI](stream_view.blood) menampilkan video, tombol layar penuh dan pengaturan stream. AVFoundation mendekode dan memutar Opus hanya untuk sesi yang dipilih. Halaman HTML hanya dipakai oleh klien browser.
 
-Klik video untuk mengarahkan keyboard ke Host. Klik kiri, kanan, tengah, seret dan gulir mengikuti area gambar. [Kontrol](stream_input.blood) memakai kode tombol fisik macOS dan pemetaan teks ASCII standar AS. Saat indikator **Keyboard ke Host** muncul, Cmd+C dan Cmd+V memakai papan klip Host. Untuk berbagi clipboard dengan Mac lokal, aktifkan sinkronisasi clipboard di toolbar. Viewer meminta macOS menyerahkan Cmd+Tab selama fokus ada di video. Jika macOS tetap mengambil pintasan itu, klik **Cmd+Tab** di toolbar. Tekan **Ctrl+Option+Esc** atau klik di luar video untuk mengembalikan keyboard ke Mac lokal.
+Secara default, klik video untuk mengarahkan keyboard ke Host. Klik kiri, kanan, tengah, seret dan gulir mengikuti area gambar. [Kontrol](stream_input.blood) memakai kode tombol fisik macOS dan pemetaan teks ASCII standar AS. Saat indikator **Keyboard ke Host** muncul, Cmd+C dan Cmd+V memakai papan klip Host. Untuk berbagi clipboard dengan Mac lokal, aktifkan sinkronisasi clipboard di toolbar. Viewer meminta macOS menyerahkan Cmd+Tab selama fokus ada di video. Jika macOS tetap mengambil pintasan itu, klik **Cmd+Tab** di toolbar. Tekan **Ctrl+Option+Esc** atau klik di luar video untuk mengembalikan keyboard ke Mac lokal.
+
+### Immersive Mode
+
+Buka **Settings…** (Cmd+,) di Viewer atau pilih **Immersive Mode** di pengaturan sesi kontrol. Viewer menyimpan pilihan di Mac ini. Mode berlaku saat video aktif, jendela Viewer berada di depan, dan Host sudah memberi izin kontrol.
+
+- **Nonaktif** mengikuti perilaku klik video di atas.
+- **Keyboard** langsung mengarahkan ketikan ke Host. Kursor bebas bergerak dan klik di luar video dalam jendela Viewer tidak melepas keyboard.
+- **Mouse** membatasi kursor ke area video dan mengarahkan klik, seret, dan gulir ke Host. Keyboard tetap lokal.
+- **Keyboard dan Mouse** mengunci keduanya.
+
+Tekan **Ctrl+Option+Esc** untuk melepas kunci tanpa mengubah pilihan. Klik video untuk mengunci lagi. Saat keyboard terkunci, pintasan aplikasi seperti Cmd+, dikirim ke Host. Lepas kunci sebelum membuka pengaturan lokal lewat pintasan. Kunci juga dilepas ketika jendela kehilangan fokus atau sesi berakhir. Sesi kontrol baru memakai pilihan yang tersimpan. Beberapa pintasan sistem tetap ditangani macOS.
 
 Gunakan Host dan Viewer terbaru untuk IME. Pilih sumber input di Viewer, klik posisi pengetikan di video, lalu pilih kandidat. Teks sementara muncul di bagian bawah Viewer. Hanya teks yang sudah dikonfirmasi yang dikirim melalui kanal input BloodRTC. Host lama tetap menerima tombol fisik tanpa fitur IME.
 
@@ -71,8 +135,12 @@ Uji integrasi dengan Node.js, dependensi Host dan sesi grafis aktif memakai Host
 node tests/e2e/tailnet.mjs --viewer --lan
 node tests/e2e/tailnet.mjs --viewer
 node tests/e2e/tailnet.mjs --viewer --link --lan
-# Uji akses otomatis dengan kunci sementara dan layar sintetis di port 17445
+# Periksa paket Wake on LAN dengan penerima UDP lokal dan pulihkan video
+node tests/e2e/tailnet.mjs --viewer --lan --wake
+# Uji akses otomatis dan pencarian Bonjour dari IP lama dengan kunci sementara
 node tests/e2e/tailnet.mjs --viewer --lan --trust
+# Putuskan Host sintetis, simulasikan layar terkunci, lalu periksa video dan Stop sharing
+node tests/e2e/tailnet.mjs --viewer --lan --recovery
 # Uji jendela Blood UI dengan layar aktif dan Host sintetis di port 17445
 node tests/e2e/tailnet.mjs --workspace --lan
 node tests/e2e/tailnet.mjs --workspace

@@ -1,6 +1,6 @@
 # Hasil 0008 · Pengiriman H.265 dan Main10
 
-**Keempat kriteria lulus.** [Scope](../0008-pengiriman-h265-dan-main10.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0008-pengiriman-h265-dan-main10.md) diterima. [Panduan pengirim](../../../README.md#mengirim-h265-dan-main10) menjelaskan cara memilih profil dan memasok parameter.
+**Keempat kriteria lulus.** [Scope](../0008-pengiriman-h265-dan-main10.md) selesai pada tingkat Beta. [Spesifikasi](../../specs/0008-pengiriman-h265-dan-main10.md) diterima. [Panduan pengirim](../../panduan-rtc.md#mengirim-h265-dan-main10) menjelaskan cara memilih profil dan memasok parameter.
 
 | Kriteria | Bukti dari penerima dan pengirim |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Hasil 0013 · Pengiriman Opus
 
-[Scope 0013](../0013-pengiriman-opus.md) selesai pada tingkat Beta. [Panduan aplikasi](../../../README.md#mengirim-opus) menjelaskan cara memakai pilihan stereo, timestamp, antrean dan statistik pengiriman.
+[Scope 0013](../0013-pengiriman-opus.md) selesai pada tingkat Beta. [Panduan aplikasi](../../panduan-rtc.md#mengirim-opus) menjelaskan cara memakai pilihan stereo, timestamp, antrean dan statistik pengiriman.
 
 | Kriteria | Hasil |
 | --- | --- |

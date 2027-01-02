@@ -33,25 +33,25 @@ cat > "$contents/Info.plist" <<'PLIST'
     <key>CFBundleName</key><string>Remote Desktop</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleVersion</key><string>1</string>
+    <key>NSBonjourServices</key><array><string>_bloodrtc._tcp</string></array>
+    <key>LSMultipleInstancesProhibited</key><true/>
     <key>LSMinimumSystemVersion</key><string>15.0</string>
     <key>NSLocalNetworkUsageDescription</key><string>Menghubungkan Viewer ke BloodRTC Host di jaringan lokal.</string>
-    <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key><true/>
+        <!-- HostLink accepts the Tailscale IPv4 range for BloodRTC HTTP signaling. -->
+        <key>NSExceptionDomains</key>
+        <dict>
+            <key>100.64.0.0/10</key>
+            <dict><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+        </dict>
+    </dict>
 </dict>
 </plist>
 PLIST
 ./scripts/install-macos-icon.sh Viewer "$app"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-# Swap on the same volume. The exit trap then removes the previous bundle.
-swift - "$app" "$target" <<'SWIFT'
-import Darwin
-let source = CommandLine.arguments[1]
-let target = CommandLine.arguments[2]
-if renamex_np(source, target, UInt32(RENAME_EXCL)) != 0 {
-    guard errno == EEXIST, renamex_np(source, target, UInt32(RENAME_SWAP)) == 0 else {
-        perror("Cannot publish Remote Desktop.app")
-        exit(1)
-    }
-}
-SWIFT
+swift scripts/publish-macos.swift "$app" "$target"
 printf '%s\n' "$target"

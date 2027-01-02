@@ -2,7 +2,7 @@
 
 [Scope 0003](../0003-jawaban-sdp-untuk-beberapa-bagian-media.md) **done** · [Spesifikasi 0003](../../specs/0003-jawaban-sdp-untuk-beberapa-bagian-media.md) **Accepted** · Tugas `sdp` · 27 Desember 2026
 
-[Jawaban SDP](../../../sdp.blood) mempertahankan posisi setiap bagian media. Grup BUNDLE memuat MID yang diterima sesuai urutan tawaran. Aplikasi dapat membaca hasil pilihan lewat `Answer.negotiated` dan mencoba lagi dengan sesi yang sama setelah tawaran gagal di tahap `Bound`.
+[Jawaban SDP](../../../packages/rtc/sdp.blood) mempertahankan posisi setiap bagian media. Grup BUNDLE memuat MID yang diterima sesuai urutan tawaran. Aplikasi dapat membaca hasil pilihan lewat `Answer.negotiated` dan mencoba lagi dengan sesi yang sama setelah tawaran gagal di tahap `Bound`.
 
 ## Hasil yang dapat diulang
 
@@ -13,7 +13,7 @@
 | AC-3 | Amati header paket pertama lalu balik arah video | PT 112, waktu RTP 90.000, ID jeda 9 atau 5 sesuai tawaran dan TWCC 3. Saat video `inactive`, `send_video` menghasilkan `Disabled` dan tidak ada RTP yang dikirim. |
 | AC-4 | Ulangi setelah MID ambigu, profil tak didukung dan kegagalan pembentukan jawaban | Tahap `Bound` dipertahankan. Tawaran yang benar berhasil tanpa membuat sesi baru. |
 
-[Verifikasi pengembangan](development-report.md) · [Ulasan independen](review-report.md) · [Pengujian independen](test-report.md) · [Panduan aplikasi](../../../README.md#membaca-jawaban-sdp)
+[Verifikasi pengembangan](development-report.md) · [Ulasan independen](review-report.md) · [Pengujian independen](test-report.md) · [Panduan aplikasi](../../panduan-rtc.md#membaca-jawaban-sdp)
 
 ## Pelaksanaan
 

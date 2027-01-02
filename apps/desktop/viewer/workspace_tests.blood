@@ -9,7 +9,7 @@ priv fn workspace_click(mut scene: ui.Scene<DesktopAction>, mut app: Workspace, 
     scene.input(mut app, .Up { x, y })
 }
 
-test "Viewer history and quick connect dispatch separate approval paths at minimum window size" {
+test "Viewer history and quick connect dispatch the selected IP at minimum window size" {
     let state = DesktopState { recent: [RecentHost {
         ip: "100.64.0.3", network: "Tailscale", name: "Mac mini", status: "Online"
     }] }
@@ -35,6 +35,126 @@ test "Viewer history and quick connect dispatch separate approval paths at minim
     let _ = scene.step(app, mut shell, ui.OutlineText {})
     workspace_click(mut scene, mut app, body.child("sidebar").child("toggle"))
     assert app.compact && app.command == "sidebar"
+}
+
+test "Viewer fingerprint is visible at launch and on a signed request only" {
+    let app = launch_workspace()
+    app.state.code = "0123456789ABCDEF"
+    app.state.recent.push(RecentHost { name: "Mac", ip: "192.168.1.8", network: "LAN", status: "Online" })
+    let scene = ui.Scene.open<DesktopAction>(1024, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let rail = ui.key("workspace").child("body").child("drawer").child("sidebar")
+    let code = rail.child("bottom").child("identity").child("code")
+    let .Some(rect) = scene.rect_of(code) else { assert false; return }
+    assert rect.w >= 144.0 && rect.x+rect.w <= PANEL_WIDTH && rect.y+rect.h <= 600.0
+    workspace_click(mut scene, mut app, code)
+    assert app.command == "copy" && !encode_directory(app).contains(app.state.code)
+    workspace_click(mut scene, mut app, rail.child("hosts").child("sessions-list").child("rows").child("session-0"))
+    assert app.command == "directory-quick" && app.value == "192.168.1.8" && app.preview.is_empty()
+    app.state.selected = "192.168.1.8"
+    app.panel.expanded = false
+    app.players.push(Playback { id: 1, ip: "192.168.1.8", handle: 0 })
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let pending = screen_id().child("stage").child("code")
+    assert scene.rect_of(pending) is .None
+    app.state.signed_offer = true
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, pending)
+    assert app.command == "copy"
+    app.state.reconnecting = true
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(pending) is .None
+    app.state.reconnecting = false
+    app.players[0].granted = true
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(pending) is .None
+}
+
+test "Viewer keeps logout status transient and preserves saved device names" {
+    let app = launch_workspace()
+    let host = RecentHost { name: "Mini", ip: "192.168.1.8:7445", network: "LAN", status: "Tersimpan" }
+    app.directory.devices.push(host.clone())
+    app.directory.devices.push(RecentHost { name: "Lain", ip: "192.168.1.8:8090", network: "LAN", status: "Tersimpan" })
+    let json = encode_directory(app)
+    refresh_device_status(mut app.directory, [RecentHost {
+        name: "", ip: "192.168.1.8", network: "LAN", status: "Perlu login"
+    }])
+    assert app.directory.devices[0].status == "Perlu login" && app.directory.devices[0].name == "Mini"
+    assert app.directory.devices[1].status == "Tersimpan" && encode_directory(app) == json
+    refresh_device_status(mut app.directory, [])
+    assert app.directory.devices[0].status == "Tersimpan"
+}
+
+test "Viewer routes build notices only to a live granted session" {
+    provide { Player } {
+        let app = launch_workspace()
+        app.players.push(Playback { id: 7, ip: "192.168.1.8", handle: 0 })
+        let feedback: Vec<(str,str)> = []
+        let _ = playback_event(mut app, .Data(7, [28u8,1]), mut feedback)
+        let _ = playback_event(mut app, .Data(7, [6u8,0]), mut feedback)
+        let _ = playback_event(mut app, .Data(9, [28u8,1]), mut feedback)
+        let _ = playback_event(mut app, .Data(7, [28u8,2,1]), mut feedback)
+        let _ = playback_event(mut app, .Data(7, [28u8,4]), mut feedback)
+        assert feedback.is_empty()
+        let _ = playback_event(mut app, .Data(7, [28u8,1]), mut feedback)
+        let _ = playback_event(mut app, .Data(7, [28u8,2]), mut feedback)
+        let _ = playback_event(mut app, .Data(7, [28u8,3]), mut feedback)
+        let _ = playback_event(mut app, .End(7), mut feedback)
+        let _ = playback_event(mut app, .Data(7, [28u8,2]), mut feedback)
+        assert feedback == [("remembered","7"), ("restarting","7"), ("stopped","7"), ("ended","7")]
+        assert !app.players[0].control
+    }
+}
+
+test "Viewer keeps a pending network retry in a tab without starting a receiver" {
+    provide { Player } {
+        let app = launch_workspace()
+        let wire = std.sync.Channel.new<Wire>(8)
+        defer std.sync.Channel.release(move wire)
+        app.state.reconnecting = true
+        app.state.selected = "192.168.1.8"
+        app.state.peers.push(Peer { id: 17, ip: app.state.selected.clone(), local: "", answer: "", ended: false })
+        sync_players(mut app, wire)
+        assert app.players.len() == 1 && app.players[0].waiting && !app.players[0].ended
+        assert app.players[0].handle == 0 && wire.len() == 0
+        let feedback: Vec<(str,str)> = []
+        assert !playback_event(mut app, .Offer(17, "unused"), mut feedback)
+        assert feedback.is_empty()
+        app.state.peers[0].ended = true
+        sync_players(mut app, wire)
+        assert app.players[0].ended
+        app.state.peers = []
+        sync_players(mut app, wire)
+        assert app.players.is_empty() && wire.len() == 0
+    }
+}
+
+test "Viewer starts a waiting receiver exactly once when its route returns" {
+    provide { Player } {
+        let app = launch_workspace()
+        let wire = std.sync.Channel.new<Wire>(8)
+        defer std.sync.Channel.release(move wire)
+        app.state.peers.push(Peer { id: 18, ip: "192.168.1.8", local: "", answer: "", ended: false })
+        sync_players(mut app, wire)
+        app.state.peers[0].ip = "192.168.1.42"
+        app.state.peers[0].local = "192.168.1.9"
+        sync_players(mut app, wire)
+        let handle = app.players[0].handle
+        defer close_players(app)
+        assert app.players[0].ip == "192.168.1.42"
+        assert !app.players[0].waiting && handle != 0
+        let .Ok(.Start(id, local)) = wire.try_recv() else { assert false; return }
+        assert id == 18 && local == "192.168.1.9"
+        sync_players(mut app, wire)
+        assert app.players[0].handle == handle && wire.len() == 0
+    }
 }
 
 test "native Viewer needs control and a click in the actual video before typing" {
@@ -422,32 +542,46 @@ priv fn sample_workspace() -> Workspace {
     ] } }
 }
 
-test "Viewer directory opens blank samples, returns and disconnects without contacting hosts" {
+test "Viewer directory cards, rows, arrows and menus request the saved remote endpoint" {
     let app = sample_workspace()
     let scene = ui.Scene.open<DesktopAction>(1024, 1280.0, 800.0)
     defer scene.close()
     let shell = ui.FakeShell {}
     scene.prefer(.Instant)
-    let screen = screen_id()
-    let directory = screen.child("directory")
-    let toolbar = screen.child("toolbar")
+    let directory = screen_id().child("directory")
     let _ = scene.step(app, mut shell, ui.OutlineText {})
+    workspace_click(mut scene, mut app, directory.child("device-0").child("wake"))
+    assert app.command == "wake" && app.value == "PC Kantor"
+    assert scene.rect_of(directory.child("device-2").child("wake")) is .None
     workspace_click(mut scene, mut app, favorite_id(directory, 1))
-    assert app.preview == "Mac Studio" && !app.panel.expanded
-    let _ = scene.step(app, mut shell, ui.OutlineText {})
-    assert scene.rect_of(screen.child("blank")) is .Some(_)
-    workspace_click(mut scene, mut app, toolbar.child("back"))
-    let _ = scene.step(app, mut shell, ui.OutlineText {})
-    assert app.preview.is_empty() && app.directory.active.len() == 1
+    assert app.command == "directory-quick" && app.value == "192.168.1.12"
+    assert app.preview.is_empty() && app.directory.active.is_empty()
+    app.command = ""
     workspace_click(mut scene, mut app, directory.child("device-2").child("favorite"))
-    assert app.panel.favorites.contains("Laptop Rumah")
+    assert app.panel.favorites.contains("Laptop Rumah") && app.command.is_empty()
     let _ = scene.step(app, mut shell, ui.OutlineText {})
     workspace_click(mut scene, mut app, directory.child("device-0").child("open"))
+    assert app.command == "directory-quick" && app.value == "192.168.1.10"
+    app.command = ""
+    workspace_click(mut scene, mut app, directory.child("device-2").child("go"))
+    assert app.command == "directory-quick" && app.value == "100.64.0.15"
+    app.command = ""
+    device_menu_action(mut app, "connect", "Mac Studio")
+    assert app.command == "directory-quick" && app.value == "192.168.1.12"
+    assert app.preview.is_empty() && app.directory.history.is_empty()
+    assert viewer_name(app, app.value) == "Mac Studio"
+    app.command = ""
+    device_menu_action(mut app, "connect", "Deleted")
+    assert app.command.is_empty() && !app.directory.error.is_empty()
+    let state = DesktopState { selected: "192.168.1.12", sessions: ["192.168.1.12"] }
+    directory_connect_result(mut app, state)
+    app.state = move state
+    app.players.push(Playback { id: 1, ip: "192.168.1.12", handle: 0 })
+    scene.invalidate()
     let _ = scene.step(app, mut shell, ui.OutlineText {})
-    assert app.preview == "PC Kantor" && app.directory.active.len() == 2
-    workspace_click(mut scene, mut app, toolbar.child("close"))
-    assert app.preview.is_empty() && app.directory.active.len() == 1
-    assert app.players.is_empty() && app.command.is_empty()
+    assert scene.rect_of(screen_id().child("stage")) is .Some(_)
+    assert scene.rect_of(screen_id().child("blank")) is .None
+    assert app.directory.error.is_empty() && app.preview.is_empty()
 }
 
 test "Viewer catalog accepts new devices and quick connections at minimum width" {
@@ -476,8 +610,8 @@ test "Viewer catalog accepts new devices and quick connections at minimum width"
     workspace_click(mut scene, mut app, address.child("ip"))
     scene.input(mut app, .Commit { text: "192.168.1.90" })
     workspace_click(mut scene, mut app, address.child("connect"))
-    assert app.preview == "Studio" && app.directory.devices.len() == 4
-    assert app.players.is_empty() && app.command.is_empty()
+    assert app.preview.is_empty() && app.directory.devices.len() == 4
+    assert app.command == "directory-quick" && app.value == "192.168.1.90"
 }
 
 test "Viewer sheet maps the selected group and custom port to a preview device only" {
@@ -516,11 +650,11 @@ test "Viewer menu targets the visible row and keeps the empty directory availabl
     device_menu_action(mut app, "favorite", "Studio")
     assert app.panel.favorites.contains("Studio")
     device_menu_action(mut app, "connect", "Studio")
-    assert app.preview == "Studio" && app.command.is_empty() && app.players.is_empty()
-    app.preview = ""
+    assert app.preview.is_empty() && app.command.is_empty() && app.directory.error.contains("7445")
+    app.directory.history.push("Studio")
     add_preview_device(mut app, AddedDevice { original: "Studio", name: "Mini", ip: "192.168.1.55", port: 7445, group: 1, favorite: true, network: "LAN" })
     assert app.directory.devices.len() == 1 && app.directory.devices[0].ip == "192.168.1.55"
-    assert app.directory.active[0] == "Mini" && app.directory.history[0] == "Mini"
+    assert app.directory.active.is_empty() && app.directory.history[0] == "Mini"
     assert app.panel.favorites[0] == "Mini" && app.panel.groups[0].members[0] == "Mini"
     device_menu_action(mut app, "delete", "Mini")
     assert app.panel.groups[0].members.is_empty() && app.panel.favorites.is_empty()
@@ -735,8 +869,8 @@ test "Viewer reorder animates across rows and commits only a grid drop" {
     let _ = scene.step(app, mut shell, ui.OutlineText {})
     assert favorite_at(scene, app, list, last.x+40.0, last.y+40.0) == "PC Kantor"
     workspace_click(mut scene, mut app, favorite_id(list, 1))
-    assert app.preview == "Mac Studio"
-    app.preview = ""
+    assert app.preview.is_empty() && app.command == "directory-quick" && app.value == "192.168.1.12"
+    app.command = ""
     add_preview_device(mut app, AddedDevice { original: "Mac Studio", name: "Mini", ip: "192.168.1.12", port: 7445, group: 1, favorite: true, network: "LAN" })
     assert app.panel.favorites[0] == "Mini"
     reorder_favorites(mut app.panel.favorites, "PC Kantor", 0)
@@ -745,4 +879,188 @@ test "Viewer reorder animates across rows and commits only a grid drop" {
     scene.invalidate()
     let _ = scene.step(app, mut shell, ui.OutlineText {})
     assert scene.rect_of(list.child("grid")) is .None
+}
+
+test "Viewer storage restores devices, groups and grid order without reopening sessions" {
+    let app = launch_workspace()
+    save_group(mut app, "", "Kantor")
+    save_group(mut app, "", "Rumah")
+    assert app.panel.directory_dirty
+    app.panel.directory_dirty = false
+    add_preview_device(mut app, AddedDevice { name: "Mini", ip: "192.168.1.55", port: 8090, group: 1, favorite: true, network: "LAN" })
+    assert app.panel.directory_dirty
+    add_preview_device(mut app, AddedDevice { name: "studio.local", ip: "192.168.1.56", port: 7445, group: 0, favorite: false, network: "LAN" })
+    open_sample(mut app, "studio.local")
+    toggle_favorite(mut app.panel, "studio.local")
+    app.panel.directory_dirty = false
+    app.drag = DeviceDrag { name: "studio.local", from_grid: true, active: true, slot: .Some(0) }
+    finish_device_drag(mut app)
+    assert app.panel.directory_dirty && app.panel.favorites[0] == "studio.local"
+    let next = launch_workspace()
+    assert restore_directory(mut next, encode_directory(app))
+    assert next.directory.devices.len() == 2 && next.directory.devices[0].ip == "192.168.1.55:8090"
+    assert next.directory.devices[1].name == "studio.local"
+    assert next.panel.groups.len() == 2 && next.panel.groups[0].members[0] == "Mini"
+    assert next.panel.groups[1].name == "Rumah" && next.panel.groups[1].members.is_empty()
+    assert next.panel.favorites[0] == "studio.local" && next.panel.favorites[1] == "Mini"
+    assert next.directory.active.is_empty() && next.directory.history.is_empty() && next.preview.is_empty()
+    assert !next.panel.directory_dirty && next.panel.filter == "all"
+    add_preview_device(mut next, AddedDevice { original: "Mini", name: "Studio", ip: "192.168.1.55", port: 7445, group: 2, favorite: true, network: "LAN" })
+    save_group(mut next, "Rumah", "Ruang kerja")
+    delete_group(mut next.panel, "Kantor")
+    device_menu_action(mut next, "delete", "studio.local")
+    let reopened = launch_workspace()
+    assert restore_directory(mut reopened, encode_directory(next))
+    assert reopened.panel.groups.len() == 1 && reopened.panel.groups[0].name == "Ruang kerja"
+    assert reopened.panel.groups[0].members[0] == "Studio"
+    assert reopened.panel.favorites.len() == 1 && reopened.panel.favorites[0] == "Studio"
+    assert reopened.directory.devices.len() == 1 && reopened.directory.devices[0].ip == "192.168.1.55"
+    assert !restore_directory(mut reopened, "{")
+    assert !restore_directory(mut reopened, "{\"version\":2,\"devices\":[],\"groups\":[],\"favorites\":[]}")
+    assert reopened.directory.devices.len() == 1
+    device_menu_action(mut reopened, "delete", "Studio")
+    delete_group(mut reopened.panel, "Ruang kerja")
+    assert restore_directory(mut next, encode_directory(reopened))
+    assert next.directory.devices.is_empty() && next.panel.groups.is_empty() && next.panel.favorites.is_empty()
+}
+
+test "Viewer quick dispatches real endpoints and records only a connected device" {
+    let app = launch_workspace()
+    app.directory.address = " 100.64.0.15:7445 "
+    directory_submit(mut app)
+    assert app.command == "directory-quick" && app.value == "100.64.0.15:7445"
+    assert app.preview.is_empty() && app.directory.active.is_empty() && app.directory.devices.is_empty()
+    directory_connect_result(mut app, DesktopState { error: "Rute tidak tersedia" })
+    assert !app.directory.error.is_empty() && !app.directory.address.is_empty()
+    assert app.panel.expanded && app.directory.devices.is_empty()
+    directory_connect_result(mut app, DesktopState { selected: "100.64.0.15" })
+    assert app.directory.address.is_empty() && app.directory.error.is_empty() && !app.panel.expanded
+    app.state.network = "Tailscale"
+    remember_connection(mut app, "100.64.0.15")
+    remember_connection(mut app, "100.64.0.15")
+    assert app.directory.devices.len() == 1 && app.directory.history.len() == 1
+    assert app.directory.devices[0].network == "Tailscale"
+    add_preview_device(mut app, AddedDevice { name: "Mac Studio", ip: "192.168.1.55", port: 7445, group: 0, favorite: false, network: "LAN" })
+    app.directory.address = "Mac Studio"
+    directory_submit(mut app)
+    assert app.command == "directory-quick" && app.value == "192.168.1.55"
+    remember_connection(mut app, "192.168.1.55")
+    assert app.directory.devices.len() == 2 && app.directory.history[1] == "Mac Studio"
+}
+
+test "saved LAN addresses follow the verified Host key without opening a session" {
+    let app = launch_workspace()
+    assert restore_directory(mut app, "{\"version\":1,\"devices\":[{\"ip\":\"192.168.1.8:7445\",\"name\":\"Mini\",\"network\":\"LAN\"}],\"groups\":[],\"favorites\":[\"Mini\"]}")
+    app.state.host_key = "public"
+    remember_connection(mut app, "192.168.1.8")
+    let next = launch_workspace()
+    assert restore_directory(mut next, encode_directory(app))
+    let change = HostMove { previous: "192.168.1.8", ip: "192.168.1.40", host_key: "other" }
+    move_saved_host(mut next, change)
+    assert !next.panel.directory_dirty
+    change.host_key = "public"
+    move_saved_host(mut next, change)
+    assert next.panel.directory_dirty && next.panel.favorites == ["Mini"]
+    assert saved_endpoint(next.directory, "Mini") == .Some("192.168.1.40:7445")
+    change.ip = "192.168.1.99"
+    move_saved_host(mut next, change)
+    assert next.directory.devices[0].ip == "192.168.1.40:7445" && next.command.is_empty()
+}
+
+test "Match Screen uses the entire logical screen only in fullscreen and follows the video stage otherwise" {
+    let state = DesktopState {}
+    let area = ui.Rect { x: 12.0, y: 20.0, w: 1100.0, h: 701.0 }
+    assert match_dimensions(area, state) == (1100u32, 701u32)
+    state.screen_w = 1710
+    state.screen_h = 1107
+    assert match_dimensions(area, state) == (1710u32, 1107u32)
+    state.screen_w = 1107
+    state.screen_h = 1710
+    assert match_dimensions(area, state) == (1107u32, 1710u32)
+    state.screen_w = 0
+    state.screen_h = 0
+    area.w = 800.0
+    area.h = 600.0
+    assert match_dimensions(area, state) == (960u32, 720u32)
+    state.match_screen = false
+    assert match_dimensions(area, state) == (1440u32, 900u32)
+}
+
+test "immersive keyboard requires a playing control session and leaves the cursor free" {
+    let wire = std.sync.Channel.new<Wire>(16)
+    defer std.sync.Channel.release(move wire)
+    let s = Playback { id: 7, ip: "192.168.1.8", handle: 0 }
+    let c = Controls {}
+    lock_input(mut c, s, 3)
+    assert c.locked == 0
+    s.playing = true
+    lock_input(mut c, s, 3)
+    assert c.locked == 0
+    receive_settings(mut s, [6u8,1])
+    lock_input(mut c, s, 1)
+    let rect = ui.Rect { x: 20.0, y: 20.0, w: 300.0, h: 160.0 }
+    assert !remote_pointer(mut c, s, rect, 5.0, 5.0, 1, true, false, 1, wire)
+    assert c.focus && !c.over && c.locked == 1
+    let key = ui.engine.HostEvent { kind: ui.engine.EV_TEXT, a: 0, b: 98, mods: 0, t_ns: 1 }
+    assert route_remote(mut c, s, rect, key, wire)
+    let .Ok(.Send(id, down)) = wire.try_recv() else { assert false; return }
+    assert id == 7 && down == key_packet("KeyB", true)
+}
+
+test "immersive mouse clamps outside clicks and handles escape with local keyboard" {
+    let wire = std.sync.Channel.new<Wire>(16)
+    defer std.sync.Channel.release(move wire)
+    let s = Playback { id: 7, ip: "192.168.1.8", handle: 0, playing: true, control: true }
+    let rect = ui.Rect { x: 20.0, y: 20.0, w: 300.0, h: 160.0 }
+    let c = Controls {}
+    lock_input(mut c, s, 2)
+    assert remote_pointer(mut c, s, rect, 0.0, 200.0, 1, true, false, 1, wire)
+    let .Ok(.Send(_, down)) = wire.try_recv() else { assert false; return }
+    assert down == [1u8,0,0,255,255,1,1] && !c.focus
+    let key = ui.engine.HostEvent { kind: ui.engine.EV_TEXT, a: 0, b: 98, mods: 0, t_ns: 1 }
+    assert !route_remote(mut c, s, rect, key, wire)
+    let escape = ui.engine.HostEvent { kind: ui.engine.EV_KEY, a: 27, b: 53, mods: 12, t_ns: 2 }
+    assert route_remote(mut c, s, rect, escape, wire)
+    let .Ok(.Send(_, release)) = wire.try_recv() else { assert false; return }
+    assert release == [4u8] && c.locked == 0 && c.buttons == 0
+    assert !remote_pointer(mut c, s, rect, 0.0, 200.0, 1, false, false, 3, wire)
+    assert wire.len() == 0
+}
+
+test "immersive combined mode locks on click and releases both on blur" {
+    let wire = std.sync.Channel.new<Wire>(16)
+    defer std.sync.Channel.release(move wire)
+    let s = Playback { id: 7, ip: "192.168.1.8", handle: 0, playing: true, control: true }
+    let rect = ui.Rect { x: 20.0, y: 20.0, w: 300.0, h: 160.0 }
+    let c = Controls { requested: 3 }
+    assert remote_pointer(mut c, s, rect, 40.0, 40.0, 1, true, false, 1, wire)
+    assert c.locked == 3 && c.focus && c.buttons == 1
+    let _ = wire.try_recv()
+    let blur = ui.engine.HostEvent { kind: ui.engine.EV_BLUR, a: 0, b: 0, mods: 0, t_ns: 2 }
+    assert !route_remote(mut c, s, rect, blur, wire)
+    let .Ok(.Send(_, release)) = wire.try_recv() else { assert false; return }
+    assert release == [4u8] && c.locked == 0 && !c.focus && c.buttons == 0
+    s.ended = true
+    lock_input(mut c, s, 3)
+    assert c.locked == 0
+}
+
+test "immersive settings open from the control session at minimum window size" {
+    let s = Playback { id: 7, ip: "192.168.1.8", handle: 0, playing: true, control: true,
+        profile: true, virtual: true, sound: true, audible: true }
+    let app = Workspace { state: DesktopState { selected: s.ip.clone() }, players: [s.clone()], settings: true }
+    let scene = ui.Scene.open<DesktopAction>(1024, 900.0, 600.0)
+    defer scene.close()
+    let shell = ui.FakeShell {}
+    scene.prefer(.Instant)
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    let profile = screen_id().child("stage").child("profile")
+    let .Some(rect) = scene.rect_of(profile) else { assert false; return }
+    assert rect.y >= TOOLBAR_HEIGHT && rect.y+rect.h <= 600.0-STATUS_HEIGHT
+    workspace_click(mut scene, mut app, profile.child("immersive"))
+    assert app.command == "app-settings"
+    app.players[0].control = false
+    scene.invalidate()
+    let _ = scene.step(app, mut shell, ui.OutlineText {})
+    assert scene.rect_of(profile.child("immersive")) is .None
 }

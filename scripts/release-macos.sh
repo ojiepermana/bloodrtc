@@ -66,6 +66,9 @@ package_app() {
     plutil -replace CFBundleVersion -string "$build" "$plist"
 
     # Sign nested code first. Signing the outer app signs its main executable.
+    if [[ $role == Host ]]; then
+        codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/MacOS/rtcstandby"
+    fi
     codesign --force --options runtime --timestamp --sign "$identity" "$app/Contents/$nested"
     codesign --force --options runtime --timestamp --sign "$identity" "$app"
     codesign --verify --deep --strict --verbose=2 "$app"
