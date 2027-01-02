@@ -73,7 +73,7 @@ static NSArray<NSURL *> *clipStageFiles(NSData *batch, NSURL *directory) {
         NSURL *url = [directory URLByAppendingPathComponent:name isDirectory:NO];
         int fd = open(url.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
         if (fd < 0) return nil;
-        NSString *tag = [NSString stringWithFormat:@"0083;%lx;BloodRTC;%@",
+        NSString *tag = [NSString stringWithFormat:@"0083;%lx;Streamly;%@",
             (unsigned long)NSDate.date.timeIntervalSince1970,NSUUID.UUID.UUIDString];
         BOOL ok = fsetxattr(fd,"com.apple.quarantine",tag.UTF8String,strlen(tag.UTF8String),0,0) == 0 &&
             write(fd,p+8+n,size) == size;
@@ -116,7 +116,7 @@ static BOOL clipPublish(NSPasteboard *board, uint8_t kind, NSData *data, NSInteg
     }
     if (kind != ClipFiles) return NO;
     NSURL *dir = [NSFileManager.defaultManager.temporaryDirectory
-        URLByAppendingPathComponent:[@"BloodRTC-" stringByAppendingString:NSUUID.UUID.UUIDString] isDirectory:YES];
+        URLByAppendingPathComponent:[@"Streamly-" stringByAppendingString:NSUUID.UUID.UUIDString] isDirectory:YES];
     NSFileManager *fm = NSFileManager.defaultManager;
     if (![fm createDirectoryAtURL:dir withIntermediateDirectories:NO attributes:@{NSFilePosixPermissions:@0700} error:NULL]) return NO;
     NSArray *urls = clipStageFiles(data,dir);

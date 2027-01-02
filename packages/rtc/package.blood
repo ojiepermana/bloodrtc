@@ -1,7 +1,7 @@
 Package {
-    name: "bloodrtc"
+    name: "streamlyrtc"
     version: "0.1.0"
-    entry: "bloodrtc.main"
+    entry: "streamlyrtc.main"
     ffi: Ffi {
         symbols: ["brtc_*"]
         common: Link {

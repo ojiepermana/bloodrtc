@@ -1,4 +1,4 @@
-# Spesifikasi bloodrtc
+# Spesifikasi Streamly RTC
 
 **Tahap 3 · 28 Desember 2026 · 36 Accepted, 1 In Progress, 1 Proposed**
 
@@ -39,7 +39,7 @@ Kolom pertama membuka scope asal. Kolom kedua membuka kontrak dan skenario uji. 
 | [0024](../scope/0024-pengirim-pada-tiga-sistem-operasi.md) | [Pengirim pada tiga sistem operasi](0024-pengirim-pada-tiga-sistem-operasi.md) | 9. Kompatibilitas | Beta | Bukti macOS, Linux dan Windows |
 | [0025](../scope/0025-interoperabilitas-browser-desktop.md) | [Interoperabilitas browser desktop](0025-interoperabilitas-browser-desktop.md) | 9. Kompatibilitas | Beta | Sembilan pasangan dan hasil per profil |
 | [0026](../scope/0026-pengukuran-kinerja-sesi.md) | [Pengukuran kinerja sesi](0026-pengukuran-kinerja-sesi.md) | 9. Kompatibilitas | Beta | Beban berpasangan, titik ukur dan data hilang |
-| [0027](../scope/0027-workspace-bloodrtc-dan-host.md) | [Workspace BloodRTC dan Host](0027-workspace-bloodrtc-dan-host.md) | 10. Sesi penerima IPv4 | Beta | Host macOS, paket mandiri dan dua tata letak Git |
+| [0027](../scope/0027-workspace-streamly-rtc-dan-host.md) | [Workspace Streamly RTC dan Host](0027-workspace-streamly-rtc-dan-host.md) | 10. Sesi penerima IPv4 | Beta | Host macOS, paket mandiri dan dua tata letak Git |
 | [0028](../scope/0028-tawaran-sdp-dan-jawaban-receiver.md) | [Tawaran SDP dan jawaban Receiver](0028-tawaran-sdp-dan-jawaban-receiver.md) | 10. Sesi penerima IPv4 | Beta | Transaksi lokal, H.264 dan SCTP |
 | [0029](../scope/0029-koneksi-ipv4-terlindungi-untuk-receiver.md) | [Koneksi IPv4 terlindungi untuk Receiver](0029-koneksi-ipv4-terlindungi-untuk-receiver.md) | 10. Sesi penerima IPv4 | GA | Nominasi ICE, identitas DTLS, SRTP dan persetujuan |
 | [0030](../scope/0030-kanal-input-dibuka-oleh-viewer.md) | [Kanal input dibuka oleh Viewer](0030-kanal-input-dibuka-oleh-viewer.md) | 10. Sesi penerima IPv4 | Beta | Pembukaan DCEP, pilihan dan balasan versi 1 |
@@ -62,7 +62,7 @@ Kolom pertama membuka scope asal. Kolom kedua membuka kontrak dan skenario uji. 
 
 ## Kontrak Blood bersama
 
-Nama di bawah adalah usulan operasi dalam namespace `bloodrtc`. Tabel menyatakan arti nilai dan efek kegagalan yang perlu dipertahankan saat memilih tanda tangan Blood. Tipe `u8`, `u16`, `u32` dan `u64` merupakan bilangan tanpa tanda. `Option<T>` membedakan nilai belum tersedia dari nol. `()` berarti operasi selesai tanpa hasil tambahan. Gunakan kegagalan bertipe melalui `fails` sesuai panduan Blood. Tidak ada persyaratan kesamaan nama, kode galat numerik atau ABI C.
+Nama di bawah adalah usulan operasi dalam namespace `streamlyrtc`. Tabel menyatakan arti nilai dan efek kegagalan yang perlu dipertahankan saat memilih tanda tangan Blood. Tipe `u8`, `u16`, `u32` dan `u64` merupakan bilangan tanpa tanda. `Option<T>` membedakan nilai belum tersedia dari nol. `()` berarti operasi selesai tanpa hasil tambahan. Gunakan kegagalan bertipe melalui `fails` sesuai panduan Blood. Tidak ada persyaratan kesamaan nama, kode galat numerik atau ABI C.
 
 ### Operasi publik
 

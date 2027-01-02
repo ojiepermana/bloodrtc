@@ -47,7 +47,7 @@ Jawaban mempertahankan posisi media dan mengikuti urutan MID saat menempatkan ka
 
 Saya memeriksa `git diff origin/main...main`, `git diff origin/main...main --check`, `git status --short` dan `git ls-files --others --exclude-standard`. Pohon kerja bersih saat tinjauan dimulai. Saya membaca 13 berkas perubahan, tes terkait, spesifikasi 0003 dan laporan verifikasi.
 
-Saya membangun `blood build bloodrtc.probe.main -o <direktori sementara>/probe` dan memberi masukan sintetis melalui pipa lokal berdasarkan fixture video di `session_tests.blood:46`. Pemeriksaan berakhir saat probe menerbitkan jawaban atau menolak tawaran. Bukti konflik berasal dari kolom media pada jawaban. Saya tidak mencatat SDP lengkap atau kredensial. Saya menjalankan `blood check` dan `blood test`. Keduanya lulus dengan 23 tes dijalankan dan enam hasil dari cache. Bukti 19 skenario Chromium berasal dari [laporan pengembangan](development-report.md). Percobaan tambahan ini hanya menguji negosiasi awal.
+Saya membangun `blood build streamlyrtc.probe.main -o <direktori sementara>/probe` dan memberi masukan sintetis melalui pipa lokal berdasarkan fixture video di `session_tests.blood:46`. Pemeriksaan berakhir saat probe menerbitkan jawaban atau menolak tawaran. Bukti konflik berasal dari kolom media pada jawaban. Saya tidak mencatat SDP lengkap atau kredensial. Saya menjalankan `blood check` dan `blood test`. Keduanya lulus dengan 23 tes dijalankan dan enam hasil dari cache. Bukti 19 skenario Chromium berasal dari [laporan pengembangan](development-report.md). Percobaan tambahan ini hanya menguji negosiasi awal.
 
 ## Tinjauan ulang main, 2026-12-27
 
@@ -86,7 +86,7 @@ Kedua temuan Major sudah diperbaiki dan kekurangan cakupan kandidat sudah ditutu
 
 Saya membaca kedua diff, 17 berkas perubahan, scope dan spesifikasi terkait. `git diff origin/main...main --check` lulus. `git status --short` dan `git ls-files --others --exclude-standard` kosong sebelum penulisan laporan. `blood check`, `BLOOD_NO_VERDICT_CACHE=1 blood test -k '0003 AC-'` (16 dari 16 lulus) dan `node --check scripts/browser-ipv4.mjs` berhasil.
 
-Saya membangun `blood build bloodrtc.probe.main -o <direktori sementara>/probe` lalu memeriksa hasil negosiasi awal melalui pipa lokal dengan variasi fixture `bundled_offer`. Bukti paket RTP pertama dan penerimaan jawaban oleh Chromium mengacu pada [laporan pengembangan](development-report.md). Tester menjalankan ulang seluruh skenario browser secara terpisah.
+Saya membangun `blood build streamlyrtc.probe.main -o <direktori sementara>/probe` lalu memeriksa hasil negosiasi awal melalui pipa lokal dengan variasi fixture `bundled_offer`. Bukti paket RTP pertama dan penerimaan jawaban oleh Chromium mengacu pada [laporan pengembangan](development-report.md). Tester menjalankan ulang seluruh skenario browser secara terpisah.
 
 ## Tinjauan ketiga main, 2026-12-27
 

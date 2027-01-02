@@ -26,7 +26,7 @@ static RTCVirtualDisplay *createVirtualDisplay(void) {
     @try {
         RTCDisplayDescriptor *desc = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
         if (!desc) return nil;
-        desc.name = @"BloodRTC Retina";
+        desc.name = @"Streamly Retina";
         desc.queue = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0);
         desc.vendorID = 0x4252;
         desc.productID = 1;

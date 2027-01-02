@@ -5,7 +5,7 @@ umask 077
 unset BLOODRTC_REBUILD_FROM
 cd "$(dirname "$0")/../.."
 test "$(uname -s)" = Darwin
-work=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-publish.XXXXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-publish.XXXXXXXX")
 work=$(cd "$work" && pwd -P)
 id="local.bloodrtc.fixture$(uuidgen | tr -d '-' | tr A-F a-f)"
 lock="/Users/Shared/.$id.lock"

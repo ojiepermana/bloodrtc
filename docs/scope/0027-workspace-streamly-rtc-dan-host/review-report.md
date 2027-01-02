@@ -12,7 +12,7 @@ Saya membandingkan seluruh diff dengan Plan 07 dan AC-1 sampai AC-4. Indeks dan 
 
 * Host membatasi sesi pada satu kanal `input` sebelum membalas pesan. Uji Chromium memeriksa dua gambar, balasan, penolakan kanal `control` tanpa balasan dan pengikatan ulang port sebelum proses berakhir.
 * Semua 42 perpindahan mempertahankan isi dan mode berkas. Kedua salinan lisensi cocok dengan lisensi akar. Konsumen eksternal memakai salinan RTC di direktori sementara.
-* Skrip pengukuran memilih manifest pada tiap revisi dan memakai driver serta pustaka native yang sama. README akar mencantumkan `uv` dan perintah `blood run bloodrtc.main`.
+* Skrip pengukuran memilih manifest pada tiap revisi dan memakai driver serta pustaka native yang sama. README akar mencantumkan `uv` dan perintah `blood run streamlyrtc.main`.
 
 ## Cakupan pengujian
 

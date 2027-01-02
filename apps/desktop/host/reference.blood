@@ -2,7 +2,7 @@ namespace rtchost
 
 // Two 3 x 5 digits on a 12 x 8 grid. One baseline access unit per
 // picture, with x264's unregistered SEI removed. No encoder at runtime.
-priv fn send_reference(mut session: bloodrtc.Session, number: u8, fault: str) needs { bloodrtc.Rtc } fails { std.Malformed, bloodrtc.RtcError } {
+priv fn send_reference(mut session: streamlyrtc.Session, number: u8, fault: str) needs { streamlyrtc.Rtc } fails { std.Malformed, streamlyrtc.RtcError } {
     let (sps, pps, slice) = match number {
         0 => ("6742c01fd9062684000003000400000300c83c60c920", "68cb80bcb2",
             "000000016588843a118a00026271c00044ea38000836fff10fc16c500011f4f10000422800041c508000204a000201086a5aa9652a59614634e356bffe1e0aa1000081a000080c801e09040002006018289aa9794a97b8d7fff0fe0b6280008fa788000211400020e284000102500010084352d54b2952cb0a31a71ab5fff0f0550800040d0000406400f0482000100300c144d54bca54bdc6be4ebfe1ffb0591400047d7c400010830001066880002044000200fc7e5f90d69ff87fec164500011f5f10000420c000419a200008110000803f1f97e435a7aebfffc0360aa1000081a800080b001c0a8400020040142c846a5836e5961531ab429ebc1b72fffff806c1542000103500010160038150800040080285908d4b06dcb2c2a6356853d7836e5febae2d6abe5af97e434c358b5ae435ce6b16b55f2d7cbf21a61ac5ad721ae735af"),
@@ -16,7 +16,7 @@ priv fn send_reference(mut session: bloodrtc.Session, number: u8, fault: str) ne
     let raw_pps = std.enc.hex_decode_vec(pps)?
     let data = std.enc.hex_decode_vec(slice)?
     if number != 0 && (fault == "invalid" || fault == "invalid-late") { data = [0,0,0,1,0x65,0x80] }
-    let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
+    let _ = streamlyrtc.send_video(mut session, streamlyrtc.VideoFrame {
         sps: raw_sps, pps: raw_pps,
         data, keyframe: true,
         timestamp_90khz: if number == 0 { 90000 } else if fault == "recover" { 96000 } else { 93000 }

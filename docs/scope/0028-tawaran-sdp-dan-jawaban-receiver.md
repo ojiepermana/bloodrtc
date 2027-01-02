@@ -10,7 +10,7 @@ Viewer perlu menawarkan penerimaan satu video H.264 dan kanal data. Pengirim Blo
 
 Aplikasi mengikat pertukaran SDP lengkap pada satu transaksi signaling lokal tepercaya. Uji dua tawaran berparameter sama dengan jawaban tertukar, jawaban dari sesi lama dan penolakan bagian wajib. Kecocokan parameter saja tidak membuktikan asal jawaban. Iklankan hanya fitur yang aktif pada pasangan uji. Tunda audio, HEVC dan kandidat susulan.
 
-Bertumpu pada [0027](0027-workspace-bloodrtc-dan-host.md).
+Bertumpu pada [0027](0027-workspace-streamly-rtc-dan-host.md).
 
 ## Tahapan
 
@@ -22,4 +22,4 @@ Bertumpu pada [0027](0027-workspace-bloodrtc-dan-host.md).
 
 [Spesifikasi](../specs/0028-tawaran-sdp-dan-jawaban-receiver.md) · [Hasil](0028-tawaran-sdp-dan-jawaban-receiver/final-report.md)
 
-[Sebelumnya 0027](0027-workspace-bloodrtc-dan-host.md) · [Berikutnya 0029](0029-koneksi-ipv4-terlindungi-untuk-receiver.md)
+[Sebelumnya 0027](0027-workspace-streamly-rtc-dan-host.md) · [Berikutnya 0029](0029-koneksi-ipv4-terlindungi-untuk-receiver.md)

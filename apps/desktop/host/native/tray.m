@@ -49,7 +49,7 @@ enum { ShowHost = 1, ToggleRemote, StopSharing, QuitHost, DenyRequest, LinkBase 
     stack.alignment = NSLayoutAttributeLeading;
     stack.spacing = 2;
     stack.edgeInsets = NSEdgeInsetsMake(10, 8, 8, 8);
-    NSTextField *title = [NSTextField labelWithString:@"BloodRTC Host"];
+    NSTextField *title = [NSTextField labelWithString:@"Streamly Host"];
     title.font = [NSFont systemFontOfSize:13 weight:NSFontWeightSemibold];
     [stack addArrangedSubview:title];
     self.feedback = [NSTextField labelWithString:self.state];
@@ -84,7 +84,7 @@ enum { ShowHost = 1, ToggleRemote, StopSharing, QuitHost, DenyRequest, LinkBase 
         }
     }
     [stack addArrangedSubview:[self separator]];
-    [stack addArrangedSubview:[self row:@"Quit BloodRTC Host" icon:@"power.circle" action:QuitHost]];
+    [stack addArrangedSubview:[self row:@"Quit Streamly Host" icon:@"power.circle" action:QuitHost]];
     for (NSView *view in stack.arrangedSubviews) {
         [view.widthAnchor constraintEqualToConstant:256].active = YES;
     }
@@ -136,7 +136,7 @@ uint8_t desktop_tray_install(void) {
         tray.menu.animates = NO;
         button.target = tray;
         button.action = @selector(toggleMenu:);
-        [button setAccessibilityLabel:@"BloodRTC Host menu"];
+        [button setAccessibilityLabel:@"Streamly Host menu"];
         return 1;
     }
 }
@@ -156,7 +156,7 @@ void desktop_tray_status(uint8_t status) {
         NSStatusBarButton *button = tray.item.button;
         button.image = hostTrayImage(status, state);
         button.title = button.image ? @"" : @"B";
-        button.toolTip = [NSString stringWithFormat:@"BloodRTC Host — %@", state];
+        button.toolTip = [NSString stringWithFormat:@"Streamly Host — %@", state];
     }
 }
 

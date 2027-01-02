@@ -5,7 +5,7 @@ umask 077
 cd "$(dirname "$0")/../.."
 workspace=$(pwd -P)
 test "$(uname -sm)" = 'Darwin arm64'
-build=$(mktemp -d /private/tmp/bloodrtc-split.XXXXXX)
+build=$(mktemp -d /private/tmp/streamlyrtc-split.XXXXXX)
 trap 'rm -rf "$build"' EXIT
 trap 'exit 1' HUP INT TERM
 mkdir "$build/tools"
@@ -90,9 +90,9 @@ build_app() (
     isolate "$app-$layout"
     source=".Git { url: \"$rtc\", rev: \"$rev\"$path }"
     if [ "$layout" = root ]; then git show :package.blood >"$build/$app.original"; fi
-    sed "s|name: \"bloodrtc\",|name: \"bloodrtc\", source: $source, caps: [.Stdio],|" "$build/$app.original" >package.blood
+    sed "s|name: \"streamlyrtc\",|name: \"streamlyrtc\", source: $source, caps: [.Stdio],|" "$build/$app.original" >package.blood
     (git_source=$rtc/.git isolated blood pkg lock)
-    sed -n '/name: "bloodrtc"/,/^    }/p' package.lock >"$build/$app.lock"
+    sed -n '/name: "streamlyrtc"/,/^    }/p' package.lock >"$build/$app.lock"
     grep -Fx "      url: \"$rtc\"" "$build/$app.lock"
     grep -Fx "      commit: \"$rev\"" "$build/$app.lock"
     grep -Fx '      caps: [.Stdio]' "$build/$app.lock"

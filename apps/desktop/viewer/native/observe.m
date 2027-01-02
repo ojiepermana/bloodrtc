@@ -69,7 +69,7 @@
 void *viewer_observe(void) {
     @autoreleasepool {
         for (NSWindow *window in NSApp.windows) {
-            if (!window.visible || ![window.title isEqualToString:@"BloodRTC Viewer"]) continue;
+            if (!window.visible || ![window.title isEqualToString:@"Streamly"]) continue;
             ViewerObserver *observer = [ViewerObserver new];
             observer->queue = dispatch_queue_create("rtcviewer.observe", DISPATCH_QUEUE_SERIAL);
             observer->content = window.contentView.bounds.size;

@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Originals and repairs spend the same credit. Until estimator feedback
 // arrives, the initial encoder target and an uncongested path apply.

@@ -21,7 +21,7 @@ test "0030 AC-4 apply one valid selection and acknowledge the applied value" {
             assert (try apply_input(mut choice, .Message(payload))) is .Err(.WrongState)
             assert choice.number == 0
         }
-        let .Some(reply) = apply_input(mut choice, .Message([1, 1, n]))? else { fail bloodrtc.RtcError.WrongState }
+        let .Some(reply) = apply_input(mut choice, .Message([1, 1, n]))? else { fail streamlyrtc.RtcError.WrongState }
         assert choice.number == n && std.bytes.eq(reply, [1u8, 2, n])
         assert (try apply_input(mut choice, .Message([1, 1, 23]))) is .Err(.WrongState)
         assert choice.number == n

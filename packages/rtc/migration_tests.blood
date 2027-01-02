@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn nominate_path(mut s: Session, peer: Session, now: u64) -> Vec<u8>
     needs { Rtc } fails { DisconnectReason } {

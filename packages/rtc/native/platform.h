@@ -1,5 +1,5 @@
-#ifndef BLOODRTC_PLATFORM_H
-#define BLOODRTC_PLATFORM_H
+#ifndef STREAMLY_RTC_PLATFORM_H
+#define STREAMLY_RTC_PLATFORM_H
 
 // Keep Winsock ahead of windows.h in both native translation units.
 #ifdef _WIN32

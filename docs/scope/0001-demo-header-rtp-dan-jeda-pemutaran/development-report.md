@@ -3,7 +3,7 @@
 **Lulus.** Pada macOS 27.3.1 arm64 dengan Blood 0.0.23, demo menampilkan satu baris berikut. Keluaran `blood run` dan biner rilis sama hingga karakter akhir baris. Keduanya keluar dengan kode 0 dan tidak menulis ke stderr.
 
 ```text
-bloodrtc demo: RTP header with playout delay = 20 bytes, max delay at 20 ms RTT = 100 ms
+streamlyrtc demo: RTP header with playout delay = 20 bytes, max delay at 20 ms RTT = 100 ms
 ```
 
 Kode yang diperiksa pada `14f8c74` identik dengan `05890a0`. Penghitungan memakai parameter [program utama](../../../main.blood#L4). ID 5 mengaktifkan satu ekstensi. Pada RTT 20 ms, nilai maksimum 10 dalam satuan 10 ms menghasilkan 100 ms.
@@ -14,7 +14,7 @@ Kode yang diperiksa pada `14f8c74` identik dengan `05890a0`. Penghitungan memaka
 | `blood lint` | 0 temuan | 0 |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test` | 3 dijalankan, 3 lulus, 0 dilewati | 0 |
 | `blood run` | Sesuai dengan keluaran di atas | 0 |
-| `work=$(mktemp -d) && blood build --release -o "$work/bloodrtc" && "$work/bloodrtc"` | Biner dibuat di direktori sementara dan menghasilkan keluaran yang sama | 0 |
+| `work=$(mktemp -d) && blood build --release -o "$work/streamlyrtc" && "$work/streamlyrtc"` | Biner dibuat di direktori sementara dan menghasilkan keluaran yang sama | 0 |
 
 Subagent `developer01` menjalankan empat perintah pertama. Metadata Codex mengonfirmasi `gpt-6.2-sol` dengan upaya `medium`. Koordinator mengulangi pemeriksaan, menjalankan biner rilis dan memeriksa fungsi secara terpisah.
 
@@ -45,7 +45,7 @@ with TemporaryDirectory() as tmp:
         dest = Path(tmp, name)
         dest.write_bytes(Path(name).read_bytes())
         assert dest.read_bytes() == Path(name).read_bytes()
-    Path(tmp, "main.blood").write_text(r"""namespace bloodrtc
+    Path(tmp, "main.blood").write_text(r"""namespace streamlyrtc
 
 pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
     let checked: u64 = 0

@@ -1,6 +1,6 @@
-# Rencana kajian TailRTC untuk bloodrtc
+# Rencana kajian TailRTC untuk Streamly RTC
 
-**Rencana lanjutan.** [Plan 07, BloodRTC Receiver native untuk macOS](07-receiver-native-macos.md) mencakup [scope 0027 sampai 0039](../scope/index.md). Bagian di bawah merangkum kajian awal pengirim pada plan 01 sampai 06.
+**Rencana lanjutan.** [Plan 07, Streamly Receiver native untuk macOS](07-receiver-native-macos.md) mencakup [scope 0027 sampai 0039](../scope/index.md). Bagian di bawah merangkum kajian awal pengirim pada plan 01 sampai 06.
 
 **Tahap 1, plan.** Tujuannya memahami cara kerja mesin C, menelusuri ketergantungan antarbagian, dan menentukan urutan pendalaman yang paling berguna. Semua perilaku, kapasitas, dan angka waktu di sini merujuk pada TailRTC. Keputusan fitur, platform, API, dan implementasi Blood masih terbuka.
 
@@ -16,7 +16,7 @@ Satu objek [`tailrtc_s`](../../tailrtc/src/tailrtc_internal.h#L499) menyatukan h
 
 ## Urutan kerja yang disarankan
 
-Urutan ini mengikuti ketergantungan teknis. Kolom hasil menunjuk catatan yang sudah tersedia untuk setiap langkah. Nomor menunjukkan urutan telaah, tanpa menetapkan prioritas fitur bloodrtc.
+Urutan ini mengikuti ketergantungan teknis. Kolom hasil menunjuk catatan yang sudah tersedia untuk setiap langkah. Nomor menunjukkan urutan telaah, tanpa menetapkan prioritas fitur streamlyrtc.
 
 | Langkah | Bertumpu pada | Pekerjaan dan alasan | Hasil yang dapat ditinjau |
 | --- | --- | --- | --- |

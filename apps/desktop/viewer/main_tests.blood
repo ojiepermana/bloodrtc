@@ -2,9 +2,9 @@ namespace rtcviewer
 
 test "0037 AC-4 preserve the last live snapshot after taking a frame and disconnecting" {
     let trace = ViewerTrace { session: 9 }
-    record_video(mut trace, bloodrtc.ReceiverVideoStats { received: 2, completed: 2, replaced: 1 })
-    record_video(mut trace, bloodrtc.ReceiverVideoStats { received: 2, completed: 2, replaced: 1, taken: 1 })
-    record_video(mut trace, bloodrtc.ReceiverVideoStats {})
+    record_video(mut trace, streamlyrtc.ReceiverVideoStats { received: 2, completed: 2, replaced: 1 })
+    record_video(mut trace, streamlyrtc.ReceiverVideoStats { received: 2, completed: 2, replaced: 1, taken: 1 })
+    record_video(mut trace, streamlyrtc.ReceiverVideoStats {})
     assert trace.received == 2 && trace.completed == 2 && trace.replaced == 1 && trace.taken == 1
 }
 
@@ -26,7 +26,7 @@ test "0030 AC-4 Viewer requires a choice from 1 through 255 and a matching v1 re
 
 test "0031 AC-4 Viewer checks the chosen picture, every byte, RTP timestamp and keyframe flag" {
     let data = std.enc.hex_decode_vec("00000001419a2036bd47c700014d5fa8f8e00029abf51f1c0005357ea3e38000a6ae7f3f9fcfe7f3f9fcfe7f3f9fcfe0")?
-    let frame = bloodrtc.ReceivedFrame { data, timestamp_90khz: 93000, keyframe: false }
+    let frame = streamlyrtc.ReceivedFrame { data, timestamp_90khz: 93000, keyframe: false }
     assert matches_sample(frame, 42)?
     assert !matches_sample(frame, 17)?
     frame.timestamp_90khz = 93001

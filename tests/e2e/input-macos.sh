@@ -4,7 +4,7 @@
 set -eu
 umask 077
 cd "$(dirname "$0")/../.."
-fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-input.XXXXXX")
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-input.XXXXXX")
 host=
 cleanup() {
     if [ -n "$host" ]; then

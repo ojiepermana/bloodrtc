@@ -46,7 +46,7 @@ final class ConnectionHistory: ObservableObject {
         names = defaults.dictionary(forKey: Self.namesKey) as? [String: String] ?? [:]
     }
 
-    func name(for host: HostLink) -> String { names[host.ip] ?? "BloodRTC Host" }
+    func name(for host: HostLink) -> String { names[host.ip] ?? "Streamly Host" }
 
     func status(for host: HostLink) -> HostStatus { statuses[host.ip] ?? .checking }
 
@@ -82,7 +82,9 @@ final class ConnectionHistory: ObservableObject {
             else { throw URLError(.badServerResponse) }
         }
         if response.mimeType == "text/html",
-           data.prefix(512).range(of: Data("<title>BloodRTC · Remote Desktop</title>".utf8)) != nil {
+           ["Streamly", "BloodRTC · Remote Desktop"].contains(where: { title in
+               data.prefix(512).range(of: Data("<title>\(title)</title>".utf8)) != nil
+           }) {
             return (.online, "")
         }
         struct StatusReply: Decodable { let service: String; let name: String; let state: String? }

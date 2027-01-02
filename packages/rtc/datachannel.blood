@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Ordinary senders accept peer OPENs. A Receiver can initiate exactly one
 // stream and never reuses its SID, even after a reset or association loss.

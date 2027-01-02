@@ -37,7 +37,7 @@ Semua perintah di bawah keluar dengan kode 0. Arsip sumber diperiksa dengan SHA-
 | `blood check` dan `blood lint` | Pemeriksaan tipe lulus, nol temuan lint. |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test` | 11 tes sesi dan 3 regresi lulus tanpa cache. |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test --engine native --release` | Seluruh 14 tes lulus tanpa cache. |
-| `blood build --release -o .blood/rtc-demo` dan `blood build bloodrtc.probe.main --release -o .blood/rtc-probe-release` | Kedua biner berhasil dibangun. Demo tetap menghasilkan 20 byte dan 100 ms. |
+| `blood build --release -o .blood/rtc-demo` dan `blood build streamlyrtc.probe.main --release -o .blood/rtc-probe-release` | Kedua biner berhasil dibangun. Demo tetap menghasilkan 20 byte dan 100 ms. |
 
 Pemanggil menjalankan `poll` atau `poll_with` secara berkala. Browser memulai ICE, sesi mempertahankan satu sumber terverifikasi, dan encoder menyertakan SPS/PPS pada keyframe. Pengujian selanjutnya untuk perluasan ICE, audio, kompatibilitas dan pemulihan media tetap berada dalam scope masing-masing.
 

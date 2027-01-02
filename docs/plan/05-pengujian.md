@@ -40,4 +40,4 @@ Tiga penelusuran ini mempertemukan bukti dari beberapa berkas. Urutannya membant
 
 Untuk menilai referensi C secara utuh, prioritas pertama adalah mencocokkan daftar CTest dari build terpisah di luar salinan sumber dengan delapan nama di atas. Catatan hasil perlu menyebut backend dan versinya, peran DTLS yang diaktifkan, platform, dukungan IPv6 lokal, serta mode build. Hal ini memudahkan pemisahan kegagalan lingkungan dari perubahan perilaku.
 
-[Angka benchmark upstream](../../tailrtc/README.md#L37) berasal dari percobaan dengan penerima libwebrtc dan perantara jaringan tersendiri. Perangkat percobaan tersebut tidak ada dalam daftar target ini. Hasil tes lokal belum memberi dasar untuk menetapkan angka throughput, latensi, atau kompatibilitas browser bagi bloodrtc.
+[Angka benchmark upstream](../../tailrtc/README.md#L37) berasal dari percobaan dengan penerima libwebrtc dan perantara jaringan tersendiri. Perangkat percobaan tersebut tidak ada dalam daftar target ini. Hasil tes lokal belum memberi dasar untuk menetapkan angka throughput, latensi, atau kompatibilitas browser bagi streamlyrtc.

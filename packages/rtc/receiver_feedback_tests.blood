@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Decode on the actual sender with its installed SRTCP context.
 priv fn read_feedback(s: Session, viewer: Session, blocks: u64, pli: bool) -> Vec<u8>
@@ -13,7 +13,9 @@ priv fn read_feedback(s: Session, viewer: Session, blocks: u64, pli: bool) -> Ve
     if blocks == 1 { assert std.bytes.load_u32_be(packet, 8) == s.ssrc }
     assert std.bytes.load_u32_be(packet, at) == 0x81ca0004
     assert std.bytes.load_u32_be(packet, at + 4) == viewer.ssrc
-    assert std.bytes.eq(packet.view_of()[at + 8..end], [1u8, 8, 98, 108, 111, 111, 100, 114, 116, 99, 0, 0])
+    assert std.bytes.eq(packet.view_of()[at + 8..at + 10], [1u8, 8])
+    assert std.bytes.eq(packet.view_of()[at + 10..end - 2], "streamly")
+    assert std.bytes.eq(packet.view_of()[end - 2..end], [0u8, 0])
     if pli {
         assert std.bytes.load_u32_be(packet, end) == 0x81ce0002
         assert std.bytes.load_u32_be(packet, end + 4) == viewer.ssrc

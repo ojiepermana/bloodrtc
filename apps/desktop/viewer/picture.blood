@@ -37,7 +37,7 @@ priv fn reference_offsets(data: [u8], keyframe: bool) -> Option<(u64, u64)> {
     .Some((pps, idr))
 }
 
-priv fn submit(frame: bloodrtc.ReceivedFrame) -> u64 needs { Decoder } {
+priv fn submit(frame: streamlyrtc.ReceivedFrame) -> u64 needs { Decoder } {
     let data = frame.data.view_of()
     let .Some((pps, idr)) = reference_offsets(data, frame.keyframe) else { return 0 }
     Decoder.submit(data[4..pps], data[pps+4..idr], data[idr+4..])

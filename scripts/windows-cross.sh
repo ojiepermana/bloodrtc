@@ -11,7 +11,7 @@ export PATH="$toolchain/bin:$PATH"
 jobs=${JOBS:-4}
 cc=x86_64-w64-mingw32-clang
 for tool in blood cmake make perl shasum "$cc" llvm-readobj; do command -v "$tool" >/dev/null; done
-work=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-win.XXXXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-win.XXXXXXXX")
 echo "Local cross-build directory: $work"
 cd "$work"
 work=$PWD
@@ -64,7 +64,7 @@ provider libsrtp-2.8.3 -DENABLE_OPENSSL=ON -DOPENSSL_ROOT_DIR="$prefix" \
 # Blood emits Windows MSVC IR. Regenerate the x64 objects for the GNU UCRT
 # driver so stack probes and CRT startup use the same ABI as the linker.
 (cd package && blood build --release --target x86_64-pc-windows-msvc \
-    --emit ir bloodrtc.probe.main -o "$work/ir")
+    --emit ir streamlyrtc.probe.main -o "$work/ir")
 grep -q '^target: x86_64-pc-windows-msvc$' ir/MANIFEST.txt
 grep -q -- '-D_WIN32_WINNT=0x0A00' ir/MANIFEST.txt
 for shard in ir/*.ll; do

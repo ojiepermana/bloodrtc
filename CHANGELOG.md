@@ -1,8 +1,15 @@
 # Changelog
 
-Catatan perubahan bloodrtc mengikuti format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Catatan perubahan Streamly mengikuti format [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+
+### Changed
+
+- Viewer kini bernama Streamly, Host menjadi Streamly Host, dan Gateway menjadi Streamly Gate. Repositori pindah ke [ojiepermana/streamly](https://github.com/ojiepermana/streamly).
+- Paket Streamly RTC menggunakan nama `streamlyrtc`. Ganti `bloodrtc` pada deklarasi `Dep`, namespace dan pemanggilan API. Direktori paket tetap `packages/rtc`.
+- Buka `Streamly.app` atau `Streamly Host.app` setelah memperbarui. ID bundle, identitas perangkat, preferensi, dan layanan Bonjour tetap sama. Kiriman baru masuk ke `~/Downloads/Streamly/`.
+- Biner Linux menjadi `streamly-gate`. Jalankan `./streamly-gate install` untuk memperbarui layanan `gateway.service` yang sudah ada.
 
 ### Added
 

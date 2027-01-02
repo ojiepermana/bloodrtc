@@ -283,7 +283,7 @@ priv fn gateway_status(state: str) -> str {
 
 priv fn panel_sections(mut v: ui.View<DesktopAction>, panel: DevicePanel, directory: bool, state: DesktopState) {
     let heading = v.style(ui.Style.plain().with_font(ui.Font.sized(17.0, ui.FACE_BOLD)).with_color(tint(0x101216)).with_pad_xy(5.0, 0.0))
-    v.text_box("title", "Remote Desktop", .Fill, .Fixed { pt: 34.0 }, heading)
+    v.text_box("title", "Streamly", .Fill, .Fixed { pt: 34.0 }, heading)
     panel_link(mut v, "all", "Semua Perangkat", "square.grid.2x2", VIEWER_ACCENT, panel.filter == "all", false)
     panel_link(mut v, "favorites", "Favorit", "star", 0xee9900, panel.filter == "favorites", panel.drop_target is .Favorites)
     panel_link(mut v, "recent", "Riwayat", "clock", 0x59667c, panel.filter == "recent", false)
@@ -297,8 +297,8 @@ priv fn panel_sections(mut v: ui.View<DesktopAction>, panel: DevicePanel, direct
     }
     panel_rule(mut v, "gateway-rule")
     v.row("gateways", ui.Box { h: .Fixed { pt: 32.0 }, align: .Center }, |mut v| {
-        v.text_box("title", "Gateway", .Fill, .Fill, heading)
-        shell_icon(mut v, "add", "plus", "Tambah Gateway", .Send("gateway-add", ""))
+        v.text_box("title", "Streamly Gate", .Fill, .Fill, heading)
+        shell_icon(mut v, "add", "plus", "Tambah Streamly Gate", .Send("gateway-add", ""))
     })
     let title = v.style(font_style(15.0, ui.FACE_SEMIBOLD, VIEWER_INK))
     let detail = v.style(font_style(12.0, ui.FACE_MEDIUM, 0x59667c))
@@ -312,7 +312,7 @@ priv fn panel_sections(mut v: ui.View<DesktopAction>, panel: DevicePanel, direct
                 v.text_box("name", gateway.name, .Fill, .Fixed { pt: 22.0 }, title)
             })
             shell_icon(mut v, "reload", "arrow.clockwise", "Muat ulang host", .Send("gateway-refresh", gateway.id.clone()))
-            shell_icon(mut v, "settings", "gearshape", "Pengaturan gateway", .Send("gateway-settings", gateway.id.clone()))
+            shell_icon(mut v, "settings", "gearshape", "Pengaturan Streamly Gate", .Send("gateway-settings", gateway.id.clone()))
         })
         if gateway.collapsed { continue }
         if !gateway.status.is_empty() { v.text_box("status-${gateway.id}", gateway.status, .Fill, .Fixed { pt: 24.0 }, detail) }
@@ -488,7 +488,7 @@ priv fn session_status(mut v: ui.View<DesktopAction>, p: Workspace, available: f
     v.rect("dot", ui.Box { w: .Fixed { pt: 12.0 }, h: .Fixed { pt: 12.0 }, style: dot })
     v.label_styled(status, ink)
     separator(mut v, "protocol")
-    v.label_styled(if p.state.selected.starts_with("gw/") { p.state.network.clone() } else { "BloodRTC" }, ink)
+    v.label_styled(if p.state.selected.starts_with("gw/") { p.state.network.clone() } else { "Streamly" }, ink)
     if preview && available >= 784.0 {
         separator(mut v, "signal")
         v.icon_styled("bars", "cellularbars", ui.Size { w: 24.0, h: 24.0 }, ui.IconSpec { weight: 2 }, ink)

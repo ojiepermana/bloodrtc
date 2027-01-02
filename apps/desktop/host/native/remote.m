@@ -404,5 +404,5 @@ uint64_t desktop_drop(uint8_t action, const uint8_t *input, size_t size, uint8_t
 }
 
 void desktop_drop_zone(float x, float y, float width, float height) {
-    @autoreleasepool { dropZone(@"BloodRTC Host",x,y,width,height); }
+    @autoreleasepool { dropZone(@"Streamly Host",x,y,width,height); }
 }

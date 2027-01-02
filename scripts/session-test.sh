@@ -3,7 +3,7 @@
 # No fault switches or test symbols are linked into the application.
 set -eu
 cd "$(dirname "$0")/.."
-fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc.XXXXXX")
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
 if [ -f packages/rtc/package.blood ]; then cd packages/rtc; fi
 cp ./*.blood "$fixture/"

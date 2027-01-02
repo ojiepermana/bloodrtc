@@ -12,7 +12,7 @@ Perintah berjalan satu per satu dari akar paket dengan prasyarat [laporan pengem
 | --- | --- | --- | --- |
 | `blood check` | Validasi paket | `ok: check` | 0 |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test` | Regresi | 139 lulus, 0 gagal, 0 dilewati, 0 ditolak | 0 |
-| `blood build --release bloodrtc.desktop.main -o .blood/desktop` | Probe pengirim | Biner berhasil dibuat | 0 |
+| `blood build --release streamlyrtc.desktop.main -o .blood/desktop` | Probe pengirim | Biner berhasil dibuat | 0 |
 | `node --test scripts/desktop-evidence.test.mjs` | Validasi bukti dan regresi | 6 lulus, 0 gagal, 0 dilewati | 0 |
 | `node scripts/desktop-browser.mjs M1` | Chrome for Testing 161.0.8219.4, IPv4 loopback | 4 sesi lulus | 0 |
 | `node scripts/desktop-browser.mjs M2` | Firefox 162.0.2, IPv4 LAN pada Mac yang sama | 4 sesi lulus | 0 |

@@ -35,7 +35,7 @@ enum ConnectionSource {
 }
 
 // Ask the OS which local IPv4 address reaches this host. No datagram is
-// sent here. BloodRTC owns the actual ICE socket and its ephemeral port.
+// sent here. Streamly owns the actual ICE socket and its ephemeral port.
 func localAddress(for host: String) -> String? {
     let fd = socket(AF_INET, SOCK_DGRAM, 0)
     guard fd >= 0 else { return nil }
@@ -104,7 +104,7 @@ final class Session: NSObject, URLSessionTaskDelegate {
         self.expectedKey = expectedKey
         self.id = id
         self.ip = gateway?.key(link.ip) ?? link.ip
-        self.network = gateway == nil ? link.network : "Gateway"
+        self.network = gateway == nil ? link.network : "Streamly Gate"
         self.link = link
     }
 
@@ -358,7 +358,7 @@ final class Session: NSObject, URLSessionTaskDelegate {
         try Task.checkCancellation()
         let proofNonce = UUID().uuidString
         if signedOffer && (network == "LAN" || direct) { request.setValue(proofNonce, forHTTPHeaderField: "X-Host-Nonce") }
-        NSLog("BloodRTC: requesting remote session")
+        NSLog("Streamly: requesting remote session")
         let (data, response) = try await session.data(for: request)
         try checkResponse(response)
         if signedOffer && (network == "LAN" || direct) {

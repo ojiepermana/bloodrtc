@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 test "AC-1 default configuration requests H.264 at the specified MTU and bitrate limits" {
     let c = Config {}

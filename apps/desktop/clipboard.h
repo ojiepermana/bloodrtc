@@ -3,7 +3,7 @@
 #import "clipboard_tree.h"
 
 // One active clipboard per process, owned by the selected, approved session.
-// BloodRTC supplies ordered, reliable messages and handles SCTP fragmentation.
+// Streamly supplies ordered, reliable messages and handles SCTP fragmentation.
 // [12, revision (big endian u32), UTF-8]. Viewer wins equal concurrent revisions.
 static NSInteger clipChange;
 static uint32_t clipRevision;

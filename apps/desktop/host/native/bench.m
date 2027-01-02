@@ -248,7 +248,7 @@ void *desktop_bench_open(void) {
         }
         host->ready = [NSMutableArray array];
         host->queue = dispatch_queue_create("rtchost.bench", DISPATCH_QUEUE_SERIAL);
-        window.title = @"BloodRTC Source";
+        window.title = @"Streamly Source";
         [window orderFrontRegardless];
         [window display];
         if (![host present:0 choice:0]) {

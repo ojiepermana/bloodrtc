@@ -177,7 +177,7 @@ void *desktop_open(uint8_t denied, uint8_t measure) {
         NSWindow *window = [[NSWindow alloc] initWithContentRect:rect styleMask:NSWindowStyleMaskBorderless
                                                        backing:NSBackingStoreBuffered defer:NO];
         window.releasedWhenClosed = NO;
-        window.title = @"BloodRTC Host";
+        window.title = @"Streamly Host";
         [window center];
         [window setFrameOrigin:NSMakePoint(MAX(NSMinX(window.screen.visibleFrame), window.frame.origin.x-400),
                                            window.frame.origin.y)];

@@ -15,7 +15,7 @@ Lingkungan lokal memakai macOS 27.3.1 arm64, Blood 0.0.23 (`d1b78d0b`), Node.js 
 | `node scripts/browser-ipv4.mjs --dual --release` | 0 | Keempat sesi di loopback dan LAN pada IPv4 dan IPv6 menampilkan piksel AB, mendekode dua frame, menerima satu input dan melepas port. |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test -k 0023` | 0, 0, 0, 0, 0 | Ketiga tes lulus dalam kelima putaran. |
 
-Pada percobaan pertama, kasus `0013 receiver AC-1 video arrives without audio, with another codec or with no receive permission` mengembalikan `bloodrtc.DisconnectReason (tag 2)`. Kasus ini mengharapkan video sampai saat audio dinonaktifkan. Saya mengulang seluruh skrip dengan sumber dan perintah yang sama. Galat tersebut tidak muncul lagi dan penyebabnya belum diketahui. Blood melaporkan nol kasus yang dilewati atau ditolak di setiap putaran.
+Pada percobaan pertama, kasus `0013 receiver AC-1 video arrives without audio, with another codec or with no receive permission` mengembalikan `streamlyrtc.DisconnectReason (tag 2)`. Kasus ini mengharapkan video sampai saat audio dinonaktifkan. Saya mengulang seluruh skrip dengan sumber dan perintah yang sama. Galat tersebut tidak muncul lagi dan penyebabnya belum diketahui. Blood melaporkan nol kasus yang dilewati atau ditolak di setiap putaran.
 
 ## Bukti penerimaan
 

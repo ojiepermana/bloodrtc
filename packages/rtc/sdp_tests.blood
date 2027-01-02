@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // 0003 fixtures share the browser transport and H.264 mapping from 0002.
 priv fn bundled_offer() -> str {

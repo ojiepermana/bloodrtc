@@ -1,4 +1,4 @@
-# Host macOS
+# Streamly Host untuk macOS
 
 Program Blood untuk satu sesi IPv4 lokal atau Tailscale. Dari akar workspace, sediakan Blood 0.0.23 dan [alat native RTC](../../../packages/rtc/README.md). Untuk uji browser siapkan juga Node, npm dan uv.
 
@@ -12,11 +12,11 @@ blood build rtchost.main -o ./rtchost
 
 Host dan Viewer menggunakan paket `ui` dari Blood 0.0.23. [Tampilan](panel_view.blood) dan [alur sesi](panel.blood) menggunakan Blood. Untuk port Linux, sediakan implementasi `PanelHost` untuk preferensi, direktori signaling privat dan daftar jaringan. [Implementasi macOS](native/panel.m) memakai Foundation. Sesuaikan juga judul perangkat, ikon sistem, konfigurasi build dan backend tangkapan video untuk platform tujuan.
 
-Tanpa argumen, Host membuka panel **Share This Mac**. Host dapat menunggu tanpa Viewer atau izin perekaman layar. Tombol merah atau **⌘W** menyembunyikan panel ke menu bar macOS. Host dan sesi yang sudah disetujui tetap berjalan. [Ikon menu bar](../../icons/HostTray.png) memakai bentuk gelombang aplikasi Host. Titik menandakan permintaan masuk, kotak menandakan berbagi layar, dan ikon redup berarti Remote mati atau Host offline. Klik ikon di menu bar untuk melihat status, memilih **Show Host**, mengaktifkan atau mematikan Remote, menyalin tautan per jaringan, atau keluar lewat **Quit BloodRTC Host**. Saat ada permintaan, gunakan **Review Request…** atau **Deny Request**. Saat berbagi layar, **Stop Sharing** mengakhiri sesi tanpa mematikan Remote. Klik ikon Dock untuk langsung membuka panel. Permintaan akses baru menampilkan panel untuk persetujuan. Gunakan **Remote Off** untuk memutus akses atau **⌘Q** untuk keluar dari Host. Setelah persetujuan lokal, [sesi browser](remote.blood) berjalan di proses Host. [ScreenCaptureKit](native/remote.m) menangkap satu layar pilihan termasuk kursor. VideoToolbox mengirim H.264 hingga 3840 × 2160 (atau orientasi potret) dan hingga 120 fps dengan rasio layar dipertahankan. Monitor lain tidak digabung.
+Tanpa argumen, Host membuka panel **Share This Mac**. Host dapat menunggu tanpa Viewer atau izin perekaman layar. Tombol merah atau **⌘W** menyembunyikan panel ke menu bar macOS. Host dan sesi yang sudah disetujui tetap berjalan. [Ikon menu bar](../../icons/HostTray.png) memakai bentuk gelombang aplikasi Host. Titik menandakan permintaan masuk, kotak menandakan berbagi layar, dan ikon redup berarti Remote mati atau Host offline. Klik ikon di menu bar untuk melihat status, memilih **Show Host**, mengaktifkan atau mematikan Remote, menyalin tautan per jaringan, atau keluar lewat **Quit Streamly Host**. Saat ada permintaan, gunakan **Review Request…** atau **Deny Request**. Saat berbagi layar, **Stop Sharing** mengakhiri sesi tanpa mematikan Remote. Klik ikon Dock untuk langsung membuka panel. Permintaan akses baru menampilkan panel untuk persetujuan. Gunakan **Remote Off** untuk memutus akses atau **⌘Q** untuk keluar dari Host. Setelah persetujuan lokal, [sesi browser](remote.blood) berjalan di proses Host. [ScreenCaptureKit](native/remote.m) menangkap satu layar pilihan termasuk kursor. VideoToolbox mengirim H.264 hingga 3840 × 2160 (atau orientasi potret) dan hingga 120 fps dengan rasio layar dipertahankan. Monitor lain tidak digabung.
 
 Sakelar **Remote** di kanan atas mengatur akses melalui panel ini. Saat pertama dibuka, akses aktif. **Off** memutus sesi aktif, menghentikan penantian dan menonaktifkan salinan tautan. Host mengingat pilihan terakhir saat dibuka kembali. Aktifkan lagi untuk membuat direktori baru dan salin ulang tautan browser. Sakelar ini hanya mengatur sesi milik panel, termasuk koneksi lewat tautan yang disalin. Proses uji yang dijalankan terpisah dari panel tetap independen.
 
-Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `open ".blood/BloodRTC Host.app"`. Untuk pengujian Viewer lokal lewat terminal, lihat bagian [Jendela desktop](#jendela-desktop). Untuk membangun Host saja, gunakan perintah `blood build` di atas.
+Untuk membuka Host lewat Finder, jalankan `./scripts/build-host-macos.sh` lalu `open ".blood/Streamly Host.app"`. Untuk pengujian Viewer lokal lewat terminal, lihat bagian [Jendela desktop](#jendela-desktop). Untuk membangun Host saja, gunakan perintah `blood build` di atas.
 
 ### Satu Host per Mac
 
@@ -45,15 +45,15 @@ Untuk layanan saat logout, pasang rilis Host bertanda tangan dan dinotarisasi di
 
 Saat ada permintaan, klik **Main display · Switch to Virtual Retina** sebelum memilih **View only** atau **Allow control**. Klik lagi untuk kembali ke layar utama. Pilihan berlaku untuk satu sesi kecuali jika Anda mengaktifkan akses otomatis untuk Viewer tersebut. Pada mode utama, Host memakai piksel asli hingga batas 4K tanpa memperbesar sumber kecil atau mengubah resolusi monitor.
 
-**Virtual Retina** membuat layar tambahan 2× untuk sesi macOS yang sudah masuk, termasuk Mac tanpa monitor fisik. Setujui koneksi pertama dari konsol Mac sebelum menggunakannya tanpa monitor. Jika ada monitor, pindahkan jendela aplikasi ke layar **BloodRTC Retina**. Ini desktop tambahan dalam akun yang sama. Mouse dan keyboard tetap mengontrol Mac secara keseluruhan. Host melepas layar virtual saat sesi berakhir.
+**Virtual Retina** membuat layar tambahan 2× untuk sesi macOS yang sudah masuk, termasuk Mac tanpa monitor fisik. Setujui koneksi pertama dari konsol Mac sebelum menggunakannya tanpa monitor. Jika ada monitor, pindahkan jendela aplikasi ke layar **Streamly Retina**. Ini desktop tambahan dalam akun yang sama. Mouse dan keyboard tetap mengontrol Mac secara keseluruhan. Host melepas layar virtual saat sesi berakhir.
 
-Layar dimulai pada 1440 × 900 poin. Dengan [Match Screen](../viewer/README.md#match-screen), aplikasi Remote Desktop mengirim ukuran area video dalam mode jendela dan ukuran layar logis Mac Viewer saat layar penuh. Browser tetap mengirim ukuran area video. Perubahan dikirim setelah 400 ms tanpa perubahan ukuran. Host menyesuaikan paling sering sekali per detik. Area 1280 × 720 menghasilkan video 2560 × 1440. Host membatasi sisi panjang hingga 3840 piksel dan jumlah piksel hingga 3840 × 2160 agar layar Retina yang lebih tinggi tetap bisa mengikuti rasio aslinya. Batas bawah Host adalah 640 × 480 poin. Layar virtual berjalan pada 60 Hz. Profil lama mempertahankan bitrate tersimpan. Untuk teks tajam, coba 20–30 Mbps jika jaringan mencukupi.
+Layar dimulai pada 1440 × 900 poin. Dengan [Match Screen](../viewer/README.md#match-screen), aplikasi Streamly mengirim ukuran area video dalam mode jendela dan ukuran layar logis Mac Viewer saat layar penuh. Browser tetap mengirim ukuran area video. Perubahan dikirim setelah 400 ms tanpa perubahan ukuran. Host menyesuaikan paling sering sekali per detik. Area 1280 × 720 menghasilkan video 2560 × 1440. Host membatasi sisi panjang hingga 3840 piksel dan jumlah piksel hingga 3840 × 2160 agar layar Retina yang lebih tinggi tetap bisa mengikuti rasio aslinya. Batas bawah Host adalah 640 × 480 poin. Layar virtual berjalan pada 60 Hz. Profil lama mempertahankan bitrate tersimpan. Untuk teks tajam, coba 20–30 Mbps jika jaringan mencukupi.
 
 Fitur ini memakai API privat CoreGraphics dan bisa gagal pada versi macOS tertentu. Jika layar virtual tidak tersedia, Host mengakhiri sesi tanpa membagikan monitor utama. Untuk menguji perubahan ukuran dengan gambar sintetis, jalankan `node tests/e2e/tailnet.mjs --lan --retina` di Mac dengan LAN aktif. Uji memakai port 17445.
 
 ## Akses otomatis untuk Viewer tepercaya
 
-1. Aktifkan **Remote**. Di Remote Desktop macOS, hubungkan lewat IP LAN atau Tailscale. Viewer membuat identitas P-256 di Keychain saat pertama dibuka dan menggunakannya kembali.
+1. Aktifkan **Remote**. Di Streamly macOS, hubungkan lewat IP LAN atau Tailscale. Viewer membuat identitas P-256 di Keychain saat pertama dibuka dan menggunakannya kembali.
 2. Bandingkan seluruh 16 karakter **Fingerprint Viewer** dengan kode pada tombol **Trust** di Host. Pilih **Main display** atau **Virtual Retina**. Mengganti layar menghapus centang persetujuan otomatis.
 3. Untuk mengizinkan koneksi berikutnya tanpa persetujuan ulang, pilih **Trust … for auto-connect** sampai muncul tanda centang. Pastikan pilihan layar dan **System audio** sesuai. Pilih **View only** atau **Allow control**. Kontrol mengizinkan penggunaan mouse dan keyboard di seluruh Mac.
 4. Setelah kanal WebRTC tersambung, Host mencatat kunci publik Viewer yang terverifikasi dan izin yang diberikan. Tanpa centang, **Ask each time** tetap meminta persetujuan setiap kali. Dengan centang, **Auto-connect** berlaku melalui Koneksi Cepat, riwayat dan perangkat tersimpan. Host mengembalikan jenis layar dan kontrol yang sama. Audio memerlukan izin tersimpan dan **System audio** aktif. Clipboard tetap memerlukan persetujuan per sesi.
@@ -80,7 +80,7 @@ Dalam sesi kontrol aktif, Viewer bisa menyeret file atau folder langsung ke Find
 
 Periksa nama tujuan atau item yang akan dikirim di panel Host sebelum memilih **Accept** atau **Decline**. Klik **Cancel** untuk membatalkan transfer atau **Show in Finder** untuk melihat hasilnya. Aplikasi tidak mengalihkan tujuan Finder yang gagal dikenali ke Downloads.
 
-Untuk mengirim dari Mac Host melalui kartu sesi, seret file atau folder ke kartu **BloodRTC Host**. Kiriman melalui kartu sesi masuk ke `~/Downloads/BloodRTC/` setelah Viewer menyetujui. Lihat [petunjuk drag and drop](../viewer/README.md#drag-and-drop-dua-arah).
+Untuk mengirim dari Mac Host melalui kartu sesi, seret file atau folder ke kartu **Streamly Host**. Kiriman melalui kartu sesi masuk ke `~/Downloads/Streamly/` setelah Viewer menyetujui. Lihat [petunjuk drag and drop](../viewer/README.md#drag-and-drop-dua-arah).
 
 ## Stream Settings
 
@@ -100,13 +100,13 @@ Kartu **Stream Settings** berada di halaman utama Host, tepat di bawah kartu kon
 
 Host [menyesuaikan bitrate](../../../docs/scope/0040-bitrate-adaptif-host-macos.md) mengikuti laporan kedatangan paket (TWCC) atau kehilangan paket dari Viewer macOS (RTCP RR). Tanpa laporan baru, target tidak berubah otomatis. Penyesuaian ini tidak menimpa profil tersimpan. FPS tetap merupakan batas maksimum. Di browser, lepaskan slider untuk menyimpan pilihan di Host.
 
-Dalam mode **View only**, perubahan volume bersifat lokal dan tidak tersimpan di Host. Opsi lain hanya bisa dibaca. Pengaturan ini juga berlaku untuk aplikasi [Remote Desktop](../viewer/README.md). Di **Koneksi Cepat**, masukkan IP Host atau tautan sekali pakai. Demo loopback tetap terpisah.
+Dalam mode **View only**, perubahan volume bersifat lokal dan tidak tersimpan di Host. Opsi lain hanya bisa dibaca. Pengaturan ini juga berlaku untuk aplikasi [Streamly](../viewer/README.md). Di **Koneksi Cepat**, masukkan IP Host atau tautan sekali pakai. Demo loopback tetap terpisah.
 
 ## Koneksi langsung dari Viewer
 
 Selama **Remote** aktif, perangkat yang dapat menjangkau layanan dari subnet LAN atau Tailscale yang diizinkan bisa meminta status dan nama komputer macOS sebelum persetujuan sesi. Pemeriksaan ini tidak membuka sesi, meminta akses layar atau memakai token tautan. Matikan **Remote** untuk menghentikan respons status.
 
-Saat **Remote** aktif, Host otomatis membuka TCP 7445 pada setiap alamat LAN dan Tailscale yang memenuhi syarat. Panel hanya menampilkan alamat yang berhasil dibuka. Di [Remote Desktop](../viewer/README.md), masukkan IPv4 dari **Viewer IPs and browser links**. Tidak perlu menyalin tautan. Jika alamat tidak muncul, periksa antarmuka dan pastikan port 7445 tersedia.
+Saat **Remote** aktif, Host otomatis membuka TCP 7445 pada setiap alamat LAN dan Tailscale yang memenuhi syarat. Panel hanya menampilkan alamat yang berhasil dibuka. Di [Streamly](../viewer/README.md), masukkan IPv4 dari **Viewer IPs and browser links**. Tidak perlu menyalin tautan. Jika alamat tidak muncul, periksa antarmuka dan pastikan port 7445 tersedia.
 
 Perangkat di subnet LAN yang sama atau di tailnet yang bisa menjangkau Host dapat meminta akses. Periksa IP peminta dan setujui hanya permintaan yang Anda kenali. Permintaan tanpa izin tersimpan menunggu **Allow control** atau **View only** selama 45 detik. **Deny** menolak permintaan dan **Remote Off** menutup semua listener serta memutus sesi. Permintaan pertama lewat IP atau tautan membatalkan tautan yang sudah disalin.
 
@@ -116,7 +116,7 @@ Perangkat di subnet LAN yang sama atau di tailnet yang bisa menjangkau Host dapa
 2. Klik ikon salin di kanan alamat tujuan. Tanda centang muncul pada baris yang disalin. Menyalin tautan membuat token untuk browser pada alamat yang dipilih. Setiap alamat memiliki token sendiri.
 3. Buka URL lengkap di Chrome atau Chromium pada perangkat tepercaya. Klik **Request access**. Permintaan pertama membatalkan semua tautan untuk sesi itu.
 4. Periksa IP peminta di Mac dalam 45 detik. Pilih **Allow control** untuk berbagi layar, mouse dan keyboard, **View only** untuk layar saja atau **Deny** untuk menolak.
-5. Saat diminta macOS, buka **System Settings → Privacy & Security**. Aktifkan **Screen & System Audio Recording** untuk BloodRTC Host dan **Accessibility** bila ingin memberi kontrol. Tanpa izin perekaman, sesi dibatalkan. Tanpa izin kontrol, sesi hanya menampilkan layar. Bila macOS meminta, buka ulang Host dan salin tautan baru.
+5. Saat diminta macOS, buka **System Settings → Privacy & Security**. Aktifkan **Screen & System Audio Recording** untuk Streamly Host dan **Accessibility** bila ingin memberi kontrol. Tanpa izin perekaman, sesi dibatalkan. Tanpa izin kontrol, sesi hanya menampilkan layar. Bila macOS meminta, buka ulang Host dan salin tautan baru.
 6. Klik video untuk mengetik. Browser mendukung klik kiri, kanan, tengah, klik ganda, seret, gulir dan **Full screen**. [Pemetaan tombol](native/remote_input.m) mengikuti posisi fisik dan tata letak keyboard Mac. Browser atau OS dapat menahan pintasan tertentu. Tombol dilepas ketika fokus hilang.
 7. Pilih **Stop sharing** di Host atau **Disconnect** di browser untuk mengakhiri sesi. **Remote Off** juga menutup akses. Saat layar dikunci atau koneksi hilang, sesi berakhir. Salin ulang tautan untuk sesi berikutnya.
 
@@ -135,7 +135,7 @@ node scripts/browser-ipv4.mjs --host
 
 Driver uji menjalankan Host dengan `--browser` dan mengirim satu baris JSON berisi alamat, tawaran SDP dan dua gambar acuan melalui pipa. Host menjawab SDP melalui pipa yang sama. Chromium menerima H.264 merah dan biru lewat WebRTC dan menguji format pesan v1 dengan mengirim `ping:17` pada kanal `input` dan menunggu `pong:17`. Driver menguji port setelah penutupan dan mengirim konfirmasi sebelum Host keluar. Tidak ada tangkapan desktop atau aksi input sistem.
 
-[AGPL-3.0](LICENSE). Host memakai API bloodrtc 0.1.0 dan [penyedia native RTC](../../../packages/rtc/README.md#lisensi).
+[AGPL-3.0](LICENSE). Host memakai API Streamly RTC 0.1.0 dan [penyedia native RTC](../../../packages/rtc/README.md#lisensi).
 
 ## Satu pilihan dari Viewer
 
@@ -163,10 +163,10 @@ Skrip [uji desktop](../../../tests/e2e/desktop-macos.sh) mengatur `RTC_DESKTOP_T
 
 ## Build mandiri pada macOS arm64
 
-Gunakan Blood 0.0.23 dan Command Line Tools. Ambil revisi Git bloodrtc 0.1.0 yang menyertakan header, pustaka statis dan lisensi untuk Mac ini. Ikuti petunjuk penyiapan di README paket RTC. Di package.blood, ganti hanya deklarasi dependensi bloodrtc. Isi url dengan jalur absolut repo Git dan rev dengan SHA lengkap yang sama untuk kedua aplikasi.
+Gunakan Blood 0.0.23 dan Command Line Tools. Ambil revisi Git streamlyrtc 0.1.0 yang menyertakan header, pustaka statis dan lisensi untuk Mac ini. Ikuti petunjuk penyiapan di README paket RTC. Di package.blood, ganti hanya deklarasi dependensi streamlyrtc. Isi url dengan jalur absolut repo Git dan rev dengan SHA lengkap yang sama untuk kedua aplikasi.
 
 ```blood
-Dep { name: "bloodrtc", source: .Git { url: "/lokasi/rtc", rev: "SHA" }, caps: [.Stdio], allow_ffi: true }
+Dep { name: "streamlyrtc", source: .Git { url: "/lokasi/streamly", rev: "SHA" }, caps: [.Stdio], allow_ffi: true }
 ```
 
 Jika paket berada di subdirektori, tambahkan `path: "packages/rtc"` di dalam `.Git`. Dari akar aplikasi jalankan perintah berikut dan simpan package.lock bersama manifes.

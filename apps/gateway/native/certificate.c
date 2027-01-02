@@ -27,7 +27,7 @@ static int create_identity(X509 *cert, EVP_PKEY *key, const char *names) {
            X509_gmtime_adj(X509_getm_notAfter(cert), 365L * 86400) &&
            X509_set_pubkey(cert, key) &&
            X509_NAME_add_entry_by_txt(subject, "CN", MBSTRING_ASC,
-               (const unsigned char *)"BloodRTC Gateway", -1, -1, 0) &&
+               (const unsigned char *)"Streamly Gate", -1, -1, 0) &&
            X509_set_issuer_name(cert, subject) &&
            extension(cert, NID_basic_constraints, "critical,CA:FALSE") &&
            extension(cert, NID_key_usage, "critical,digitalSignature") &&

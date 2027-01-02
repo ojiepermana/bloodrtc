@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Use two real DTLS endpoints over loopback. Supply the selected path at
 // the ICE boundary and hold the signed reverse response until needed.
@@ -290,7 +290,7 @@ test "0005 AC-3 BUG-002 BUG-003 the peer opens matching SR and CNAME for each so
             assert std.bytes.load_u32_be(packet, 28) == 0x81ca0004
             assert std.bytes.load_u32_be(packet, 32) == ssrc
             assert std.bytes.load_u16_be(packet, 36) == 0x0108
-            assert std.bytes.eq(packet.view_of()[38..46], "bloodrtc")
+            assert std.bytes.eq(packet.view_of()[38..46], "streamly")
             assert std.bytes.load_u16_be(packet, 46) == 0
         }
     }

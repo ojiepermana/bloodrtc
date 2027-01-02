@@ -5,11 +5,11 @@ namespace rtcviewer
 priv struct Peer { id: u64, ip: str, local: str, answer: str, ended: bool }
 
 priv enum Wire { Start(u64, str), Answer(u64, str), Send(u64, Vec<u8>), Stop(u64) }
-priv enum Media { Offer(u64, str), Data(u64, Vec<u8>), Video(u64, bloodrtc.ReceivedFrame), Audio(u64, Vec<u8>), End(u64) }
+priv enum Media { Offer(u64, str), Data(u64, Vec<u8>), Video(u64, streamlyrtc.ReceivedFrame), Audio(u64, Vec<u8>), End(u64) }
 
 priv linear struct Stream {
     id: u64
-    receiver: bloodrtc.Receiver
+    receiver: streamlyrtc.Receiver
     started: bool = false
     open: bool = false
     control: bool = false
@@ -18,33 +18,33 @@ priv linear struct Stream {
     ping: u64 = 0
 }
 
-priv fn finish_stream(move stream: Stream) needs { bloodrtc.Rtc } {
+priv fn finish_stream(move stream: Stream) needs { streamlyrtc.Rtc } {
     let Stream { receiver, open, .. } = move stream
     // SCTP accepts a message before its worker produces the datagram.
-    if open && (try bloodrtc.send_receiver_binary(mut receiver, [5u8])).is_ok() {
-        let until = bloodrtc.Rtc.now() + 100
-        while bloodrtc.Rtc.now() < until {
-            let .Ok(event) = try bloodrtc.poll_receiver(mut receiver, 2) else { break }
+    if open && (try streamlyrtc.send_receiver_binary(mut receiver, [5u8])).is_ok() {
+        let until = streamlyrtc.Rtc.now() + 100
+        while streamlyrtc.Rtc.now() < until {
+            let .Ok(event) = try streamlyrtc.poll_receiver(mut receiver, 2) else { break }
             if event is .Some(.Disconnected(_)) { break }
         }
     }
-    bloodrtc.release_receiver(move receiver)
+    streamlyrtc.release_receiver(move receiver)
 }
 
-priv fn wire_action(mut s: Stream, command: Wire) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
+priv fn wire_action(mut s: Stream, command: Wire) needs { streamlyrtc.Rtc } fails { streamlyrtc.RtcError } {
     match command {
         .Answer(id, answer) => {
             if id != s.id { return }
-            let exchange = bloodrtc.import_receiver_exchange(bloodrtc.receiver_offer(s.receiver), answer)
-            let _ = bloodrtc.apply_receiver_answer(mut s.receiver, exchange, answer)?
-            bloodrtc.start_receiver(mut s.receiver)?
+            let exchange = streamlyrtc.import_receiver_exchange(streamlyrtc.receiver_offer(s.receiver), answer)
+            let _ = streamlyrtc.apply_receiver_answer(mut s.receiver, exchange, answer)?
+            streamlyrtc.start_receiver(mut s.receiver)?
             s.started = true
-            s.deadline = bloodrtc.Rtc.now() + 15000
+            s.deadline = streamlyrtc.Rtc.now() + 15000
         }
         .Stop(id) => { if id == s.id { s.closing = true } }
         .Send(id, bytes) => {
             if id == s.id && s.open && !bytes.is_empty() && (s.control || bytes[0] == 9) {
-                bloodrtc.send_receiver_binary(mut s.receiver, bytes)?
+                streamlyrtc.send_receiver_binary(mut s.receiver, bytes)?
             }
         }
         _ => {}
@@ -52,13 +52,13 @@ priv fn wire_action(mut s: Stream, command: Wire) needs { bloodrtc.Rtc } fails {
 }
 
 priv fn pump_stream(mut s: Stream, out: std.sync.Channel<Media>, wait: u32)
-    needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
-    let now = bloodrtc.Rtc.now()
+    needs { streamlyrtc.Rtc } fails { streamlyrtc.RtcError } {
+    let now = streamlyrtc.Rtc.now()
     if now >= s.deadline { fail .NotReady }
     if !s.started { return }
-    if bloodrtc.poll_receiver(mut s.receiver, wait)? is .Some(event) {
+    if streamlyrtc.poll_receiver(mut s.receiver, wait)? is .Some(event) {
         match event {
-            .Connected => { bloodrtc.open_receiver_input(mut s.receiver)? }
+            .Connected => { streamlyrtc.open_receiver_input(mut s.receiver)? }
             .ChannelOpened(label) => {
                 if label != "input" || s.open { fail .WrongState }
                 s.open = true
@@ -76,18 +76,18 @@ priv fn pump_stream(mut s: Stream, out: std.sync.Channel<Media>, wait: u32)
         }
     }
     if s.open && now >= s.ping {
-        bloodrtc.send_receiver_binary(mut s.receiver, [0u8])?
+        streamlyrtc.send_receiver_binary(mut s.receiver, [0u8])?
         s.ping = now + 2000
     }
-    let audio = bloodrtc.take_receiver_audio(mut s.receiver)
+    let audio = streamlyrtc.take_receiver_audio(mut s.receiver)
     if !audio.is_empty() { let _ = out.try_send(.Audio(s.id, move audio)) }
-    let .Some(frame) = bloodrtc.take_receiver_frame(mut s.receiver) else { return }
+    let .Some(frame) = streamlyrtc.take_receiver_frame(mut s.receiver) else { return }
     let _ = out.try_send(.Video(s.id, move frame))
 }
 
 // Keep ICE, SCTP and heartbeat polling independent of Metal and AppKit.
 priv fn stream_worker(commands: std.sync.Channel<Wire>, out: std.sync.Channel<Media>)
-    needs { bloodrtc.Rtc, std.sys.Clock } {
+    needs { streamlyrtc.Rtc, std.sys.Clock } {
     let streams = Vec.new_linear<Stream>()
     defer { Vec.drain_with(move streams) { move s => finish_stream(move s) } }
     let rounds = 0u64
@@ -95,12 +95,12 @@ priv fn stream_worker(commands: std.sync.Channel<Wire>, out: std.sync.Channel<Me
         for _ in 0..8 {
             let .Ok(command) = commands.try_recv() else { break }
             if command is .Start(id, local) {
-                let created = try { bloodrtc.create_desktop_receiver(bloodrtc.ipv4(local)?)? }
+                let created = try { streamlyrtc.create_desktop_receiver(streamlyrtc.ipv4(local)?)? }
                 if created is .Ok(r) {
-                    let _ = out.send(.Offer(id, bloodrtc.receiver_offer(r)))
+                    let _ = out.send(.Offer(id, streamlyrtc.receiver_offer(r)))
                 }
                 match move created {
-                    .Ok(r) => { streams.push_linear(Stream { id, receiver: move r, deadline: bloodrtc.Rtc.now() + 70000 }) }
+                    .Ok(r) => { streams.push_linear(Stream { id, receiver: move r, deadline: streamlyrtc.Rtc.now() + 70000 }) }
                     .Err(_) => { let _ = out.send(.End(id)) }
                 }
             } else {

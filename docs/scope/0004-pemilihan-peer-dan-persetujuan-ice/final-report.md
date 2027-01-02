@@ -42,7 +42,7 @@ Seluruh tahap scope dicentang. [Indeks scope](../index.md) mencatat satu demo, t
 
 Pengujian memakai Chromium pada satu Mac arm64 dengan alamat loopback dan LAN setempat. Pengamatan mencakup video H.264 dan pesan DataChannel. Pengiriman audio, RTX, laporan kontrol keluar, IPv6, migrasi jalur dan pengujian lintas perangkat tetap mengikuti scope berikutnya. Aplikasi harus memanggil `poll` secara berkala, termasuk ketika tidak ada data.
 
-Seluruh commit berada di `main` lokal pada repo `bloodrtc`, tugas `ice`. Tidak ada push, PR, merge, perubahan dependensi atau migrasi data. Untuk membatalkan pekerjaan ini, pilih commit dengan trailer `Scope-Id: 0004-pemilihan-peer-dan-persetujuan-ice` dan gunakan `git revert` dari yang terbaru hingga terlama. Pertahankan pekerjaan di luar scope.
+Seluruh commit berada di `main` lokal pada repo `streamlyrtc`, tugas `ice`. Tidak ada push, PR, merge, perubahan dependensi atau migrasi data. Untuk membatalkan pekerjaan ini, pilih commit dengan trailer `Scope-Id: 0004-pemilihan-peer-dan-persetujuan-ice` dan gunakan `git revert` dari yang terbaru hingga terlama. Pertahankan pekerjaan di luar scope.
 
 ## Riwayat Git
 

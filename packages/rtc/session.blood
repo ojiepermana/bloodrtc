@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 @derive(Copy, Eq, Show)
 pub enum RtcError {

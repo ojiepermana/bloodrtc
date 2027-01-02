@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // The peer uses a real UDP socket. The caller supplies all STUN timestamps
 // so no test needs a wall clock delay to cross a consent boundary.

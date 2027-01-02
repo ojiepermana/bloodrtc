@@ -45,8 +45,8 @@ func runningGUI(_ identifier: String) throws -> NSRunningApplication? {
         if app.bundleIdentifier == identifier { return app }
         // Direct development executables can lack a bundle ID.
         let name = app.executableURL?.lastPathComponent
-        if identifier == "local.bloodrtc.host", name == "rtchost" { return app }
-        if identifier == "local.bloodrtc.viewer", name == "rtcviewer" || name == "RemoteDesktop" { return app }
+        if identifier == "local.bloodrtc.host", name == "rtchost" || name == "StreamlyHost" { return app }
+        if identifier == "local.bloodrtc.viewer", name == "rtcviewer" || name == "RemoteDesktop" || name == "Streamly" { return app }
     }
     return nil
 }

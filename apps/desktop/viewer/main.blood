@@ -12,7 +12,7 @@ priv fn confirmed(bytes: [u8], expected: u8) -> bool {
 
 // Independent expectations include the start codes and parameter sets
 // that RTC reconstructs from the first aggregate.
-priv fn matches_sample(frame: bloodrtc.ReceivedFrame, number: u8) -> bool fails { std.Malformed } {
+priv fn matches_sample(frame: streamlyrtc.ReceivedFrame, number: u8) -> bool fails { std.Malformed } {
     let expected = if number == 0 {
         "000000016742c01fda109b0110000003001000000303c8f1832a0000000168ce0fc8000000016588843a118a000218f1c00040f63800087949c9c9d75d75d75d75d75d75e0"
     } else if number % 2 == 1 {
@@ -24,41 +24,41 @@ priv fn matches_sample(frame: bloodrtc.ReceivedFrame, number: u8) -> bool fails 
         std.bytes.eq(frame.data, std.enc.hex_decode_vec(expected)?)
 }
 
-priv fn connect(mut viewer: bloodrtc.Receiver, dir: str, until: u64, foreign_offer: bool = false)
-    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    let offer = bloodrtc.receiver_offer(viewer)
+priv fn connect(mut viewer: streamlyrtc.Receiver, dir: str, until: u64, foreign_offer: bool = false)
+    needs { streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
+    let offer = streamlyrtc.receiver_offer(viewer)
     std.sys.write_text("$dir/offer.tmp", if foreign_offer { "SIGNAL/2\r\n$offer" } else { offer })?
     std.sys.Fs.rename("$dir/offer.tmp", "$dir/offer")?
     while !std.sys.Fs.exists("$dir/answer")? {
-        if std.tasks.scope_cancelled() || bloodrtc.Rtc.now() >= until { fail .NotReady }
+        if std.tasks.scope_cancelled() || streamlyrtc.Rtc.now() >= until { fail .NotReady }
         std.time.sleep(std.time.millis(5))
     }
     let request = std.sys.Fs.read_text("$dir/request")?
     let response = std.sys.Fs.read_text("$dir/answer")?
-    let pair = bloodrtc.import_receiver_exchange(request, response)
-    if (try bloodrtc.apply_receiver_answer(mut viewer, pair, response)) is .Err(reason) {
+    let pair = streamlyrtc.import_receiver_exchange(request, response)
+    if (try streamlyrtc.apply_receiver_answer(mut viewer, pair, response)) is .Err(reason) {
         std.sys.Stdio.eprintln("Incompatible signaling: rejected SDP exchange")
         fail reason
     }
-    bloodrtc.start_receiver(mut viewer)?
+    streamlyrtc.start_receiver(mut viewer)?
 }
 
-priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    let viewer = bloodrtc.create_receiver(bloodrtc.ipv4("127.0.0.1")?)?
-    defer bloodrtc.release_receiver(move viewer)
-    let until = bloodrtc.Rtc.now() + 10000
+priv fn session(dir: str, number: u8) needs { streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
+    let viewer = streamlyrtc.create_receiver(streamlyrtc.ipv4("127.0.0.1")?)?
+    defer streamlyrtc.release_receiver(move viewer)
+    let until = streamlyrtc.Rtc.now() + 10000
     connect(mut viewer, dir, until)?
     let opened = false
     let initial = false
     let sent = false
     let receipt = false
     let updated = false
-    while bloodrtc.Rtc.now() < until {
-        if bloodrtc.poll_receiver(mut viewer, 10)? is .Some(event) {
+    while streamlyrtc.Rtc.now() < until {
+        if streamlyrtc.poll_receiver(mut viewer, 10)? is .Some(event) {
             match event {
-                .Connected => { bloodrtc.open_receiver_input(mut viewer)? }
+                .Connected => { streamlyrtc.open_receiver_input(mut viewer)? }
                 .ChannelOpened(label) => {
                     if opened || label != "input" { fail .WrongState }
                     opened = true
@@ -71,7 +71,7 @@ priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.
                 _ => {}
             }
         }
-        if bloodrtc.take_receiver_frame(mut viewer) is .Some(frame) {
+        if streamlyrtc.take_receiver_frame(mut viewer) is .Some(frame) {
             if !initial {
                 if !matches_sample(frame, 0)? { fail .WrongState }
                 initial = true
@@ -81,11 +81,11 @@ priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.
             }
         }
         if opened && initial && !sent {
-            bloodrtc.send_receiver_binary(mut viewer, [1u8, 1, number])?
+            streamlyrtc.send_receiver_binary(mut viewer, [1u8, 1, number])?
             sent = true
         }
         if receipt && updated {
-            if bloodrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
+            if streamlyrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
             std.sys.Stdio.write_out("Viewer confirmed $number\nViewer matched IDR and P $number\n")?
             return
         }
@@ -94,7 +94,7 @@ priv fn session(dir: str, number: u8) needs { bloodrtc.Rtc, std.sys.Fs, std.sys.
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc, std.tasks.PoolTasks, ui.WindowHost, ui.MacUnsafeHost, Decoder, Bench, DesktopHost, Player } {
+    provide { std.sys.Host, streamlyrtc.Rtc, std.tasks.PoolTasks, ui.WindowHost, ui.MacUnsafeHost, Decoder, Bench, DesktopHost, Player } {
         try {
             let args = std.os.args()
             if args.len() == 0 || (args.len() == 2 && args[0] == "--connect") {
@@ -102,7 +102,7 @@ pub fn main() -> u8 {
                 let instance = DesktopHost.instance_start(std.bytes.of_str(address))
                 if instance == 0 { return 0 }
                 if instance < 0 {
-                    std.sys.Stdio.eprintln("Cannot start Remote Desktop. Check whether another account is running it.")
+                    std.sys.Stdio.eprintln("Cannot start Streamly. Check whether another account is running it.")
                     return 1
                 }
                 return if show_workspace(address) { 0 } else { 1 }
@@ -115,7 +115,7 @@ pub fn main() -> u8 {
                 run_video(args)?
                 return 0
             }
-            if args.len() != 2 { fail bloodrtc.RtcError.WrongState }
+            if args.len() != 2 { fail streamlyrtc.RtcError.WrongState }
             session(args[0], selection(args[1])?)?
             0
         } catch {

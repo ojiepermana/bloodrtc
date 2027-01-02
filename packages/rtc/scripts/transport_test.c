@@ -1,4 +1,4 @@
-// 0005. Build as a separate executable. Never link test faults into bloodrtc.
+// 0005. Build as a separate executable. Never link test faults into streamlyrtc.
 #include <assert.h>
 #include <stdio.h>
 #ifdef _WIN32

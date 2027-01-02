@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Only the I/O owner can lend the session for publication. Preparing an
 // answer borrows it read only, including the original transport identity.

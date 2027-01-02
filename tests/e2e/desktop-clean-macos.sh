@@ -5,7 +5,7 @@ set -eu
 umask 077
 cd "$(dirname "$0")/../.."
 test "$(uname -sm)" = 'Darwin arm64'
-build=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-clean.XXXXXX")
+build=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-clean.XXXXXX")
 trap 'rm -rf "$build"' EXIT
 trap 'exit 1' INT TERM HUP
 mkdir -p "$build"/home "$build"/pkg "$build"/tools "$build"/tmp

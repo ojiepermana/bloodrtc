@@ -141,7 +141,7 @@ impl ui.App<Action> for Panel {
         v.col("host", ui.Box { h: .Fill, align: .Center, style: root }, |mut v| {
             v.row("bar", ui.Box { h: .Fixed { pt: 34.0 }, align: .Center }, |mut v| {
                 v.spacer("traffic", .Fixed { pt: 82.0 }, .Hug)
-                v.label_styled("BloodRTC Host", title)
+                v.label_styled("Streamly Host", title)
                 v.spacer("spring", .Fill, .Hug)
                 v.row("remote", ui.Box { w: .Hug, gap: 8.0, align: .Center }, |mut v| {
                     v.on_click(.Toggle)

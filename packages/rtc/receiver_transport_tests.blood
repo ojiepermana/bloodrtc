@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn start_loopback(mut r: Receiver, mut s: Session) needs { Rtc } fails { RtcError } {
     let offer = receiver_offer(r)

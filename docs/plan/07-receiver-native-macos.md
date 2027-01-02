@@ -1,6 +1,6 @@
-# 7. BloodRTC Receiver native untuk macOS
+# 7. Streamly Receiver native untuk macOS
 
-[Indeks plan](README.md) · [Indeks scope](../scope/index.md) · [Mulai dari 0027](../scope/0027-workspace-bloodrtc-dan-host.md)
+[Indeks plan](README.md) · [Indeks scope](../scope/index.md) · [Mulai dari 0027](../scope/0027-workspace-streamly-rtc-dan-host.md)
 
 **Tujuan pertama.** Dua aplikasi Blood di satu Mac dapat saling terhubung. Viewer menerima video H.264 dari Host. Ketika pengguna memilih item di Viewer, pilihan itu berubah di jendela Host dan terlihat kembali melalui video. [Scope 0033](../scope/0033-sesi-desktop-macos-tanpa-python.md) membuktikan alur ini tanpa aiortc atau penghubung Python.
 
@@ -8,7 +8,7 @@
 
 ## Tiga paket dengan satu arah dependensi
 
-Struktur berikut adalah sasaran bertahap. Nama paket pustaka tetap `bloodrtc` agar aplikasi yang sudah memakai pengirim tidak perlu mengganti nama API. Host dan Viewer adalah dua program terpisah.
+Struktur berikut adalah sasaran bertahap. Nama paket pustaka tetap `streamlyrtc` agar aplikasi yang sudah memakai pengirim tidak perlu mengganti nama API. Host dan Viewer adalah dua program terpisah.
 
 ```text
 workspace.blood
@@ -46,7 +46,7 @@ Sumber Blood dan pengujian unit tinggal di paket pemiliknya. Struktur ini hanya 
 
 **Satu pustaka RTC cukup untuk tahap ini.** Pengirim dan penerima memakai kembali kode pengelolaan identitas, soket dan transport. Setiap sesi memiliki identitas dan keadaan sendiri. Pisahkan logika peran di dalam paket agar tipe privat transport tetap tersembunyi. Tambahkan paket bersama hanya jika dua konsumen memerlukan kontrak yang bisa diuji dan diberi versi sendiri.
 
-**Arah dependensi saat build** adalah `Host → bloodrtc ← Viewer`. Saat berjalan, kedua aplikasi bertukar SDP melalui jalur lokal tepercaya, lalu memakai WebRTC untuk video dan input. Video dan input tidak boleh mengalir melalui memori bersama, berkas video, atau pemanggilan langsung antaraplikasi. Viewer tablet dan ponsel kelak dapat menjadi konsumen lain dari API RTC yang sama tanpa menyalin kode macOS.
+**Arah dependensi saat build** adalah `Host → streamlyrtc ← Viewer`. Saat berjalan, kedua aplikasi bertukar SDP melalui jalur lokal tepercaya, lalu memakai WebRTC untuk video dan input. Video dan input tidak boleh mengalir melalui memori bersama, berkas video, atau pemanggilan langsung antaraplikasi. Viewer tablet dan ponsel kelak dapat menjadi konsumen lain dari API RTC yang sama tanpa menyalin kode macOS.
 
 ## Bagian yang digantikan
 
@@ -65,7 +65,7 @@ Uji sebelumnya memakai aiortc untuk membuat tawaran, menerima WebRTC dan merakit
 
 ## Jalur pertama dan perluasannya
 
-**Fase 10, 0027 sampai 0031.** Mulai di [0027](../scope/0027-workspace-bloodrtc-dan-host.md) dengan pengirim yang sudah berfungsi sebagai uji migrasi. Tambahkan kemampuan menawarkan sesi ke pengirim itu. Buktikan pesan bolak balik terlebih dahulu, kemudian satu pilihan yang mengubah frame H.264 pada koneksi yang sama. Host boleh memakai gambar acuan sebelum penangkapan jendela masuk.
+**Fase 10, 0027 sampai 0031.** Mulai di [0027](../scope/0027-workspace-streamly-rtc-dan-host.md) dengan pengirim yang sudah berfungsi sebagai uji migrasi. Tambahkan kemampuan menawarkan sesi ke pengirim itu. Buktikan pesan bolak balik terlebih dahulu, kemudian satu pilihan yang mengubah frame H.264 pada koneksi yang sama. Host boleh memakai gambar acuan sebelum penangkapan jendela masuk.
 
 * Pertahankan perilaku pengirim dan uji browser yang sudah lulus. Perluas penjawab SDP yang ada dengan peran pembuat tawaran yang memvalidasi jawaban. Pisahkan peran pemilih jalur ICE dari peran DTLS.
 * Gunakan satu pemilik I/O per sesi. Hanya peer terpilih dengan persetujuan aktif dan identitas terverifikasi yang dapat memasok media. Arah penerimaan perlu memeriksa SRTP, selain pemeriksaan SRTCP yang sudah tersedia.

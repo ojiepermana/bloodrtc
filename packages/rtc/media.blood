@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Video queues sealed packets for paced transmission and retries.
 priv fn protect_media(mut s: Session, len: u64) -> Vec<u8> needs { Rtc } fails { RtcError } {

@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Plain RTP is retained separately from the sealed video queue. Only a
 // completed UDP send can replace an entry in the repair history.

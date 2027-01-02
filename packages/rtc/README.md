@@ -1,4 +1,4 @@
-# bloodrtc 0.1.0
+# Streamly RTC 0.1.0
 
 Paket pengirim dan penerima WebRTC Blood pada macOS arm64. Untuk memakai paket secara terpisah, salin direktori ini termasuk sumber native dan skrip. Mulai dengan Blood 0.0.23, Command Line Tools, Perl, CMake di PATH, curl dan shasum. Dari akar paket mandiri jalankan
 
@@ -6,12 +6,12 @@ Paket pengirim dan penerima WebRTC Blood pada macOS arm64. Untuk memakai paket s
 ./scripts/prepare-rtc.sh
 blood check
 blood test
-blood run bloodrtc.main
+blood run streamlyrtc.main
 ```
 
 Skrip memeriksa SHA-256 tiga arsip dan memasang header, pustaka statis serta salinan lisensi ke `.rtc-deps` lokal. Siapkan ulang setelah berpindah mesin. Pustaka zlib berasal dari sistem. Skrip tidak memerlukan Python.
 
-Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", allow_ffi: true }` ke `deps`. Berikan layanan `bloodrtc.Rtc` seperti pada contoh sesi di bawah. Aplikasi memanggil `create`, mendaftarkan `defer bloodrtc.release(move session)`, memberi tawaran dan alamat ke `answer`, lalu memanggil `poll` sampai terhubung. Kirim frame terenkode melalui `send_video`. Tunggu kanal input terbuka sebelum memanggil `send_text`. Tutup dengan `close`.
+Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "streamlyrtc", allow_ffi: true }` ke `deps`. Berikan layanan `streamlyrtc.Rtc` seperti pada contoh sesi di bawah. Aplikasi memanggil `create`, mendaftarkan `defer streamlyrtc.release(move session)`, memberi tawaran dan alamat ke `answer`, lalu memanggil `poll` sampai terhubung. Kirim frame terenkode melalui `send_video`. Tunggu kanal input terbuka sebelum memanggil `send_text`. Tutup dengan `close`.
 
 ## Lisensi
 
@@ -27,9 +27,9 @@ Untuk aplikasi anggota workspace yang sama, tambahkan `Dep { name: "bloodrtc", a
 
 Untuk Viewer desktop, gunakan `create_desktop_receiver(ip)` agar H.264 level 4.2, Opus 48 kHz dan kanal input dinegosiasikan dalam satu koneksi. Panggil `take_receiver_audio(mut viewer)` setelah setiap poll untuk mengambil payload Opus terakhir yang sudah diautentikasi. Hasil kosong berarti belum ada paket baru. Decoder dan pemutaran berada di aplikasi.
 
-Pakai alamat IPv4 yang dapat dijangkau kedua pemilik. Untuk dua proses pada satu Mac, gunakan `ipv4("127.0.0.1")`. Setiap proses menyediakan layanan `bloodrtc.Rtc` dan menjalankan satu loop I/O.
+Pakai alamat IPv4 yang dapat dijangkau kedua pemilik. Untuk dua proses pada satu Mac, gunakan `ipv4("127.0.0.1")`. Setiap proses menyediakan layanan `streamlyrtc.Rtc` dan menjalankan satu loop I/O.
 
-1. Buat `viewer` dengan `create_receiver(ip)` untuk H.264 level 3.1 atau `create_receiver_1080p60(ip)` bila dekoder mendukung Constrained Baseline level 4.2. Daftarkan `defer bloodrtc.release_receiver(move viewer)`. Kirim teks lengkap `receiver_offer(viewer)` ke pengirim.
+1. Buat `viewer` dengan `create_receiver(ip)` untuk H.264 level 3.1 atau `create_receiver_1080p60(ip)` bila dekoder mendukung Constrained Baseline level 4.2. Daftarkan `defer streamlyrtc.release_receiver(move viewer)`. Kirim teks lengkap `receiver_offer(viewer)` ke pengirim.
 2. Pada sesi pengirim baru, panggil `answer_receiver(mut sender, offer, ip)` dan jalankan `poll`. Kembalikan tawaran asli yang diterima bersama jawaban lengkap `receiver_answer(tx)` melalui signaling tepercaya. Aplikasi menjamin asal dan keutuhan keduanya. Jaga kerahasiaan SDP karena memuat kredensial ICE.
 3. Di proses penerima, buat `tx` dengan `import_receiver_exchange(request, response)` memakai kedua teks yang dikembalikan pengirim. Dalam satu proses, gunakan transaksi langsung dari `answer_receiver`. Panggil `apply_receiver_answer(mut viewer, tx, receiver_answer(tx))`. Tawaran harus sama dengan tawaran tertunda. Jawaban yang sah hanya dapat diterapkan sekali dan fase masih `Bound`.
 4. Panggil `start_receiver(mut viewer)` sekali. Jalankan `poll_receiver(mut viewer, 10)` terus, termasuk saat media diam. Periksa fase dengan `receiver_phase(viewer)`. Peristiwa `Connected` menandakan persetujuan aktif, identitas DTLS terverifikasi dan proteksi media siap.
@@ -67,4 +67,4 @@ git commit -m "Prepare local macOS dependency"
 git rev-parse HEAD
 ```
 
-Kunci SHA lengkap tersebut pada kedua konsumen dengan `.Git`, `allow_ffi: true` untuk transport dan `caps: [.Stdio]` untuk demo bloodrtc.main. Untuk repo yang menyimpan paket di packages/rtc, tambahkan `path: "packages/rtc"`. Cache hasil fetch harus tetap utuh. Snapshot berisi pustaka khusus mesin uji dan tidak diterbitkan. Untuk kembali ke revisi sebelumnya, pulihkan pasangan package.blood dan package.lock milik konsumen lalu jalankan `blood check` dan ulangi build dengan `--frozen`. Driver uji pengirim berjalan sebagai anggota workspace tersendiri karena hanya aplikasi utama boleh memasang std.sys.Host.
+Kunci SHA lengkap tersebut pada kedua konsumen dengan `.Git`, `allow_ffi: true` untuk transport dan `caps: [.Stdio]` untuk demo streamlyrtc.main. Untuk repo yang menyimpan paket di packages/rtc, tambahkan `path: "packages/rtc"`. Cache hasil fetch harus tetap utuh. Snapshot berisi pustaka khusus mesin uji dan tidak diterbitkan. Untuk kembali ke revisi sebelumnya, pulihkan pasangan package.blood dan package.lock milik konsumen lalu jalankan `blood check` dan ulangi build dengan `--frozen`. Driver uji pengirim berjalan sebagai anggota workspace tersendiri karena hanya aplikasi utama boleh memasang std.sys.Host.

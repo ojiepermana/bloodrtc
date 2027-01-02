@@ -31,7 +31,7 @@ priv fn acknowledge(data: [u8], mut inputs: Vec<Sent>, at: u64) -> bool {
     true
 }
 
-priv fn decode_sample(view: u64, frame: bloodrtc.ReceivedFrame) needs { Bench } fails { bloodrtc.RtcError } {
+priv fn decode_sample(view: u64, frame: streamlyrtc.ReceivedFrame) needs { Bench } fails { streamlyrtc.RtcError } {
     let data = frame.data.view_of()
     if !frame.keyframe || data.len > 262144 { fail .InvalidFrame }
     let .Some(pps) = nal_end(data, 0, 7) else { fail .InvalidFrame }
@@ -39,29 +39,29 @@ priv fn decode_sample(view: u64, frame: bloodrtc.ReceivedFrame) needs { Bench } 
     if Bench.submit(view, data[4..pps], data[pps+4..idr], data[idr..]) != 1 { fail .InvalidFrame }
 }
 
-priv fn consume(mut viewer: bloodrtc.Receiver, view: u64, until: u64, mut trace: BenchViewer)
-    needs { Bench, bloodrtc.Rtc, std.sys.Stdio } fails { bloodrtc.RtcError } {
+priv fn consume(mut viewer: streamlyrtc.Receiver, view: u64, until: u64, mut trace: BenchViewer)
+    needs { Bench, streamlyrtc.Rtc, std.sys.Stdio } fails { streamlyrtc.RtcError } {
     let opened = false
     let first = 0u64
     let finish = 0u64
     let stamps: Vec<u64> = []
     let fields = Vec.filled<u64>(4, 0)
-    while bloodrtc.Rtc.now() < until {
-        if bloodrtc.poll_receiver(mut viewer, 1)? is .Some(event) {
+    while streamlyrtc.Rtc.now() < until {
+        if streamlyrtc.poll_receiver(mut viewer, 1)? is .Some(event) {
             match event {
-                .Connected => { bloodrtc.open_receiver_input(mut viewer)? }
+                .Connected => { streamlyrtc.open_receiver_input(mut viewer)? }
                 .ChannelOpened(label) => {
                     if opened || label != "input" { fail .WrongState }
                     opened = true
                 }
                 .Message(data) => {
-                    if !acknowledge(data, mut trace.inputs, bloodrtc.Rtc.media_now_ns()) { fail .WrongState }
+                    if !acknowledge(data, mut trace.inputs, streamlyrtc.Rtc.media_now_ns()) { fail .WrongState }
                 }
                 .Disconnected(_) => { fail .Closed }
                 _ => {}
             }
         }
-        if bloodrtc.take_receiver_frame(mut viewer) is .Some(frame) {
+        if streamlyrtc.take_receiver_frame(mut viewer) is .Some(frame) {
             decode_sample(view, frame)?
             stamps.push(frame.timestamp_90khz.to_u64())
         }
@@ -76,15 +76,15 @@ priv fn consume(mut viewer: bloodrtc.Receiver, view: u64, until: u64, mut trace:
             let marker = fields[0]
             trace.frames.push(Rendered { marker, choice: fields[1], rtp: stamps[trace.frames.len()],
                 gpu_ns: fields[2], duration_ns: fields[3] })
-            if marker != 0 && first == 0 { first = bloodrtc.Rtc.media_now_ns() }
-            if marker == 1080 && finish == 0 { finish = bloodrtc.Rtc.now() + 200 }
+            if marker != 0 && first == 0 { first = streamlyrtc.Rtc.media_now_ns() }
+            if marker == 1080 && finish == 0 { finish = streamlyrtc.Rtc.now() + 200 }
         }
         let count = trace.inputs.len()
-        let now = bloodrtc.Rtc.media_now_ns()
+        let now = streamlyrtc.Rtc.media_now_ns()
         if opened && first != 0 && count < 18 && now >= first + count*1000000000 {
             if count > 0 && trace.inputs[count-1].ack_ns == 0 { fail .NotReady }
             let id = count+1
-            bloodrtc.send_receiver_binary(mut viewer, [2u8, 1, id.to_u8(), number(id)])?
+            streamlyrtc.send_receiver_binary(mut viewer, [2u8, 1, id.to_u8(), number(id)])?
             trace.inputs.push(Sent { id, sent_ns: now })
         }
         if !trace.control {
@@ -92,8 +92,8 @@ priv fn consume(mut viewer: bloodrtc.Receiver, view: u64, until: u64, mut trace:
                 trace.observations.push(Observation { marker: fields[0], choice: fields[1], observed_ns: fields[2] })
             }
         }
-        if finish != 0 && bloodrtc.Rtc.now() >= finish {
-            if bloodrtc.close_receiver(mut viewer) != .Complete || count != 18 || trace.inputs[17].ack_ns == 0 {
+        if finish != 0 && streamlyrtc.Rtc.now() >= finish {
+            if streamlyrtc.close_receiver(mut viewer) != .Complete || count != 18 || trace.inputs[17].ack_ns == 0 {
                 fail .WrongState
             }
             return
@@ -103,12 +103,12 @@ priv fn consume(mut viewer: bloodrtc.Receiver, view: u64, until: u64, mut trace:
 }
 
 priv fn play_bench(dir: str, mut trace: BenchViewer)
-    needs { Bench, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, ui.WindowHost }
-    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    let viewer = bloodrtc.create_receiver_1080p60(bloodrtc.ipv4("127.0.0.1")?)?
-    defer bloodrtc.release_receiver(move viewer)
-    let until = bloodrtc.Rtc.now()+30000
-    let window = ui.Window.open(960.0, 540.0, "BloodRTC Benchmark", .Dark, .FloatingPanel {})
+    needs { Bench, streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, ui.WindowHost }
+    fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
+    let viewer = streamlyrtc.create_receiver_1080p60(streamlyrtc.ipv4("127.0.0.1")?)?
+    defer streamlyrtc.release_receiver(move viewer)
+    let until = streamlyrtc.Rtc.now()+30000
+    let window = ui.Window.open(960.0, 540.0, "Streamly Benchmark", .Dark, .FloatingPanel {})
     if !window.is_open() { fail .Io }
     defer window.close()
     let size = window.pixel_size()
@@ -125,8 +125,8 @@ priv fn play_bench(dir: str, mut trace: BenchViewer)
 }
 
 priv fn benchmark(dir: str)
-    needs { Bench, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Stdio, ui.WindowHost }
-    fails { std.sys.IoError, bloodrtc.RtcError } {
+    needs { Bench, streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Env, std.sys.Stdio, ui.WindowHost }
+    fails { std.sys.IoError, streamlyrtc.RtcError } {
     let parsed: Option<u64> = try std.num.parse_u64(std.sys.Env.var("RTC_MEASURE_SESSION") ?? "")
     let .Some(session) = parsed else { fail .WrongState }
     let control = std.sys.Env.var("RTC_BENCH_CONTROL") ?? ""

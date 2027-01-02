@@ -259,8 +259,8 @@ priv fn match_dimensions(rect: ui.Rect, state: DesktopState) -> (u32, u32) {
     ((rect.w*scale+0.5).to_u32(), (rect.h*scale+0.5).to_u32())
 }
 
-priv fn sync_size(mut size: Resize, id: u64, rect: ui.Rect, state: DesktopState, wire: std.sync.Channel<Wire>) needs { bloodrtc.Rtc } {
-    let now = bloodrtc.Rtc.now()
+priv fn sync_size(mut size: Resize, id: u64, rect: ui.Rect, state: DesktopState, wire: std.sync.Channel<Wire>) needs { streamlyrtc.Rtc } {
+    let now = streamlyrtc.Rtc.now()
     let (w, h) = match_dimensions(rect, state)
     if w == 0 || h == 0 || w > 16384 || h > 16384 { return }
     if size.w != w || size.h != h {

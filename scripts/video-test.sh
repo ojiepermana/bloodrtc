@@ -2,7 +2,7 @@
 # Only the isolated receiver links the test adapter to libsrtp.
 set -eu
 cd "$(dirname "$0")/.."
-fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-video.XXXXXX")
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-video.XXXXXX")
 trap 'rm -rf "$fixture"' EXIT
 root=$PWD
 if [ -f packages/rtc/package.blood ]; then cd packages/rtc; fi
@@ -1363,7 +1363,7 @@ test "0008 receiver Main10 AC-1 AC-4 deliver encoder output to decoder" {
 BLOOD
 fi
 if [ -n "${RTC_REAL_SUSPEND:-}" ]; then
-    set -- "$@" --timeout='bloodrtc.0024 receiver AC-3 suspend with frozen media time expires queued video and input=60'
+    set -- "$@" --timeout='streamlyrtc.0024 receiver AC-3 suspend with frozen media time expires queued video and input=60'
 fi
 BLOOD_NO_VERDICT_CACHE=1 blood test -k 'receiver' "$@"
 if [ -n "${decoder:-}" ]; then

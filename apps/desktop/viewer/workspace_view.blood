@@ -308,7 +308,7 @@ impl ui.App<DesktopAction> for Workspace {
         {
             if home { v.row("title", ui.Box { h: .Fixed { pt: TOOLBAR_HEIGHT }, align: .Center, style: bar, gap: 12.0 }, |mut v| {
                 v.spacer("traffic", .Fixed { pt: RAIL_WIDTH }, .Hug)
-                v.label_styled("Remote Desktop", heading)
+                v.label_styled("Streamly", heading)
                 if p.directory.local { v.button_box("back", "Kembali ke perangkat", .Fixed { pt: 180.0 }, .Fill, heading, .DirectoryHome) }
             }) }
             v.row("body", ui.Box { h: .Fill }, |mut v| {
@@ -364,10 +364,10 @@ impl ui.App<DesktopAction> for Workspace {
                                     else if p.finder && !p.settings && !p.keyboard { "Seret file atau folder antarjendela Finder" }
                                     else if p.keyboard { "Keyboard ke Host   ·   Ctrl+Option+Esc untuk melepas" }
                                     else if p.drop_id != 0 && !p.settings { "Seret file atau folder ke video untuk mengirim ke Host" }
-                                    else if p.state.selected.is_empty() { "Remote Desktop" } else if p.state.selected.starts_with("gw/") { "Gateway" } else { p.state.selected }, footer_text)
+                                    else if p.state.selected.is_empty() { "Streamly" } else if p.state.selected.starts_with("gw/") { "Streamly Gate" } else { p.state.selected }, footer_text)
                             }
                             v.spacer("spring", .Fill, .Hug)
-                            v.label_styled(if p.state.network.is_empty() { "LAN dan Tailscale   ·   BloodRTC" } else { "${p.state.network}   ·   BloodRTC" }, footer_text)
+                            v.label_styled(if p.state.network.is_empty() { "LAN dan Tailscale   ·   Streamly" } else { "${p.state.network}   ·   Streamly" }, footer_text)
                         }
                     })
                 })
@@ -379,7 +379,7 @@ impl ui.App<DesktopAction> for Workspace {
 }
 
 priv fn show_workspace(address: str) -> bool needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder,
-    std.sys.Stdio, bloodrtc.Rtc, std.sys.Clock, std.tasks.Tasks } {
+    std.sys.Stdio, streamlyrtc.Rtc, std.sys.Clock, std.tasks.Tasks } {
     let wire = std.sync.Channel.new<Wire>(0)
     defer std.sync.Channel.release(move wire)
     let media = std.sync.Channel.new<Media>(32)
@@ -395,8 +395,8 @@ priv fn show_workspace(address: str) -> bool needs { DesktopHost, ui.WindowHost,
 }
 
 priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Media>, address: str) -> bool
-    needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder, std.sys.Stdio, bloodrtc.Rtc } {
-    let window = ui.Window.open(1280.0, 800.0, "Remote Desktop", .Light, .Standard { unified_toolbar: true, min_w_pt: 900.0, min_h_pt: 600.0 })
+    needs { DesktopHost, ui.WindowHost, ui.MacUnsafeHost, Player, Decoder, std.sys.Stdio, streamlyrtc.Rtc } {
+    let window = ui.Window.open(1280.0, 800.0, "Streamly", .Light, .Standard { unified_toolbar: true, min_w_pt: 900.0, min_h_pt: 600.0 })
     if !window.is_open() { return false }
     defer window.close()
     let scene = ui.Scene.open<DesktopAction>(2048, 1280.0, 800.0)
@@ -441,7 +441,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         let n = window.poll_window(wait, mut events, mut scene, ui.OutlineText {})
         // Queue a fresh local copy before the corresponding Cmd+V on the ordered input channel.
         if clip_active {
-            let now = bloodrtc.Rtc.now()
+            let now = streamlyrtc.Rtc.now()
             if now >= clip_due || n > 0 {
                 clip_due = now + 60
                 let len = DesktopHost.clipboard(2, [], mut clip)
@@ -603,7 +603,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
         app.command = ""
         app.value = ""
         if count < 0 {
-            std.sys.Stdio.eprintln("Cannot load ViewerKit. Build Remote Desktop.app with scripts/build-viewer-macos.sh.")
+            std.sys.Stdio.eprintln("Cannot load ViewerKit. Build Streamly.app with scripts/build-viewer-macos.sh.")
             return false
         }
         if count > 0 {
@@ -727,9 +727,9 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
                 sync_size(mut size, current, area, app.state, wire)
             }
         }
-        if changed || (!app.state.selected.is_empty() && app.players.len() > 1 && bloodrtc.Rtc.now() >= thumb_due) {
+        if changed || (!app.state.selected.is_empty() && app.players.len() > 1 && streamlyrtc.Rtc.now() >= thumb_due) {
             refresh_thumbnails(mut window, mut app, current)
-            thumb_due = bloodrtc.Rtc.now()+500
+            thumb_due = streamlyrtc.Rtc.now()+500
             scene.invalidate()
         }
         let drop_id = 0u64
@@ -811,7 +811,7 @@ priv fn workspace_loop(wire: std.sync.Channel<Wire>, media: std.sync.Channel<Med
             let active = scene.wants_frame_now()
             let _ = window.present(mut scene, kind, active)
             if first_frame && scene.rect_of(screen_id().child("stage").child("stream")) is .Some(rect) {
-                std.sys.Stdio.eprintln("BloodRTC: first video frame in viewer ${rect.w.to_u32()} x ${rect.h.to_u32()}")
+                std.sys.Stdio.eprintln("Streamly: first video frame in viewer ${rect.w.to_u32()} x ${rect.h.to_u32()}")
             }
         }
         if ime {

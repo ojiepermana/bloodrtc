@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn direction(part: Section, fallback: bool) -> bool fails { RtcError } {
     let can_send = fallback

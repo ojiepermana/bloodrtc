@@ -11,10 +11,10 @@ Example: ./scripts/release-macos.sh 0.1.0 1
 
 One-time setup with a Developer ID Application certificate and full Xcode:
   security find-identity -v -p codesigning
-  xcrun notarytool store-credentials BloodRTC
+  xcrun notarytool store-credentials Streamly
   export SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)"
 
-NOTARY_PROFILE defaults to BloodRTC. BUILD defaults to 1.
+NOTARY_PROFILE defaults to Streamly. BUILD defaults to 1.
 Uploads both signed DMGs to Apple. Share only after success.
 Output: dist/macos/VERSION/ (two DMGs and SHA256SUMS).
 HELP
@@ -37,7 +37,7 @@ output="dist/macos/$version"
 [[ ! -e $output && ! -L $output ]] || fail "$output already exists. Move it aside or choose another version."
 [[ $(uname -s) == Darwin && $(uname -m) == arm64 ]] || fail "Run on Apple silicon macOS"
 identity=${SIGN_IDENTITY:-}
-profile=${NOTARY_PROFILE:-BloodRTC}
+profile=${NOTARY_PROFILE:-Streamly}
 [[ $identity == "Developer ID Application: "* ]] || fail "Set SIGN_IDENTITY to the full Developer ID Application name. See --help."
 identities=$(security find-identity -v -p codesigning)
 grep -Fq "\"$identity\"" <<<"$identities" || fail "No valid signing identity matching SIGN_IDENTITY in Keychain"
@@ -59,7 +59,7 @@ mkdir "$work/output"
 package_app() {
     local role=$1 name=$2 nested=$3 builder=$4
     local folder="$work/$role" app="$work/$role/$name.app"
-    local plist="$app/Contents/Info.plist" dmg="$work/output/BloodRTC-$role-$version.dmg"
+    local plist="$app/Contents/Info.plist" dmg="$work/output/Streamly-$role-$version.dmg"
     mkdir "$folder"
     RTC_BUILD_DIR="$folder" "./scripts/build-$builder-macos.sh"
     plutil -replace CFBundleShortVersionString -string "$version" "$plist"
@@ -79,13 +79,13 @@ package_app() {
     mkdir "$folder/Licenses"
     cp LICENSE packages/rtc/.rtc-deps/licenses/{OpenSSL.txt,libSRTP.txt,usrsctp.md} "$folder/Licenses/"
     ln -s /Applications "$folder/Applications"
-    hdiutil create -volname "BloodRTC $role" -srcfolder "$folder" -format UDZO "$dmg"
+    hdiutil create -volname "$name" -srcfolder "$folder" -format UDZO "$dmg"
     codesign --timestamp --sign "$identity" "$dmg"
     codesign --verify --strict "$dmg"
 }
 
-package_app Host "BloodRTC Host" MacOS/rtcviewer host
-package_app Viewer "Remote Desktop" Frameworks/ViewerKit.dylib viewer
+package_app Host "Streamly Host" MacOS/rtcviewer host
+package_app Viewer "Streamly" Frameworks/ViewerKit.dylib viewer
 
 # Apple checks the nested apps when the outer disk images are submitted.
 for dmg in "$work/output/"*.dmg; do

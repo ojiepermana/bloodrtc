@@ -1,8 +1,8 @@
 namespace rtchost
 
 // Compiled only with synthetic pixels and a recording event sink.
-priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs { Desktop, std.sys.Fs, std.sys.Stdio, PanelHost, ui.WindowHost, bloodrtc.Rtc }
-    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs { Desktop, std.sys.Fs, std.sys.Stdio, PanelHost, ui.WindowHost, streamlyrtc.Rtc }
+    fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
     let window = ui.Window.open(436.0, PANEL_HEIGHT, "RTC synthetic display", .Light, .Standard { min_w_pt: 436.0, min_h_pt: PANEL_HEIGHT })
     defer window.close()
     let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
@@ -18,16 +18,16 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
     prepare_panel(mut app)
     if mode == "control" {
         app.action = .Set(0, 1)
-        let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
+        let _ = update_panel(mut app, window, streamlyrtc.Rtc.now())
         if load_profile().sound != 1 { fail .WrongState }
     }
     let sent = false
     let await_viewer_rebuild = mode == "rebuildResume"
-    let end = bloodrtc.Rtc.now() + 15000
-    if mode == "recovery" { end = bloodrtc.Rtc.now() + 45000 }
+    let end = streamlyrtc.Rtc.now() + 15000
+    if mode == "recovery" { end = streamlyrtc.Rtc.now() + 45000 }
     while window.poll_inputs(20, mut events, mut scene, mut app, ui.OutlineText {}) {
-        if bloodrtc.Rtc.now() >= end { fail .NotReady }
-        if update_panel(mut app, window, bloodrtc.Rtc.now()) { scene.invalidate() }
+        if streamlyrtc.Rtc.now() >= end { fail .NotReady }
+        if update_panel(mut app, window, streamlyrtc.Rtc.now()) { scene.invalidate() }
         let kind = scene.step_host(app, mut window)
         if !(kind is .Idle) { let _ = window.present(mut scene, kind, false) }
         if !sent {
@@ -59,7 +59,7 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
             }
             if mode == "deny" || mode == "historyDeny" || mode == "manualAgain" || mode == "other" || mode == "revoked" {
                 app.action = .Deny
-                let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
+                let _ = update_panel(mut app, window, streamlyrtc.Rtc.now())
                 if app.phase != .Ready || PanelHost.offer() != 0 { fail .WrongState }
                 return
             }
@@ -90,7 +90,7 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
                 await_viewer_rebuild = false
                 prepare_panel(mut app)
                 app.action = .None
-                end = bloodrtc.Rtc.now() + 15000
+                end = streamlyrtc.Rtc.now() + 15000
                 continue
             }
             if resuming && mode != "historyApproved" { PanelHost.trust_forget() }
@@ -101,7 +101,7 @@ priv fn exercise(lan: bool, mode: str, direct: bool, args_virtual: bool) needs {
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
+    provide { std.sys.Host, streamlyrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
         try {
             let args = std.os.args()
             exercise(args[0] == "lan", args[1], args.len() > 2 && args[2] == "direct", args.len() > 3 && args[3] == "retina")?

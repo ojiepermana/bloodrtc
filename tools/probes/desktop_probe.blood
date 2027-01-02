@@ -1,4 +1,4 @@
-namespace bloodrtc.desktop
+namespace streamlyrtc.desktop
 
 priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let bytes = std.bytes.Bytes.new()
@@ -17,13 +17,13 @@ priv struct Trial { id: str, address: str, offer: str, profile: u8 }
 @derive(std.Json)
 priv struct Pattern { pictures: Vec<str>, tone: str }
 
-priv fn desktop_run(trial: Trial) needs { std.sys.Stdio, bloodrtc.Rtc } fails { std.sys.IoError, std.Malformed, std.json.Bad, bloodrtc.RtcError } {
-    let preference = if trial.profile == 0 { bloodrtc.VideoCodec.H264 } else { bloodrtc.VideoCodec.H265 }
-    let session = bloodrtc.create(bloodrtc.Config { preferred_codec: preference, prefer_h265_main10: trial.profile == 2 }, .None)?
-    defer bloodrtc.release(move session)
-    let ips = [bloodrtc.ip_address(trial.address)?]
-    let port = bloodrtc.local_port(session)?
-    let answer = bloodrtc.answer(mut session, trial.offer, ips)?
+priv fn desktop_run(trial: Trial) needs { std.sys.Stdio, streamlyrtc.Rtc } fails { std.sys.IoError, std.Malformed, std.json.Bad, streamlyrtc.RtcError } {
+    let preference = if trial.profile == 0 { streamlyrtc.VideoCodec.H264 } else { streamlyrtc.VideoCodec.H265 }
+    let session = streamlyrtc.create(streamlyrtc.Config { preferred_codec: preference, prefer_h265_main10: trial.profile == 2 }, .None)?
+    defer streamlyrtc.release(move session)
+    let ips = [streamlyrtc.ip_address(trial.address)?]
+    let port = streamlyrtc.local_port(session)?
+    let answer = streamlyrtc.answer(mut session, trial.offer, ips)?
     let codec = answer.negotiated.video.codec
     if !answer.negotiated.audio_enabled || !answer.negotiated.has_application { fail .WrongState }
     std.sys.Stdio.write_out("BOUND $port\nSDP ${std.enc.hex_str(answer.sdp)}\n")?
@@ -34,31 +34,31 @@ priv fn desktop_run(trial: Trial) needs { std.sys.Stdio, bloodrtc.Rtc } fails { 
     let tone = std.enc.hex_decode_vec(pattern.tone)?
     let phase = 1u32
     let index = 0u32
-    let begin = bloodrtc.Rtc.now()
+    let begin = streamlyrtc.Rtc.now()
     let next = 0u64
     let tick = 0u32
     let connected = false
     loop {
-        let event = bloodrtc.poll(mut session, 5)?
-        let now = bloodrtc.Rtc.now()
+        let event = streamlyrtc.poll(mut session, 5)?
+        let now = streamlyrtc.Rtc.now()
         if now - begin > 60000 { fail .WrongState }
         if event is .Some(.Connected) { connected = true }
         if event is .Some(.Disconnected(_)) { fail .WrongState }
         if event is .Some(.Message(bytes)) {
             if index == 0 && std.bytes.eq(bytes, "ping-${trial.id}-$phase") {
-                bloodrtc.send_text(mut session, "pong-${trial.id}-$phase")?
+                streamlyrtc.send_text(mut session, "pong-${trial.id}-$phase")?
             } else if index == 1 && bytes == [0u8, 255, 0] {
-                bloodrtc.send_binary(mut session, bytes)?
+                streamlyrtc.send_binary(mut session, bytes)?
             } else if index == 2 && bytes.is_empty() {
-                bloodrtc.send_text(mut session, "")?
+                streamlyrtc.send_text(mut session, "")?
             } else if index == 3 && bytes.is_empty() {
-                bloodrtc.send_binary(mut session, bytes)?
+                streamlyrtc.send_binary(mut session, bytes)?
             } else if index == 4 && std.bytes.eq(bytes, "next") {
-                let stats = bloodrtc.stats(session)?
+                let stats = streamlyrtc.stats(session)?
                 std.sys.Stdio.write_out("STATS $phase ${stats.video_packets_sent} ${stats.audio_packets_sent} $index\n")?
                 if phase == 3 { break }
                 let offer = std.json.decode<str>(line()?)?
-                let revision = bloodrtc.renegotiate(mut session, offer, ips)?
+                let revision = streamlyrtc.renegotiate(mut session, offer, ips)?
                 phase += 1
                 if revision.negotiated.audio_enabled != (phase != 2) { fail .WrongState }
                 std.sys.Stdio.write_out("SDP ${std.enc.hex_str(revision.sdp)}\n")?
@@ -69,27 +69,27 @@ priv fn desktop_run(trial: Trial) needs { std.sys.Stdio, bloodrtc.Rtc } fails { 
         }
         if !connected || now < next { continue }
         next = now + 20
-        if phase != 2 { bloodrtc.send_audio(mut session, tone, tick * 960)? }
+        if phase != 2 { streamlyrtc.send_audio(mut session, tone, tick * 960)? }
         if tick % 5 == 0 {
             let picture = (phase - 1) * 2 + (tick / 15) % 2
-            let frame = bloodrtc.VideoFrame { codec, data: pictures[picture.to_u64()], timestamp_90khz: 90000 + tick * 1800, keyframe: true }
-            let _ = bloodrtc.send_video(mut session, frame)?
+            let frame = streamlyrtc.VideoFrame { codec, data: pictures[picture.to_u64()], timestamp_90khz: 90000 + tick * 1800, keyframe: true }
+            let _ = streamlyrtc.send_video(mut session, frame)?
         }
         tick += 1
     }
-    if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+    if streamlyrtc.close(mut session) != .Complete { fail .WrongState }
     std.sys.Stdio.write_out("CLOSED\n")?
     let _ = line()?
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc } {
+    provide { std.sys.Host, streamlyrtc.Rtc } {
         try {
             desktop_run(std.json.decode<Trial>(line()?)?)?
             0
         } catch {
-            bloodrtc.RtcError.InvalidOffer => { std.sys.Stdio.eprintln("invalid offer"); 1 },
-            bloodrtc.RtcError.IncompatibleOffer => { std.sys.Stdio.eprintln("incompatible offer"); 1 },
+            streamlyrtc.RtcError.InvalidOffer => { std.sys.Stdio.eprintln("invalid offer"); 1 },
+            streamlyrtc.RtcError.IncompatibleOffer => { std.sys.Stdio.eprintln("incompatible offer"); 1 },
             _ => { std.sys.Stdio.eprintln("desktop probe failed"); 1 }
         }
     }

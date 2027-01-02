@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 @derive(Copy)
 priv struct BitrateLimits { min_bps: u32, max_bps: u32 }

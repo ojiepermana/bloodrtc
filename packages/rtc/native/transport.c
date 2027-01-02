@@ -604,7 +604,7 @@ int32_t brtc_identity(Transport *t, uint8_t *out, size_t cap) {
         X509_gmtime_adj(X509_getm_notAfter(cert), 86400) &&
         X509_set_pubkey(cert, key) &&
         X509_NAME_add_entry_by_txt(X509_get_subject_name(cert), "CN", MBSTRING_ASC,
-                                    (const unsigned char *)"bloodrtc", -1, -1, 0) &&
+                                    (const unsigned char *)"streamlyrtc", -1, -1, 0) &&
         X509_set_issuer_name(cert, X509_get_subject_name(cert)) &&
         X509_sign(cert, key, EVP_sha256()) && digest(cert, out, cap) &&
         SSL_CTX_set_min_proto_version(ctx, DTLS1_2_VERSION) &&

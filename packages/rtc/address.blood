@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Words are in host byte order, most significant first. Only bits is
 // populated for IPv4. The port zero sentinel never compares equal to a peer.

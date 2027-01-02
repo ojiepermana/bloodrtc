@@ -34,7 +34,7 @@ priv struct ViewerTrace {
     rtx_recovered: u64 = 0
 }
 
-priv fn record_video(mut trace: ViewerTrace, s: bloodrtc.ReceiverVideoStats) {
+priv fn record_video(mut trace: ViewerTrace, s: streamlyrtc.ReceiverVideoStats) {
     // A disconnected session has discarded its inbox. Keep the live snapshot.
     if s.received < trace.received { return }
     trace.received = s.received

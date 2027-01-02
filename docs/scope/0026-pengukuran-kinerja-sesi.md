@@ -26,4 +26,4 @@ Pengembang perlu dapat membandingkan kelancaran video, latensi pesan, kehilangan
 * **Blood.** Demo perhitungan tidak membuktikan interoperabilitas. Angka kinerja dari lingkungan pengukuran asal belum bisa diterapkan pada pustaka Blood.
 * **Data lokal.** Statistik dan pengukuran berada di sisi aplikasi serta penerima yang diamati. Pelacakan pengguna dan pengiriman telemetri ke layanan luar berada di luar cakupan.
 
-[Sebelumnya 0025. Interoperabilitas browser desktop](0025-interoperabilitas-browser-desktop.md) · [Berikutnya 0027. Workspace BloodRTC dan Host](0027-workspace-bloodrtc-dan-host.md)
+[Sebelumnya 0025. Interoperabilitas browser desktop](0025-interoperabilitas-browser-desktop.md) · [Berikutnya 0027. Workspace Streamly RTC dan Host](0027-workspace-streamly-rtc-dan-host.md)

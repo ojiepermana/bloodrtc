@@ -4,7 +4,7 @@ set -eu
 umask 077
 cd "$(dirname "$0")/../.."
 test "$(uname -sm)" = 'Darwin arm64'
-fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-desktop.XXXXXX")
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-desktop.XXXXXX")
 host=
 viewer=
 cleanup() {

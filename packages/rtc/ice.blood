@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 @derive(Copy, Eq)
 priv enum CheckPurpose { Active, Candidate, Nominate }

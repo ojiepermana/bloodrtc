@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Adapted from TailRTC src/rtp_rtcp.c (Lewis Orton), AGPL-3.0.
 priv fn valid_ext_id(id: u8) -> bool {

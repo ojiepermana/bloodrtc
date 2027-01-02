@@ -6,13 +6,13 @@ unit=/etc/systemd/system/gateway.service
 bin=/usr/local/bin/gateway
 data=/var/lib/rtc-gateway
 user=rtc-gateway
-marker='# Managed by BloodRTC Gateway'
+marker='# Managed by Streamly Gate'
 die() { echo "$*" >&2; exit 1; }
 
 [ -d /run/systemd/system ] && command -v systemctl >/dev/null ||
     die 'Instalasi memerlukan Linux dengan systemd aktif.'
 if [ -e "$unit" ] || [ -L "$unit" ]; then
-    [ ! -L "$unit" ] && [ -f "$unit" ] && grep -Fxq "$marker" "$unit" ||
+    [ ! -L "$unit" ] && [ -f "$unit" ] && grep -Fxq -e "$marker" -e "# Managed by BloodRTC Gateway" "$unit" ||
         die "Unit lain sudah ada di $unit."
 else
     for path in "$bin" "$data" /run/systemd/system/gateway.service /usr/local/lib/systemd/system/gateway.service /usr/lib/systemd/system/gateway.service /lib/systemd/system/gateway.service; do
@@ -33,9 +33,9 @@ trap 'rm -f "$tmpbin" "$tmpunit"; if [ -n "$stage" ]; then rm -rf "$stage"; fi; 
 tmpunit=$(mktemp /etc/systemd/system/.gateway.XXXXXX)
 install -m 755 "$1" "$tmpbin"
 cat > "$tmpunit" <<'UNIT'
-# Managed by BloodRTC Gateway
+# Managed by Streamly Gate
 [Unit]
-Description=BloodRTC Gateway
+Description=Streamly Gate
 Wants=network-online.target
 After=network-online.target
 

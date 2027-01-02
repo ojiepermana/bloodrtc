@@ -132,7 +132,7 @@ typedef struct { int code; uint64_t at; } WindowSample;
 void *viewer_bench_open(uint8_t control) {
     @autoreleasepool {
         for (NSWindow *window in NSApp.windows) {
-            if (!window.visible || ![window.title isEqualToString:@"BloodRTC Benchmark"]) continue;
+            if (!window.visible || ![window.title isEqualToString:@"Streamly Benchmark"]) continue;
             NSRect area = NSScreen.mainScreen.visibleFrame;
             [window setFrameOrigin:NSMakePoint(NSMaxX(area)-960, NSMinY(area))];
             NSRect bounds = window.contentView.bounds;

@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 /// One encoded H.264 access unit with four byte Annex B start codes.
 pub struct ReceivedFrame {

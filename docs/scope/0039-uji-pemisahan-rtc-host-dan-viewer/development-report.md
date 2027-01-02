@@ -6,13 +6,13 @@ Metadata Codex menunjukkan gpt-6.3-astra xhigh memeriksa rancangan secara baca s
 
 ## Keputusan
 
-Blood 0.0.23 menolak std.sys.Host di dependensi Git. Memindahkan program ke tools/probes mempertahankan nama program dan menempatkan pemasangan layanan pada pemanggil. Demo bloodrtc.main membutuhkan Stdio. Mengisi cache setelah penguncian mengubah hash paket. Karena itu uji menyiapkan header, pustaka statis dan lisensi dalam snapshot Git lokal sebelum penguncian. Artefak tersebut hanya untuk uji sementara.
+Blood 0.0.23 menolak std.sys.Host di dependensi Git. Memindahkan program ke tools/probes mempertahankan nama program dan menempatkan pemasangan layanan pada pemanggil. Demo streamlyrtc.main membutuhkan Stdio. Mengisi cache setelah penguncian mengubah hash paket. Karena itu uji menyiapkan header, pustaka statis dan lisensi dalam snapshot Git lokal sebelum penguncian. Artefak tersebut hanya untuk uji sementara.
 
 ## Regresi
 
-Di macOS arm64, blood check dan BLOOD_NO_VERDICT_CACHE=1 blood test lulus 212/212. Kedua program bloodrtc.desktop.main dan bloodrtc.measure.main berhasil dibangun. scripts/session-test.sh sempat gagal 21/22 pada pemeriksaan bind sesudah penutupan di 0029. Tiga pengulangan tanpa perubahan lulus 22/22. Penyebab belum terkonfirmasi. scripts/video-test.sh lulus 28/28, scripts/package-test.sh lulus 201/201 dan konsumen eksternal, scripts/receiver-test.sh lulus dua proses. Lima kelompok transport_test.c lulus.
+Di macOS arm64, blood check dan BLOOD_NO_VERDICT_CACHE=1 blood test lulus 212/212. Kedua program streamlyrtc.desktop.main dan streamlyrtc.measure.main berhasil dibangun. scripts/session-test.sh sempat gagal 21/22 pada pemeriksaan bind sesudah penutupan di 0029. Tiga pengulangan tanpa perubahan lulus 22/22. Penyebab belum terkonfirmasi. scripts/video-test.sh lulus 28/28, scripts/package-test.sh lulus 201/201 dan konsumen eksternal, scripts/receiver-test.sh lulus dua proses. Lima kelompok transport_test.c lulus.
 
-Uji Chromium 161 melalui node scripts/browser-ipv4.mjs lulus 38 skenario dan --host lulus dua skenario. tests/e2e/input-macos.sh dan desktop-macos.sh lulus termasuk jawaban asing, tawaran asing, versi pilihan salah serta pengujian kegagalan lama. Driver pengukuran saat ini berhasil membuat program dari revisi dasar. Setelah driver dipindah dari lokasi percobaan tests/probes ke tools/probes, pengembang kedua gpt-6.2-sol medium memeriksa kesamaan byte, build bloodrtc.probe.main dan dua kasus Chromium Host. blood lint keluar 1 pada kedua revisi dengan 12 peringatan dan 19 saran yang sama.
+Uji Chromium 161 melalui node scripts/browser-ipv4.mjs lulus 38 skenario dan --host lulus dua skenario. tests/e2e/input-macos.sh dan desktop-macos.sh lulus termasuk jawaban asing, tawaran asing, versi pilihan salah serta pengujian kegagalan lama. Driver pengukuran saat ini berhasil membuat program dari revisi dasar. Setelah driver dipindah dari lokasi percobaan tests/probes ke tools/probes, pengembang kedua gpt-6.2-sol medium memeriksa kesamaan byte, build streamlyrtc.probe.main dan dua kasus Chromium Host. blood lint keluar 1 pada kedua revisi dengan 12 peringatan dan 19 saran yang sama.
 
 ## Uji pemisahan
 

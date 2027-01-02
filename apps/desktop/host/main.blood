@@ -16,45 +16,45 @@ priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malfo
     fail std.Malformed { at: bytes.len() }
 }
 
-priv fn run(input: Offer) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+priv fn run(input: Offer) needs { streamlyrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
     if input.address != "127.0.0.1" { fail .WrongState }
     let a = std.enc.hex_decode_vec(input.a)?
     let b = std.enc.hex_decode_vec(input.b)?
     let sps = std.enc.hex_decode_vec(input.sps)?
     let pps = std.enc.hex_decode_vec(input.pps)?
-    let red = bloodrtc.VideoFrame {
+    let red = streamlyrtc.VideoFrame {
         data: a, timestamp_90khz: 90000, keyframe: true
     }
-    let blue = bloodrtc.VideoFrame {
+    let blue = streamlyrtc.VideoFrame {
         data: b, format: .Avcc,
         sps, pps,
         timestamp_90khz: 93000, keyframe: true
     }
-    let session = bloodrtc.create(bloodrtc.Config {}, .None)?
-    defer bloodrtc.release(move session)
-    bloodrtc.set_preferred_codec(mut session, .H264)?
-    let port = bloodrtc.local_port(session)?
-    let address = bloodrtc.ip_address(input.address)?
-    let answer = bloodrtc.answer(mut session, input.offer, [address])?
+    let session = streamlyrtc.create(streamlyrtc.Config {}, .None)?
+    defer streamlyrtc.release(move session)
+    streamlyrtc.set_preferred_codec(mut session, .H264)?
+    let port = streamlyrtc.local_port(session)?
+    let address = streamlyrtc.ip_address(input.address)?
+    let answer = streamlyrtc.answer(mut session, input.offer, [address])?
     std.sys.Stdio.write_out("BOUND $port\nSDP ${std.enc.hex_str(answer.sdp)}\n")?
 
-    let start = bloodrtc.Rtc.now()
+    let start = streamlyrtc.Rtc.now()
     let connected = 0u64
     let sent_blue = false
     let input_open = false
     let replied = false
-    while bloodrtc.Rtc.now() - start < 14000 {
-        let event = bloodrtc.poll(mut session, 10)?
+    while streamlyrtc.Rtc.now() - start < 14000 {
+        let event = streamlyrtc.poll(mut session, 10)?
         if event is .Some(e) {
             match e {
                 .Connected => {
-                    connected = bloodrtc.Rtc.now()
-                    let _ = bloodrtc.send_video(mut session, red)?
+                    connected = streamlyrtc.Rtc.now()
+                    let _ = streamlyrtc.send_video(mut session, red)?
                 },
                 // Message carries no channel ID. Admit only one input stream.
                 .ChannelOpened(label) => {
                     if input_open || label != "input" {
-                        if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+                        if streamlyrtc.close(mut session) != .Complete { fail .WrongState }
                         std.sys.Stdio.write_out("CLOSED rejected-channel\n")?
                         let _ = line()?
                         fail .WrongState
@@ -63,7 +63,7 @@ priv fn run(input: Offer) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                 },
                 .Message(bytes) => {
                     if !input_open || replied || !std.bytes.eq(bytes, "ping:17") { fail .WrongState }
-                    bloodrtc.send_text(mut session, "pong:17")?
+                    streamlyrtc.send_text(mut session, "pong:17")?
                     replied = true
                 },
                 .Disconnected(_) => { fail .WrongState },
@@ -71,14 +71,14 @@ priv fn run(input: Offer) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
             }
         }
         if connected == 0 { continue }
-        let elapsed = bloodrtc.Rtc.now() - connected
+        let elapsed = streamlyrtc.Rtc.now() - connected
         if !sent_blue && elapsed >= 800 {
-            let _ = bloodrtc.send_video(mut session, blue)?
+            let _ = streamlyrtc.send_video(mut session, blue)?
             sent_blue = true
         }
         // Keep polling while queued packets and the echo reach the browser.
         if elapsed >= 2600 && sent_blue && replied {
-            if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+            if streamlyrtc.close(mut session) != .Complete { fail .WrongState }
             std.sys.Stdio.write_out("CLOSED 2 1\n")?
             let _ = line()? // The driver rebinds the port before acknowledging.
             return
@@ -88,17 +88,17 @@ priv fn run(input: Offer) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc, Desktop, Bench, PanelHost, ui.WindowHost } {
+    provide { std.sys.Host, streamlyrtc.Rtc, Desktop, Bench, PanelHost, ui.WindowHost } {
         try {
             let args = std.os.args()
             if args.is_empty() {
                 let instance = PanelHost.instance_start()
                 if instance == 0 { return 0 }
                 if instance < 0 {
-                    std.sys.Stdio.eprintln("Cannot start BloodRTC Host. Check whether another account is running it.")
+                    std.sys.Stdio.eprintln("Cannot start Streamly Host. Check whether another account is running it.")
                     return 1
                 }
-                if !show_panel() { fail bloodrtc.RtcError.NotReady }
+                if !show_panel() { fail streamlyrtc.RtcError.NotReady }
             } else if args.len() == 1 && args[0] == "--browser" {
                 let input = std.json.decode<Offer>(line()?)?
                 run(input)?
@@ -112,11 +112,11 @@ pub fn main() -> u8 {
                 let fault = if args.len() == 3 { args[2] } else { "" }
                 if fault != "" && fault != "late" && fault != "invalid" && fault != "invalid-late" && fault != "missing" && fault != "recover" &&
                     fault != "wrong-ack" && fault != "wrong-picture" {
-                    fail bloodrtc.RtcError.WrongState
+                    fail streamlyrtc.RtcError.WrongState
                 }
                 input_session(args[1], "video", fault)?
             } else {
-                fail bloodrtc.RtcError.WrongState
+                fail streamlyrtc.RtcError.WrongState
             }
             0
         } catch {

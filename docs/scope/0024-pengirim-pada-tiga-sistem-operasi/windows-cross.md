@@ -26,7 +26,7 @@ Perintah selesai dengan kode 0. Blood menghasilkan 50 bagian IR untuk target x86
 
 ## Verifikasi yang tersisa
 
-Build langsung `blood build --release --target x86_64-pc-windows-msvc bloodrtc.probe.main` pada macOS berhenti dengan kode 1 karena Windows SDK tidak tersedia (`winsock2.h`). Tautan objek MSVC langsung dengan driver GNU juga gagal menyelesaikan `__chkstk` dan `_fltused`. Jalur IR di atas memeriksa kompilasi dan tautan GNU. Daftar pustaka MSVC masih perlu diuji secara terpisah.
+Build langsung `blood build --release --target x86_64-pc-windows-msvc streamlyrtc.probe.main` pada macOS berhenti dengan kode 1 karena Windows SDK tidak tersedia (`winsock2.h`). Tautan objek MSVC langsung dengan driver GNU juga gagal menyelesaikan `__chkstk` dan `_fltused`. Jalur IR di atas memeriksa kompilasi dan tautan GNU. Daftar pustaka MSVC masih perlu diuji secara terpisah.
 
 Pada mesin Windows x64 dengan dukungan x86-64-v3, jalankan `.\transport_test.exe` dari keluaran skrip. [Uji transport](../../../scripts/transport_test.c) memeriksa penanganan WSAEWOULDBLOCK, WSAENOBUFS dan WSAEINTR, bangun, UDP lokal, penutupan callback dan jumlah handle setelah pemanasan serta delapan siklus. Simpan keluaran dan kode keluar.
 

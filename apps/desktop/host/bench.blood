@@ -25,16 +25,16 @@ priv fn accept_choice(data: [u8], expected: u64) -> bool {
         data[2].to_u64() == expected && data[3] == (if expected % 2 == 1 { 17 } else { 42 })
 }
 
-priv fn sample_session(mut session: bloodrtc.Session, host: u64, until: u64, mut trace: BenchHost)
-    needs { Bench, bloodrtc.Rtc, std.sys.Stdio } fails { bloodrtc.RtcError } {
+priv fn sample_session(mut session: streamlyrtc.Session, host: u64, until: u64, mut trace: BenchHost)
+    needs { Bench, streamlyrtc.Rtc, std.sys.Stdio } fails { streamlyrtc.RtcError } {
     let connected = false
     let opened = false
     let choice = 0u64
     let finish = 0u64
     let bytes = Vec.filled<u8>(262144, 0)
     let fields = Vec.filled<u64>(3, 0)
-    while bloodrtc.Rtc.now() < until {
-        if bloodrtc.poll(mut session, 1)? is .Some(event) {
+    while streamlyrtc.Rtc.now() < until {
+        if streamlyrtc.poll(mut session, 1)? is .Some(event) {
             match event {
                 .Connected => { connected = true }
                 .ChannelOpened(label) => {
@@ -42,11 +42,11 @@ priv fn sample_session(mut session: bloodrtc.Session, host: u64, until: u64, mut
                     opened = true
                 }
                 .Message(data) => {
-                    let accepted = bloodrtc.Rtc.media_now_ns()
+                    let accepted = streamlyrtc.Rtc.media_now_ns()
                     let id = trace.inputs.len() + 1
                     if !opened || choice + 1 != id || !accept_choice(data, id) { fail .WrongState }
                     trace.inputs.push(Applied { id, accepted_ns: accepted })
-                    bloodrtc.send_binary(mut session, [2u8, 2, data[2], data[3]])?
+                    streamlyrtc.send_binary(mut session, [2u8, 2, data[2], data[3]])?
                 }
                 .Disconnected(_) => { fail .Closed }
                 _ => {}
@@ -62,28 +62,28 @@ priv fn sample_session(mut session: bloodrtc.Session, host: u64, until: u64, mut
                 trace.inputs[choice-1].applied_ns = at
             }
             trace.sources.push(Source { marker, source_ns: at })
-            if marker == 1080 { finish = bloodrtc.Rtc.now()+750 }
+            if marker == 1080 { finish = streamlyrtc.Rtc.now()+750 }
         }
         let n = Bench.read(host, mut bytes, mut fields)
         if n < 0 { fail .InvalidFrame }
         if n > 0 && connected {
             let rtp = 90000 + trace.frames.len()*1500
             trace.frames.push(Capture { marker: fields[0], choice: fields[1], capture_ns: fields[2], rtp })
-            let _ = bloodrtc.send_video(mut session, bloodrtc.VideoFrame {
+            let _ = streamlyrtc.send_video(mut session, streamlyrtc.VideoFrame {
                 data: bytes[0..n.to_u64()], keyframe: true, timestamp_90khz: rtp.to_u32()
             })?
         }
-        if finish != 0 && bloodrtc.Rtc.now() >= finish {
-            trace.bytes = bloodrtc.stats(session)?.video_bytes_sent
-            if bloodrtc.close(mut session) != .Complete || choice != 18 { fail .WrongState }
+        if finish != 0 && streamlyrtc.Rtc.now() >= finish {
+            trace.bytes = streamlyrtc.stats(session)?.video_bytes_sent
+            if streamlyrtc.close(mut session) != .Complete || choice != 18 { fail .WrongState }
             return
         }
     }
     fail .NotReady
 }
 
-priv fn benchmark(mut session: bloodrtc.Session, until: u64)
-    needs { Bench, bloodrtc.Rtc, std.sys.Env, std.sys.Stdio } fails { bloodrtc.RtcError, std.sys.IoError } {
+priv fn benchmark(mut session: streamlyrtc.Session, until: u64)
+    needs { Bench, streamlyrtc.Rtc, std.sys.Env, std.sys.Stdio } fails { streamlyrtc.RtcError, std.sys.IoError } {
     let parsed: Option<u64> = try std.num.parse_u64(std.sys.Env.var("RTC_MEASURE_SESSION") ?? "")
     let .Some(serial) = parsed else { fail .WrongState }
     let control = std.sys.Env.var("RTC_BENCH_CONTROL") ?? ""
@@ -94,7 +94,7 @@ priv fn benchmark(mut session: bloodrtc.Session, until: u64)
         trace.width = 1920
         trace.height = 1080
         let result = try sample_session(mut session, host, until, mut trace)
-        if !result.is_ok() && (try bloodrtc.stats(session)) is .Ok(s) { trace.bytes = s.video_bytes_sent }
+        if !result.is_ok() && (try streamlyrtc.stats(session)) is .Ok(s) { trace.bytes = s.video_bytes_sent }
         trace.ok = Bench.close(host) == 1 && result.is_ok()
     }
     std.sys.Stdio.write_out("${std.json.encode(trace)}\n")?

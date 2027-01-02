@@ -2,15 +2,15 @@ namespace rtcviewer
 
 // One task owns the receiver. The UI can hold a drawable or wait on Metal
 // without occupying that task. Each session gets its own one-frame mailbox.
-priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
+priv fn receive(dir: str, frames: std.sync.Channel<streamlyrtc.ReceivedFrame>,
     choice: std.sync.Atomic<u8>, receipt: std.sync.Atomic<u8>, demand: std.sync.Atomic<u8>, until: u64, mode: str,
     mut trace: ViewerTrace)
-    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
-    fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    let viewer = bloodrtc.create_receiver(bloodrtc.ipv4("127.0.0.1")?)?
-    defer bloodrtc.release_receiver(move viewer)
+    needs { streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio }
+    fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
+    let viewer = streamlyrtc.create_receiver(streamlyrtc.ipv4("127.0.0.1")?)?
+    defer streamlyrtc.release_receiver(move viewer)
     let measure = trace.session != 0
-    defer { if measure && trace.closed_ns == 0 { record_video(mut trace, bloodrtc.receiver_video_stats(mut viewer)) } }
+    defer { if measure && trace.closed_ns == 0 { record_video(mut trace, streamlyrtc.receiver_video_stats(mut viewer)) } }
     connect(mut viewer, dir, until, mode == "desktop-signal")?
     let opened = false
     let initial = false
@@ -21,12 +21,12 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
     let held = 0u64
     let stale: Option<u32> = .None
     let replacements = 0u64
-    while bloodrtc.Rtc.now() < until && !frames.is_closed() {
+    while streamlyrtc.Rtc.now() < until && !frames.is_closed() {
         // A terminal poll resets the inbox, including its session counters.
-        if measure { record_video(mut trace, bloodrtc.receiver_video_stats(mut viewer)) }
-        if bloodrtc.poll_receiver(mut viewer, 8)? is .Some(event) {
+        if measure { record_video(mut trace, streamlyrtc.receiver_video_stats(mut viewer)) }
+        if streamlyrtc.poll_receiver(mut viewer, 8)? is .Some(event) {
             match event {
-                .Connected => { bloodrtc.open_receiver_input(mut viewer)? }
+                .Connected => { streamlyrtc.open_receiver_input(mut viewer)? }
                 .ChannelOpened(label) => {
                     if opened || label != "input" { fail .WrongState }
                     opened = true
@@ -36,9 +36,9 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
                         std.sys.Stdio.eprintln("Rejected input receipt")
                         fail .WrongState
                     }
-                    if held != 0 && bloodrtc.Rtc.now() - held >= 700 { fail .NotReady }
+                    if held != 0 && streamlyrtc.Rtc.now() - held >= 700 { fail .NotReady }
                     ack = true
-                    if measure { trace.receipt_ns = bloodrtc.Rtc.media_now_ns() }
+                    if measure { trace.receipt_ns = streamlyrtc.Rtc.media_now_ns() }
                     std.sys.Stdio.eprintln("Receipt verified $sent")
                     receipt.store(sent, .Release)
                 }
@@ -51,12 +51,12 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
             if sent != 0 {
                 if measure {
                     trace.choice_id = 1
-                    trace.sent_ns = bloodrtc.Rtc.media_now_ns()
+                    trace.sent_ns = streamlyrtc.Rtc.media_now_ns()
                 }
-                bloodrtc.send_receiver_binary(mut viewer, [if mode == "desktop-choice" { 99u8 } else { 1u8 }, 1, sent])?
+                streamlyrtc.send_receiver_binary(mut viewer, [if mode == "desktop-choice" { 99u8 } else { 1u8 }, 1, sent])?
                 if mode == "desktop-hold" {
-                    held = bloodrtc.Rtc.now()
-                    replacements = bloodrtc.receiver_video_stats(mut viewer).replaced
+                    held = streamlyrtc.Rtc.now()
+                    replacements = streamlyrtc.receiver_video_stats(mut viewer).replaced
                     std.sys.Stdio.eprintln("Decoder held $held")
                 }
             }
@@ -65,8 +65,8 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
         // requests it. Poll and acknowledge input throughout the pause.
         if desktop && demand.load(.Acquire) == 0 { continue }
         if held != 0 {
-            let stats = bloodrtc.receiver_video_stats(mut viewer)
-            let elapsed = bloodrtc.Rtc.now() - held
+            let stats = streamlyrtc.receiver_video_stats(mut viewer)
+            let elapsed = streamlyrtc.Rtc.now() - held
             if elapsed < 700 {
                 if stale.is_none() && stats.ready is .Some(stamp) {
                     stale = .Some(stamp)
@@ -79,12 +79,12 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
             if stats.replaced <= replacements || stale.is_none() || stale == .Some(fresh) { fail .InvalidFrame }
             std.sys.Stdio.eprintln("Decoder resumed $elapsed ms latest $fresh replaced ${stats.replaced - replacements}")
         }
-        if bloodrtc.take_receiver_frame(mut viewer) is .Some(frame) {
+        if streamlyrtc.take_receiver_frame(mut viewer) is .Some(frame) {
             if measure {
-                trace.frames.push(Presentation { rtp: frame.timestamp_90khz, taken_ns: bloodrtc.Rtc.media_now_ns() })
-                record_video(mut trace, bloodrtc.receiver_video_stats(mut viewer))
+                trace.frames.push(Presentation { rtp: frame.timestamp_90khz, taken_ns: streamlyrtc.Rtc.media_now_ns() })
+                record_video(mut trace, streamlyrtc.receiver_video_stats(mut viewer))
                 if mode == "desktop-disconnect" {
-                    let _ = bloodrtc.close_receiver(mut viewer)
+                    let _ = streamlyrtc.close_receiver(mut viewer)
                     fail .Closed
                 }
             }
@@ -97,7 +97,7 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
                 demand.store(0, .Release)
             } else if initial && (sent == 0 || updated) { fail .WrongState }
             if mode == "recover" && initial {
-                if !frame.keyframe || frame.timestamp_90khz != 96000 || bloodrtc.receiver_video_stats(mut viewer).invalid != 1 {
+                if !frame.keyframe || frame.timestamp_90khz != 96000 || streamlyrtc.receiver_video_stats(mut viewer).invalid != 1 {
                     fail .InvalidFrame
                 }
                 std.sys.Stdio.eprintln("Recovered IDR 96000 after one invalid picture")
@@ -107,27 +107,27 @@ priv fn receive(dir: str, frames: std.sync.Channel<bloodrtc.ReceivedFrame>,
             if frames.try_send(move frame) is .Err(_) { fail .QueueFull }
         }
         if ack && updated && !desktop {
-            if bloodrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
+            if streamlyrtc.close_receiver(mut viewer) != .Complete { fail .WrongState }
             return
         }
     }
-    if measure { record_video(mut trace, bloodrtc.receiver_video_stats(mut viewer)) }
-    if desktop && frames.is_closed() && ack && bloodrtc.close_receiver(mut viewer) == .Complete {
-        if measure { trace.closed_ns = bloodrtc.Rtc.media_now_ns() }
+    if measure { record_video(mut trace, streamlyrtc.receiver_video_stats(mut viewer)) }
+    if desktop && frames.is_closed() && ack && streamlyrtc.close_receiver(mut viewer) == .Complete {
+        if measure { trace.closed_ns = streamlyrtc.Rtc.media_now_ns() }
         return
     }
     fail .NotReady
 }
 
 priv fn video(dir: str, auto: u8, mode: str, serial: u64 = 0)
-    needs { bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Decoder, ui.WindowHost, ui.MacUnsafeHost }
-    fails { std.sys.IoError, bloodrtc.RtcError } {
-    let frames = std.sync.Channel.new<bloodrtc.ReceivedFrame>(1)
+    needs { streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Decoder, ui.WindowHost, ui.MacUnsafeHost }
+    fails { std.sys.IoError, streamlyrtc.RtcError } {
+    let frames = std.sync.Channel.new<streamlyrtc.ReceivedFrame>(1)
     defer std.sync.Channel.release(move frames)
     let choice = std.sync.Atomic.new(0u8)
     let receipt = std.sync.Atomic.new(0u8)
     let demand = std.sync.Atomic.new(0u8)
-    let until = bloodrtc.Rtc.now() + (if auto == 0 { 30000 } else { 10000 })
+    let until = streamlyrtc.Rtc.now() + (if auto == 0 { 30000 } else { 10000 })
     let screen = ViewerTrace { session: serial }
     scope {
         let network = fork {
@@ -161,8 +161,8 @@ priv fn video(dir: str, auto: u8, mode: str, serial: u64 = 0)
 }
 
 priv fn run_video(args: Vec<str>)
-    needs { std.sys.Env, bloodrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Decoder, ui.WindowHost, ui.MacUnsafeHost }
-    fails { std.sys.IoError, bloodrtc.RtcError, std.Malformed, std.Overflow } {
+    needs { std.sys.Env, streamlyrtc.Rtc, std.sys.Fs, std.sys.Clock, std.sys.Stdio, std.tasks.Tasks, Decoder, ui.WindowHost, ui.MacUnsafeHost }
+    fails { std.sys.IoError, streamlyrtc.RtcError, std.Malformed, std.Overflow } {
     let desktop = args[0] == "--desktop"
     if args.len() == 2 { video(args[1], 0, if desktop { "desktop" } else { "" })?; return }
     if args.len() != 3 && args.len() != 5 { fail .WrongState }

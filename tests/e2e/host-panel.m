@@ -91,7 +91,7 @@ int main(void) {
             desktop_tray_status(state);
             assert(tray.item.button.image.isTemplate && tray.item.button.image.size.width == 22);
             assert(tray.item.button.image.TIFFRepresentation.length > 0);
-            assert([tray.item.button.toolTip containsString:@"BloodRTC Host"]);
+            assert([tray.item.button.toolTip containsString:@"Streamly Host"]);
             [tray.item.button performClick:nil];
             [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
             assert(tray.menu.shown && tray.menu.contentSize.height > 120);

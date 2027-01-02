@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Adapted from TailRTC src/bwe.c and src/bwe/{rate,trend,owd,loss}.h
 // (Lewis Orton), AGPL-3.0. Local clocks are monotonic microseconds. Only

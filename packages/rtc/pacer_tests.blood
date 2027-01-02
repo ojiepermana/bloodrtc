@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn tiny_units(count: u64) -> Vec<u8> {
     let data: Vec<u8> = []

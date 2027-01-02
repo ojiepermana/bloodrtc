@@ -1,6 +1,6 @@
-# Gateway Linux
+# Streamly Gate untuk Linux
 
-Gateway menghubungkan beberapa browser ke [BloodRTC Host](../desktop/host/README.md) pada subnet IPv4 yang sama dengan mesin Linux. Pengguna dapat membuka layar host yang berbeda secara bersamaan. Gateway memakai Blood untuk HTTP, daftar Host, signaling dan relay UDP. [Lapisan native Linux](native/tls.c) menghubungkan Blood ke OpenSSL dan fungsi sistem Linux. Gateway tidak memerlukan Node.js atau Tailscale.
+Streamly Gate menghubungkan beberapa browser ke [Streamly Host](../desktop/host/README.md) pada subnet IPv4 yang sama dengan mesin Linux. Pengguna dapat membuka layar host yang berbeda secara bersamaan. Gateway memakai Blood untuk HTTP, daftar Host, signaling dan relay UDP. [Lapisan native Linux](native/tls.c) menghubungkan Blood ke OpenSSL dan fungsi sistem Linux. Gateway tidak memerlukan Node.js atau Tailscale.
 
 ## Dashboard Blood dan WebAssembly
 
@@ -43,16 +43,16 @@ Untuk server Intel atau AMD 64-bit, jalankan dari akar workspace.
 
 ```sh
 ./apps/gateway/build.sh --target linux-x86_64
-file dist/linux-x86_64/gateway
+file dist/linux-x86_64/streamly-gate
 ```
 
 Setiap perintah menghasilkan **satu biner**. Pilih sesuai arsitektur server tujuan yang ditampilkan oleh `uname -m`.
 
 | Tujuan | Perintah | Hasil |
 | --- | --- | --- |
-| Linux x86_64 (Intel/AMD) | `./apps/gateway/build.sh --target linux-x86_64` | `dist/linux-x86_64/gateway` |
-| Linux aarch64 (ARM64) | `./apps/gateway/build.sh --target linux-arm64` | `dist/linux-arm64/gateway` |
-| Sama dengan mesin build | `./apps/gateway/build.sh` | `./gateway` |
+| Linux x86_64 (Intel/AMD) | `./apps/gateway/build.sh --target linux-x86_64` | `dist/linux-x86_64/streamly-gate` |
+| Linux aarch64 (ARM64) | `./apps/gateway/build.sh --target linux-arm64` | `dist/linux-arm64/streamly-gate` |
+| Sama dengan mesin build | `./apps/gateway/build.sh` | `./streamly-gate` |
 
 ### Build lintas arsitektur
 
@@ -64,12 +64,12 @@ Skrip membangun `gatewayweb` menjadi WebAssembly, lalu menanamkan Wasm, HTML, Ja
 
 ## Memindahkan ke server
 
-Salin hanya `gateway` sesuai arsitektur CPU server. Jika izin eksekusi hilang saat penyalinan, jalankan `chmod +x ./gateway`. Sebelum menyalin, Anda dapat memeriksa kedua berkas di mesin build.
+Salin hanya `streamly-gate` sesuai arsitektur CPU server. Jika izin eksekusi hilang saat penyalinan, jalankan `chmod +x ./streamly-gate`. Sebelum menyalin, Anda dapat memeriksa kedua berkas di mesin build.
 
 ```sh
-file dist/linux-*/gateway
-readelf -W -l -d -V dist/linux-x86_64/gateway
-readelf -W -l -d -V dist/linux-arm64/gateway
+file dist/linux-*/streamly-gate
+readelf -W -l -d -V dist/linux-x86_64/streamly-gate
+readelf -W -l -d -V dist/linux-arm64/streamly-gate
 ```
 
 Skrip build memeriksa arsitektur dan menolak berkas yang memiliki segmen `INTERP`, dependensi `NEEDED` atau referensi versi `GLIBC_`. Biner tetap memerlukan kernel Linux yang kompatibel.
@@ -81,7 +81,7 @@ Service menyajikan aset dari memori tanpa ekstraksi ke disk. Server tidak membut
 Hentikan gateway manual sebelum memasang service agar port bebas. Dari direktori privat tepercaya yang berisi biner dan data lama (jika ada), jalankan perintah berikut.
 
 ```sh
-./gateway install
+./streamly-gate install
 ```
 
 Installer tertanam memerlukan systemd aktif, shell Linux, utilitas GNU standar dan `useradd`. Pengguna biasa akan diminta autentikasi melalui `sudo`. Jika sudo tidak tersedia, jalankan sebagai root. Installer menyalin biner ke `/usr/local/bin/gateway`, memasang `/etc/systemd/system/gateway.service`, mengaktifkan autostart dan langsung menjalankan service sebagai pengguna sistem `rtc-gateway`. Jika proses gagal, systemd mencoba lagi setelah 10 detik.
@@ -99,17 +99,17 @@ sudo journalctl -u gateway.service -n 30
 
 Untuk konfigurasi khusus, tulis satu `NAMA=nilai` per baris di `/etc/rtc-gateway.env` milik root dengan izin `0600`, lalu jalankan `sudo systemctl restart gateway.service`. Service tidak mewarisi variabel terminal. Gunakan jalur yang dapat dibaca akun service di luar direktori home. Service menyimpan data di `/var/lib/rtc-gateway/`.
 
-Untuk memperbarui, jalankan `./gateway install` dari direktori unduhan versi baru. Perintah ini mengganti biner dan unit lalu memulai ulang service tanpa menyalin ulang data. Untuk menghentikan dan menonaktifkan autostart, jalankan `sudo systemctl disable --now gateway.service`.
+Untuk memperbarui, jalankan `./streamly-gate install` dari direktori unduhan versi baru. Perintah ini mengganti biner dan unit lalu memulai ulang service tanpa menyalin ulang data. Untuk menghentikan dan menonaktifkan autostart, jalankan `sudo systemctl disable --now gateway.service`.
 
 ## Menjalankan secara manual
 
 Di server Linux dengan IPv4 LAN aktif, jalankan sebagai pengguna biasa dari direktori privat yang dapat ditulis. Gunakan direktori kerja yang sama setiap kali memulai service.
 
 ```sh
-./gateway
+./streamly-gate
 ```
 
-Gateway memilih IPv4 privat pertama yang memenuhi syarat, membuka TCP dan UDP 8443, lalu menampilkan URL HTTPS beserta sidik jari SHA-256 sertifikat. Buka URL itu di browser. Untuk membuat akun email pada mode manual, jalankan `./gateway init-admin` sebelum memulai gateway. Tanpa akun, mode manual memakai nama pengguna **gateway**. Baca kata sandinya di terminal lain pada server dengan `cat gateway-password` dari direktori yang sama.
+Gateway memilih IPv4 privat pertama yang memenuhi syarat, membuka TCP dan UDP 8443, lalu menampilkan URL HTTPS beserta sidik jari SHA-256 sertifikat. Buka URL itu di browser. Untuk membuat akun email pada mode manual, jalankan `./streamly-gate init-admin` sebelum memulai gateway. Tanpa akun, mode manual memakai nama pengguna **gateway**. Baca kata sandinya di terminal lain pada server dengan `cat gateway-password` dari direktori yang sama.
 
 | Berkas di direktori kerja | Kegunaan |
 | --- | --- |
@@ -136,7 +136,7 @@ Contoh ini memakai nama DNS dan pasangan TLS yang sudah tersedia.
 
 ```sh
 LAN_IP=192.168.1.10 ORIGIN=https://layar.example.org:8443 \
-CERT=/etc/gateway/fullchain.pem KEY=/etc/gateway/key.pem ./gateway
+CERT=/etc/gateway/fullchain.pem KEY=/etc/gateway/key.pem ./streamly-gate
 ```
 
 ## Pengguna dan hak akses

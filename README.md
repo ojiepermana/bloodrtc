@@ -1,22 +1,24 @@
-# BloodRTC
+# Streamly
 
-BloodRTC memungkinkan Anda melihat dan mengendalikan Mac dari Mac lain atau browser melalui WebRTC. Anda bisa terhubung langsung lewat LAN atau Tailscale. Untuk mengakses beberapa Mac dari satu dashboard web, gunakan Gateway Linux.
+Streamly memungkinkan Anda melihat dan mengendalikan Mac dari Mac lain atau browser melalui WebRTC. Anda bisa terhubung langsung lewat LAN atau Tailscale. Untuk mengakses beberapa Mac dari satu dashboard web, gunakan Streamly Gate untuk Linux.
 
 | Komponen | Kegunaan |
 | --- | --- |
-| [BloodRTC Host](apps/desktop/host/README.md) | Berbagi satu layar fisik atau virtual, menyetujui akses, dan mengatur audio serta kontrol. |
-| [Remote Desktop](apps/desktop/viewer/README.md) | Mengelola beberapa sesi dari satu Mac, menyimpan perangkat, serta berbagi clipboard dan berkas. |
-| [Gateway Linux](apps/gateway/README.md) | Menyediakan dashboard HTTPS, mengatur akses pengguna ke Host, dan meneruskan trafik WebRTC. |
-| [Paket bloodrtc](packages/rtc/README.md) | Mengirim dan menerima media serta pesan DataChannel dari aplikasi Blood. |
+| [Streamly Host](apps/desktop/host/README.md) | Berbagi satu layar fisik atau virtual, menyetujui akses, dan mengatur audio serta kontrol. |
+| [Streamly](apps/desktop/viewer/README.md) | Mengelola beberapa sesi dari satu Mac, menyimpan perangkat, serta berbagi clipboard dan berkas. |
+| [Streamly Gate untuk Linux](apps/gateway/README.md) | Menyediakan dashboard HTTPS, mengatur akses pengguna ke Host, dan meneruskan trafik WebRTC. |
+| [Streamly RTC](packages/rtc/README.md) | Mengirim dan menerima media serta pesan DataChannel dari aplikasi Blood. |
 
 ## Tampilan aplikasi macOS
 
+Tangkapan layar berikut memakai nama perangkat dan alamat jaringan contoh.
+
 <p align="center">
-  <a href="docs/screenshots/host.png"><img src="docs/screenshots/host.png" width="32%" alt="BloodRTC Host menampilkan status Ready, pilihan jaringan, dan pengaturan audio serta video"></a>
-  <a href="docs/screenshots/viewer.png"><img src="docs/screenshots/viewer.png" width="66.7%" alt="Viewer Remote Desktop menampilkan Koneksi Cepat, daftar perangkat, dan status koneksi"></a>
+  <a href="docs/screenshots/host.png"><img src="docs/screenshots/host.png" width="32%" alt="Streamly Host menampilkan status Ready, pilihan jaringan, dan pengaturan audio serta video"></a>
+  <a href="docs/screenshots/viewer.png"><img src="docs/screenshots/viewer.png" width="66.7%" alt="Viewer Streamly menampilkan Koneksi Cepat, daftar perangkat, dan status koneksi"></a>
 </p>
 
-**BloodRTC Host** di kiri dan **Remote Desktop (Viewer)** di kanan. Klik gambar untuk memperbesar.
+**Streamly Host** di kiri dan **Streamly (Viewer)** di kanan. Klik gambar untuk memperbesar.
 
 ## Koneksi pertama
 
@@ -24,8 +26,8 @@ Gunakan dua Mac di subnet IPv4 yang sama atau di satu jaringan Tailscale. Siapka
 
 > Gunakan jaringan tepercaya. Koneksi langsung memakai HTTP tanpa TLS untuk menyiapkan sesi. Jangan membuka port Host langsung ke internet.
 
-1. Di Mac yang akan dibagikan, buka **BloodRTC Host**. Aktifkan **Remote** dan cari alamat IPv4 di panel **Share This Mac**.
-2. Di Mac kedua, buka **Remote Desktop**. Masukkan IP Host di **Koneksi Cepat**, lalu pilih **Hubungkan**. Untuk Chrome atau Chromium, salin tautan dari baris jaringan di Host, buka tautan lengkap, lalu pilih **Request access**.
+1. Di Mac yang akan dibagikan, buka **Streamly Host**. Aktifkan **Remote** dan cari alamat IPv4 di panel **Share This Mac**.
+2. Di Mac kedua, buka **Streamly**. Masukkan IP Host di **Koneksi Cepat**, lalu pilih **Hubungkan**. Untuk Chrome atau Chromium, salin tautan dari baris jaringan di Host, buka tautan lengkap, lalu pilih **Request access**.
 3. Di Host, periksa alamat peminta dan pilih **View only** atau **Allow control** dalam 45 detik. Di **System Settings → Privacy & Security**, izinkan **Screen & System Audio Recording** untuk Host. Kontrol mouse dan keyboard juga memerlukan **Accessibility**.
 4. Setelah video tampil, klik layar untuk mengetik jika kontrol diizinkan. Di Viewer macOS, tekan **Ctrl+Option+Esc** untuk mengembalikan kontrol ke Mac lokal. Pilih **Putuskan** di Viewer atau **Stop Sharing** di Host untuk mengakhiri sesi.
 
@@ -52,13 +54,13 @@ Jalankan hanya skrip build yang diperlukan di masing-masing Mac setelah menyiapk
 Skrip build memverifikasi bundle dan menyalinnya ke `.blood/` serta `~/Development/apps/`. Aplikasi yang sedang berjalan di akun ini akan dimulai ulang setelah build berhasil. Jika aplikasi masih tertutup, buka dari Finder atau jalankan perintah yang sesuai.
 
 ```sh
-open "$HOME/Development/apps/BloodRTC Host.app"
-open "$HOME/Development/apps/Remote Desktop.app"
+open "$HOME/Development/apps/Streamly Host.app"
+open "$HOME/Development/apps/Streamly.app"
 ```
 
 Gunakan `RTC_BUILD_ONLY=1` di depan perintah build jika tidak ingin menyalin atau memulai ulang aplikasi. Untuk distribusi, lihat [skrip rilis DMG](scripts/release-macos.sh).
 
-## Gateway Linux
+## Streamly Gate untuk Linux
 
 Tempatkan Gateway di subnet IPv4 yang sama dengan Host. Setelah menyiapkan [alat build Linux](apps/gateway/README.md#membangun-di-linux), pilih target sesuai arsitektur server.
 
@@ -66,7 +68,7 @@ Tempatkan Gateway di subnet IPv4 yang sama dengan Host. Setelah menyiapkan [alat
 ./apps/gateway/build.sh --target linux-x86_64
 ```
 
-Untuk ARM64, gunakan `--target linux-arm64`. Salin biner `gateway` dari direktori target di `dist/` ke server. Dashboard WebAssembly dan viewer sudah disertakan. Jalankan `./gateway` dari direktori yang dapat ditulis untuk mode manual atau `./gateway install` untuk memasang layanan systemd. Ikuti [panduan Gateway](apps/gateway/README.md) untuk menyiapkan akun, sertifikat, port TCP dan UDP, serta akses ke Host.
+Untuk ARM64, gunakan `--target linux-arm64`. Salin biner `streamly-gate` dari direktori target di `dist/` ke server. Dashboard WebAssembly dan viewer sudah disertakan. Jalankan `./streamly-gate` dari direktori yang dapat ditulis untuk mode manual atau `./streamly-gate install` untuk memasang layanan systemd. Ikuti [panduan Gateway](apps/gateway/README.md) untuk menyiapkan akun, sertifikat, port TCP dan UDP, serta akses ke Host.
 
 ## Pengembangan dan pengujian
 
@@ -83,12 +85,12 @@ blood test
 | Tangkapan jendela dan kontrol di sesi grafis macOS | `./tests/e2e/desktop-macos.sh` |
 | Restart aplikasi setelah build | `./tests/e2e/publish-macos.sh` |
 | Penyambungan ulang Viewer tepercaya di LAN | `node tests/e2e/tailnet.mjs --viewer --lan --trust` |
-| Paket RTC dan aplikasi pengguna di luar workspace | `./scripts/package-test.sh` |
+| Paket Streamly RTC dan aplikasi pengguna di luar workspace | `./scripts/package-test.sh` |
 
 [Panduan integrasi dan pengujian](docs/panduan-rtc.md) mencakup [uji Chromium](docs/panduan-rtc.md#menjalankan-sesi-ipv4), [negosiasi SDP](docs/panduan-rtc.md#membaca-jawaban-sdp), [DataChannel](docs/panduan-rtc.md#mengirim-teks-dan-biner), H.264, H.265, Opus, dan [statistik sesi](docs/panduan-rtc.md#membaca-statistik-sesi). Lihat juga [contoh program Blood](tools/probes/probe.blood), [cakupan pengembangan](docs/scope/index.md), [spesifikasi](docs/specs/), dan [riwayat perubahan](CHANGELOG.md).
 
 ## Lisensi dan atribusi
 
-Mesin WebRTC bloodrtc ditulis ulang dalam Blood berdasarkan [TailRTC](tailrtc/README.md), bagian dari [TailRemote karya Lewis Orton](https://github.com/LewisOrton/tailremote). Direktori [tailrtc/](tailrtc/) menyimpan kode C acuan dari [commit `1ee59df1`](https://github.com/LewisOrton/tailremote/tree/1ee59df171ee3bb47fc11d02872c69a93b304280/tailrtc).
+Mesin WebRTC Streamly RTC ditulis ulang dalam Blood berdasarkan [TailRTC](tailrtc/README.md), bagian dari [TailRemote karya Lewis Orton](https://github.com/LewisOrton/tailremote). Direktori [tailrtc/](tailrtc/) menyimpan kode C acuan dari [commit `1ee59df1`](https://github.com/LewisOrton/tailremote/tree/1ee59df171ee3bb47fc11d02872c69a93b304280/tailrtc).
 
 Lihat [GNU AGPL-3.0](LICENSE) dan [pemberitahuan lisensi pihak ketiga](THIRD_PARTY_LICENSES.md).

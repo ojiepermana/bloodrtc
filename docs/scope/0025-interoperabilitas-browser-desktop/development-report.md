@@ -9,7 +9,7 @@ Gunakan Blood 0.0.23 d1b78d0b, Node 26.15.1, OpenSSL 3.5.10, libSRTP 2.8.3 serta
 ```sh
 blood check
 BLOOD_NO_VERDICT_CACHE=1 blood test
-blood build --release bloodrtc.desktop.main -o .blood/desktop
+blood build --release streamlyrtc.desktop.main -o .blood/desktop
 node --test scripts/desktop-evidence.test.mjs
 node scripts/desktop-browser.mjs M1
 node scripts/desktop-browser.mjs M2

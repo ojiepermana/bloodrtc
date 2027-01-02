@@ -1,4 +1,4 @@
 Package {
-    name: "bloodrtc.probe"
-    deps: [Dep { name: "bloodrtc", allow_ffi: true }]
+    name: "streamlyrtc.probe"
+    deps: [Dep { name: "streamlyrtc", allow_ffi: true }]
 }

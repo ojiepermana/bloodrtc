@@ -1,6 +1,6 @@
 // Private pipe protocol for the browser test. Only the pipe carries SDP.
 // No desktop actions, logging of offers, or network signaling.
-namespace bloodrtc.probe
+namespace streamlyrtc.probe
 
 @derive(std.Json)
 priv struct Input {
@@ -20,39 +20,39 @@ priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malfo
     bytes.to_str()?
 }
 
-priv fn early(mut session: bloodrtc.Session, frame: bloodrtc.VideoFrame) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
-    let v = try bloodrtc.send_video(mut session, frame)
-    let t = try bloodrtc.send_text(mut session, "early")
+priv fn early(mut session: streamlyrtc.Session, frame: streamlyrtc.VideoFrame) needs { streamlyrtc.Rtc } fails { streamlyrtc.RtcError } {
+    let v = try streamlyrtc.send_video(mut session, frame)
+    let t = try streamlyrtc.send_text(mut session, "early")
     if !(v is .Err(.NotReady)) || !(t is .Err(.NotReady)) { fail .WrongState }
 }
 
 // 0016. Make each burst without polling, so the consumer cannot drain
 // descriptors or bytes between calls. Chromium echoes every accepted value.
-priv fn burst(mut s: bloodrtc.Session, limit: u64, capacity: bool) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
+priv fn burst(mut s: streamlyrtc.Session, limit: u64, capacity: bool) needs { streamlyrtc.Rtc } fails { streamlyrtc.RtcError } {
     let data = Vec.filled<u8>(limit + 1, 93)
-    if !((try bloodrtc.send_binary(mut s, data)) is .Err(.TooLarge)) { fail .WrongState }
+    if !((try streamlyrtc.send_binary(mut s, data)) is .Err(.TooLarge)) { fail .WrongState }
     if capacity {
         if limit == 1024 {
-            for i in 0..32 { bloodrtc.send_text(mut s, "")? }
+            for i in 0..32 { streamlyrtc.send_text(mut s, "")? }
         } else {
-            bloodrtc.send_binary(mut s, data[0..limit])?
+            streamlyrtc.send_binary(mut s, data[0..limit])?
             data[0] = 42
-            bloodrtc.send_binary(mut s, data[0..limit])?
+            streamlyrtc.send_binary(mut s, data[0..limit])?
         }
-        if !((try bloodrtc.send_binary(mut s, [1u8])) is .Err(.QueueFull)) { fail .WrongState }
+        if !((try streamlyrtc.send_binary(mut s, [1u8])) is .Err(.QueueFull)) { fail .WrongState }
         return
     }
-    bloodrtc.send_text(mut s, "é")?
-    bloodrtc.send_binary(mut s, [0u8, 255, 0])?
-    bloodrtc.send_text(mut s, "")?
-    bloodrtc.send_binary(mut s, [])?
-    bloodrtc.send_binary(mut s, data[0..limit])?
+    streamlyrtc.send_text(mut s, "é")?
+    streamlyrtc.send_binary(mut s, [0u8, 255, 0])?
+    streamlyrtc.send_text(mut s, "")?
+    streamlyrtc.send_binary(mut s, [])?
+    streamlyrtc.send_binary(mut s, data[0..limit])?
     if limit >= 81920 {
         for i in 0..81920 { data[i] = (i % 251).to_u8() }
-        bloodrtc.send_binary(mut s, data[0..81920])?
+        streamlyrtc.send_binary(mut s, data[0..81920])?
         data[0] = 99
     }
-    bloodrtc.send_text(mut s, "end")?
+    streamlyrtc.send_text(mut s, "end")?
 }
 
 priv fn echoed(bytes: [u8], index: u32, limit: u64, capacity: bool) -> bool {
@@ -78,60 +78,60 @@ priv fn echoed(bytes: [u8], index: u32, limit: u64, capacity: bool) -> bool {
     true
 }
 
-priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
+priv fn run(input: Input) needs { streamlyrtc.Rtc, std.sys.Stdio } fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
     let opus = std.enc.hex_decode_vec(input.tone)?
     let a = std.enc.hex_decode_vec(input.a)?
     let b = std.enc.hex_decode_vec(input.b)?
-    let red = bloodrtc.VideoFrame { data: a, timestamp_90khz: 90000, keyframe: true }
+    let red = streamlyrtc.VideoFrame { data: a, timestamp_90khz: 90000, keyframe: true }
     let sps = std.enc.hex_decode_vec(input.sps)?
     let pps = std.enc.hex_decode_vec(input.pps)?
-    let blue = bloodrtc.VideoFrame { data: b, format: .Avcc, sps, pps, timestamp_90khz: 93000, keyframe: true }
-    let session = bloodrtc.create(bloodrtc.Config {}, .None)?
-    defer bloodrtc.release(move session)
-    bloodrtc.set_preferred_codec(mut session, .H264)?
-    bloodrtc.set_bitrate_limits(mut session, input.min_bps, input.max_bps)?
+    let blue = streamlyrtc.VideoFrame { data: b, format: .Avcc, sps, pps, timestamp_90khz: 93000, keyframe: true }
+    let session = streamlyrtc.create(streamlyrtc.Config {}, .None)?
+    defer streamlyrtc.release(move session)
+    streamlyrtc.set_preferred_codec(mut session, .H264)?
+    streamlyrtc.set_bitrate_limits(mut session, input.min_bps, input.max_bps)?
     // Main10 must not override the H.264 preference in a mixed offer.
-    bloodrtc.set_prefer_h265_main10(mut session, true)?
+    streamlyrtc.set_prefer_h265_main10(mut session, true)?
     early(mut session, red)?
-    let addresses: Vec<bloodrtc.IpAddress> = []
+    let addresses: Vec<streamlyrtc.IpAddress> = []
     for text in input.address.split(",") {
-        addresses.push(bloodrtc.ip_address(text.trim())?)
+        addresses.push(streamlyrtc.ip_address(text.trim())?)
     }
-    let port = bloodrtc.local_port(session)?
+    let port = streamlyrtc.local_port(session)?
     // AC-4. Both failures must leave the same socket available for Chromium.
     if input.retry {
         let ambiguous = input.offer.replace("a=mid:1", "a=mid:0")
-        let bad = try bloodrtc.answer(mut session, ambiguous, addresses)
+        let bad = try streamlyrtc.answer(mut session, ambiguous, addresses)
         let unsupported = input.offer.replace("UDP/TLS/RTP/SAVPF", "RTP/AVP")
-        let no_video = try bloodrtc.answer(mut session, unsupported, addresses)
+        let no_video = try streamlyrtc.answer(mut session, unsupported, addresses)
         if !(bad is .Err(.InvalidOffer)) || !(no_video is .Err(.NoVideo)) ||
-            bloodrtc.phase(session) != .Bound || bloodrtc.local_port(session)? != port { fail .WrongState }
+            streamlyrtc.phase(session) != .Bound || streamlyrtc.local_port(session)? != port { fail .WrongState }
         std.sys.Stdio.write_out("RETRIED\n")?
     }
-    let result = bloodrtc.answer(mut session, input.offer, addresses)?
+    let result = streamlyrtc.answer(mut session, input.offer, addresses)?
     early(mut session, red)?
     std.sys.Stdio.write_out("BOUND $port\nSDP ${std.enc.hex_str(result.sdp)}\n")?
-    let begin = bloodrtc.Rtc.now()
+    let begin = streamlyrtc.Rtc.now()
     let connected = 0u64
     let frames = 0u32
     let inputs = 0u32
     let audio = 0u32
-    let last = bloodrtc.phase(session)
+    let last = streamlyrtc.phase(session)
     std.sys.Stdio.write_out("EARLY Bound Checking\n")?
     if !input.close_at.is_empty() {
         probe_deferred(mut session, input.close_at)?
         std.sys.Stdio.write_out("DEFERRED\n")?
     }
     let timeout = if input.consent_loss { 40000u64 } else { 14000u64 }
-    while input.close_at.is_empty() && bloodrtc.Rtc.now() - begin < timeout {
-        let event = bloodrtc.poll(mut session, 10)?
+    while input.close_at.is_empty() && streamlyrtc.Rtc.now() - begin < timeout {
+        let event = streamlyrtc.poll(mut session, 10)?
         if event is .Some(.Disconnected(reason)) {
-            if !((try bloodrtc.stats(session)) is .Err(.Closed)) { fail .WrongState }
-            let terminal = bloodrtc.phase(session)
+            if !((try streamlyrtc.stats(session)) is .Err(.Closed)) { fail .WrongState }
+            let terminal = streamlyrtc.phase(session)
             std.sys.Stdio.write_out("STATE $terminal\nDISCONNECTED $reason\n")?
             break
         }
-        let snapshot = bloodrtc.stats(session)?
+        let snapshot = streamlyrtc.stats(session)?
         let state = snapshot.phase
         if state != last {
             std.sys.Stdio.write_out("STATE $state\n")?
@@ -148,16 +148,16 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                 .Connected => {
                     if !snapshot.connected || !snapshot.dtls_connected || !snapshot.confirmed ||
                         snapshot.rtt_ms.is_none() || snapshot.consent_until.is_none() { fail .WrongState }
-                    let sent = try bloodrtc.send_text(mut session, "early")
+                    let sent = try streamlyrtc.send_text(mut session, "early")
                     if !(sent is .Err(.NotReady)) { fail .WrongState }
                     if !opus.is_empty() {
                         if snapshot.target_bitrate_bps != 4000000 { fail .WrongState }
-                        bloodrtc.set_bitrate_limits(mut session, 900000, 900000)?
+                        streamlyrtc.set_bitrate_limits(mut session, 900000, 900000)?
                     }
-                    connected = bloodrtc.Rtc.now()
+                    connected = streamlyrtc.Rtc.now()
                     std.sys.Stdio.write_out("CONNECTED\nEARLY BeforeOpen\n")?
                     if !result.negotiated.video.enabled {
-                        let disabled = try bloodrtc.send_video(mut session, red)
+                        let disabled = try streamlyrtc.send_video(mut session, red)
                         if !(disabled is .Err(.Disabled)) { fail .WrongState }
                         std.sys.Stdio.write_out("DISABLED\n")?
                     }
@@ -166,7 +166,7 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                     if !snapshot.sctp_connected { fail .WrongState }
                     if input.channels {
                         if label == "mouse" {
-                            if snapshot.datachannel_open || !((try bloodrtc.send_text(mut session, "early")) is .Err(.NotReady)) {
+                            if snapshot.datachannel_open || !((try streamlyrtc.send_text(mut session, "early")) is .Err(.NotReady)) {
                                 fail .WrongState
                             }
                         } else if !snapshot.datachannel_open { fail .WrongState }
@@ -186,16 +186,16 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
                         if !std.bytes.eq(bytes, "move") || snapshot.datachannel_open { fail .WrongState }
                     } else if input.channels && inputs == 4 {
                         if !std.bytes.eq(bytes, "after-reset") || !snapshot.sctp_connected || snapshot.datachannel_open ||
-                            !((try bloodrtc.send_text(mut session, "stale")) is .Err(.NotReady)) { fail .WrongState }
+                            !((try streamlyrtc.send_text(mut session, "stale")) is .Err(.NotReady)) { fail .WrongState }
                     } else if inputs == 0 && input.large != 0 {
                         if bytes.len() != input.large { fail .WrongState }
                         for i in 0..bytes.len() {
                             if bytes[i] != "0123456789abcdef".byte(i % 16) { fail .WrongState }
                         }
-                        bloodrtc.send_text(mut session, "pong:${bytes.len()}")?
+                        streamlyrtc.send_text(mut session, "pong:${bytes.len()}")?
                     } else {
                         if !std.bytes.eq(bytes, "ping:17") { fail .WrongState }
-                        bloodrtc.send_text(mut session, "pong:17")?
+                        streamlyrtc.send_text(mut session, "pong:17")?
                     }
                     inputs += 1
                     std.sys.Stdio.write_out("INPUT $inputs\n")?
@@ -205,44 +205,44 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
         }
         // 0005 AC-3. A 20 ms Opus silence packet on the negotiated track.
         if connected != 0 && result.negotiated.audio_enabled && audio < 50 &&
-            bloodrtc.Rtc.now() - connected >= (audio.to_u64() + 1) * 20 {
+            streamlyrtc.Rtc.now() - connected >= (audio.to_u64() + 1) * 20 {
             if opus.is_empty() {
-                bloodrtc.send_audio(mut session, [0xf8u8, 0xff, 0xfe], audio * 960)?
+                streamlyrtc.send_audio(mut session, [0xf8u8, 0xff, 0xfe], audio * 960)?
             } else {
                 if snapshot.target_bitrate_bps != 900000 || snapshot.available_outgoing_bitrate_bps != 900000 { fail .WrongState }
-                bloodrtc.send_audio(mut session, opus, audio * 960)?
+                streamlyrtc.send_audio(mut session, opus, audio * 960)?
             }
             audio += 1
         }
         // Start video after the first ten tone packets so Chromium can
         // attach its renderer before the first platform test frame.
         if connected != 0 && frames == 0 && result.negotiated.video.enabled && (opus.is_empty() || audio >= 10) {
-            let count = bloodrtc.send_video(mut session, red)?
+            let count = streamlyrtc.send_video(mut session, red)?
             std.sys.Stdio.write_out("A $count\n")?
             frames += 1
         }
-        if connected != 0 && frames == 1 && bloodrtc.Rtc.now() - connected >= 800 {
-            let count = bloodrtc.send_video(mut session, blue)?
+        if connected != 0 && frames == 1 && streamlyrtc.Rtc.now() - connected >= 800 {
+            let count = streamlyrtc.send_video(mut session, blue)?
             std.sys.Stdio.write_out("B $count\n")?
             frames += 1
         }
-        if !input.consent_loss && connected != 0 && bloodrtc.Rtc.now() - connected >= 2600 { break }
+        if !input.consent_loss && connected != 0 && streamlyrtc.Rtc.now() - connected >= 2600 { break }
     }
     if !opus.is_empty() {
-        let final_stats = bloodrtc.stats(session)?
+        let final_stats = streamlyrtc.stats(session)?
         if !final_stats.connected || final_stats.audio_packets_sent != 50 || final_stats.video_packets_sent == 0 ||
             final_stats.target_bitrate_bps != 900000 { fail .WrongState }
         std.sys.Stdio.write_out("RATE 4000000 900000 OPUS 50\n")?
     }
     if input.consent_loss {
-        if bloodrtc.phase(session) != .Closed ||
-            !((try bloodrtc.send_video(mut session, blue)) is .Err(.Closed)) ||
-            !((try bloodrtc.send_text(mut session, "late")) is .Err(.Closed)) ||
-            !((try bloodrtc.poll(mut session, 0)) is .Err(.Closed)) { fail .WrongState }
+        if streamlyrtc.phase(session) != .Closed ||
+            !((try streamlyrtc.send_video(mut session, blue)) is .Err(.Closed)) ||
+            !((try streamlyrtc.send_text(mut session, "late")) is .Err(.Closed)) ||
+            !((try streamlyrtc.poll(mut session, 0)) is .Err(.Closed)) { fail .WrongState }
         std.sys.Stdio.write_out("STOPPED\n")?
     }
-    if bloodrtc.close(mut session) != .Complete || bloodrtc.close(mut session) != .Complete { fail .WrongState }
-    let after = try bloodrtc.send_video(mut session, blue)
+    if streamlyrtc.close(mut session) != .Complete || streamlyrtc.close(mut session) != .Complete { fail .WrongState }
+    let after = try streamlyrtc.send_video(mut session, blue)
     if !(after is .Err(.Closed)) { fail .WrongState }
     std.sys.Stdio.write_out("CLOSED $frames $inputs\n")?
     // Keep this process alive until the harness has rebound the exact port.
@@ -250,7 +250,7 @@ priv fn run(input: Input) needs { bloodrtc.Rtc, std.sys.Stdio } fails { std.sys.
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc } {
+    provide { std.sys.Host, streamlyrtc.Rtc } {
         try {
             loop {
                 let input = std.json.decode<Input>(line()?)?
@@ -268,44 +268,44 @@ pub fn main() -> u8 {
             }
             0
         } catch {
-            bloodrtc.RtcError.InvalidOffer => { std.sys.Stdio.eprintln("invalid offer"); 1 },
-            bloodrtc.RtcError.NoVideo => { std.sys.Stdio.eprintln("no video"); 1 },
-            bloodrtc.RtcError.WrongState => { std.sys.Stdio.eprintln("wrong state"); 1 },
+            streamlyrtc.RtcError.InvalidOffer => { std.sys.Stdio.eprintln("invalid offer"); 1 },
+            streamlyrtc.RtcError.NoVideo => { std.sys.Stdio.eprintln("no video"); 1 },
+            streamlyrtc.RtcError.WrongState => { std.sys.Stdio.eprintln("wrong state"); 1 },
             _ => { std.sys.Stdio.eprintln("probe failed"); 1 }
         }
     }
 }
 
-priv fn probe_deferred(mut session: bloodrtc.Session, at: str) needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
-    let begin = bloodrtc.Rtc.now()
+priv fn probe_deferred(mut session: streamlyrtc.Session, at: str) needs { streamlyrtc.Rtc } fails { streamlyrtc.RtcError } {
+    let begin = streamlyrtc.Rtc.now()
     let connected = 0u32
-    let token = bloodrtc.close_handle(session)?
+    let token = streamlyrtc.close_handle(session)?
     let terminal = 0u32
     let deferred = false
     let invalid = false
-    while bloodrtc.Rtc.now() - begin < 14000 {
-        bloodrtc.poll_with(mut session, 10) { mut owner, event =>
+    while streamlyrtc.Rtc.now() - begin < 14000 {
+        streamlyrtc.poll_with(mut session, 10) { mut owner, event =>
             if terminal != 0 { invalid = true }
             if event is .Connected { connected += 1 }
             if event is .Disconnected(reason) {
                 terminal += 1
-                if !deferred || reason != .LocalClose || token.close() != .Deferred || bloodrtc.close(mut owner) != .Deferred { invalid = true }
+                if !deferred || reason != .LocalClose || token.close() != .Deferred || streamlyrtc.close(mut owner) != .Deferred { invalid = true }
             } else {
                 if deferred { invalid = true }
                 let stop = at == "callback" && event is .Connected
                 if event is .TargetBitrate(_) { stop = at == "target" }
                 if event is .Message(bytes) { stop = at == "message" && std.bytes.eq(bytes, "ping:17") }
                 if stop {
-                    deferred = bloodrtc.close(mut owner) == .Deferred
-                    if !((try bloodrtc.send_text(mut owner, "late")) is .Err(.Closed)) { invalid = true }
+                    deferred = streamlyrtc.close(mut owner) == .Deferred
+                    if !((try streamlyrtc.send_text(mut owner, "late")) is .Err(.Closed)) { invalid = true }
                 }
             }
         }?
         if invalid || connected > 1 { fail .WrongState }
         if deferred {
             let expected = if at == "target" { 0u32 } else { 1u32 }
-            if connected != expected || terminal != 1 || token.close() != .Complete || bloodrtc.phase(session) != .Closed ||
-                !((try bloodrtc.poll(mut session, 0)) is .Err(.Closed)) { fail .WrongState }
+            if connected != expected || terminal != 1 || token.close() != .Complete || streamlyrtc.phase(session) != .Closed ||
+                !((try streamlyrtc.poll(mut session, 0)) is .Err(.Closed)) { fail .WrongState }
             return
         }
     }

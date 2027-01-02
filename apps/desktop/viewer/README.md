@@ -1,15 +1,13 @@
-# Viewer macOS
-
-## Remote Desktop untuk BloodRTC
+# Streamly untuk macOS
 
 Di macOS 15 atau lebih baru pada Apple silicon, pasang Command Line Tools, Blood dan [dependensi native](../../../packages/rtc/README.md). Dari akar repo jalankan:
 
 ```sh
 ./scripts/build-viewer-macos.sh
-open ".blood/Remote Desktop.app"
+open ".blood/Streamly.app"
 ```
 
-1. Di [BloodRTC Host](../host/README.md), aktifkan **Remote**. Lihat IPv4 Wi-Fi atau Ethernet pada subnet yang sama, atau IPv4 Tailscale di tailnet yang sama. Gunakan jaringan tepercaya karena signaling memakai HTTP tanpa TLS.
+1. Di [Streamly Host](../host/README.md), aktifkan **Remote**. Lihat IPv4 Wi-Fi atau Ethernet pada subnet yang sama, atau IPv4 Tailscale di tailnet yang sama. Gunakan jaringan tepercaya karena signaling memakai HTTP tanpa TLS.
 2. Di **Koneksi Cepat**, ketik IP Host (misalnya `192.168.1.10` atau `100.64.0.5`) atau nama perangkat tersimpan, lalu klik **Hubungkan**. Izinkan akses jaringan lokal bila diminta. Port `:7445` boleh disertakan. Untuk tautan sekali pakai, pilih **Di Mac Saya** di menu aplikasi lalu tempel tautan ke **Koneksi Cepat**.
 3. Saat Host meminta persetujuan, periksa IP serta fingerprint peminta dan pilih **Allow control** atau **View only** dalam 45 detik. Host memerlukan izin perekaman layar dan izin Accessibility untuk kontrol.
 4. Klik layar untuk mengetik. Buka **Pengaturan** untuk mengubah FPS, bitrate, arah gulir dan volume. Host menyimpan perubahan dalam mode kontrol. Dalam mode lihat saja, volume hanya berlaku lokal. Aktifkan **System audio** di Host sebelum sesi bila perlu.
@@ -17,11 +15,13 @@ open ".blood/Remote Desktop.app"
 
 ### Gateway
 
-Klik **+** di samping **Gateway**, lalu masukkan nama, IPv4, port HTTPS (bawaan 8443), akun dan kata sandi. Untuk sertifikat mandiri, cocokkan dan salin sidik jari SHA-256 dari terminal server. Viewer menyimpan kata sandi di Keychain dan memuat daftar Host sesuai akses akun. Login baru mengakhiri sesi lain dengan akun yang sama.
+Gunakan [Streamly Gate](../../gateway/README.md) untuk mengakses beberapa Host dari satu server Linux.
 
-Klik nama gateway untuk melipat daftar. Viewer mengingat pilihan ini. Gunakan tombol muat ulang untuk masuk secara manual jika login otomatis dinonaktifkan. Roda gigi membuka **Match Screen**, **Edit Gateway…** dan opsi hapus. Saat mengedit, kata sandi boleh kosong jika alamat, port, sertifikat dan akun tetap sama. Mengganti koneksi menutup sesi gateway tersebut setelah login baru berhasil.
+Klik **+** di samping **Streamly Gate**, lalu masukkan nama, IPv4, port HTTPS (bawaan 8443), akun dan kata sandi. Untuk sertifikat mandiri, cocokkan dan salin sidik jari SHA-256 dari terminal server. Viewer menyimpan kata sandi di Keychain dan memuat daftar Host sesuai akses akun. Login baru mengakhiri sesi lain dengan akun yang sama.
 
-Pilih Host dari daftar. **Dipakai** berarti ada permintaan atau sesi aktif melalui gateway. Untuk pemulihan otomatis, gunakan [Gateway Linux](../../gateway/README.md) yang mendukung identitas Host, cocokkan fingerprint Viewer dan izinkan Auto-connect di Host. Jika jaringan terputus setelah video tampil, biarkan tab tetap terbuka. Viewer mencoba lagi dengan jeda bertahap hingga delapan detik. Menutup tab, penghentian eksplisit oleh Host, perubahan identitas atau pencabutan izin menghentikan pemulihan.
+Klik nama gateway untuk melipat daftar. Viewer mengingat pilihan ini. Gunakan tombol muat ulang untuk masuk secara manual jika login otomatis dinonaktifkan. Roda gigi membuka **Match Screen**, **Edit Streamly Gate…** dan opsi hapus. Saat mengedit, kata sandi boleh kosong jika alamat, port, sertifikat dan akun tetap sama. Mengganti koneksi menutup sesi gateway tersebut setelah login baru berhasil.
+
+Pilih Host dari daftar. **Dipakai** berarti ada permintaan atau sesi aktif melalui gateway. Untuk pemulihan otomatis, gunakan [Streamly Gate](../../gateway/README.md) yang mendukung identitas Host, cocokkan fingerprint Viewer dan izinkan Auto-connect di Host. Jika jaringan terputus setelah video tampil, biarkan tab tetap terbuka. Viewer mencoba lagi dengan jeda bertahap hingga delapan detik. Menutup tab, penghentian eksplisit oleh Host, perubahan identitas atau pencabutan izin menghentikan pemulihan.
 
 #### Pemilihan jalur dan Wake on LAN
 
@@ -42,7 +42,7 @@ Resolusi hanya berlaku di Virtual Retina. Host tetap menentukan izin kontrol dan
 Viewer tetap satu aplikasi meski dibuka dari salinan lain atau build development. Satu Viewer bisa mengelola beberapa sesi Host. Jika Viewer sudah berjalan di akun yang sama, perintah berikut meneruskan IP atau nama perangkat tersimpan ke jendela tersebut. Bila perangkat sudah terhubung, Viewer memilih sesi yang ada.
 
 ```sh
-".blood/Remote Desktop.app/Contents/MacOS/RemoteDesktop" --connect 192.168.1.10
+".blood/Streamly.app/Contents/MacOS/Streamly" --connect 192.168.1.10
 ```
 
 `./scripts/build-viewer-macos.sh` otomatis memulai ulang Viewer yang sedang berjalan setelah [build development](../../../README.md#build-development-macos) berhasil. Host tetap berjalan. Jika Viewer sudah ditutup, skrip membiarkannya tertutup. Permintaan koneksi tidak diteruskan ke akun macOS lain.
@@ -59,7 +59,7 @@ Pemulihan yang sama berlaku ketika skrip build memulai ulang Host atau Viewer. S
 
 ### Fingerprint Viewer dan izin tersimpan
 
-Saat dibuka, Remote Desktop membaca kunci P-256 dari Keychain akun macOS. Jika belum ada, Viewer membuat dan menyimpannya di Mac ini. **Fingerprint Viewer** di bagian bawah panel kiri menampilkan 16 karakter awal SHA-256 kunci publik. Klik untuk menyalinnya. Saat Viewer menandatangani permintaan, kode juga muncul di layar tunggu. Kunci privat tetap di Mac Viewer.
+Saat dibuka, Streamly membaca kunci P-256 dari Keychain akun macOS. Jika belum ada, Viewer membuat dan menyimpannya di Mac ini. **Fingerprint Viewer** di bagian bawah panel kiri menampilkan 16 karakter awal SHA-256 kunci publik. Klik untuk menyalinnya. Saat Viewer menandatangani permintaan, kode juga muncul di layar tunggu. Kunci privat tetap di Mac Viewer.
 
 Cocokkan semua karakter dengan kode pada tombol **Trust** sebelum [mengizinkan akses otomatis di Host](../host/README.md#akses-otomatis-untuk-viewer-tepercaya). Koneksi IP dari **Koneksi Cepat**, perangkat tersimpan, favorit, dan riwayat memakai identitas yang sama. Host memeriksa tanda tangan untuk setiap permintaan. Hanya izin otomatis yang telah disetujui di Host yang berlaku untuk sesi selanjutnya. Jika kunci berubah atau Keychain tidak tersedia, Host meminta persetujuan lagi. Setelah Keychain tersedia, buka ulang Viewer. Tautan sekali pakai selalu membutuhkan persetujuan lokal.
 
@@ -92,13 +92,13 @@ Selama Viewer terbuka, termasuk ketika tidak ada tab sesi, Viewer mencari Host m
 
 Viewer menyimpan 20 IP LAN dan Tailscale terakhir yang berhasil memutar video, diurutkan dari yang terbaru. Riwayat tersimpan di preferensi lokal macOS tanpa token tautan. Untuk menghapus satu alamat, pilih **Di Mac Saya** lalu klik **×** di samping perangkat pada bagian **Riwayat**. Untuk mencabut izin, gunakan panel Host.
 
-Viewer memeriksa layanan BloodRTC pada setiap IP di riwayat lalu mengulanginya setiap 15 detik. **Online** berarti Host menjawab, meskipun mungkin sedang melayani sesi lain. **Perlu login** berarti layanan siaga LAN melaporkan bahwa pengguna telah keluar. Masuk ke akun macOS di Host lalu hubungkan lagi. **Offline** berarti layanan tidak terjangkau, misalnya saat Remote dimatikan. Nama terakhir tetap tersimpan sampai perangkat dihapus dari riwayat.
+Viewer memeriksa layanan Streamly pada setiap IP di riwayat lalu mengulanginya setiap 15 detik. **Online** berarti Host menjawab, meskipun mungkin sedang melayani sesi lain. **Perlu login** berarti layanan siaga LAN melaporkan bahwa pengguna telah keluar. Masuk ke akun macOS di Host lalu hubungkan lagi. **Offline** berarti layanan tidak terjangkau, misalnya saat Remote dimatikan. Nama terakhir tetap tersimpan sampai perangkat dihapus dari riwayat.
 
 ### Pemakaian
 
 Host dan Viewer memakai paket `ui` dari Blood. [Antarmuka Viewer](workspace_view.blood) mengatur jendela, Koneksi Cepat, riwayat dan pemilihan sesi. Klik **Ciutkan panel** di bawah sidebar untuk memperluas area video. Klik ikon yang sama untuk menampilkan kembali nama perangkat.
 
-[Receiver BloodRTC](stream.blood) menjalankan ICE, DTLS, SRTP dan kanal input SCTP pada tugas terpisah. [Adapter macOS](mac/Session.swift) memilih alamat lokal sesuai rute IPv4 dan mengirim SDP lewat TCP 7445. Media dan kontrol memakai UDP langsung pada LAN atau Tailscale. Pastikan kedua Mac terhubung ke tailnet yang sama untuk IP Tailscale. Rentang 100.64.0.0/10 juga dipakai jaringan lain.
+[Receiver Streamly RTC](stream.blood) menjalankan ICE, DTLS, SRTP dan kanal input SCTP pada tugas terpisah. [Adapter macOS](mac/Session.swift) memilih alamat lokal sesuai rute IPv4 dan mengirim SDP lewat TCP 7445. Media dan kontrol memakai UDP langsung pada LAN atau Tailscale. Pastikan kedua Mac terhubung ke tailnet yang sama untuk IP Tailscale. Rentang 100.64.0.0/10 juga dipakai jaringan lain.
 
 [VideoToolbox](native/playback.m) mendekode H.264 ke pixel buffer Metal. [Blood UI](stream_view.blood) menampilkan video, tombol layar penuh dan pengaturan stream. AVFoundation mendekode dan memutar Opus hanya untuk sesi yang dipilih. Halaman HTML hanya dipakai oleh klien browser.
 
@@ -115,7 +115,7 @@ Buka **Settings…** (Cmd+,) di Viewer atau pilih **Immersive Mode** di pengatur
 
 Tekan **Ctrl+Option+Esc** untuk melepas kunci tanpa mengubah pilihan. Klik video untuk mengunci lagi. Saat keyboard terkunci, pintasan aplikasi seperti Cmd+, dikirim ke Host. Lepas kunci sebelum membuka pengaturan lokal lewat pintasan. Kunci juga dilepas ketika jendela kehilangan fokus atau sesi berakhir. Sesi kontrol baru memakai pilihan yang tersimpan. Beberapa pintasan sistem tetap ditangani macOS.
 
-Gunakan Host dan Viewer terbaru untuk IME. Pilih sumber input di Viewer, klik posisi pengetikan di video, lalu pilih kandidat. Teks sementara muncul di bagian bawah Viewer. Hanya teks yang sudah dikonfirmasi yang dikirim melalui kanal input BloodRTC. Host lama tetap menerima tombol fisik tanpa fitur IME.
+Gunakan Host dan Viewer terbaru untuk IME. Pilih sumber input di Viewer, klik posisi pengetikan di video, lalu pilih kandidat. Teks sementara muncul di bagian bawah Viewer. Hanya teks yang sudah dikonfirmasi yang dikirim melalui kanal input Streamly. Host lama tetap menerima tombol fisik tanpa fitur IME.
 
 Saat berpindah sesi, membuka pengaturan atau kehilangan fokus, Viewer melepas tombol yang ditahan. Mode **Hanya lihat** memblokir input dan perubahan pengaturan di Host.
 
@@ -130,7 +130,7 @@ Salinan baru dari semua aplikasi ikut tersinkron, termasuk saat Viewer berada di
 - Teks tanpa format mendukung hingga 64 KiB UTF-8.
 - Salin gambar dari editor untuk menempel gambar langsung. PNG dan TIFF dikirim sebagai PNG hingga 24 megapiksel dan 16 MiB.
 - Pilih satu atau beberapa file dan folder di Finder. Folder bertingkat, folder kosong, dan file tersembunyi di dalam folder ikut disalin. Hindari menyalin folder yang berisi data pribadi. Symlink, file khusus, nama tersembunyi pada pilihan teratas, dan nama duplikat di tujuan dapat menggagalkan transfer.
-- Jika kedua aplikasi mendukung folder, file dikirim bertahap melalui BloodRTC tanpa batas 16 MiB atau 32 file. Pastikan ruang sementara di Mac tujuan cukup. Persentase menghitung data dan entri folder yang diproses. Menyalin item baru saat transfer berjalan membatalkan transfer sebelumnya. Untuk pasangan aplikasi versi lama yang mendukung file, batas lama 16 MiB dan 32 file tetap berlaku.
+- Jika kedua aplikasi mendukung folder, file dikirim bertahap melalui Streamly tanpa batas 16 MiB atau 32 file. Pastikan ruang sementara di Mac tujuan cukup. Persentase menghitung data dan entri folder yang diproses. Menyalin item baru saat transfer berjalan membatalkan transfer sebelumnya. Untuk pasangan aplikasi versi lama yang mendukung file, batas lama 16 MiB dan 32 file tetap berlaku.
 - File diterima dalam direktori sementara dengan nama dan isi asli, tanpa izin eksekusi atau metadata asli. Tempel ke tujuan sebelum menyalin file lain. Jika transfer gagal, clipboard tujuan dapat tetap berisi salinan sebelumnya.
 
 ### Drag and drop dua arah
@@ -145,7 +145,7 @@ Buka Finder di kedua Mac. Pastikan Host memiliki izin **Accessibility** dan jend
 
 Hasil langsung masuk ke folder tujuan. Klik **Lihat di Finder** atau **Show in Finder** untuk menemukannya. Jika Finder tidak memberikan lokasi yang jelas, buka folder tujuan dalam tampilan ikon lalu coba lagi. Nama yang sudah ada tidak ditimpa. Jika transfer gagal, periksa nama, izin akses folder, dan ruang kosong.
 
-Pengiriman dari kartu sesi Host ke Viewer tetap tersedia. Seret dari Finder di Mac Host ke kartu tersebut dan pilih **Terima** di Viewer untuk menyimpan ke `~/Downloads/BloodRTC/`. Gunakan kedua aplikasi terbaru agar seluruh pilihan ikut terkirim. Versi lama yang hanya mendukung pengiriman ke Downloads tetap memakai cara lama.
+Pengiriman dari kartu sesi Host ke Viewer tetap tersedia. Seret dari Finder di Mac Host ke kartu tersebut dan pilih **Terima** di Viewer untuk menyimpan ke `~/Downloads/Streamly/`. Gunakan kedua aplikasi terbaru agar seluruh pilihan ikut terkirim. Versi lama yang hanya mendukung pengiriman ke Downloads tetap memakai cara lama.
 
 Transfer mendukung banyak file, folder bertingkat dan folder kosong. File tersembunyi di dalam folder ikut terkirim. Periksa isinya sebelum menyeret folder. Symlink dan file khusus tidak didukung. Hanya satu kiriman drag and drop yang dapat berjalan dalam satu sesi pada satu waktu. Berkas sumber tetap di tempatnya.
 
@@ -198,7 +198,7 @@ rm "$dir/offer" "$dir/request" "$dir/answer"
 rmdir "$dir"
 ```
 
-[AGPL-3.0](LICENSE). Viewer memakai API bloodrtc 0.1.0 dan [penyedia native RTC](../../../packages/rtc/README.md#lisensi).
+[AGPL-3.0](LICENSE). Viewer memakai API Streamly RTC 0.1.0 dan [penyedia native RTC](../../../packages/rtc/README.md#lisensi).
 
 ## Jendela desktop
 
@@ -254,10 +254,10 @@ Anda bisa menjalankan [satu sesi loopback terukur](../../../tests/e2e/measure/RE
 
 ## Build mandiri pada macOS arm64
 
-Gunakan Blood 0.0.23 dan Command Line Tools. Ambil revisi Git bloodrtc 0.1.0 yang menyertakan header, pustaka statis dan lisensi untuk Mac ini. Ikuti petunjuk penyiapan di README paket RTC. Di package.blood, ganti hanya deklarasi dependensi bloodrtc. Isi url dengan jalur absolut repo Git dan rev dengan SHA lengkap yang sama untuk kedua aplikasi. Viewer juga membutuhkan dependensi ui dari Blood dengan allow_ffi dan callback blood_ui_live_relayout_cb seperti di package.blood. Pertahankan commit UI dalam lock yang sudah diuji.
+Gunakan Blood 0.0.23 dan Command Line Tools. Ambil revisi Git streamlyrtc 0.1.0 yang menyertakan header, pustaka statis dan lisensi untuk Mac ini. Ikuti petunjuk penyiapan di README paket RTC. Di package.blood, ganti hanya deklarasi dependensi streamlyrtc. Isi url dengan jalur absolut repo Git dan rev dengan SHA lengkap yang sama untuk kedua aplikasi. Viewer juga membutuhkan dependensi ui dari Blood dengan allow_ffi dan callback blood_ui_live_relayout_cb seperti di package.blood. Pertahankan commit UI dalam lock yang sudah diuji.
 
 ```blood
-Dep { name: "bloodrtc", source: .Git { url: "/lokasi/rtc", rev: "SHA" }, caps: [.Stdio], allow_ffi: true }
+Dep { name: "streamlyrtc", source: .Git { url: "/lokasi/streamly", rev: "SHA" }, caps: [.Stdio], allow_ffi: true }
 ```
 
 Jika paket berada di subdirektori, tambahkan `path: "packages/rtc"` di dalam `.Git`. Dari akar aplikasi jalankan perintah berikut dan simpan package.lock bersama manifes.

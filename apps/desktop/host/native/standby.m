@@ -129,7 +129,7 @@ int main(void) {
     @autoreleasepool {
         struct passwd *account = getpwnam("nobody");
         if (!account || geteuid() == 0 || geteuid() != account->pw_uid) return 1;
-        SCDynamicStoreRef store = SCDynamicStoreCreate(NULL, CFSTR("BloodRTC Standby"), consoleChange, NULL);
+        SCDynamicStoreRef store = SCDynamicStoreCreate(NULL, CFSTR("Streamly Host Standby"), consoleChange, NULL);
         NSArray *keys = @[CFBridgingRelease(SCDynamicStoreKeyCreateConsoleUser(NULL))];
         NSArray *patterns = @[@"State:/Network/Interface/[^/]+/IPv4"];
         if (!store || !SCDynamicStoreSetNotificationKeys(store, (__bridge CFArrayRef)keys, (__bridge CFArrayRef)patterns)

@@ -3,7 +3,7 @@
 set -eu
 umask 077
 cd "$(dirname "$0")/../.."
-fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-viewer.XXXXXX")
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-viewer.XXXXXX")
 pids=
 cleanup() {
     for pid in $pids; do

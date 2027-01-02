@@ -48,7 +48,7 @@ priv fn click(sh: ui.Window, scene: ui.Scene<u8>, number: u8) -> bool needs { ui
 
 priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job: u64, desktop: bool,
     mut trace: ViewerTrace) -> bool
-    needs { bloodrtc.Rtc, Decoder, ui.WindowHost, ui.MacUnsafeHost, std.sys.Stdio } {
+    needs { streamlyrtc.Rtc, Decoder, ui.WindowHost, ui.MacUnsafeHost, std.sys.Stdio } {
     let buffer = Decoder.pixels(job)
     if buffer == 0 { std.sys.Stdio.eprintln("Decode failed"); return false }
     let w = Decoder.width(buffer)
@@ -69,7 +69,7 @@ priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job:
     if size.is_empty() || size.byte_len() > 67108864 || root.w <= 0.0 { return false }
     let bgra = Vec.filled<u8>(size.byte_len(), 0)
     if sh.read_pixels(mut bgra) != bgra.len() { return false }
-    if trace.session != 0 { trace.frames[trace.frames.len()-1].gpu_sync_ns = bloodrtc.Rtc.media_now_ns() }
+    if trace.session != 0 { trace.frames[trace.frames.len()-1].gpu_sync_ns = streamlyrtc.Rtc.media_now_ns() }
     let scale = size.w.to_f32()/root.w
     if desktop {
         for marker in [1u8, 2] {
@@ -97,12 +97,12 @@ priv fn render(mut sh: ui.Window, mut scene: ui.Scene<u8>, mut app: Screen, job:
     false
 }
 
-priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sync.Atomic<u8>,
+priv fn display(frames: std.sync.Channel<streamlyrtc.ReceivedFrame>, choice: std.sync.Atomic<u8>,
     receipt: std.sync.Atomic<u8>, demand: std.sync.Atomic<u8>, until: u64, auto: u8, mode: str,
     mut trace: ViewerTrace) -> bool
-    needs { bloodrtc.Rtc, std.sys.Stdio, std.sys.Clock, Decoder, ui.WindowHost, ui.MacUnsafeHost } {
+    needs { streamlyrtc.Rtc, std.sys.Stdio, std.sys.Clock, Decoder, ui.WindowHost, ui.MacUnsafeHost } {
     let .Some(slot) = ui.ExternalSlot.new(1) else { return false }
-    let sh = ui.Window.open(400.0, 360.0, "BloodRTC Viewer", .Dark, .Standard { min_w_pt: 400.0, min_h_pt: 360.0 })
+    let sh = ui.Window.open(400.0, 360.0, "Streamly", .Dark, .Standard { min_w_pt: 400.0, min_h_pt: 360.0 })
     if !sh.is_open() { return false }
     defer sh.close()
     let measure = trace.session != 0
@@ -121,7 +121,7 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
     let clicked = false
     let hold = false
     let media_failed = false
-    while bloodrtc.Rtc.now() < until || (app.complete && auto == 0) {
+    while streamlyrtc.Rtc.now() < until || (app.complete && auto == 0) {
         if !sh.poll_inputs(8, mut events, mut scene, mut app, ui.OutlineText {}) {
             if job != 0 { std.sys.Stdio.eprintln("Closed with decode result unconsumed") }
             return app.complete
@@ -166,7 +166,7 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
         }
         if job != 0 && !hold && Decoder.ready(job) != 0 {
             if measure && Decoder.pixels(job) != 0 {
-                trace.frames[trace.frames.len()-1].decoded_ns = bloodrtc.Rtc.media_now_ns()
+                trace.frames[trace.frames.len()-1].decoded_ns = streamlyrtc.Rtc.media_now_ns()
             }
             media_failed = !render(mut sh, mut scene, mut app, job, desktop, mut trace)
             if measure && app.updated { trace.frames[trace.frames.len()-1].changed = true }
@@ -191,6 +191,6 @@ priv fn display(frames: std.sync.Channel<bloodrtc.ReceivedFrame>, choice: std.sy
         }
     }
     // The receiver can reach the shared deadline while the window polls.
-    if bloodrtc.Rtc.now() >= until { std.sys.Stdio.eprintln("Viewer deadline exceeded") }
+    if streamlyrtc.Rtc.now() >= until { std.sys.Stdio.eprintln("Viewer deadline exceeded") }
     false
 }

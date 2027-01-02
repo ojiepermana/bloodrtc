@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn mixed_pair(mut s: Session, mut peer: Session) needs { Rtc } fails { RtcError, DisconnectReason } {
     let offer = revision_channel(mut s, mut peer)?

@@ -357,7 +357,7 @@ priv fn connect_endpoint(mut p: Workspace, endpoint: str) {
         return
     }
     if endpoint.contains(":") && !endpoint.ends_with(":7445") {
-        p.directory.error = "Koneksi BloodRTC hanya mendukung port 7445."
+        p.directory.error = "Koneksi Streamly hanya mendukung port 7445."
         return
     }
     p.directory.error = ""
@@ -675,5 +675,5 @@ priv fn directory_status(mut v: ui.View<DesktopAction>, d: Directory) {
     if d.load_failed || d.save_failed {
         let warning = v.style(font_style(13.0, ui.FACE_MEDIUM, 0xb13637))
         v.label_styled(if d.load_failed { "Data lokal gagal dimuat. Perubahan tidak disimpan." } else { "Perubahan belum tersimpan." }, warning)
-    } else { v.label_styled("BloodRTC", ink) }
+    } else { v.label_styled("Streamly", ink) }
 }

@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn from_peer(peer: Session, offer: str) -> str {
     let digest = offer.split("sha-256 ")[1].split("\r\n")[0]

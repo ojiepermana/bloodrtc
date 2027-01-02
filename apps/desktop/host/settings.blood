@@ -47,9 +47,9 @@ priv fn save_profile(p: Profile) needs { PanelHost } {
     PanelHost.save_profile([p.sound, p.volume, p.fps, p.mbps, p.reverse])
 }
 
-priv fn send_profile(mut session: bloodrtc.Session, p: Profile, sound: u8)
-    needs { bloodrtc.Rtc } fails { bloodrtc.RtcError } {
-    bloodrtc.send_binary(mut session, [7u8, sound, p.volume, p.fps, p.mbps, p.reverse])?
+priv fn send_profile(mut session: streamlyrtc.Session, p: Profile, sound: u8)
+    needs { streamlyrtc.Rtc } fails { streamlyrtc.RtcError } {
+    streamlyrtc.send_binary(mut session, [7u8, sound, p.volume, p.fps, p.mbps, p.reverse])?
 }
 
 priv fn viewer_change(mut p: Profile, bytes: [u8], control: u8) -> bool {

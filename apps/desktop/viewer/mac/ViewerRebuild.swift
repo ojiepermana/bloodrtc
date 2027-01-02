@@ -47,7 +47,7 @@ struct ViewerRebuild: Codable {
         do {
             try JSONEncoder().encode(Self(targets: targets, selected: focus)).write(to: url, options: .atomic)
         } catch {
-            NSLog("BloodRTC: could not save active sessions before rebuild")
+            NSLog("Streamly: could not save active sessions before rebuild")
         }
     }
 

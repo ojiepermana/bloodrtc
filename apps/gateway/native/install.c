@@ -18,7 +18,7 @@ int32_t gateway_install(void) {
         if (len <= 0 || len >= (ssize_t)sizeof path) return -1;
         path[len] = 0;
         execl("/usr/bin/sudo", "sudo", "--", path, "install", (char *)NULL);
-        perror("Jalankan ./gateway install sebagai root");
+        perror("Jalankan ./streamly-gate install sebagai root");
         return -1;
     }
     // Pin this exact executable even if the source path changes during install.
@@ -26,7 +26,7 @@ int32_t gateway_install(void) {
     if (fd < 0) return -1;
     char source[64];
     snprintf(source, sizeof source, "/proc/self/fd/%d", fd);
-    execl("/bin/sh", "sh", "-ec", installer, "gateway install", source, (char *)NULL);
+    execl("/bin/sh", "sh", "-ec", installer, "streamly-gate install", source, (char *)NULL);
     perror("/bin/sh");
     close(fd);
     return -1;

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")/../.."
-[ "$(uname -s)" = Linux ] || { echo "Build gateway memerlukan Linux." >&2; exit 1; }
+[ "$(uname -s)" = Linux ] || { echo "Build Streamly Gate memerlukan Linux." >&2; exit 1; }
 usage() {
     echo "Penggunaan: $0 [--target linux-x86_64|linux-arm64]" >&2
     exit 2
@@ -107,5 +107,5 @@ if grep -Eq 'INTERP|NEEDED|GLIBC_' "$out/elf.txt"; then
     exit 1
 fi
 mkdir -p "$destination"
-install -m 755 "$out/gateway" "$destination/gateway"
-echo "Gateway $platform: $destination/gateway"
+install -m 755 "$out/gateway" "$destination/streamly-gate"
+echo "Streamly Gate $platform: $destination/streamly-gate"

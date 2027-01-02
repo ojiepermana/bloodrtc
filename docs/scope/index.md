@@ -1,6 +1,6 @@
-# Scope bloodrtc
+# Scope Streamly RTC
 
-**Tahap 2, cakupan rilis pertama.** bloodrtc adalah pustaka Blood untuk pengembang aplikasi desktop. Aplikasi Anda memasok video dan audio yang sudah dikodekan. Mesin mengirim media ke satu browser dan membawa pesan dua arah untuk kendali desktop.
+**Tahap 2, cakupan rilis pertama.** Streamly RTC adalah pustaka Blood untuk pengembang aplikasi desktop. Aplikasi Anda memasok video dan audio yang sudah dikodekan. Mesin mengirim media ke satu browser dan membawa pesan dua arah untuk kendali desktop.
 
 **Batas rilis.** Seluruh kemampuan publik TailRTC pada acuan `1ee59df1` masuk satu rilis. Kesetaraan dinilai dari perilaku yang dialami aplikasi dan peer, yaitu pihak di ujung lain koneksi. API mengikuti Blood. Bentuk fungsi, nomor kesalahan, susunan struktur dan kompatibilitas biner C (ABI) tidak menjadi target.
 
@@ -22,7 +22,7 @@
 
 Scope 0001 sampai 0026 mencakup **satu demo yang sudah ada dan 25 fitur baru dalam sembilan fase**. Fase menunjukkan urutan perluasan kemampuan dalam satu rilis. IPv4 adalah titik awal. Dukungan IPv6, migrasi dan filter Tailscale tetap bagian dari rilis pertama.
 
-**Lanjutan macOS, 0027 sampai 0039.** [Plan 07](../plan/07-receiver-native-macos.md) menambahkan Receiver native dalam Blood. Mulai dari [0027](0027-workspace-bloodrtc-dan-host.md). Sasaran pertama adalah [sesi desktop tanpa Python](0033-sesi-desktop-macos-tanpa-python.md). Linux dan Windows tetap ditunda.
+**Lanjutan macOS, 0027 sampai 0039.** [Plan 07](../plan/07-receiver-native-macos.md) menambahkan Receiver native dalam Blood. Mulai dari [0027](0027-workspace-streamly-rtc-dan-host.md). Sasaran pertama adalah [sesi desktop tanpa Python](0033-sesi-desktop-macos-tanpa-python.md). Linux dan Windows tetap ditunda.
 
 Setiap judul membuka scope dan daftar tahapannya. [Sesi IPv4](0002-video-dan-input-dalam-satu-sesi-ipv4/test-report.md), [jawaban SDP](0003-jawaban-sdp-untuk-beberapa-bagian-media/test-report.md), [persetujuan ICE](0004-pemilihan-peer-dan-persetujuan-ice/test-report.md), [proteksi transport](0005-identitas-peer-dan-proteksi-transport/test-report.md), [penutupan sesi](0006-penutupan-dan-kegagalan-sesi/test-report.md), [pengiriman H.264](0007-pengiriman-h264/test-report.md), [pengiriman H.265](0008-pengiriman-h265-dan-main10/test-report.md), [laporan RTCP](0009-laporan-rtcp-dan-permintaan-keyframe/test-report.md), [pengiriman ulang RTX](0010-pengiriman-ulang-melalui-rtx/test-report.md), [pengaturan laju video](0011-antrean-dan-pengaturan-laju-video/test-report.md), [estimasi bandwidth](0012-estimasi-bandwidth-dan-batas-bitrate/test-report.md), [pengiriman Opus](0013-pengiriman-opus/test-report.md), [jam media](0014-jam-media-dan-jeda-pemutaran/test-report.md), [pembukaan kanal](0015-pembukaan-dan-pemilihan-kanal/test-report.md), [pesan teks dan biner](0016-pesan-teks-dan-biner/test-report.md), [pemulihan pesan](0017-pemulihan-dan-urutan-pesan/test-report.md), [IPv6 serta IPv4](0018-ipv6-dan-operasi-dua-keluarga-alamat/test-report.md), [migrasi alamat peer](0019-migrasi-alamat-peer/test-report.md), [pembatasan alamat Tailscale](0020-pembatasan-alamat-tailscale/test-report.md), [renegosiasi](0021-renegosiasi-dalam-sesi-aktif/test-report.md), [pengiriman serentak](0022-pengiriman-serentak-saat-jaringan-sibuk/test-report.md) dan [statistik sesi](0023-statistik-sesi-untuk-aplikasi/test-report.md) sudah lulus verifikasi, ulasan independen dan pengujian lokal. Kedua puluh dua [spesifikasi](../specs/index.md) berstatus `Accepted`. Untuk **0024 sampai 0026**, tahap `/architect` sudah dicentang. Spesifikasi [0025](0025-interoperabilitas-browser-desktop/final-report.md) berstatus `In Progress` dengan hasil macOS. Spesifikasi 0024 masih berstatus `Proposed`. [Pengukuran sesi 0026](0026-pengukuran-kinerja-sesi/final-report.md) berstatus `Accepted` untuk satu sesi macOS. Linux dan Windows ditunda.
 
@@ -56,7 +56,7 @@ Demo **0001** sudah ada sebelum alur ini digunakan. Keempat tahapnya masih koson
 | 0024 | [Pengirim pada tiga sistem operasi](0024-pengirim-pada-tiga-sistem-operasi.md) | 9. Kompatibilitas | in-progress |
 | 0025 | [Interoperabilitas browser desktop](0025-interoperabilitas-browser-desktop.md) | 9. Kompatibilitas | in-progress |
 | 0026 | [Pengukuran kinerja sesi](0026-pengukuran-kinerja-sesi.md) | 9. Kompatibilitas | done |
-| 0027 | [Workspace BloodRTC dan Host](0027-workspace-bloodrtc-dan-host.md) | 10. Sesi penerima IPv4 | done |
+| 0027 | [Workspace Streamly RTC dan Host](0027-workspace-streamly-rtc-dan-host.md) | 10. Sesi penerima IPv4 | done |
 | 0028 | [Tawaran SDP dan jawaban Receiver](0028-tawaran-sdp-dan-jawaban-receiver.md) | 10. Sesi penerima IPv4 | done |
 | 0029 | [Koneksi IPv4 terlindungi untuk Receiver](0029-koneksi-ipv4-terlindungi-untuk-receiver.md) | 10. Sesi penerima IPv4 | done |
 | 0030 | [Kanal input dibuka oleh Viewer](0030-kanal-input-dibuka-oleh-viewer.md) | 10. Sesi penerima IPv4 | done |
@@ -100,7 +100,7 @@ Plan 05 dan 06 menunjukkan celah antara pengujian komponen dan pemakaian nyata. 
 
 | Fase | Scope | Bukti utama |
 |---|---|---|
-| 10. Sesi penerima IPv4 | [0027](0027-workspace-bloodrtc-dan-host.md) sampai [0031](0031-frame-h264-dari-paket-srtp.md) | Host dan Viewer Blood bertukar input dan frame H.264 terlindungi. |
+| 10. Sesi penerima IPv4 | [0027](0027-workspace-streamly-rtc-dan-host.md) sampai [0031](0031-frame-h264-dari-paket-srtp.md) | Host dan Viewer Blood bertukar input dan frame H.264 terlindungi. |
 | 11. Desktop macOS | [0032](0032-viewer-macos-menampilkan-video-dan-input.md) dan [0033](0033-sesi-desktop-macos-tanpa-python.md) | Pilihan di Viewer mengubah jendela Host dan tampak kembali melalui video tanpa Python. |
 | 12. Pemulihan video | [0034](0034-antrean-penerima-dengan-batas-waktu.md) sampai [0036](0036-pemulihan-paket-nack-dan-rtx.md) | Paket terlambat, hilang atau dikirim ulang tidak membuat sesi macet. |
 | 13. Validasi dan pemisahan | [0037](0037-statistik-dan-pengukuran-receiver-blood.md) sampai [0039](0039-uji-pemisahan-rtc-host-dan-viewer.md) | Kinerja terukur dan tiga paket tetap dapat dipakai di luar workspace. |

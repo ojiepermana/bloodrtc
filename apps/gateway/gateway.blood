@@ -257,7 +257,7 @@ priv extern service Systemd {
 pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno } {
     provide { std.sys.Host, Assets, Systemd, Tls, Poll, std.tasks.PoolTasks } {
         if !std.os.linux() {
-            std.sys.Stdio.eprintln("Gateway hanya berjalan di Linux")
+            std.sys.Stdio.eprintln("Streamly Gate hanya berjalan di Linux")
             fail std.Malformed { at: 0 }
         }
         let query = Vec.new<u8>()
@@ -273,7 +273,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno
         }
         if args.len() > 0 && !service {
             if args.len() != 1 || args[0] != "install" {
-                std.sys.Stdio.eprintln("Penggunaan: ./gateway [install|init-admin]")
+                std.sys.Stdio.eprintln("Penggunaan: ./streamly-gate [install|init-admin]")
                 fail std.Malformed { at: 0 }
             }
             if Systemd.install() != 0 { fail std.Malformed { at: 0 } }
@@ -337,7 +337,7 @@ pub fn main() fails { std.sys.IoError, std.Malformed, std.json.Bad, std.os.Errno
             std.sys.Stdio.write_out("Login: gateway. Baca kata sandi dengan cat gateway-password.\n")?
         }
         std.sys.Stdio.write_out("SHA-256 TLS: ${std.enc.hex_str(fingerprint)}\n")?
-        std.sys.Stdio.write_out("Gateway aktif di https://${cfg.lan}:$port\n")?
+        std.sys.Stdio.write_out("Streamly Gate aktif di https://${cfg.lan}:$port\n")?
         scope {
             let worker = fork { relay(udp, session) }
             let watcher = fork { heartbeat(cfg, fleet) }

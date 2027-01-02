@@ -1,4 +1,4 @@
-namespace bloodrtc.measure
+namespace streamlyrtc.measure
 
 priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
     let bytes = std.bytes.Bytes.new()
@@ -13,47 +13,47 @@ priv fn line() -> str needs { std.sys.Stdio } fails { std.sys.IoError, std.Malfo
 priv struct Input { offer: str, picture: str, tone: str }
 
 // Private test pipe. Emit counters only, apart from the initial SDP answer.
-priv fn stream(input: Input) needs { std.sys.Stdio, bloodrtc.Rtc } fails { std.sys.IoError, std.Malformed, bloodrtc.RtcError } {
-    let session = bloodrtc.create(bloodrtc.Config {}, .None)?
-    defer bloodrtc.release(move session)
+priv fn stream(input: Input) needs { std.sys.Stdio, streamlyrtc.Rtc } fails { std.sys.IoError, std.Malformed, streamlyrtc.RtcError } {
+    let session = streamlyrtc.create(streamlyrtc.Config {}, .None)?
+    defer streamlyrtc.release(move session)
     let picture = std.enc.hex_decode_vec(input.picture)?
     let tone = std.enc.hex_decode_vec(input.tone)?
-    let port = bloodrtc.local_port(session)?
-    let answer = bloodrtc.answer(mut session, input.offer, [bloodrtc.ip_address("127.0.0.1")?])?
+    let port = streamlyrtc.local_port(session)?
+    let answer = streamlyrtc.answer(mut session, input.offer, [streamlyrtc.ip_address("127.0.0.1")?])?
     if !answer.negotiated.audio_enabled || !answer.negotiated.has_application { fail .WrongState }
     std.sys.Stdio.write_out("$port ${std.enc.hex_str(answer.sdp)}\n")?
-    let begin = bloodrtc.Rtc.now()
+    let begin = streamlyrtc.Rtc.now()
     let next = 0u64
     let tick = 0u32
     let connected = false
     loop {
-        let event = bloodrtc.poll(mut session, 2)?
-        let now = bloodrtc.Rtc.now()
+        let event = streamlyrtc.poll(mut session, 2)?
+        let now = streamlyrtc.Rtc.now()
         if now - begin > 150000 { fail .WrongState }
         if event is .Some(.Connected) { connected = true }
         if event is .Some(.Disconnected(_)) { fail .WrongState }
         if event is .Some(.Message(bytes)) {
             if std.bytes.eq(bytes, "stop") { break }
-            bloodrtc.send_binary(mut session, bytes)?
+            streamlyrtc.send_binary(mut session, bytes)?
         }
         if !connected || now < next { continue }
         if tick % 10 == 0 {
-            let s = bloodrtc.stats(session)?
+            let s = streamlyrtc.stats(session)?
             std.sys.Stdio.write_out("$now ${s.video_bytes_sent} ${s.rtx_bytes_sent} ${s.audio_bytes_sent} ${s.slab_drops} ${s.keyframes_queued}\n")?
         }
         next = now + 20
-        bloodrtc.send_audio(mut session, tone, tick * 960)?
+        streamlyrtc.send_audio(mut session, tone, tick * 960)?
         if tick % 2 == 0 {
-            let frame = bloodrtc.VideoFrame { data: picture, timestamp_90khz: 90000 + tick * 1800, keyframe: true }
-            let _ = bloodrtc.send_video(mut session, frame)?
+            let frame = streamlyrtc.VideoFrame { data: picture, timestamp_90khz: 90000 + tick * 1800, keyframe: true }
+            let _ = streamlyrtc.send_video(mut session, frame)?
         }
         tick += 1
     }
-    if bloodrtc.close(mut session) != .Complete { fail .WrongState }
+    if streamlyrtc.close(mut session) != .Complete { fail .WrongState }
 }
 
 pub fn main() -> u8 {
-    provide { std.sys.Host, bloodrtc.Rtc } {
+    provide { std.sys.Host, streamlyrtc.Rtc } {
         try {
             stream(std.json.decode<Input>(line()?)?)?
             std.sys.Stdio.write_out("CLOSED\n")?

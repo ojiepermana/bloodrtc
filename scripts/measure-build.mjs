@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {copyFileSync, cpSync, mkdtempSync} from 'node:fs'
+import {cpSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs'
 
 // Choose the package in the measured revision, independently of the driver.
 export function build(dir, sha) {
@@ -15,6 +15,10 @@ export function build(dir, sha) {
   for (const path of ['.rtc-deps/lib', '.rtc-deps/include']) {
     cpSync('packages/rtc/' + path, tree + '/' + path, {recursive: true})
   }
-  copyFileSync('tools/probes/measure.blood', tree + '/measure.blood')
-  execFileSync('blood', ['build', '--release', 'bloodrtc.measure.main', '-o', dir + '/' + sha], {cwd: tree})
+  const manifest = readFileSync(tree + '/package.blood', 'utf8')
+  const name = manifest.match(/\bname:\s*"(bloodrtc|streamlyrtc)"/)?.[1]
+  if (!name) throw new Error('Unknown RTC package in ' + sha)
+  const probe = readFileSync('tools/probes/measure.blood', 'utf8')
+  writeFileSync(tree + '/measure.blood', probe.replaceAll('streamlyrtc.', name + '.'))
+  execFileSync('blood', ['build', '--release', name + '.measure.main', '-o', dir + '/' + sha], {cwd: tree})
 }

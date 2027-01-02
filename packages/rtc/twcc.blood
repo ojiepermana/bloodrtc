@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Keep membership separate from packet details. A number skipped on a
 // failed send must not become a loss when a later report spans that gap.

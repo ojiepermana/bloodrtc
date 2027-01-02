@@ -152,7 +152,7 @@ final class Gateway {
 
     func syncLabel(_ slot: String) -> String {
         if !syncError.isEmpty { return syncError }
-        if !supportsPreferences { return "Perbarui Gateway untuk sinkronisasi." }
+        if !supportsPreferences { return "Perbarui Streamly Gate untuk sinkronisasi." }
         return pending.contains(slot) ? "Menyimpan ke gateway…" : "Pengaturan mengikuti akun Anda di gateway."
     }
 
@@ -387,7 +387,7 @@ final class GatewayDirectory {
             if let failure = error as? GatewayError, [.login, .keychain, .expired, .denied].contains(failure) {
                 entry.paused = true
                 entry.problem = "Periksa akun gateway"
-            } else { entry.problem = "Gateway tidak terhubung" }
+            } else { entry.problem = "Streamly Gate tidak terhubung" }
             if let manual { showError(error, on: manual) }
         }
     }
@@ -405,7 +405,7 @@ final class GatewayDirectory {
 
     func showError(_ error: Error, on window: NSWindow) {
         let alert = NSAlert()
-        alert.messageText = "Gateway"
+        alert.messageText = "Streamly Gate"
         alert.informativeText = error.localizedDescription
         alert.beginSheetModal(for: window)
     }
@@ -429,8 +429,8 @@ final class GatewayDirectory {
         alert.accessoryView = match
         alert.addButton(withTitle: "Simpan")
         alert.addButton(withTitle: "Batal")
-        alert.addButton(withTitle: "Edit Gateway…")
-        alert.addButton(withTitle: "Hapus Gateway…").hasDestructiveAction = true
+        alert.addButton(withTitle: "Edit Streamly Gate…")
+        alert.addButton(withTitle: "Hapus Streamly Gate…").hasDestructiveAction = true
         alert.beginSheetModal(for: window) { result in
             if result == .alertFirstButtonReturn {
                 entry.profile.matchScreen = match.state == .on
@@ -457,7 +457,7 @@ final class GatewayDirectory {
 
     func add(on window: NSWindow, editing old: Gateway? = nil, disconnect: @escaping () -> Void = {}) {
         let alert = NSAlert()
-        alert.messageText = old == nil ? "Tambah Gateway" : "Edit Gateway"
+        alert.messageText = old == nil ? "Tambah Streamly Gate" : "Edit Streamly Gate"
         alert.informativeText = "Untuk sertifikat mandiri, masukkan sidik jari SHA-256 dari terminal gateway. Login baru mengakhiri sesi lain pada akun yang sama."
         let submit = alert.addButton(withTitle: "Masuk dan Simpan")
         alert.addButton(withTitle: "Batal")

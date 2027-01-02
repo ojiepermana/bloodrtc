@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn h264_offer() -> str {
     let offer = video_offer().replace("SAVPF 96", "SAVPF 98 102 108 109 110").replace(":96 ", ":102 ")

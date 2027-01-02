@@ -6,7 +6,7 @@
 
 Saat kapasitas jaringan berubah, Host menyesuaikan target H.264 sambil mempertahankan pilihan pengguna. Pengguna dapat membandingkan target encoder dengan laju video terkirim tanpa membuka log. Sesi tetap menggunakan video, audio dan kanal input yang sama.
 
-Kajian ini memakai [perubahan TailRemote dari acuan lokal sampai ba484300](https://github.com/LewisOrton/tailremote/compare/1ee59df171ee3bb47fc11d02872c69a93b304280...ba4843003d34a8339492f47ee179f2dce0b04249). Dari 153 commit, 16 menyentuh direktori TailRTC. [Penjadwalan paket upstream](https://github.com/LewisOrton/tailremote/blob/ba4843003d34a8339492f47ee179f2dce0b04249/tailrtc/src/bwe/pacer.h) memberi konteks pengembangan. Ambang berikut merupakan pilihan awal BloodRTC untuk diuji.
+Kajian ini memakai [perubahan TailRemote dari acuan lokal sampai ba484300](https://github.com/LewisOrton/tailremote/compare/1ee59df171ee3bb47fc11d02872c69a93b304280...ba4843003d34a8339492f47ee179f2dce0b04249). Dari 153 commit, 16 menyentuh direktori TailRTC. [Penjadwalan paket upstream](https://github.com/LewisOrton/tailremote/blob/ba4843003d34a8339492f47ee179f2dce0b04249/tailrtc/src/bwe/pacer.h) memberi konteks pengembangan. Ambang berikut merupakan pilihan awal Streamly untuk diuji.
 
 ## Kontrak sesi
 

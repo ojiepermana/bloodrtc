@@ -188,7 +188,7 @@ static BOOL treeStage(ClipboardTree *t, uint64_t total, NSURL *base, NSString *p
 }
 
 static BOOL treePrepare(ClipboardTree *t, uint64_t total) {
-    return treeStage(t,total,treeCanonicalParent(NSFileManager.defaultManager.temporaryDirectory),@"BloodRTC-");
+    return treeStage(t,total,treeCanonicalParent(NSFileManager.defaultManager.temporaryDirectory),@"Streamly-");
 }
 
 static BOOL treeReceive(ClipboardTree *t, const uint8_t *p, size_t n) {
@@ -212,7 +212,7 @@ static BOOL treeReceive(ClipboardTree *t, const uint8_t *p, size_t n) {
         } else {
             t->fd = open(url.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW_ANY|O_CLOEXEC,0600);
             if (t->fd < 0) return NO;
-            NSString *tag = [NSString stringWithFormat:@"0083;%lx;BloodRTC;%@",
+            NSString *tag = [NSString stringWithFormat:@"0083;%lx;Streamly;%@",
                 (unsigned long)NSDate.date.timeIntervalSince1970,NSUUID.UUID.UUIDString];
             if (fsetxattr(t->fd,"com.apple.quarantine",tag.UTF8String,strlen(tag.UTF8String),0,0)) return NO;
         }

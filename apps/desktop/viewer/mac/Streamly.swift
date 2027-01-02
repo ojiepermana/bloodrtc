@@ -30,7 +30,7 @@ private final class DesktopAdapter: NSObject {
     private var buttons: [[String: Int]] = []
 
     init?(application: NSApplication) {
-        guard let root = application.windows.first(where: { $0.title == "Remote Desktop" })?.contentView else { return nil }
+        guard let root = application.windows.first(where: { $0.title == "Streamly" })?.contentView else { return nil }
         self.root = root
         super.init()
         settings.changed = { [weak self] in self?.dirty = true }
@@ -87,11 +87,11 @@ private final class DesktopAdapter: NSObject {
         if let existing = bar.items.first?.submenu {
             menu = existing
         } else {
-            menu = NSMenu(title: "Remote Desktop")
+            menu = NSMenu(title: "Streamly")
             let item = NSMenuItem()
             item.submenu = menu
             bar.insertItem(item, at: 0)
-            menu.addItem(withTitle: "Keluar dari Remote Desktop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            menu.addItem(withTitle: "Keluar dari Streamly", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
         let index = menu.items.firstIndex(where: { $0.isSeparatorItem }) ?? 0
         let preferences = menu.insertItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",", at: index)
@@ -465,7 +465,7 @@ private final class DesktopAdapter: NSObject {
 
 @MainActor private var desktop: DesktopAdapter?
 
-@_cdecl("bloodrtc_desktop_update")
+@_cdecl("streamly_desktop_update")
 @MainActor
 public func desktopUpdate(_ command: UnsafePointer<UInt8>?, _ count: Int,
                           _ input: UnsafePointer<UInt8>?, _ size: Int,
@@ -486,7 +486,7 @@ public func desktopUpdate(_ command: UnsafePointer<UInt8>?, _ count: Int,
             if data.count <= capacity { data.copyBytes(to: output, count: data.count) }
             return data.count
         } catch {
-            NSLog("Remote Desktop directory: %@", error.localizedDescription)
+            NSLog("Streamly directory: %@", error.localizedDescription)
             return -1
         }
     }

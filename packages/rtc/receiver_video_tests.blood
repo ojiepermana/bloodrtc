@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 test "0031 AC-1 protected sources, padding, authentication and replay precede assembly" {
     provide { Rtc } {

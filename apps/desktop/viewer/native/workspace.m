@@ -25,7 +25,7 @@ int64_t viewer_workspace(const uint8_t *command, size_t count, const uint8_t *in
             NSURL *path = [NSBundle.mainBundle.privateFrameworksURL URLByAppendingPathComponent:@"ViewerKit.dylib"];
             if (!path) return -1;
             void *lib = dlopen(path.fileSystemRepresentation, RTLD_NOW | RTLD_LOCAL);
-            if (lib) update = (Update)dlsym(lib, "bloodrtc_desktop_update");
+            if (lib) update = (Update)dlsym(lib, "streamly_desktop_update");
             if (!update) return -1;
         }
         return update(command,count,input,size,output,capacity);
@@ -34,7 +34,7 @@ int64_t viewer_workspace(const uint8_t *command, size_t count, const uint8_t *in
 
 uint8_t viewer_input_active(void) {
     NSWindow *window = NSApp.keyWindow;
-    return NSApp.active && [window.title isEqualToString:@"Remote Desktop"] &&
+    return NSApp.active && [window.title isEqualToString:@"Streamly"] &&
         window.visible && !window.miniaturized && !window.attachedSheet;
 }
 
@@ -87,7 +87,7 @@ void viewer_keyboard(uint8_t active, uint8_t locked) {
         if (!active) {
             if (added) NSApp.presentationOptions = options & ~added;
             added = 0;
-        } else if (!added && NSApp.active && [NSApp.keyWindow.title isEqualToString:@"Remote Desktop"]) {
+        } else if (!added && NSApp.active && [NSApp.keyWindow.title isEqualToString:@"Streamly"]) {
             NSApplicationPresentationOptions wanted = options | NSApplicationPresentationDisableProcessSwitching;
             if (!(options & NSApplicationPresentationHideDock)) wanted |= NSApplicationPresentationAutoHideDock;
             NSApp.presentationOptions = wanted;
@@ -108,5 +108,5 @@ uint64_t viewer_drop(uint8_t action, const uint8_t *input, size_t size, uint8_t 
 }
 
 void viewer_drop_zone(float x, float y, float width, float height) {
-    @autoreleasepool { dropZone(@"Remote Desktop",x,y,width,height); }
+    @autoreleasepool { dropZone(@"Streamly",x,y,width,height); }
 }

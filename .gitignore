@@ -8,6 +8,7 @@
 *.o
 *.obj
 /bloodrtc
+/streamlyrtc
 
 # Graphify: share the graph, reports and portable update metadata.
 /graphify-out/*
@@ -25,6 +26,8 @@
 
 /dist/linux-x86_64/gateway
 /dist/linux-arm64/gateway
+/dist/linux-x86_64/streamly-gate
+/dist/linux-arm64/streamly-gate
 
 gateway-cert.pem
 gateway-key.pem
@@ -35,3 +38,5 @@ gateway-users.json.tmp
 
 /dist/macos/
 .DS_Store
+
+/streamly-gate

@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // One chunk, with status deltas in units of 250 microseconds and RTCP alignment.
 priv fn arrival_report(base: u16, count: u16, reference: u32, chunk: u16, deltas: [u8]) -> Vec<u8> {

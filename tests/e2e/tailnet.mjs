@@ -134,7 +134,7 @@ try {
     .replace('if (action == 2 && dropTree)', 'if (action == 2) driveDrop();\n        if (action == 2 && dropTree)')
   assert.doesNotMatch(drop,/NSDownloadsDirectory|\[dropTarget startPromise\]/)
   writeFileSync(dropPath,drop)
-  patch('remote.m',/dropZone\(@"BloodRTC Host"/,'dropZone(@"RTC synthetic display"')
+  patch('remote.m',/dropZone\(@"Streamly Host"/,'dropZone(@"RTC synthetic display"')
   const remote = host+'remote.blood'
   writeFileSync(remote,readFileSync(remote,'utf8').replace('app.clipboard = 2',
     'app.clipboard = 2\n                                app.action = .AllowClipboard')
@@ -212,7 +212,7 @@ try {
       .replace(/(uint8_t viewer_confine_pointer\([^)]*\)) \{[^]*?\n}/, '$1 { return width >= 2 && height >= 2; }')
     assert.doesNotMatch(input,/CGWarpMouseCursorPosition/)
     writeFileSync(nativeInput,input)
-    const adapter = mac+'RemoteDesktop.swift'
+    const adapter = mac+'Streamly.swift'
     const source = readFileSync(adapter,'utf8')
       // Drive a scaled laptop display without changing the physical screen or preferences.
       .replace(/private var matchScreen = .*/, 'private var matchScreen = true\n    var testScreen: NSSize?')
@@ -240,8 +240,8 @@ try {
     execFileSync('sh',['scripts/build-viewer-macos.sh'],{
       cwd:dir,stdio:'inherit',env:{...process.env,RTC_BUILD_ONLY:'1',RTC_BUILD_DIR:'.blood'}
     })
-    for (const file of ['MacOS/RemoteDesktop','Frameworks/ViewerKit.dylib']) {
-      assert.doesNotMatch(execFileSync('otool',['-L',dir+'/.blood/Remote Desktop.app/Contents/'+file],{encoding:'utf8'}),/WebKit/)
+    for (const file of ['MacOS/Streamly','Frameworks/ViewerKit.dylib']) {
+      assert.doesNotMatch(execFileSync('otool',['-L',dir+'/.blood/Streamly.app/Contents/'+file],{encoding:'utf8'}),/WebKit/)
     }
   } else {
     const {chromium} = createRequire(import.meta.url)(resolve(tools, 'node_modules/playwright'))
@@ -267,7 +267,7 @@ try {
           Origin:origin, 'Content-Type':'application/sdp'},body:'v=0\r\n'})
         assert.equal(response.status,403)
       }
-      const run = (scenario,key) => execFileSync(dir+'/.blood/Remote Desktop.app/Contents/MacOS/RemoteDesktop',[],{
+      const run = (scenario,key) => execFileSync(dir+'/.blood/Streamly.app/Contents/MacOS/Streamly',[],{
         env:{...env,RTC_MODE:scenario,RTC_KEY:key},input:link+'\n',stdio:['pipe','inherit','inherit'],timeout:95000
       })
       const checkStatus = state => run(state, 'local.bloodrtc.'+dir.split('/').pop())

@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // One authenticated video source. Count in arrival order, independent of
 // the frame queue. Keep absolute totals across report intervals and wraps.

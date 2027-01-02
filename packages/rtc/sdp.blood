@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // SDP numbers are decimal digits only. The standard parser also accepts "+".
 priv fn sdp_number(text: str) -> Option<u64> {

@@ -49,7 +49,7 @@ export async function rebuild(dir, board, recovery = false, wake = false) {
   }
   function host(mode) { return launch('fixture',['lan', mode, 'direct','main']) }
   function viewer(ip, previous, idle = false, port = 0) {
-    const app = launch('.blood/Remote Desktop.app/Contents/MacOS/RemoteDesktop', [], {
+    const app = launch('.blood/Streamly.app/Contents/MacOS/Streamly', [], {
       RTC_UDP_PORT:String(port), RTC_MODE:port ? 'wake' : idle ? 'savedIdle' : recovery ? 'recovery' : previous ? 'rebuildResume' : 'rebuildPair',
       RTC_KEY:dir+'/test-key', RTC_BOARD:board,
       BLOODRTC_REBUILD_FROM:previous ? String(previous.pid) : ''

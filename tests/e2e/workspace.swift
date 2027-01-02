@@ -129,7 +129,7 @@ extension DesktopAdapter {
             precondition(history.name(for: link) == name)
             if scenario == "offline" {
                 history.remove(link.ip)
-                precondition(ConnectionHistory(defaults: defaults).name(for: link) == "BloodRTC Host")
+                precondition(ConnectionHistory(defaults: defaults).name(for: link) == "Streamly Host")
                 defaults.removePersistentDomain(forName: suite)
             }
             exit(0)
@@ -322,7 +322,7 @@ extension DesktopAdapter {
                     await dropPhase(7)
                     await dropClick("accept")
                     await dropPhase(4)
-                    let inbox = test.appendingPathComponent("BloodRTC")
+                    let inbox = test.appendingPathComponent("Streamly")
                     let items = try! FileManager.default.contentsOfDirectory(at:inbox,includingPropertiesForKeys:nil)
                     precondition(items.count == 1)
                     for item in items + [remote] {
@@ -418,7 +418,7 @@ extension DesktopAdapter {
                     precondition(local != reply && (try! Data(contentsOf:local)) == payload)
                     for url in [local,received[0]] {
                         let dir = url.deletingLastPathComponent()
-                        precondition(dir.lastPathComponent.hasPrefix("BloodRTC-"))
+                        precondition(dir.lastPathComponent.hasPrefix("Streamly-"))
                         try! FileManager.default.removeItem(at:dir)
                     }
                     NSLog("Testing cancellation and large folder")
@@ -459,7 +459,7 @@ extension DesktopAdapter {
                     precondition(receivedLarge != large && (try! Data(contentsOf:receivedLarge)) == contents)
                     for url in [result,receivedLarge] {
                         let dir = url.deletingLastPathComponent()
-                        precondition(dir.lastPathComponent.hasPrefix("BloodRTC-"))
+                        precondition(dir.lastPathComponent.hasPrefix("Streamly-"))
                         try! FileManager.default.removeItem(at:dir)
                     }
                     await pause()

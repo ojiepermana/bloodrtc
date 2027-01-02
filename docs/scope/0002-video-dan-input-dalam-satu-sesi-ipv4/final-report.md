@@ -22,7 +22,7 @@ Tester mencatat 17 dari 17 tes Blood lulus tanpa cache pada mode bawaan dan nati
 
 Setelah tahap uji lulus, peninjau Sol memeriksa empat dokumen status dan memastikan kode serta tes tetap identik. Status 24 spesifikasi lainnya tetap `Proposed`. Jalur spesifikasi 0002 tidak berubah.
 
-## Riwayat di repositori bloodrtc
+## Riwayat di repositori streamlyrtc
 
 Seluruh baris di bawah milik tugas `ipv4` pada `main`. Nama laporan dan temuan merujuk direktori ini. Commit penutup memuat laporan ini dan graf proyek.
 

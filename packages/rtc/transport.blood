@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Only the linear Session can access the native pointers. Other threads use
 // a nonreusable numeric close token, never a borrowed pointer into Session.

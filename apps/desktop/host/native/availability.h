@@ -44,7 +44,7 @@ void desktop_availability_remote(uint8_t enabled) {
         if (keep && !availability.activity) {
             availability.activity = [NSProcessInfo.processInfo
                 beginActivityWithOptions:NSActivityIdleSystemSleepDisabled
-                reason:@"Keep this Mac available for BloodRTC Remote"];
+                reason:@"Keep this Mac available for Streamly Host"];
         } else if (!keep && availability.activity) {
             [NSProcessInfo.processInfo endActivity:availability.activity];
             availability.activity = nil;
@@ -168,7 +168,7 @@ static BOOL changeWake(void) {
     NSAlert *alert = [NSAlert new];
     alert.messageText = @"Change Wake on LAN for this Mac?";
     alert.informativeText = @"This changes Wake for network access for every power source, including battery. "
-        "The setting stays in effect after BloodRTC Host quits. macOS may ask for administrator approval.";
+        "The setting stays in effect after Streamly Host quits. macOS may ask for administrator approval.";
     [alert addButtonWithTitle:@"Cancel"];
     if (status != AvailabilityOn) [alert addButtonWithTitle:@"Turn On"];
     if (status != AvailabilityOff) [alert addButtonWithTitle:@"Turn Off"];

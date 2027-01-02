@@ -1,4 +1,4 @@
-# Panduan integrasi dan pengujian bloodrtc
+# Panduan integrasi dan pengujian Streamly RTC
 
 Jalankan perintah dari akar repositori kecuali jika disebutkan lain. Lihat [README](../README.md) untuk menjalankan aplikasi dan [referensi paket](../packages/rtc/README.md) untuk memakai pustaka secara mandiri.
 
@@ -270,7 +270,7 @@ Jika `answer` gagal saat sesi masih `Bound`, perbaiki tawaran atau IP lokal lalu
 | Tahap | Pertanyaan utama | Hasil yang diharapkan |
 | --- | --- | --- |
 | 1. [Plan](../docs/plan/) | Bagaimana TailRTC bekerja dan bagian mana yang perlu dipelajari lebih dulu? | Peta modul, hubungan antarmodul, dependensi eksternal, risiko, dan urutan pengerjaan. |
-| 2. [Scope](../docs/scope/) | Dari hasil pemetaan, apa yang akan didukung bloodrtc? | Batas fitur, platform, dan kompatibilitas yang ditargetkan, termasuk hal yang ditunda atau dikecualikan. |
+| 2. [Scope](../docs/scope/) | Dari hasil pemetaan, apa yang akan didukung streamlyrtc? | Batas fitur, platform, dan kompatibilitas yang ditargetkan, termasuk hal yang ditunda atau dikecualikan. |
 | 3. [Specs](../docs/specs/) | Bagaimana kita membuktikan bahwa setiap fitur dalam cakupan berperilaku sesuai harapan? | Kontrak API, masukan dan keluaran, perubahan status, kondisi kesalahan, serta kriteria penerimaan yang bisa diuji. |
 
 Setiap keputusan dalam scope mengacu pada temuan di plan. Setiap spesifikasi mengacu pada fitur dalam scope dan mencantumkan fungsi atau pengujian TailRTC yang menjadi rujukan. Jika perilaku Blood sengaja berbeda, catat perbedaan dan alasannya di spesifikasi.
@@ -289,4 +289,4 @@ Folder [tailrtc/](../tailrtc/) menyimpan salinan kode C dari commit tersebut. Sa
 
 ## Prototipe Blood
 
-[rtp_rtcp.blood](../packages/rtc/rtp_rtcp.blood) mengadaptasi perhitungan panjang header RTP dan batas jeda pemutaran dari [`src/rtp_rtcp.c` karya Lewis Orton](../tailrtc/src/rtp_rtcp.c#L23). Setelah menyiapkan pustaka native, jalankan `blood run bloodrtc.main` untuk mencoba [demo perhitungan](../packages/rtc/main.blood) tanpa membuka sesi jaringan. Pengujian C memiliki [petunjuk tersendiri](../tailrtc/README.md).
+[rtp_rtcp.blood](../packages/rtc/rtp_rtcp.blood) mengadaptasi perhitungan panjang header RTP dan batas jeda pemutaran dari [`src/rtp_rtcp.c` karya Lewis Orton](../tailrtc/src/rtp_rtcp.c#L23). Setelah menyiapkan pustaka native, jalankan `blood run streamlyrtc.main` untuk mencoba [demo perhitungan](../packages/rtc/main.blood) tanpa membuka sesi jaringan. Pengujian C memiliki [petunjuk tersendiri](../tailrtc/README.md).

@@ -23,7 +23,7 @@ Semua perintah berikut berakhir dengan kode 0. Gunakan [lingkungan uji lokal](..
 | `blood check` dan `blood lint` | Lulus, nol temuan |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test` | 43 lulus, 0 gagal, 0 dilewati |
 | `BLOOD_NO_VERDICT_CACHE=1 blood test --engine native --release` | 43 lulus, 0 gagal, 0 dilewati |
-| `blood build --release bloodrtc.probe.main` dengan keluaran sementara | Probe berhasil dibangun |
+| `blood build --release streamlyrtc.probe.main` dengan keluaran sementara | Probe berhasil dibangun |
 | `node --check scripts/browser-ipv4.mjs` | Sintaks lulus |
 | `node scripts/browser-ipv4.mjs` | 22 dari 22 lulus pada Chromium 161.0.8219.4, percobaan `1245a3ad-8f7f-4f6d-bd2b-934b8152d023` |
 

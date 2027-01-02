@@ -1,9 +1,9 @@
-namespace bloodrtc
+namespace streamlyrtc
 
-priv fn source_cname() -> str { "bloodrtc" }
+priv fn source_cname() -> str { "streamly" }
 
 priv fn source_lines(mut text: str, ssrc: u32, track: str) {
-    text.push("a=ssrc:$ssrc cname:${source_cname()}\r\na=ssrc:$ssrc msid:bloodrtc $track\r\n")
+    text.push("a=ssrc:$ssrc cname:${source_cname()}\r\na=ssrc:$ssrc msid:streamly $track\r\n")
 }
 
 priv fn rtp_lines(mut text: str, enabled: bool, pt: u8, codec: str, params: str) {
@@ -26,7 +26,7 @@ priv fn video_lines(mut text: str, video: Video, primary: u32, repair: u32) {
     if !video.enabled { return }
     if video.playout_delay_ext_id is .Some(id) { text.push("a=extmap:$id ${playout_uri()}\r\n") }
     if video.twcc_ext_id is .Some(id) { text.push("a=extmap:$id ${twcc_uri()}\r\n") }
-    text.push("a=msid:bloodrtc video\r\n")
+    text.push("a=msid:streamly video\r\n")
     if video.rtx_pt.is_some() { text.push("a=ssrc-group:FID $primary $repair\r\n") }
     source_lines(mut text, primary, "video")
     if video.rtx_pt.is_some() { source_lines(mut text, repair, "video") }
@@ -38,7 +38,7 @@ priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, clie
     let family = if local_ips[0].v6 == 0 { "IP4" } else { "IP6" }
     let sdp = "v=0\r\no=- ${s.origin} $version IN $family $ip\r\ns=-\r\nt=0 0\r\n"
     if !selected.mids.is_empty() { sdp.push("a=group:BUNDLE ${std.text.join(selected.mids, " ")}\r\n") }
-    sdp.push("a=msid-semantic: WMS bloodrtc\r\n")
+    sdp.push("a=msid-semantic: WMS streamly\r\n")
     let role = if client == 1 { "active" } else { "passive" }
     let security = "a=ice-ufrag:${s.local.ufrag}\r\na=ice-pwd:${s.local.password}\r\na=fingerprint:sha-256 ${fingerprint(s.local.digest)}\r\na=setup:$role\r\n"
     let video = selected.negotiated.video
@@ -72,7 +72,7 @@ priv fn render_answer(s: Session, parts: Vec<Section>, selected: Selection, clie
             let .Some(opus) = selected.opus else { fail .AnswerFailed }
             rtp_lines(mut sdp, opus.enabled, opus.pt, "opus/48000/2", opus.fmtp)
             if opus.enabled {
-                sdp.push("a=msid:bloodrtc audio\r\n")
+                sdp.push("a=msid:streamly audio\r\n")
                 source_lines(mut sdp, s.audio_ssrc, "audio")
             }
         } else {

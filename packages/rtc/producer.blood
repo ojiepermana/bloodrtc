@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // Workers own copies until the I/O owner validates against the current
 // negotiation. Only that owner touches the queues, SRTP or the SCTP window.

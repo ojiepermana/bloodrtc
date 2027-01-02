@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 // One owner drives the private session through the receiver API.
 pub linear struct Receiver {
@@ -32,7 +32,7 @@ priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source
     let video = receiver_video(!sending || repair.is_some(), profile)
     let mids = if audio.is_some() { "v a d" } else { "v d" }
     let text = "v=0\r\no=- $origin $version IN IP4 $ip\r\ns=-\r\nt=0 0\r\na=group:BUNDLE $mids\r\n"
-    if sending { text.push("a=msid-semantic: WMS bloodrtc\r\n") }
+    if sending { text.push("a=msid-semantic: WMS streamly\r\n") }
     let security = "a=ice-ufrag:${identity.ufrag}\r\na=ice-pwd:${identity.password}\r\na=fingerprint:sha-256 ${fingerprint(identity.digest)}\r\na=setup:$role\r\n"
     text.push("m=video $port UDP/TLS/RTP/SAVPF 96")
     if video.fb_nack { text.push(" 97") }
@@ -48,7 +48,7 @@ priv fn receiver_sdp(origin: u64, ip: str, port: u16, identity: Identity, source
         text.push("m=audio $port UDP/TLS/RTP/SAVPF 111\r\nc=IN IP4 $ip\r\na=mid:a\r\n$security")
         if sending {
             rtp_lines(mut text, true, 111, "opus/48000/2", "stereo=1;sprop-stereo=1")
-            text.push("a=msid:bloodrtc audio\r\n")
+            text.push("a=msid:streamly audio\r\n")
             source_lines(mut text, sound, "audio")
         } else {
             text.push("a=recvonly\r\na=rtcp-mux\r\na=rtpmap:111 opus/48000/2\r\na=fmtp:111 stereo=1\r\n")

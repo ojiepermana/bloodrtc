@@ -4,7 +4,7 @@
 set -eu
 umask 077
 cd "$(dirname "$0")/.."
-fixture=$(mktemp -d "${TMPDIR:-/tmp}/bloodrtc-receiver.XXXXXX")
+fixture=$(mktemp -d "${TMPDIR:-/tmp}/streamlyrtc-receiver.XXXXXX")
 sender=
 viewer=
 cleanup() {
@@ -20,7 +20,7 @@ mkdir "$fixture/.rtc-deps"
 cp -R packages/rtc/.rtc-deps/include packages/rtc/.rtc-deps/lib "$fixture/.rtc-deps/"
 cd "$fixture"
 cat > main.blood <<'BLOOD'
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn publish(name: str, value: str) needs { std.sys.Fs } fails { std.sys.IoError } {
     std.sys.write_text(name, value)?
@@ -103,7 +103,7 @@ pub fn main() -> u8 {
     }
 }
 BLOOD
-blood build bloodrtc.main -o "$fixture/peer"
+blood build streamlyrtc.main -o "$fixture/peer"
 RTC_SIDE=sender ./peer &
 sender=$!
 RTC_SIDE=viewer ./peer &

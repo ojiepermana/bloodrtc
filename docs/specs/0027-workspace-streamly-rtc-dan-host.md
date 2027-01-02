@@ -1,6 +1,6 @@
-# 0027. Workspace BloodRTC dan Host
+# 0027. Workspace Streamly RTC dan Host
 
-Beta · [Scope](../scope/0027-workspace-bloodrtc-dan-host.md) · [Plan 07](../plan/07-receiver-native-macos.md)
+Beta · [Scope](../scope/0027-workspace-streamly-rtc-dan-host.md) · [Plan 07](../plan/07-receiver-native-macos.md)
 
 ## Keputusan
 

@@ -145,7 +145,7 @@ priv fn resume_viewer(mut p: Panel, grant: u8) -> bool {
     true
 }
 
-priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { bloodrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
+priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { streamlyrtc.Rtc, Desktop, PanelHost, ui.WindowHost } {
     let action = p.action
     p.action = .None
     let changed = false
@@ -229,7 +229,7 @@ priv fn update_panel(mut p: Panel, window: ui.Window, now: u64) -> bool needs { 
             let access = Desktop.access(if action is .Allow { 1 } else { 0 })
             if access == 0 {
                 prepare_panel(mut p, "Allow Screen Recording in Settings, then reopen Host.")
-            } else if bloodrtc.Rtc.now() >= p.deadline {
+            } else if streamlyrtc.Rtc.now() >= p.deadline {
                 prepare_panel(mut p, "Request expired. Reconnect to try again.")
             } else {
                 p.control = if access == 2 { 1 } else { 0 }
@@ -300,8 +300,8 @@ priv fn poll_panel(mut window: ui.Window, wait: u64, mut events: [ui.engine.Host
 
 priv const PANEL_HEIGHT: f32 = 568.0
 
-priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHost, bloodrtc.Rtc } {
-    let window = ui.Window.open(436.0, PANEL_HEIGHT, "BloodRTC Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: PANEL_HEIGHT })
+priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHost, streamlyrtc.Rtc } {
+    let window = ui.Window.open(436.0, PANEL_HEIGHT, "Streamly Host", .Light, .Standard { min_w_pt: 436.0, min_h_pt: PANEL_HEIGHT })
     if !window.is_open() { return false }
     defer window.close()
     let scene = ui.Scene.open<Action>(256, 436.0, PANEL_HEIGHT)
@@ -318,7 +318,7 @@ priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHo
     let displayed = app.phase
     PanelHost.tray_status(tray_status(displayed))
     while poll_panel(mut window, 100, mut events, mut scene, mut app) {
-        let now = bloodrtc.Rtc.now()
+        let now = streamlyrtc.Rtc.now()
         if app.action != .None || now >= next {
             if update_panel(mut app, window, now) { scene.invalidate() }
             next = now + 250
@@ -340,7 +340,7 @@ priv fn show_panel() -> bool needs { Desktop, std.sys.Fs, PanelHost, ui.WindowHo
                 .Some(keep) => {
                     if !keep { return true }
                     if app.action is .Toggle {
-                        let _ = update_panel(mut app, window, bloodrtc.Rtc.now())
+                        let _ = update_panel(mut app, window, streamlyrtc.Rtc.now())
                     } else { prepare_panel(mut app) }
                 },
                 .None => { prepare_panel(mut app, "Connection failed. Check permissions and reconnect.") }

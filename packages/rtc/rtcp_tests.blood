@@ -1,4 +1,4 @@
-namespace bloodrtc
+namespace streamlyrtc
 
 priv fn rr_block(source: u32, lsr: u32, delay: u32) -> Vec<u8> {
     let rr = Vec.filled<u8>(32, 0)

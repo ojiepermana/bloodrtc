@@ -215,7 +215,7 @@ static void dropZone(NSString *title, CGFloat x, CGFloat y, CGFloat w, CGFloat h
         dropTarget = nil;
         return;
     }
-    dropViewer = [title isEqual:@"Remote Desktop"];
+    dropViewer = [title isEqual:@"Streamly"];
     if (!dropTarget.window) {
         for (NSWindow *window in NSApp.windows) {
             if (![window.title isEqualToString:title]) continue;
@@ -240,7 +240,7 @@ static void dropZone(NSString *title, CGFloat x, CGFloat y, CGFloat w, CGFloat h
 static NSURL *dropInbox(void) {
     NSFileManager *fm = NSFileManager.defaultManager;
     NSURL *downloads = [fm URLsForDirectory:NSDownloadsDirectory inDomains:NSUserDomainMask].firstObject;
-    NSURL *base = [treeCanonicalParent(downloads) URLByAppendingPathComponent:@"BloodRTC" isDirectory:YES];
+    NSURL *base = [treeCanonicalParent(downloads) URLByAppendingPathComponent:@"Streamly" isDirectory:YES];
     if (!base || (mkdir(base.fileSystemRepresentation,0700) && errno != EEXIST)) return nil;
     struct stat info;
     if (lstat(base.fileSystemRepresentation,&info) || !S_ISDIR(info.st_mode)) return nil;
@@ -289,7 +289,7 @@ static BOOL dropPublish(void) {
     NSDateFormatter *format = [NSDateFormatter new];
     format.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     format.dateFormat = @"yyyy-MM-dd HH.mm.ss";
-    NSString *name = [NSString stringWithFormat:@"BloodRTC %@ - %08x",[format stringFromDate:NSDate.date],dropID];
+    NSString *name = [NSString stringWithFormat:@"Streamly %@ - %08x",[format stringFromDate:NSDate.date],dropID];
     NSURL *dest = [stage.URLByDeletingLastPathComponent URLByAppendingPathComponent:name isDirectory:YES];
     if (renamex_np(stage.fileSystemRepresentation,dest.fileSystemRepresentation,RENAME_EXCL)) return NO;
     dropTree->directory = nil;
