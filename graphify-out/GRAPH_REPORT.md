@@ -1,11 +1,11 @@
 # Graph Report - rtc  (2027-01-02)
 
 ## Corpus Check
-- 601 files · ~440,708 words
+- 603 files · ~440,760 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 5414 nodes · 19201 edges · 50 communities (48 shown, 2 thin omitted)
+- 5416 nodes · 19205 edges · 50 communities (48 shown, 2 thin omitted)
 - Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 1401 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
@@ -123,7 +123,7 @@ Nodes (6): tailrtc_config_s, max_bitrate_bps, min_bitrate_bps, mtu, tailscale_on
 
 ### Community 39 - "Pengujian peramban IPv4"
 Cohesion: 0.00
-Nodes (1113): TrialLog, decode(), output(), viewer_height(), viewer_pixels(), viewer_ready(), viewer_release(), viewer_submit() (+1105 more)
+Nodes (1115): TrialLog, decode(), output(), viewer_height(), viewer_pixels(), viewer_ready(), viewer_release(), viewer_submit() (+1107 more)
 
 ### Community 0 - "Sesi dan uji konektivitas"
 Cohesion: 0.05

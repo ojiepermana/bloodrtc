@@ -2664,10 +2664,10 @@
     "semantic_hash": "abbffd95f364c9d49180ee12a2fd7aa8"
   },
   "README.md": {
-    "mtime": 1798855484.0077243,
-    "seen": 1798855546.031727,
-    "ast_hash": "35adf54285bd4e5e8f50f46d84ad1412",
-    "semantic_hash": "35adf54285bd4e5e8f50f46d84ad1412"
+    "mtime": 1798855791.2125273,
+    "seen": 1798855813.056938,
+    "ast_hash": "9f6d540570be953d07ec736464f28c16",
+    "semantic_hash": "9f6d540570be953d07ec736464f28c16"
   },
   "apps/desktop/host/README.md": {
     "mtime": 1798852595.7454426,
@@ -3604,5 +3604,17 @@
     "seen": 1798855546.031724,
     "ast_hash": "8a401750a8256cdb0225eabfe1d53821",
     "semantic_hash": "8a401750a8256cdb0225eabfe1d53821"
+  },
+  "docs/screenshots/host.png": {
+    "mtime": 1798855783.4764194,
+    "seen": 1798855813.056941,
+    "ast_hash": "52bc1801192ebbdd2c9bc8b65c4bf782",
+    "semantic_hash": "52bc1801192ebbdd2c9bc8b65c4bf782"
+  },
+  "docs/screenshots/viewer.png": {
+    "mtime": 1798855783.5432358,
+    "seen": 1798855813.056942,
+    "ast_hash": "8db280a03c3433f371bc22018288ea3b",
+    "semantic_hash": "8db280a03c3433f371bc22018288ea3b"
   }
 }

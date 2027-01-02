@@ -9,6 +9,15 @@ BloodRTC memungkinkan Anda melihat dan mengendalikan Mac dari Mac lain atau brow
 | [Gateway Linux](apps/gateway/README.md) | Menyediakan dashboard HTTPS, mengatur akses pengguna ke Host, dan meneruskan trafik WebRTC. |
 | [Paket bloodrtc](packages/rtc/README.md) | Mengirim dan menerima media serta pesan DataChannel dari aplikasi Blood. |
 
+## Tampilan aplikasi macOS
+
+<p align="center">
+  <a href="docs/screenshots/host.png"><img src="docs/screenshots/host.png" width="32%" alt="BloodRTC Host menampilkan status Ready, pilihan jaringan, dan pengaturan audio serta video"></a>
+  <a href="docs/screenshots/viewer.png"><img src="docs/screenshots/viewer.png" width="66.7%" alt="Viewer Remote Desktop menampilkan Koneksi Cepat, daftar perangkat, dan status koneksi"></a>
+</p>
+
+**BloodRTC Host** di kiri dan **Remote Desktop (Viewer)** di kanan. Klik gambar untuk memperbesar.
+
 ## Koneksi pertama
 
 Gunakan dua Mac di subnet IPv4 yang sama atau di satu jaringan Tailscale. Siapkan [aplikasi dari kode sumber](#build-development-macos) jika belum terpasang. Untuk mencoba dari browser, Anda hanya perlu memasang Host.

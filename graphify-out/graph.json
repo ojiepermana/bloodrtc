@@ -28715,7 +28715,7 @@
       "norm_label": "tailremote 1ee59df1",
       "rationale": "Salinan C tetap pada revisi ini agar dokumentasi dan pengujian memakai acuan yang sama.",
       "source_file": "README.md",
-      "source_location": "L83",
+      "source_location": "L92",
       "source_url": null
     },
     {
@@ -29844,7 +29844,7 @@
       "file_type": "concept",
       "norm_label": "lewis orton",
       "source_file": "README.md",
-      "source_location": "L83",
+      "source_location": "L92",
       "source_url": null
     },
     {
@@ -33675,7 +33675,7 @@
       "file_type": "concept",
       "norm_label": "gnu agpl-3.0",
       "source_file": "README.md",
-      "source_location": "L85",
+      "source_location": "L94",
       "source_url": null
     },
     {
@@ -49452,7 +49452,7 @@
       "file_type": "document",
       "norm_label": "lisensi dan atribusi",
       "source_file": "README.md",
-      "source_location": "L81"
+      "source_location": "L90"
     },
     {
       "id": "readme_mapped_ipv4",
@@ -56083,7 +56083,7 @@
       "id": "readme_gateway_linux",
       "label": "Gateway Linux",
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L61",
       "file_type": "concept",
       "_origin": "semantic",
       "community": 50,
@@ -64882,7 +64882,7 @@
       "label": "Build development macOS",
       "norm_label": "build development macos",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "_origin": "semantic",
       "file_type": "concept",
       "community": 15,
@@ -66397,6 +66397,26 @@
       "file_type": "concept",
       "community": 39,
       "community_name": "Pengujian peramban IPv4"
+    },
+    {
+      "id": "screenshot_host",
+      "label": "BloodRTC Host – Share This Mac",
+      "file_type": "image",
+      "source_file": "docs/screenshots/host.png",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "_origin": "semantic",
+      "norm_label": "bloodrtc host – share this mac"
+    },
+    {
+      "id": "screenshot_viewer",
+      "label": "Remote Desktop – Koneksi Cepat",
+      "file_type": "image",
+      "source_file": "docs/screenshots/viewer.png",
+      "community": 39,
+      "community_name": "Pengujian peramban IPv4",
+      "_origin": "semantic",
+      "norm_label": "remote desktop – koneksi cepat"
     }
   ],
   "links": [
@@ -152700,7 +152720,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "README.md",
-      "source_location": "L145",
+      "source_location": "L154",
       "weight": 1.0
     },
     {
@@ -152711,7 +152731,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "README.md",
-      "source_location": "L152",
+      "source_location": "L161",
       "weight": 1.0
     },
     {
@@ -152722,7 +152742,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "README.md",
-      "source_location": "L154",
+      "source_location": "L163",
       "weight": 1.0
     },
     {
@@ -152733,7 +152753,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "README.md",
-      "source_location": "L156",
+      "source_location": "L165",
       "weight": 1.0
     },
     {
@@ -180024,7 +180044,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L101",
+      "source_location": "L110",
       "weight": 1.0
     },
     {
@@ -180046,7 +180066,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L115",
+      "source_location": "L124",
       "weight": 1.0
     },
     {
@@ -180057,7 +180077,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L13",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -180068,7 +180088,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L130",
+      "source_location": "L139",
       "weight": 1.0
     },
     {
@@ -180079,7 +180099,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L134",
+      "source_location": "L143",
       "weight": 1.0
     },
     {
@@ -180090,7 +180110,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L147",
+      "source_location": "L156",
       "weight": 1.0
     },
     {
@@ -180101,7 +180121,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L17",
+      "source_location": "L26",
       "weight": 1.0
     },
     {
@@ -180112,7 +180132,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L17",
+      "source_location": "L26",
       "weight": 1.0
     },
     {
@@ -180123,7 +180143,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L17",
+      "source_location": "L26",
       "weight": 1.0
     },
     {
@@ -180134,7 +180154,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L202",
+      "source_location": "L211",
       "weight": 1.0
     },
     {
@@ -180145,7 +180165,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L206",
+      "source_location": "L215",
       "weight": 1.0
     },
     {
@@ -180156,7 +180176,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L216",
+      "source_location": "L225",
       "weight": 1.0
     },
     {
@@ -180167,7 +180187,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L228",
+      "source_location": "L237",
       "weight": 1.0
     },
     {
@@ -180178,7 +180198,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L228",
+      "source_location": "L237",
       "weight": 1.0
     },
     {
@@ -180189,7 +180209,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L258",
+      "source_location": "L267",
       "weight": 1.0
     },
     {
@@ -180200,7 +180220,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L262",
+      "source_location": "L271",
       "weight": 1.0
     },
     {
@@ -180211,7 +180231,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L264",
+      "source_location": "L273",
       "weight": 1.0
     },
     {
@@ -180222,7 +180242,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L288",
+      "source_location": "L297",
       "weight": 1.0
     },
     {
@@ -180233,7 +180253,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L32",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -180244,7 +180264,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L34",
+      "source_location": "L43",
       "weight": 1.0
     },
     {
@@ -180255,7 +180275,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L36",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -180266,7 +180286,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L36",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -180277,7 +180297,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L38",
+      "source_location": "L47",
       "weight": 1.0
     },
     {
@@ -180288,7 +180308,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L56",
+      "source_location": "L65",
       "weight": 1.0
     },
     {
@@ -180299,7 +180319,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L83",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -180310,7 +180330,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L70",
+      "source_location": "L79",
       "weight": 1.0
     },
     {
@@ -180321,7 +180341,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L78",
+      "source_location": "L87",
       "weight": 1.0
     },
     {
@@ -180354,7 +180374,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L91",
+      "source_location": "L100",
       "weight": 1.0
     },
     {
@@ -180365,7 +180385,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L95",
+      "source_location": "L104",
       "weight": 1.0
     },
     {
@@ -180376,7 +180396,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L97",
+      "source_location": "L106",
       "weight": 1.0
     },
     {
@@ -192388,7 +192408,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L81",
+      "source_location": "L90",
       "weight": 1.0
     },
     {
@@ -198768,7 +198788,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L206",
+      "source_location": "L215",
       "weight": 1.0
     },
     {
@@ -198779,7 +198799,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L32",
+      "source_location": "L41",
       "weight": 1.0
     },
     {
@@ -198790,7 +198810,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L36",
+      "source_location": "L45",
       "weight": 1.0
     },
     {
@@ -221098,7 +221118,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L119",
+      "source_location": "L128",
       "weight": 1.0
     },
     {
@@ -221120,7 +221140,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L121",
+      "source_location": "L130",
       "weight": 1.0
     },
     {
@@ -221131,7 +221151,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L121",
+      "source_location": "L130",
       "weight": 1.0
     },
     {
@@ -221142,7 +221162,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L121",
+      "source_location": "L130",
       "weight": 1.0
     },
     {
@@ -221153,7 +221173,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L121",
+      "source_location": "L130",
       "weight": 1.0
     },
     {
@@ -221164,7 +221184,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L125",
+      "source_location": "L134",
       "weight": 1.0
     },
     {
@@ -221175,7 +221195,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L13",
+      "source_location": "L22",
       "weight": 1.0
     },
     {
@@ -221186,7 +221206,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L132",
+      "source_location": "L141",
       "weight": 1.0
     },
     {
@@ -221219,7 +221239,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L147",
+      "source_location": "L156",
       "weight": 1.0
     },
     {
@@ -221252,7 +221272,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L21",
+      "source_location": "L30",
       "weight": 1.0
     },
     {
@@ -221285,7 +221305,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L274",
+      "source_location": "L283",
       "weight": 1.0
     },
     {
@@ -221296,7 +221316,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L274",
+      "source_location": "L283",
       "weight": 1.0
     },
     {
@@ -221307,7 +221327,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L278",
+      "source_location": "L287",
       "weight": 1.0
     },
     {
@@ -221318,7 +221338,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L286",
+      "source_location": "L295",
       "weight": 1.0
     },
     {
@@ -221329,7 +221349,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L299",
+      "source_location": "L308",
       "weight": 1.0
     },
     {
@@ -221340,7 +221360,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L302",
+      "source_location": "L311",
       "weight": 1.0
     },
     {
@@ -221351,7 +221371,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -221373,7 +221393,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -221384,7 +221404,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -221395,7 +221415,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -221406,7 +221426,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -221417,7 +221437,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L310",
+      "source_location": "L319",
       "weight": 1.0
     },
     {
@@ -221439,7 +221459,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L48",
+      "source_location": "L57",
       "weight": 1.0
     },
     {
@@ -221450,7 +221470,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L48",
+      "source_location": "L57",
       "weight": 1.0
     },
     {
@@ -221472,7 +221492,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L48",
+      "source_location": "L57",
       "weight": 1.0
     },
     {
@@ -221483,7 +221503,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L85",
+      "source_location": "L94",
       "weight": 1.0
     },
     {
@@ -221494,7 +221514,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L83",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -222506,7 +222526,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L83",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -222517,7 +222537,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L83",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -222528,7 +222548,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "README.md",
-      "source_location": "L83",
+      "source_location": "L92",
       "weight": 1.0
     },
     {
@@ -235145,7 +235165,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -235156,7 +235176,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -235167,7 +235187,7 @@
       "confidence": "INFERRED",
       "confidence_score": 0.95,
       "source_file": "README.md",
-      "source_location": "L304",
+      "source_location": "L313",
       "weight": 1.0
     },
     {
@@ -247754,7 +247774,7 @@
       "confidence_score": 1.0,
       "weight": 1.0,
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L61",
       "_origin": "semantic"
     },
     {
@@ -248111,7 +248131,7 @@
       "confidence_score": 1.0,
       "weight": 1.0,
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L61",
       "_origin": "semantic"
     },
     {
@@ -249315,7 +249335,7 @@
       "confidence_score": 1.0,
       "weight": 1.0,
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L61",
       "_origin": "semantic"
     },
     {
@@ -249381,7 +249401,7 @@
       "confidence_score": 1.0,
       "weight": 1.0,
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L61",
       "_origin": "semantic"
     },
     {
@@ -249414,7 +249434,7 @@
       "confidence_score": 1.0,
       "weight": 1.0,
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L61",
       "_origin": "semantic"
     },
     {
@@ -249948,7 +249968,7 @@
       "confidence_score": 1.0,
       "weight": 1.0,
       "source_file": "README.md",
-      "source_location": "L52",
+      "source_location": "L61",
       "_origin": "semantic"
     },
     {
@@ -273490,7 +273510,7 @@
       "target": "readme_build_development_macos",
       "relation": "contains",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -273523,7 +273543,7 @@
       "target": "scripts_build_host_macos",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -273589,7 +273609,7 @@
       "target": "scripts_build_viewer_macos",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -273633,7 +273653,7 @@
       "target": "scripts_publish_macos_publish",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -273644,7 +273664,7 @@
       "target": "scripts_publish_macos_restart",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -273655,7 +273675,7 @@
       "target": "scripts_publish_macos_build_only",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -273666,7 +273686,7 @@
       "target": "tests_e2e_publish_macos",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -274779,7 +274799,7 @@
       "target": "apps_desktop_viewer_readme_doc_rebuild",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -274790,7 +274810,7 @@
       "target": "apps_desktop_viewer_mac_session_session_requestanswer",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -274801,7 +274821,7 @@
       "target": "tests_e2e_rebuild_rebuild",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -276361,7 +276381,7 @@
       "target": "apps_desktop_viewer_mac_session_session_waitforhost",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -276372,7 +276392,7 @@
       "target": "apps_desktop_viewer_mac_remotedesktop_desktopadapter_reconnect",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -277112,7 +277132,7 @@
       "target": "apps_desktop_viewer_mac_hostdiscovery_hostdiscovery_addresses",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -277123,7 +277143,7 @@
       "target": "apps_desktop_viewer_mac_hostdiscovery_hostdiscovery_verifiedkey",
       "relation": "documents",
       "source_file": "README.md",
-      "source_location": "L31",
+      "source_location": "L40",
       "weight": 1.0,
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
@@ -279482,7 +279502,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "README.md",
-      "source_location": "L27",
+      "source_location": "L36",
       "weight": 1.0
     },
     {
@@ -279493,7 +279513,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "README.md",
-      "source_location": "L29",
+      "source_location": "L38",
       "weight": 1.0
     },
     {
@@ -279504,7 +279524,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1,
       "source_file": "README.md",
-      "source_location": "L21",
+      "source_location": "L30",
       "weight": 1.0
     },
     {
@@ -279758,6 +279778,50 @@
       "confidence_score": 1,
       "source_file": "docs/scope/0020-pembatasan-alamat-tailscale/final-report.md",
       "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "readme_doc",
+      "target": "screenshot_host",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "README.md",
+      "source_location": "L15",
+      "weight": 1.0
+    },
+    {
+      "source": "screenshot_host",
+      "target": "apps_desktop_host_readme_doc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/screenshots/host.png",
+      "source_location": null,
+      "weight": 1.0
+    },
+    {
+      "source": "readme_doc",
+      "target": "screenshot_viewer",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "README.md",
+      "source_location": "L16",
+      "weight": 1.0
+    },
+    {
+      "source": "screenshot_viewer",
+      "target": "apps_desktop_viewer_readme_doc",
+      "relation": "references",
+      "_origin": "semantic",
+      "confidence": "EXTRACTED",
+      "confidence_score": 1,
+      "source_file": "docs/screenshots/viewer.png",
+      "source_location": null,
       "weight": 1.0
     }
   ],
